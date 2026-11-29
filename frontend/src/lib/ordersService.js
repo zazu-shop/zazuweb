@@ -1,83 +1,65 @@
 import { supabase } from "./supabaseClient";
 
 /**
- * Genera un número de pedido legible, ej. "ZZ-9F3K21".
- * Se hace en el navegador para que el cliente lo vea al instante, sin
- * depender de una segunda consulta a Supabase.
+ * Crea el pedido en el SERVIDOR (función crear_pedido_tienda de Supabase).
+ *
+ * El navegador solo manda QUÉ piezas y cuántas, más los datos del cliente. Los precios, el cupón,
+ * el descuento de amigo, el costo de envío, el stock y el total los calcula la base de datos, así
+ * nadie puede alterar el monto desde el navegador. Devuelve los valores ya calculados.
  */
-function generarNumeroPedido() {
-  const timestamp = Date.now().toString(36).toUpperCase();
-  const azar = Math.random().toString(36).slice(2, 5).toUpperCase();
-  return `ZZ-${timestamp}${azar}`;
-}
-
-/**
- * Crea un pedido y sus items en Supabase. Devuelve { orderId, orderNumber }
- * ya conocidos por el cliente (no dependemos de leer de vuelta la fila,
- * así no hace falta abrir permiso de lectura pública sobre pedidos).
- */
-export async function crearPedido({ cliente, items, total, paymentMethod = "yape_manual", shipping = {}, coupon = null, userId = null, referralCode = null }) {
+export async function crearPedido({
+  cliente,
+  items,
+  shipping = {},
+  couponCode = null,
+  referralCode = null,
+  paymentMethod = "yape_manual",
+}) {
   if (!supabase) {
     throw new Error("Supabase no está configurado (revisa frontend/.env).");
   }
 
-  const orderId = crypto.randomUUID();
-  const orderNumber = generarNumeroPedido();
-
-  const { error: errorPedido } = await supabase.from("orders").insert([
-    {
-      id: orderId,
-      order_number: orderNumber,
-      customer_name: cliente.name,
-      customer_email: cliente.email,
-      customer_phone: cliente.phone || null,
-      total,
-      payment_method: paymentMethod,
-      status: "pendiente_verificacion",
-      shipping_method: shipping.method || "otros",
-      shipping_cost: shipping.cost || 0,
-      shipping_dni: shipping.dni || null,
-      shipping_address: shipping.address || null,
-      shipping_reference: shipping.reference || null,
-      shipping_time_range: shipping.timeRange || null,
-      coupon_code: coupon?.code || null,
-      discount_amount: coupon?.discountAmount || 0,
-      referral_code_used: referralCode,
-      user_id: userId,
+  const { data, error } = await supabase.rpc("crear_pedido_tienda", {
+    p_cliente: { name: cliente.name, email: cliente.email, phone: cliente.phone },
+    p_items: items.map((item) => ({ product_id: item.id, qty: item.qty })),
+    p_envio: {
+      method: shipping.method,
+      dni: shipping.dni,
+      address: shipping.address,
+      reference: shipping.reference,
+      timeRange: shipping.timeRange,
     },
-  ]);
-
-  if (errorPedido) {
-    throw new Error(errorPedido.message);
-  }
-
-  const filasItems = items.map((item) => ({
-    order_id: orderId,
-    product_id: item.id,
-    name: item.name,
-    price: item.price,
-    qty: item.qty,
-  }));
-
-  const { error: errorItems } = await supabase.from("order_items").insert(filasItems);
-
-  if (errorItems) {
-    throw new Error(errorItems.message);
-  }
-
-  // Reservamos el stock al crear el pedido (no al confirmarse el pago),
-  // así dos personas no pueden comprar la última unidad al mismo tiempo
-  // mientras se verifica el Yape. Si el pedido se cancela, se restaura.
-  const itemsParaStock = items.map((item) => ({ product_id: item.id, qty: item.qty }));
-  const { error: errorStock } = await supabase.rpc("decrementar_stock_pedido", {
-    items: itemsParaStock,
+    p_cupon: couponCode,
+    p_referido: referralCode,
+    p_metodo: paymentMethod,
   });
 
-  if (errorStock) {
-    // No bloqueamos el pedido por esto (ya se creó), pero lo dejamos en
-    // consola para que puedas detectarlo si pasa seguido.
-    console.error("[Zazu] No se pudo descontar el stock:", errorStock.message);
-  }
+  if (error) throw new Error(error.message);
 
-  return { orderId, orderNumber };
+  return {
+    orderId: data.order_id,
+    orderNumber: data.order_number,
+    total: Number(data.total),
+    subtotal: Number(data.subtotal),
+    discountCoupon: Number(data.discount_coupon),
+    discountReferral: Number(data.discount_referral),
+    shippingCost: Number(data.shipping_cost),
+  };
+}
+
+/**
+ * Pide al servidor (función de Vercel) la dirección de pago de Mercado Pago para un pedido.
+ * El monto lo toma el servidor de la base de datos, no de lo que mande el navegador.
+ */
+export async function iniciarPagoMercadoPago(orderNumber) {
+  const respuesta = await fetch("/api/mp-crear-pago", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ order_number: orderNumber }),
+  });
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok || !datos.init_point) {
+    throw new Error(datos.error || `No se pudo abrir Mercado Pago (error ${respuesta.status})`);
+  }
+  return datos.init_point;
 }

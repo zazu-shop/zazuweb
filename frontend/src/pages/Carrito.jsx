@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useCart } from "../lib/CartContext";
 import { useAuth } from "../lib/AuthContext";
 import { supabase } from "../lib/supabaseClient";
-import { crearPedido } from "../lib/ordersService";
+import { crearPedido, iniciarPagoMercadoPago } from "../lib/ordersService";
 import { descargarResumenPedido } from "../lib/receiptGenerator";
 import { validarCodigoReferido } from "../lib/loyaltyService";
 import ChispasDoradas from "../components/ChispasDoradas";
@@ -11,6 +11,13 @@ import "./carrito.css";
 
 const WHATSAPP_NUMERO = import.meta.env.VITE_WHATSAPP_NUMERO || "";
 const REFERIDO_DESCUENTO_PORCENTAJE = 10;
+
+// Mercado Pago solo aparece cuando se activa en Vercel con VITE_MERCADOPAGO_ACTIVO=true
+// (después de configurar las claves). Mientras tanto la tienda funciona como siempre, con Yape por QR.
+const MP_ACTIVO = import.meta.env.VITE_MERCADOPAGO_ACTIVO === "true";
+
+// Mensajes del servidor que sí se muestran tal cual al cliente (stock, cupón, datos…)
+const MENSAJE_AMIGABLE = /Solo quedan|cupón|código|disponible|carrito|Revisa|Completa|Cantidad|método|número de pedido/i;
 
 const FORM_INICIAL = {
   name: "",
@@ -42,6 +49,10 @@ export default function Carrito() {
   const [pedido, setPedido] = useState(null);
   const [generandoResumen, setGenerandoResumen] = useState(false);
   const [errorResumen, setErrorResumen] = useState(null);
+  const [metodoPago, setMetodoPago] = useState(MP_ACTIVO ? "mercadopago" : "yape_manual");
+  const [redirigiendo, setRedirigiendo] = useState(false);
+  const [errorPago, setErrorPago] = useState(null);
+  const [mostrarQr, setMostrarQr] = useState(false);
 
   const [cuponInput, setCuponInput] = useState("");
   const [cupon, setCupon] = useState(null);
@@ -118,21 +129,23 @@ export default function Carrito() {
 
     try {
       const snapshotItems = items.map((i) => ({ ...i }));
-      const { orderId, orderNumber } = await crearPedido({
+      const metodo = MP_ACTIVO ? metodoPago : "yape_manual";
+
+      // El servidor calcula precios, descuentos, envío y total. Lo que se ve en pantalla antes
+      // de este paso es solo una vista previa; el monto que vale es el que devuelve el servidor.
+      const r = await crearPedido({
         cliente: form,
         items: snapshotItems,
-        total: totalConEnvio,
-        userId: session?.user?.id || null,
-        coupon: cupon ? { code: cupon.code, discountAmount: descuentoCupon } : null,
-        referralCode: referidoEstado === "valido" ? referidoInput.trim() : null,
         shipping: {
           method: form.shippingMethod,
-          cost: costoEnvio,
           dni: form.dni,
           address: form.address,
           reference: form.reference,
           timeRange: form.timeRange,
         },
+        couponCode: cupon ? cupon.code : null,
+        referralCode: referidoEstado === "valido" ? referidoInput.trim() : null,
+        paymentMethod: metodo,
       });
 
       // Los sellos (compra y referido) se otorgan cuando el admin marca el
@@ -141,24 +154,45 @@ export default function Carrito() {
       localStorage.removeItem("zazu_ref_code");
 
       setPedido({
-        orderNumber,
+        orderNumber: r.orderNumber,
         name: form.name,
         email: form.email,
         phone: form.phone,
         items: snapshotItems,
-        total: totalConEnvio,
+        total: r.total,
         shippingMethod: form.shippingMethod,
-        shippingCost: costoEnvio,
+        shippingCost: r.shippingCost,
         couponCode: cupon?.code || null,
-        discount: descuentoTotal,
+        discount: r.discountCoupon + r.discountReferral,
+        metodo,
+        totalCambio: Math.abs(r.total - totalConEnvio) > 0.009,
       });
       clearCart();
       setVista("confirmado");
+
+      if (metodo === "mercadopago") await abrirMercadoPago(r.orderNumber);
     } catch (err) {
       console.error("[Zazu] Error al crear pedido:", err.message);
-      setError("No se pudo registrar el pedido. Intenta de nuevo.");
+      setError(
+        MENSAJE_AMIGABLE.test(err.message || "")
+          ? err.message
+          : "No se pudo registrar el pedido. Intenta de nuevo."
+      );
     } finally {
       setEnviando(false);
+    }
+  };
+
+  // Lleva al cliente a la página de pago de Mercado Pago (el monto lo fija el servidor).
+  const abrirMercadoPago = async (numeroPedido) => {
+    setRedirigiendo(true);
+    setErrorPago(null);
+    try {
+      window.location.assign(await iniciarPagoMercadoPago(numeroPedido));
+    } catch (err) {
+      console.error("[Zazu] No se pudo abrir Mercado Pago:", err.message);
+      setErrorPago("No pudimos abrir Mercado Pago ahora. Puedes intentarlo de nuevo o pagar con Yape (QR).");
+      setRedirigiendo(false);
     }
   };
 
@@ -417,6 +451,32 @@ export default function Carrito() {
                   </div>
                 )}
 
+                {MP_ACTIVO && (
+                  <fieldset className="zz-envio">
+                    <legend>Forma de pago</legend>
+                    <label className="zz-envio__opcion">
+                      <input
+                        type="radio"
+                        name="metodoPago"
+                        value="mercadopago"
+                        checked={metodoPago === "mercadopago"}
+                        onChange={() => setMetodoPago("mercadopago")}
+                      />
+                      <span>Mercado Pago (tarjeta y otros medios) — se confirma automáticamente</span>
+                    </label>
+                    <label className="zz-envio__opcion">
+                      <input
+                        type="radio"
+                        name="metodoPago"
+                        value="yape_manual"
+                        checked={metodoPago === "yape_manual"}
+                        onChange={() => setMetodoPago("yape_manual")}
+                      />
+                      <span>Yape con QR — nos envías la captura por WhatsApp</span>
+                    </label>
+                  </fieldset>
+                )}
+
                 {descuentoTotal > 0 && (
                   <div className="zz-checkout__linea">
                     <span>Descuentos aplicados</span>
@@ -430,7 +490,11 @@ export default function Carrito() {
                 </div>
 
                 <button className="btn" type="submit" disabled={enviando}>
-                  {enviando ? "Generando pedido…" : "Generar número de pedido"}
+                  {enviando
+                    ? "Generando pedido…"
+                    : MP_ACTIVO && metodoPago === "mercadopago"
+                    ? "Continuar a Mercado Pago"
+                    : "Generar número de pedido"}
                 </button>
 
                 {error && <p className="zz-form__status zz-form__status--error">{error}</p>}
@@ -443,33 +507,72 @@ export default function Carrito() {
 
           {vista === "confirmado" && (
             <div className="zz-panel zz-panel--confirmado">
-              <h2>Paga con Yape</h2>
-              <img src="/pago/yape-qr.png" alt="Código QR de Yape de Zazu Shop" className="zz-checkout__qr" />
-              <p className="zz-panel__monto">S/ {pedido.total.toFixed(2)}</p>
+              {pedido.totalCambio && (
+                <p className="zz-checkout__aviso">
+                  El total se recalculó con los precios y descuentos vigentes:{" "}
+                  <strong>S/ {pedido.total.toFixed(2)}</strong>.
+                </p>
+              )}
 
-              <p className="zz-panel__instrucciones">
-                1. Escanea el QR y paga el monto exacto.<br />
-                2. Toma una captura del pago.<br />
-                3. Envíanosla por WhatsApp mencionando tu número de pedido{" "}
-                <strong>{pedido.orderNumber}</strong>.
-              </p>
+              {pedido.metodo === "mercadopago" && (
+                <>
+                  <h2>Pago con Mercado Pago</h2>
+                  <p className="zz-panel__monto">S/ {pedido.total.toFixed(2)}</p>
+                  <p className="zz-panel__instrucciones">
+                    Tu pedido <strong>{pedido.orderNumber}</strong> quedó registrado.{" "}
+                    {redirigiendo
+                      ? "Te estamos llevando a Mercado Pago…"
+                      : "Completa el pago en Mercado Pago; cuando se confirme, tu pedido se marcará como pagado automáticamente."}
+                  </p>
+                  {!redirigiendo && (
+                    <div className="zz-panel__acciones">
+                      <button className="btn" onClick={() => abrirMercadoPago(pedido.orderNumber)}>
+                        Pagar con Mercado Pago
+                      </button>
+                    </div>
+                  )}
+                  {errorPago && <p className="zz-form__status zz-form__status--error">{errorPago}</p>}
+                  {!mostrarQr && !redirigiendo && (
+                    <button className="zz-panel__back" onClick={() => setMostrarQr(true)}>
+                      Prefiero pagar con Yape (QR)
+                    </button>
+                  )}
+                </>
+              )}
+
+              {(pedido.metodo !== "mercadopago" || mostrarQr) && (
+                <>
+                  <h2>Paga con Yape</h2>
+                  <img src="/pago/yape-qr.png" alt="Código QR de Yape de Zazu Shop" className="zz-checkout__qr" />
+                  <p className="zz-panel__monto">S/ {pedido.total.toFixed(2)}</p>
+
+                  <p className="zz-panel__instrucciones">
+                    1. Escanea el QR y paga el monto exacto.<br />
+                    2. Toma una captura del pago.<br />
+                    3. Envíanosla por WhatsApp mencionando tu número de pedido{" "}
+                    <strong>{pedido.orderNumber}</strong>.
+                  </p>
+
+                  <div className="zz-panel__acciones">
+                    {WHATSAPP_NUMERO ? (
+                      <a
+                        className="btn"
+                        href={`https://wa.me/${WHATSAPP_NUMERO}?text=${mensajeWhatsapp}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Enviar captura por WhatsApp
+                      </a>
+                    ) : (
+                      <p className="zz-checkout__aviso">
+                        Falta configurar <code>VITE_WHATSAPP_NUMERO</code> en <code>frontend/.env</code>.
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
 
               <div className="zz-panel__acciones">
-                {WHATSAPP_NUMERO ? (
-                  <a
-                    className="btn"
-                    href={`https://wa.me/${WHATSAPP_NUMERO}?text=${mensajeWhatsapp}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Enviar captura por WhatsApp
-                  </a>
-                ) : (
-                  <p className="zz-checkout__aviso">
-                    Falta configurar <code>VITE_WHATSAPP_NUMERO</code> en <code>frontend/.env</code>.
-                  </p>
-                )}
-
                 <button className="btn btn-ghost" onClick={handleDescargarResumen} disabled={generandoResumen}>
                   {generandoResumen ? "Generando…" : "Descargar resumen del pedido"}
                 </button>
