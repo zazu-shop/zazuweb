@@ -1,13 +1,25 @@
 // Utilidades compartidas por las funciones de Mercado Pago (carpeta con "_" = no es un endpoint).
 import crypto from "node:crypto";
 
+// Acepta "zazuweb-plum.vercel.app", "https://zazuweb-plum.vercel.app/" o con ruta: siempre devuelve "https://dominio".
+function normalizarSitio(valor) {
+  let v = String(valor || "").trim();
+  if (!v) return "";
+  if (!/^https?:\/\//i.test(v)) v = `https://${v}`;
+  try {
+    return new URL(v).origin;
+  } catch {
+    return "";
+  }
+}
+
 export function leerEntorno(env = process.env) {
   return {
     mpToken: env.MP_ACCESS_TOKEN || "",
     mpSecret: env.MP_WEBHOOK_SECRET || "",
     supabaseUrl: (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, ""),
     supabaseKey: env.SUPABASE_SERVICE_ROLE_KEY || "",
-    siteUrl: (env.SITE_URL || "").replace(/\/$/, ""),
+    siteUrl: normalizarSitio(env.SITE_URL),
   };
 }
 

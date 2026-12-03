@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../lib/CartContext";
 import { useAuth } from "../lib/AuthContext";
@@ -15,6 +15,14 @@ const REFERIDO_DESCUENTO_PORCENTAJE = 10;
 // Mercado Pago solo aparece cuando se activa en Vercel con VITE_MERCADOPAGO_ACTIVO=true
 // (después de configurar las claves). Mientras tanto la tienda funciona como siempre, con Yape por QR.
 const MP_ACTIVO = import.meta.env.VITE_MERCADOPAGO_ACTIVO === "true";
+
+// Abre una pestaña en blanco al instante (dentro del clic del cliente, para que el navegador no la
+// bloquee); después se le pone la dirección de Mercado Pago. Así la tienda queda en esta pestaña.
+function abrirVentanaPago() {
+  const ventana = window.open("about:blank", "_blank");
+  if (ventana) ventana.opener = null;
+  return ventana;
+}
 
 // Mensajes del servidor que sí se muestran tal cual al cliente (stock, cupón, datos…)
 const MENSAJE_AMIGABLE = /Solo quedan|cupón|código|disponible|carrito|Revisa|Completa|Cantidad|método|número de pedido/i;
@@ -53,6 +61,38 @@ export default function Carrito() {
   const [redirigiendo, setRedirigiendo] = useState(false);
   const [errorPago, setErrorPago] = useState(null);
   const [mostrarQr, setMostrarQr] = useState(false);
+  const [esperandoPago, setEsperandoPago] = useState(false);
+  const [pagoConfirmado, setPagoConfirmado] = useState(false);
+
+  // Mientras el cliente paga en la otra pestaña, aquí se revisa cada 5 s si ya se confirmó el pago.
+  useEffect(() => {
+    if (!esperandoPago || !pedido || !supabase) return undefined;
+    let activo = true;
+    let intentos = 0;
+    let temporizador;
+
+    const consultar = async () => {
+      const { data } = await supabase.rpc("estado_pedido_tienda", { p_order_number: pedido.orderNumber });
+      if (!activo) return;
+      if (data === "pagado" || data === "completado") {
+        setPagoConfirmado(true);
+        setEsperandoPago(false);
+        return;
+      }
+      if (data === "cancelado") {
+        setEsperandoPago(false);
+        return;
+      }
+      intentos += 1;
+      if (intentos < 240) temporizador = setTimeout(consultar, 5000); // hasta 20 minutos
+    };
+
+    temporizador = setTimeout(consultar, 4000);
+    return () => {
+      activo = false;
+      clearTimeout(temporizador);
+    };
+  }, [esperandoPago, pedido]);
 
   const [cuponInput, setCuponInput] = useState("");
   const [cupon, setCupon] = useState(null);
@@ -124,12 +164,13 @@ export default function Carrito() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const metodo = MP_ACTIVO ? metodoPago : "yape_manual";
+    const ventana = metodo === "mercadopago" ? abrirVentanaPago() : null;
     setEnviando(true);
     setError(null);
 
     try {
       const snapshotItems = items.map((i) => ({ ...i }));
-      const metodo = MP_ACTIVO ? metodoPago : "yape_manual";
 
       // El servidor calcula precios, descuentos, envío y total. Lo que se ve en pantalla antes
       // de este paso es solo una vista previa; el monto que vale es el que devuelve el servidor.
@@ -170,8 +211,9 @@ export default function Carrito() {
       clearCart();
       setVista("confirmado");
 
-      if (metodo === "mercadopago") await abrirMercadoPago(r.orderNumber);
+      if (metodo === "mercadopago") await abrirMercadoPago(r.orderNumber, ventana);
     } catch (err) {
+      if (ventana && !ventana.closed) ventana.close();
       console.error("[Zazu] Error al crear pedido:", err.message);
       setError(
         MENSAJE_AMIGABLE.test(err.message || "")
@@ -183,13 +225,23 @@ export default function Carrito() {
     }
   };
 
-  // Lleva al cliente a la página de pago de Mercado Pago (el monto lo fija el servidor).
-  const abrirMercadoPago = async (numeroPedido) => {
+  // Abre Mercado Pago en otra pestaña (el monto lo fija el servidor). Si el navegador no permite
+  // pestañas nuevas, se usa esta misma como respaldo.
+  const abrirMercadoPago = async (numeroPedido, ventanaPrevia = null) => {
     setRedirigiendo(true);
     setErrorPago(null);
+    const ventana = ventanaPrevia || abrirVentanaPago();
     try {
-      window.location.assign(await iniciarPagoMercadoPago(numeroPedido));
+      const url = await iniciarPagoMercadoPago(numeroPedido);
+      if (ventana && !ventana.closed) {
+        ventana.location.href = url;
+        setEsperandoPago(true);
+        setRedirigiendo(false);
+      } else {
+        window.location.assign(url);
+      }
     } catch (err) {
+      if (ventana && !ventana.closed) ventana.close();
       console.error("[Zazu] No se pudo abrir Mercado Pago:", err.message);
       setErrorPago("No pudimos abrir Mercado Pago ahora. Puedes intentarlo de nuevo o pagar con Yape (QR).");
       setRedirigiendo(false);
@@ -516,31 +568,48 @@ export default function Carrito() {
 
               {pedido.metodo === "mercadopago" && (
                 <>
-                  <h2>Pago con Mercado Pago</h2>
+                  <h2>{pagoConfirmado ? "¡Pago confirmado!" : "Pago con Mercado Pago"}</h2>
                   <p className="zz-panel__monto">S/ {pedido.total.toFixed(2)}</p>
-                  <p className="zz-panel__instrucciones">
-                    Tu pedido <strong>{pedido.orderNumber}</strong> quedó registrado.{" "}
-                    {redirigiendo
-                      ? "Te estamos llevando a Mercado Pago…"
-                      : "Completa el pago en Mercado Pago; cuando se confirme, tu pedido se marcará como pagado automáticamente."}
-                  </p>
-                  {!redirigiendo && (
-                    <div className="zz-panel__acciones">
-                      <button className="btn" onClick={() => abrirMercadoPago(pedido.orderNumber)}>
-                        Pagar con Mercado Pago
-                      </button>
-                    </div>
-                  )}
-                  {errorPago && <p className="zz-form__status zz-form__status--error">{errorPago}</p>}
-                  {!mostrarQr && !redirigiendo && (
-                    <button className="zz-panel__back" onClick={() => setMostrarQr(true)}>
-                      Prefiero pagar con Yape (QR)
-                    </button>
+
+                  {pagoConfirmado ? (
+                    <>
+                      <p className="zz-panel__instrucciones">
+                        Ya registramos el pago de tu pedido <strong>{pedido.orderNumber}</strong>. Puedes ver cómo
+                        avanza en Seguimiento.
+                      </p>
+                      <div className="zz-panel__acciones">
+                        <Link className="btn" to="/seguimiento">Ver mi pedido</Link>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="zz-panel__instrucciones">
+                        Tu pedido <strong>{pedido.orderNumber}</strong> quedó registrado.{" "}
+                        {redirigiendo
+                          ? "Abriendo Mercado Pago…"
+                          : esperandoPago
+                          ? "Completa el pago en la pestaña de Mercado Pago. Aquí verás la confirmación automáticamente; no cierres esta página."
+                          : "Completa el pago en Mercado Pago; cuando se confirme, tu pedido se marcará como pagado automáticamente."}
+                      </p>
+                      {!redirigiendo && (
+                        <div className="zz-panel__acciones">
+                          <button className="btn" onClick={() => abrirMercadoPago(pedido.orderNumber)}>
+                            {esperandoPago ? "Abrir Mercado Pago de nuevo" : "Pagar con Mercado Pago"}
+                          </button>
+                        </div>
+                      )}
+                      {errorPago && <p className="zz-form__status zz-form__status--error">{errorPago}</p>}
+                      {!mostrarQr && !redirigiendo && (
+                        <button className="zz-panel__back" onClick={() => setMostrarQr(true)}>
+                          Prefiero pagar con Yape (QR)
+                        </button>
+                      )}
+                    </>
                   )}
                 </>
               )}
 
-              {(pedido.metodo !== "mercadopago" || mostrarQr) && (
+              {(pedido.metodo !== "mercadopago" || (mostrarQr && !pagoConfirmado)) && (
                 <>
                   <h2>Paga con Yape</h2>
                   <img src="/pago/yape-qr.png" alt="Código QR de Yape de Zazu Shop" className="zz-checkout__qr" />
