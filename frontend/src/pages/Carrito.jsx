@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useCart } from "../lib/CartContext";
 import { useAuth } from "../lib/AuthContext";
 import { supabase } from "../lib/supabaseClient";
@@ -7,6 +7,7 @@ import { crearPedido, iniciarPagoMercadoPago } from "../lib/ordersService";
 import { descargarResumenPedido } from "../lib/receiptGenerator";
 import { validarCodigoReferido } from "../lib/loyaltyService";
 import ChispasDoradas from "../components/ChispasDoradas";
+import PagoResultado from "./PagoResultado";
 import "./carrito.css";
 
 const WHATSAPP_NUMERO = import.meta.env.VITE_WHATSAPP_NUMERO || "";
@@ -49,6 +50,7 @@ const ETIQUETAS_ENVIO = {
 export default function Carrito() {
   const { items, updateQty, removeItem, totalPrice, clearCart } = useCart();
   const { session } = useAuth();
+  const [params] = useSearchParams();
 
   const [vista, setVista] = useState("resumen"); // resumen | formulario | confirmado
   const [form, setForm] = useState(FORM_INICIAL);
@@ -231,8 +233,9 @@ export default function Carrito() {
     setRedirigiendo(true);
     setErrorPago(null);
     const ventana = ventanaPrevia || abrirVentanaPago();
+    const enPestanaNueva = Boolean(ventana && !ventana.closed);
     try {
-      const url = await iniciarPagoMercadoPago(numeroPedido);
+      const url = await iniciarPagoMercadoPago(numeroPedido, { nuevaPestana: enPestanaNueva });
       if (ventana && !ventana.closed) {
         ventana.location.href = url;
         setEsperandoPago(true);
@@ -260,6 +263,9 @@ export default function Carrito() {
       setGenerandoResumen(false);
     }
   };
+
+  // Mercado Pago devuelve al cliente a /carrito?pedido=ZZ-…: se muestra el resultado del pago.
+  if (params.get("pedido")) return <PagoResultado />;
 
   if (items.length === 0 && vista !== "confirmado") {
     return (

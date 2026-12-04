@@ -20,6 +20,9 @@ export function crearHandlerCrearPago({ fetchFn = globalThis.fetch, env = proces
     const numero = String(req.body?.order_number || "").trim();
     if (!numero) return res.status(400).json({ error: "Falta el número de pedido" });
 
+    // Si el cliente abrió Mercado Pago en una pestaña nueva, la página de resultado puede cerrarla sola.
+    const sufijo = req.body?.nueva_pestana === true ? "&pestana=nueva" : "";
+
     try {
       const pedido = await rpc(entorno, fetchFn, "obtener_pedido_para_pago", { p_order_number: numero });
       if (!pedido) return res.status(404).json({ error: "No encontramos ese pedido" });
@@ -50,9 +53,10 @@ export function crearHandlerCrearPago({ fetchFn = globalThis.fetch, env = proces
           external_reference: pedido.order_number,
           notification_url: `${sitio}/api/mp-webhook`,
           back_urls: {
-            success: `${sitio}/pago/resultado?pedido=${ref}`,
-            pending: `${sitio}/pago/resultado?pedido=${ref}`,
-            failure: `${sitio}/pago/resultado?pedido=${ref}`,
+            // /carrito ya existe en el sitio; con ?pedido= el carrito muestra el resultado del pago
+            success: `${sitio}/carrito?pedido=${ref}${sufijo}`,
+            pending: `${sitio}/carrito?pedido=${ref}${sufijo}`,
+            failure: `${sitio}/carrito?pedido=${ref}${sufijo}`,
           },
           auto_return: "approved",
           statement_descriptor: "ZAZU SHOP",

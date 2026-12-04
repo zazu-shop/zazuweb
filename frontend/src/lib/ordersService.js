@@ -51,11 +51,11 @@ export async function crearPedido({
  * Pide al servidor (función de Vercel) la dirección de pago de Mercado Pago para un pedido.
  * El monto lo toma el servidor de la base de datos, no de lo que mande el navegador.
  */
-export async function iniciarPagoMercadoPago(orderNumber) {
+export async function iniciarPagoMercadoPago(orderNumber, { nuevaPestana = false } = {}) {
   const respuesta = await fetch("/api/mp-crear-pago", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ order_number: orderNumber }),
+    body: JSON.stringify({ order_number: orderNumber, nueva_pestana: nuevaPestana }),
   });
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok || !datos.init_point) {

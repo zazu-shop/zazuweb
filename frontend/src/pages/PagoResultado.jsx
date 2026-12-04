@@ -16,11 +16,13 @@ export default function PagoResultado() {
   const numero = (params.get("pedido") || "").trim();
   const retorno = params.get("status") || params.get("collection_status") || "";
   const fracaso = ["rejected", "failure", "null"].includes(retorno);
+  const eraPestanaNueva = params.get("pestana") === "nueva"; // la abrió el carrito para pagar
 
   const [estado, setEstado] = useState("consultando"); // consultando | pagado | pendiente | cancelado | desconocido
   const [esperaTerminada, setEsperaTerminada] = useState(false);
   const [reintentando, setReintentando] = useState(false);
   const [errorReintento, setErrorReintento] = useState(null);
+  const [cierreFallido, setCierreFallido] = useState(false);
 
   useEffect(() => {
     if (!numero || !supabase) {
@@ -53,6 +55,17 @@ export default function PagoResultado() {
     };
   }, [numero, fracaso]);
 
+  // Si esta es la pestaña que el carrito abrió para pagar, se cierra sola al confirmarse el pago.
+  // (Un navegador solo deja cerrar pestañas abiertas por el propio sitio; si no lo permite, se avisa.)
+  useEffect(() => {
+    if (estado !== "pagado" || !eraPestanaNueva) return undefined;
+    const t = setTimeout(() => {
+      window.close();
+      setTimeout(() => setCierreFallido(true), 500);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [estado, eraPestanaNueva]);
+
   const reintentar = async () => {
     setReintentando(true);
     setErrorReintento(null);
@@ -76,6 +89,13 @@ export default function PagoResultado() {
           <h1>¡Pago confirmado!</h1>
           <p className="lead">Ya registramos el pago de tu pedido. Puedes ver cómo avanza en Seguimiento.</p>
           <Link to="/seguimiento" className="btn">Ver mi pedido</Link>
+          {eraPestanaNueva && (
+            <p className="zz-bit__nota" style={{ marginTop: "1.2rem" }}>
+              {cierreFallido
+                ? "Tu navegador no permitió cerrar esta pestaña: puedes cerrarla tú. La confirmación ya aparece en la pestaña de la tienda."
+                : "Esta pestaña se cerrará sola en unos segundos. La confirmación también aparece en la pestaña de la tienda."}
+            </p>
+          )}
         </>
       )}
 
