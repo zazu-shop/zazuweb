@@ -544,3 +544,4 @@
 .zz-bit__caja--muerto strong {
   color: #ff4d4d !important;
 }
+.zz-bit__acciones { display: flex; flex-wrap: wrap; gap: var(--space-xs); justify-content: center; }

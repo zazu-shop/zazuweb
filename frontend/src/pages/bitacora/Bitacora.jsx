@@ -45,9 +45,12 @@ export default function Bitacora() {
           <p className="lead">
             Crónicas y hojas de personaje de mis primeras partidas de Dungeons &amp; Dragons.
           </p>
-          {esEditor && (
-            <Link to="/bitacora/editar" className="btn">Escribir y gestionar mi bitácora</Link>
-          )}
+          <div className="zz-bit__acciones">
+            <Link to="/bitacora/cartas" className="btn btn-ghost">Taller de cartas</Link>
+            {esEditor && (
+              <Link to="/bitacora/editar" className="btn">Escribir y gestionar mi bitácora</Link>
+            )}
+          </div>
         </header>
 
         {estado === "cargando" && <SkeletonGrid cantidad={3} />}

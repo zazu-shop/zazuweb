@@ -45,6 +45,7 @@ import AdminEditores from "./pages/admin/AdminEditores";
 import EditorPanel from "./pages/bitacora/EditorPanel";
 import EditarCronica from "./pages/bitacora/EditarCronica";
 import EditarPersonaje from "./pages/bitacora/EditarPersonaje";
+import CartasDnd from "./pages/cartas/CartasDnd";
 
 export default function App() {
   const location = useLocation();
@@ -194,6 +195,7 @@ export default function App() {
                   }
                 />
                 
+                <Route path="/bitacora/cartas" element={<CartasDnd />} />
                 <Route path="/bitacora" element={<Bitacora />} />
                 <Route path="/bitacora/personaje/:slug" element={<Personaje />} />
                 <Route path="/bitacora/cronica/:slug" element={<Cronica />} />

@@ -1,0 +1,501 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Carta from './Carta';
+
+// Modo mazo (pensado para el celular en plena partida):
+//  · "Personaje": resumen grande con PG, CA, espacios de conjuro, usos y descansos.
+//  · "Cartas": una carta por pantalla; búsqueda y filtros en un panel lateral.
+
+const TIPOS = [
+  { key: 'all', label: 'Todas' },
+  { key: 'hero', label: 'Héroe', kinds: ['hero'] },
+  { key: 'cantrip', label: 'Trucos', test: (c) => c.theme === 'cantrip' },
+  { key: 'spell', label: 'Conjuros', test: (c) => c.theme === 'spell' },
+  { key: 'granted', label: 'Conjuros de dotes', test: (c) => c.kind === 'spell' && !!c.via },
+  { key: 'species', label: 'Raza', kinds: ['species'] },
+  { key: 'class', label: 'Clase y subclase', kinds: ['class', 'subclass'] },
+  { key: 'weapon', label: 'Armas', kinds: ['weapon'] },
+  { key: 'custom', label: 'Dotes y extras', kinds: ['custom', 'feat', 'background'] },
+];
+
+const ACCIONES = [
+  { key: 'all', label: 'Cualquier uso' },
+  { key: 'A', label: 'Acción', test: (c) => /^1A$/i.test(c.cost) },
+  { key: 'BA', label: 'Acción adicional', test: (c) => /^BA$/i.test(c.cost) },
+  { key: 'R', label: 'Reacción', test: (c) => /^1R$/i.test(c.cost) },
+  { key: 'P', label: 'Pasiva', test: (c) => /pasiva/i.test(c.cost) },
+  { key: 'rit', label: 'Ritual', test: (c) => /ritual/i.test(c.costSub || '') || c.ritual },
+];
+
+const sinTildes = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const textoPlano = (html) => String(html || '').replace(/<[^>]+>/g, ' ');
+
+// Estado de partida (PG, CA, espacios, usos): se guarda en este navegador, aparte del personaje,
+// para que marcar un espacio no cuente como "cambio sin guardar".
+const ESTADO_KEY = 'zazu_cartas_estado_v1';
+const estadoVacio = () => ({ hp: null, temp: 0, acMod: 0, used: {}, pactUsed: 0, uses: {} });
+function leerEstado(charId) {
+  try { return { ...estadoVacio(), ...(JSON.parse(localStorage.getItem(ESTADO_KEY)) || {})[charId] }; } catch { return estadoVacio(); }
+}
+function guardarEstado(charId, estado) {
+  try {
+    const todo = JSON.parse(localStorage.getItem(ESTADO_KEY)) || {};
+    todo[charId] = estado;
+    localStorage.setItem(ESTADO_KEY, JSON.stringify(todo));
+  } catch { /* sin almacenamiento: dura mientras la página esté abierta */ }
+}
+
+const CARD_W = 252;
+const CARD_H = 353;
+const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
+
+// Adorno de esquinas para los recuadros
+const Esquinas = () => (
+  <>
+    <i className="zm-corner tl" aria-hidden="true" /><i className="zm-corner tr" aria-hidden="true" />
+    <i className="zm-corner bl" aria-hidden="true" /><i className="zm-corner br" aria-hidden="true" />
+  </>
+);
+
+export default function ModoMazo({ cards, artFor, startKey, onClose, title, charId, stats }) {
+  const [view, setView] = useState(startKey ? 'cards' : 'home');
+  const [drawer, setDrawer] = useState(false);
+  const [q, setQ] = useState('');
+  const [tipo, setTipo] = useState('all');
+  const [accion, setAccion] = useState('all');
+  const [index, setIndex] = useState(0);
+  const [scale, setScale] = useState(1);
+  const [estado, setEstado] = useState(() => leerEstado(charId));
+  const [hpAmount, setHpAmount] = useState('1');
+  const trackRef = useRef(null);
+  const stageRef = useRef(null);
+  const pendingKey = useRef(startKey || null);
+
+  useEffect(() => { guardarEstado(charId, estado); }, [charId, estado]);
+
+  const hpMax = stats?.hpMax || 0;
+  const hp = Math.min(hpMax, estado.hp == null ? hpMax : estado.hp);
+  const ac = (stats?.ac || 10) + (estado.acMod || 0);
+  const slots = stats?.slots || [];
+  const pact = stats?.pact || null;
+  const set = (patch) => setEstado((e) => ({ ...e, ...(typeof patch === 'function' ? patch(e) : patch) }));
+
+  // ---------- Vida, temporales y CA
+  const cantidad = () => Math.max(1, Math.floor(Number(hpAmount) || 1));
+  const danar = () => set((e) => {
+    const n = cantidad();
+    const actual = Math.min(hpMax, e.hp == null ? hpMax : e.hp);
+    const absorbido = Math.min(e.temp || 0, n); // el daño se lleva primero los PG temporales
+    return { temp: (e.temp || 0) - absorbido, hp: Math.max(0, actual - (n - absorbido)) };
+  });
+  const curar = () => set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + cantidad()) }));
+  const sumarTemp = (n) => set((e) => ({ temp: Math.max(0, (e.temp || 0) + n) }));
+  const sumarCA = (n) => set((e) => ({ acMod: (e.acMod || 0) + n }));
+
+  // ---------- Espacios de conjuro
+  const tocarEspacio = (nivel, i) => set((e) => {
+    const usados = e.used?.[nivel] || 0;
+    return { used: { ...e.used, [nivel]: i < usados ? i : i + 1 } };
+  });
+  const tocarPacto = (i) => set((e) => ({ pactUsed: i < (e.pactUsed || 0) ? i : i + 1 }));
+
+  // ---------- Usos limitados de cada carta
+  const usados = (c) => Math.min(c.uses?.n || 0, estado.uses?.[c.key] || 0);
+  const quedan = (c) => (c.uses?.n || 0) - usados(c);
+  const tocarUso = (c, i) => set((e) => {
+    const u = Math.min(c.uses.n, e.uses?.[c.key] || 0);
+    return { uses: { ...e.uses, [c.key]: i < u ? i : i + 1 } };
+  });
+  const sumarUso = (c, delta) => set((e) => ({ uses: { ...e.uses, [c.key]: Math.max(0, Math.min(c.uses.n, (e.uses?.[c.key] || 0) + delta)) } }));
+
+  const descansoLargo = () => set({ hp: null, temp: 0, acMod: 0, used: {}, pactUsed: 0, uses: {} });
+  const descansoCorto = () => set((e) => {
+    const uses = { ...e.uses };
+    cards.forEach((c) => { if (c.uses?.rest === 'DC') delete uses[c.key]; });
+    return { pactUsed: 0, uses };
+  });
+
+  // ---------- Lanzar conjuros
+  const opcionLanzar = (c) => {
+    if (!c || c.kind !== 'spell' || !c.spellLevel) return null;
+    if (c.via && c.uses && quedan(c) > 0) return { tipo: 'gratis', label: `Usar gratis (${c.via})` };
+    const pre = c.via ? 'Uso gratis gastado · ' : '';
+    if (pact) {
+      if (pact.lvl < c.spellLevel) return { tipo: 'nada', label: `${pre}necesita espacio Nv ${c.spellLevel} (tu pacto es Nv ${pact.lvl})` };
+      if ((estado.pactUsed || 0) < pact.n) return { tipo: 'pacto', label: `Lanzar · espacio de pacto Nv ${pact.lvl}` };
+      return { tipo: 'nada', label: `${pre}sin espacios de pacto (Desc. corto)` };
+    }
+    if (c.spellLevel > slots.length) {
+      return { tipo: 'nada', label: slots.length ? `${pre}necesita espacio Nv ${c.spellLevel}; tu máximo es Nv ${slots.length}` : `${pre}no tienes espacios de conjuro` };
+    }
+    for (let L = c.spellLevel; L <= slots.length; L++) {
+      if ((estado.used?.[L] || 0) < slots[L - 1]) return { tipo: 'espacio', nivel: L, label: `Lanzar · gasta espacio Nv ${L}` };
+    }
+    return { tipo: 'nada', label: c.ritual ? `${pre}sin espacios: lánzalo como Ritual` : `${pre}sin espacios Nv ${c.spellLevel}+ (Desc. largo)` };
+  };
+  const lanzar = (c) => {
+    const op = opcionLanzar(c);
+    if (!op) return;
+    if (op.tipo === 'gratis') sumarUso(c, 1);
+    if (op.tipo === 'pacto') set((e) => ({ pactUsed: (e.pactUsed || 0) + 1 }));
+    if (op.tipo === 'espacio') set((e) => ({ used: { ...e.used, [op.nivel]: (e.used?.[op.nivel] || 0) + 1 } }));
+  };
+
+  // ---------- Filtros
+  const visibles = useMemo(() => {
+    const t = TIPOS.find((x) => x.key === tipo);
+    const a = ACCIONES.find((x) => x.key === accion);
+    const query = sinTildes(q.trim());
+    return cards.filter((c) => {
+      if (c.hidden) return false;
+      if (t?.kinds && !t.kinds.includes(c.kind)) return false;
+      if (t?.test && !t.test(c)) return false;
+      if (a?.test && !a.test(c)) return false;
+      if (!query) return true;
+      const hay = sinTildes([c.name, c.tag, c.cost, c.costSub, c.left, c.right, c.req, textoPlano(c.desc)].join(' '));
+      return query.split(/\s+/).every((w) => hay.includes(w));
+    });
+  }, [cards, q, tipo, accion]);
+  const conteo = (f) => cards.filter((c) => !c.hidden && (!f.kinds || f.kinds.includes(c.kind)) && (!f.test || f.test(c))).length;
+  const filtrosActivos = (tipo !== 'all') + (accion !== 'all') + (q.trim() ? 1 : 0);
+  const limpiar = () => { setQ(''); setTipo('all'); setAccion('all'); };
+
+  // Escala la carta para que llene la pantalla disponible
+  useLayoutEffect(() => {
+    if (view !== 'cards') return undefined;
+    const medir = () => {
+      const el = stageRef.current;
+      if (!el) return;
+      const s = Math.min((el.clientWidth - 24) / CARD_W, (el.clientHeight - 16) / CARD_H, 2.4);
+      setScale(Math.max(0.6, s));
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    if (stageRef.current) ro.observe(stageRef.current);
+    return () => ro.disconnect();
+  }, [view]);
+
+  function irA(i, behavior = 'smooth') {
+    const track = trackRef.current;
+    if (!track || !visibles.length) return;
+    const n = Math.max(0, Math.min(visibles.length - 1, i));
+    track.scrollTo({ left: n * track.clientWidth, behavior });
+    setIndex(n);
+  }
+
+  // Abrir una carta concreta (desde el mazo o desde la lista de usos)
+  const abrirCarta = (key) => { limpiar(); pendingKey.current = key; setView('cards'); };
+  useEffect(() => {
+    if (view !== 'cards') return;
+    const key = pendingKey.current;
+    pendingKey.current = null;
+    requestAnimationFrame(() => {
+      const i = key ? visibles.findIndex((c) => c.key === key) : -1;
+      irA(i > 0 ? i : 0, 'instant');
+      if (i <= 0) setIndex(Math.max(0, i));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, q, tipo, accion]);
+
+  // Bloquea el scroll de la página detrás y escucha teclado
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') { if (drawer) setDrawer(false); else onClose(); }
+      if (view !== 'cards') return;
+      if (e.key === 'ArrowRight') irA(index + 1);
+      if (e.key === 'ArrowLeft') irA(index - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  });
+
+  const onScroll = () => {
+    const track = trackRef.current;
+    if (!track) return;
+    const n = Math.round(track.scrollLeft / track.clientWidth);
+    if (n !== index) setIndex(n);
+  };
+
+  const conUsos = cards.filter((c) => c.uses && !c.hidden);
+  const hpPct = hpMax ? Math.round((hp / hpMax) * 100) : 0;
+  const filtroLabel = [TIPOS.find((t) => t.key === tipo)?.label, accion !== 'all' ? ACCIONES.find((a) => a.key === accion)?.label : '', q.trim() ? `«${q.trim()}»` : '']
+    .filter(Boolean).join(' · ');
+
+  // ======================================================================
+  const vistaPersonaje = (
+    <div className="zm-home">
+      <section className="zm-hero">
+        <div className="zm-portrait">
+          {stats?.portrait ? <img src={stats.portrait} alt="" /> : <span>{(title || '?').charAt(0)}</span>}
+        </div>
+        <div>
+          <h2>{title}</h2>
+          <p>{stats?.subtitle}</p>
+        </div>
+      </section>
+
+      <div className="zm-grid">
+        <section className="zm-panel zm-hp">
+          <Esquinas />
+          <h3>Puntos de Golpe</h3>
+          <div className="zm-hp-num">
+            <b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b><span>/ {hpMax}</span>
+            {estado.temp > 0 && <em>+{estado.temp} temp</em>}
+          </div>
+          <div className="zm-hp-bar" aria-hidden="true">
+            <i style={{ width: `${hpPct}%` }} />
+            {estado.temp > 0 && <i className="zm-hp-temp" style={{ width: `${Math.min(100, (estado.temp / hpMax) * 100)}%` }} />}
+          </div>
+          <div className="zm-hp-ctrl">
+            <button className="zm-btn zm-btn-dmg" onClick={danar}>Daño</button>
+            <input type="number" inputMode="numeric" min="1" value={hpAmount} onChange={(e) => setHpAmount(e.target.value)} aria-label="Cantidad de daño o curación" />
+            <button className="zm-btn zm-btn-heal" onClick={curar}>Curar</button>
+          </div>
+          <div className="zm-temp">
+            <span>PG temporales</span>
+            <button onClick={() => sumarTemp(-1)} aria-label="Quitar 1 PG temporal">−</button>
+            <b>{estado.temp || 0}</b>
+            <button onClick={() => sumarTemp(1)} aria-label="Sumar 1 PG temporal">+</button>
+            <button className="zm-link" onClick={() => sumarTemp(cantidad())}>+{cantidad()}</button>
+          </div>
+        </section>
+
+        <section className="zm-panel zm-ac">
+          <Esquinas />
+          <h3>Clase de Armadura</h3>
+          <div className="zm-shield" aria-label={`CA ${ac}`}>
+            <svg viewBox="0 0 100 116" aria-hidden="true"><path d="M50 4 L92 18 V54 C92 84 72 102 50 112 C28 102 8 84 8 54 V18 Z" /></svg>
+            <b className={estado.acMod ? 'is-mod' : ''}>{ac}</b>
+          </div>
+          <p className="zm-small">{estado.acMod ? `Base ${stats?.ac} ${fmt(estado.acMod)} (magia o ayuda)` : 'Sin cambios'}</p>
+          <div className="zm-ac-ctrl">
+            <button onClick={() => sumarCA(-1)} aria-label="Bajar CA">−1</button>
+            <button onClick={() => sumarCA(1)} aria-label="Subir CA">+1</button>
+            <button onClick={() => sumarCA(5)}>+5 Escudo</button>
+            {estado.acMod ? <button onClick={() => set({ acMod: 0 })}>Quitar</button> : null}
+          </div>
+        </section>
+      </div>
+
+      <section className="zm-stats-row">
+        {[
+          ['Iniciativa', stats?.init != null ? fmt(stats.init) : '—'],
+          ['Velocidad', `${stats?.speed ?? '—'} p`],
+          ['Competencia', `+${stats?.prof ?? 2}`],
+          ['Percepción pasiva', stats?.passive ?? '—'],
+          ...(stats?.caster ? [['CD conjuros', stats.spellDC], ['Ataque conjuro', fmt(stats.spellAtk)]] : []),
+        ].map(([t, v]) => (
+          <div key={t} className="zm-stat"><b>{v}</b><span>{t}</span></div>
+        ))}
+      </section>
+
+      {(slots.length > 0 || pact) && (
+        <section className="zm-panel zm-slots-big">
+          <Esquinas />
+          <h3>Espacios de conjuro</h3>
+          <p className="zm-small">Toca un orbe para gastarlo; tócalo otra vez para recuperarlo.</p>
+          {pact ? (
+            <div className="zm-slot-line">
+              <span>Pacto · Nv {pact.lvl}</span>
+              <div>{Array.from({ length: pact.n }, (_, i) => (
+                <button key={i} className={`zm-orb ${i < (estado.pactUsed || 0) ? 'is-used' : ''}`} onClick={() => tocarPacto(i)} aria-label={`Espacio de pacto ${i + 1}`} />
+              ))}</div>
+            </div>
+          ) : slots.map((n, li) => (
+            <div key={li} className="zm-slot-line">
+              <span>Nivel {li + 1}</span>
+              <div>{Array.from({ length: n }, (_, i) => (
+                <button key={i} className={`zm-orb ${i < (estado.used?.[li + 1] || 0) ? 'is-used' : ''}`} onClick={() => tocarEspacio(li + 1, i)} aria-label={`Espacio de nivel ${li + 1}, número ${i + 1}`} />
+              ))}</div>
+              <em>{n - (estado.used?.[li + 1] || 0)}/{n}</em>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {conUsos.length > 0 && (
+        <section className="zm-panel zm-uses-big">
+          <Esquinas />
+          <h3>Usos por descanso</h3>
+          {conUsos.map((c) => (
+            <div key={c.key} className="zm-use-line">
+              <button className="zm-use-name" onClick={() => abrirCarta(c.key)}>
+                {c.name}<small>{c.uses.label === 'gratis' ? 'gratis · ' : ''}{c.uses.rest === 'DC' ? 'desc. corto' : 'desc. largo'}</small>
+              </button>
+              {c.uses.n <= 10 ? (
+                <div>{Array.from({ length: c.uses.n }, (_, i) => (
+                  <button key={i} className={`zm-gem ${i < usados(c) ? 'is-used' : ''}`} onClick={() => tocarUso(c, i)} aria-label={`${c.name}: uso ${i + 1}`} />
+                ))}</div>
+              ) : (
+                <div className="zm-uses-count">
+                  <button className="zm-mini" onClick={() => sumarUso(c, 1)} aria-label="Gastar uno">−</button>
+                  <b>{quedan(c)}</b>/{c.uses.n}
+                  <button className="zm-mini" onClick={() => sumarUso(c, -1)} aria-label="Recuperar uno">+</button>
+                </div>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="zm-rests-big">
+        <button onClick={descansoCorto}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-1 3 2 4 2 7a2 2 0 1 1-4 0c0-1 .5-2 1-2.5C8 9 6 11.5 6 14a6 6 0 0 0 12 0c0-4.5-3-8-6-11z" /></svg>
+          <b>Descanso corto</b><small>Usos de desc. corto{pact ? ' y espacios de pacto' : ''}</small>
+        </button>
+        <button onClick={descansoLargo}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z" /></svg>
+          <b>Descanso largo</b><small>PG, espacios y todos los usos</small>
+        </button>
+      </section>
+    </div>
+  );
+
+  // ======================================================================
+  const actual = visibles[index];
+  const op = opcionLanzar(actual);
+  const u = actual?.uses && !actual.via ? actual.uses : null;
+
+  const vistaCartas = (
+    <div className="zm-cards">
+      <div className="zm-cards-bar">
+        <button className="zm-filter-btn" onClick={() => setDrawer(true)} aria-label="Abrir búsqueda y filtros">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>
+          Filtros{filtrosActivos ? <i>{filtrosActivos}</i> : null}
+        </button>
+        <span className="zm-filter-label">{filtroLabel}</span>
+        <span className="zm-count">{visibles.length ? `${index + 1} / ${visibles.length}` : '0'}</span>
+      </div>
+      <button className="zm-mini-status" onClick={() => setView('home')}>
+        PG <b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b>/{hpMax}{estado.temp ? <em> +{estado.temp}</em> : null}
+        <span>CA <b className={estado.acMod ? 'is-mod' : ''}>{ac}</b></span>
+        {(slots.length > 0 || pact) && <span>Espacios {pact ? `${pact.n - (estado.pactUsed || 0)}/${pact.n}` : slots.map((n, i) => n - (estado.used?.[i + 1] || 0)).join('·')}</span>}
+      </button>
+
+      <div className="zm-stage" ref={stageRef}>
+        {visibles.length === 0 ? (
+          <div className="zm-empty">
+            <p>Ninguna carta coincide{q ? <> con «{q}»</> : null}.</p>
+            <button className="zm-btn" onClick={limpiar}>Limpiar filtros</button>
+          </div>
+        ) : (
+          <div className="zm-track" ref={trackRef} onScroll={onScroll}>
+            {visibles.map((c) => (
+              <div className="zm-slide" key={c.key}>
+                <div className="zm-scale" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
+                  <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
+                    <Carta card={c} art={artFor(c)} />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {visibles.length > 1 && (
+          <>
+            <button className="zm-arrow zm-prev" onClick={() => irA(index - 1)} disabled={index === 0} aria-label="Carta anterior">‹</button>
+            <button className="zm-arrow zm-next" onClick={() => irA(index + 1)} disabled={index >= visibles.length - 1} aria-label="Carta siguiente">›</button>
+          </>
+        )}
+      </div>
+
+      {(op || u) && (
+        <div className="zm-action">
+          {u && (
+            <div className="zm-uses" aria-label={`Usos de ${actual.name}`}>
+              <span>Usos · {u.rest === 'DC' ? 'desc. corto' : 'desc. largo'}</span>
+              {u.n <= 10 ? (
+                Array.from({ length: u.n }, (_, i) => (
+                  <button key={i} className={`zm-gem ${i < usados(actual) ? 'is-used' : ''}`} onClick={() => tocarUso(actual, i)} aria-label={`Uso ${i + 1}`} />
+                ))
+              ) : (
+                <span className="zm-uses-count">
+                  <button className="zm-mini" onClick={() => sumarUso(actual, 1)} aria-label="Gastar uno">−</button>
+                  <b>{quedan(actual)}</b>/{u.n}
+                  <button className="zm-mini" onClick={() => sumarUso(actual, -1)} aria-label="Recuperar uno">+</button>
+                </span>
+              )}
+            </div>
+          )}
+          {op && <button className="zm-cast" disabled={op.tipo === 'nada'} onClick={() => lanzar(actual)}>{op.label}</button>}
+        </div>
+      )}
+    </div>
+  );
+
+  // ======================================================================
+  const panelFiltros = (
+    <>
+      <div className={`zm-backdrop ${drawer ? 'is-open' : ''}`} onClick={() => setDrawer(false)} aria-hidden="true" />
+      <aside className={`zm-drawer ${drawer ? 'is-open' : ''}`} aria-hidden={!drawer} aria-label="Búsqueda y filtros">
+        <div className="zm-drawer-head">
+          <h3>Buscar en el mazo</h3>
+          <button onClick={() => setDrawer(false)} aria-label="Cerrar filtros">×</button>
+        </div>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="escudo, ventaja, 2d6…"
+          aria-label="Buscar carta"
+        />
+        <h4>Tipo de carta</h4>
+        <div className="zm-drawer-list">
+          {TIPOS.map((t) => {
+            const n = t.key === 'all' ? cards.filter((c) => !c.hidden).length : conteo(t);
+            if (t.key !== 'all' && !n) return null;
+            return (
+              <button key={t.key} className={tipo === t.key ? 'is-on' : ''} onClick={() => setTipo(t.key)}>
+                <span>{t.label}</span><small>{n}</small>
+              </button>
+            );
+          })}
+        </div>
+        <h4>Cómo se usa</h4>
+        <div className="zm-drawer-list">
+          {ACCIONES.map((a) => (
+            <button key={a.key} className={accion === a.key ? 'is-on' : ''} onClick={() => setAccion(a.key)}>
+              <span>{a.label}</span>{a.key !== 'all' ? <small>{conteo(a)}</small> : null}
+            </button>
+          ))}
+        </div>
+        <div className="zm-drawer-foot">
+          <button className="zm-link" onClick={limpiar}>Limpiar filtros</button>
+          <button className="zm-btn" onClick={() => setDrawer(false)}>Ver {visibles.length} cartas</button>
+        </div>
+      </aside>
+    </>
+  );
+
+  return createPortal(
+    <div className="zm-overlay" role="dialog" aria-modal="true" aria-label="Modo mazo">
+      <header className="zm-head">
+        <button className="zm-close" onClick={onClose} aria-label="Salir del modo mazo">×</button>
+        <div className="zm-title">
+          <small>Mazo de</small>
+          <h1>{title}</h1>
+        </div>
+        <span className="zm-head-sigil" aria-hidden="true" />
+      </header>
+
+      <main className="zm-body">{view === 'home' ? vistaPersonaje : vistaCartas}</main>
+
+      <nav className="zm-tabs" aria-label="Secciones del modo mazo">
+        <button className={view === 'home' ? 'is-on' : ''} onClick={() => setView('home')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0z" /></svg>
+          Personaje
+        </button>
+        <button className={view === 'cards' ? 'is-on' : ''} onClick={() => setView('cards')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 5l-3 4 3 4 3-4z" /></svg>
+          Cartas
+        </button>
+      </nav>
+
+      {view === 'cards' && panelFiltros}
+    </div>,
+    document.body,
+  );
+}

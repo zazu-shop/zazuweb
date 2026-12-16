@@ -1,0 +1,484 @@
+import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES } from './dndData';
+
+export const mod = (score) => Math.floor((Number(score || 10) - 10) / 2);
+export const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
+// Clave estable para cada carta (no cambia al subir de nivel)
+export const slug = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const tier = (lvl, steps) => steps.findIndex((s) => lvl < s) === -1 ? steps.length : steps.findIndex((s) => lvl < s);
+
+export function newCharacter() {
+  return {
+    id: 'pj_' + Date.now(),
+    name: 'Nuevo personaje',
+    speciesId: 'humano',
+    classId: 'guerrero',
+    level: 1,
+    subclassId: '',
+    useCustomSubclass: false,
+    customSubclass: { name: '', castAbility: '', caster: '' },
+    feats: {}, // { [nivel]: { id, abilities: ['INT'], spell: 'maleficio' } }
+    scores: { FUE: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 },
+    hpOverride: '',
+    skills: [],
+    expertise: [],
+    backgroundId: '',
+    customBackground: '',
+    // Trasfondo propio (si no está en la lista)
+    customBg: { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '' },
+    // Cómo se aplican las mejoras del trasfondo: '2-1', '1-1-1' o 'included' (ya sumadas a mano)
+    bgBonus: { mode: '2-1', plus2: '', plus1: '' },
+    bgSpells: { c1: '', c2: '', s1: '' }, // para Iniciado en la Magia
+    armorId: 'ninguna',
+    customArmor: { name: '', base: 12, dexMax: '' },
+    shield: false,
+    acBonus: 0,
+    acOverride: '',
+    spells: [],
+    weapons: [],
+    customWeapons: [],
+    customSpells: [],
+    customCards: [],
+    overrides: {},
+    hidden: [],
+    art: {},
+  };
+}
+
+// Personaje de ejemplo: Zazu (tomado del mazo v11)
+export function zazuExample() {
+  return {
+    ...newCharacter(),
+    id: 'pj_zazu',
+    name: 'Zazu',
+    speciesId: 'mediano',
+    classId: 'picaro',
+    level: 4,
+    subclassId: 'embaucador',
+    // Trasfondo Criminal: Juego de Manos, Sigilo, herramientas de ladrón y la dote Alerta (+2 a la iniciativa)
+    backgroundId: 'criminal',
+    bgBonus: { mode: 'included', plus2: '', plus1: '' }, // sus puntuaciones ya traen el trasfondo
+    useCustomSubclass: false,
+    // INT 13 + 1 de Toque Feérico = 14
+    scores: { FUE: 8, DES: 16, CON: 15, INT: 13, SAB: 13, CAR: 10 },
+    feats: { 4: { id: 'toque-feerico', abilities: ['INT'], spell: 'maleficio' } },
+    hpOverride: '31',
+    // Ejemplo de carta editada: Mano de Mago del Embaucador Arcano (como en el mazo v11)
+    overrides: {
+      'spell_mano-mago': {
+        tag: 'Truco · Embaucador Arcano',
+        desc: 'Creas una mano espectral <b>Invisible</b> (Embaucador Arcano). Manipula objetos hasta 10 lb, abre cerraduras o desactiva trampas a distancia con Herramientas de Ladrón. Puedes controlarla con tu <b>Acción Adicional (BA)</b>.',
+        right: 'Invisible · BA',
+      },
+    },
+    // Como en su hoja: Pericia en Sigilo y Percepción
+    skills: ['Sigilo', 'Investigación', 'Juego de Manos', 'Percepción'],
+    expertise: ['Sigilo', 'Percepción'],
+    armorId: 'tachonado',
+    spells: ['mano-mago', 'ilusion-menor', 'impacto-certero', 'escudo', 'encontrar-familiar', 'detectar-magia', 'identificar'],
+    weapons: ['espada-corta', 'daga', 'ballesta-mano'],
+    masteries: ['espada-corta', 'daga'], // Pícaro: 2 maestrías (Vex y Nick)
+    customCards: [
+      { id: 'cc-vex-nick', name: 'Combo Vex + Nick', cost: '1A', tag: 'Maestrías D&D 2024', desc: '<b>1º Ataque:</b> Espada Corta o Ballesta de Mano (<b>+5</b>, <b>1d6+3</b>) &rarr; <b>Vex</b> te da <b>Ventaja</b> en el siguiente golpe.<br><b>2º Ataque (gratis):</b> Daga con <b>Nick</b> (<b>+5</b> con Ventaja, <b>1d4</b>) sin gastar BA.', req: 'Acción de Atacar con un arma Ligera y la daga en la otra mano. Requiere las maestrías Vex y Nick.', left: '2 ataques en 1A', right: '1d6+3 + 1d4' },
+    ],
+    // Como en el mazo v11: estas cartas existen pero no se muestran ni se imprimen
+    hidden: ['cl_pericia', 'cl_jerga-de-ladrones', 'wpn_espada-corta', 'wpn_daga', 'wpn_ballesta-mano', 'sc_mano-de-mago-prestidigitadora', 'feat_toque-feerico'],
+  };
+}
+
+export function derive(ch) {
+  const sp = SPECIES[ch.speciesId];
+  const cl = CLASSES[ch.classId];
+  const lvl = Math.max(1, Math.min(20, Number(ch.level) || 1));
+  const prof = 2 + Math.floor((lvl - 1) / 4);
+
+  // Dotes y mejoras de característica de los niveles alcanzados
+  const asiLevels = (ASI_LEVELS[ch.classId] || ASI_LEVELS.default).filter((l) => l <= lvl);
+  const feats = asiLevels.map((level) => {
+    const entry = (ch.feats || {})[level] || null;
+    return { level, entry, feat: entry ? featById(entry.id) : null };
+  });
+  const scores = { ...ch.scores };
+  // De dónde sale cada punto extra (para explicarlo en pantalla)
+  const scoreSources = { FUE: [], DES: [], CON: [], INT: [], SAB: [], CAR: [] };
+  const bump = (ab, n, max = 20, label = '') => {
+    if (!ab || scores[ab] == null) return;
+    const antes = Number(scores[ab]);
+    scores[ab] = Math.min(max, antes + n);
+    const real = scores[ab] - antes;
+    if (real > 0) {
+      const prev = scoreSources[ab].find((x) => x.label === label);
+      if (prev) prev.n += real; else scoreSources[ab].push({ n: real, label });
+    }
+  };
+
+  // Trasfondo: de la lista o propio
+  const bgDef = BACKGROUNDS[ch.backgroundId] || null;
+  const cb = ch.customBg || {};
+  const bgInfo = {
+    name: bgDef?.name || ch.customBackground || '',
+    abilities: bgDef ? bgDef.abilities : (cb.abilities || []).filter(Boolean),
+    skills: bgDef ? bgDef.skills : (cb.skills || []).filter(Boolean),
+    tool: bgDef ? bgDef.tool : cb.tool || '',
+    feat: originFeatById(bgDef ? bgDef.feat : cb.feat) || null,
+  };
+  const bb = ch.bgBonus || { mode: 'included' };
+  if (bb.mode === '2-1') {
+    const bgLabel = `Trasfondo ${bgInfo.name || 'propio'}`;
+    if (bgInfo.abilities.includes(bb.plus2)) bump(bb.plus2, 2, 20, bgLabel);
+    if (bgInfo.abilities.includes(bb.plus1) && bb.plus1 !== bb.plus2) bump(bb.plus1, 1, 20, bgLabel);
+  } else if (bb.mode === '1-1-1') {
+    bgInfo.abilities.forEach((ab) => bump(ab, 1, 20, `Trasfondo ${bgInfo.name || 'propio'}`));
+  }
+  feats.forEach(({ feat, entry, level }) => {
+    if (!feat || !feat.abil) return;
+    const fl = feat.asi ? `Mejora de nivel ${level}` : `${feat.name} (nivel ${level})`;
+    const abs = (entry.abilities || []).filter(Boolean);
+    if (feat.asi) abs.slice(0, 2).forEach((ab) => bump(ab, 1, 20, fl));
+    else bump(abs[0], 1, feat.max || 20, fl);
+  });
+  if (lvl >= 20 && ch.classId === 'barbaro') { bump('FUE', 4, 25, 'Campeón Primigenio'); bump('CON', 4, 25, 'Campeón Primigenio'); }
+  if (lvl >= 20 && ch.classId === 'monje') { bump('DES', 4, 25, 'Cuerpo y Mente'); bump('SAB', 4, 25, 'Cuerpo y Mente'); }
+  const m = Object.fromEntries(Object.entries(scores).map(([k, v]) => [k, mod(v)]));
+
+  // Subclase: de la lista o escrita a mano
+  const custom = ch.useCustomSubclass && lvl >= 3 ? ch.customSubclass : null;
+  const subs = cl.subclasses || [];
+  const sub = lvl >= 3 && !ch.useCustomSubclass ? subs.find((x) => x.id === ch.subclassId) || subs[0] : null;
+
+  // Lanzamiento de conjuros (clase, subclase o subclase manual)
+  let caster = cl.caster;
+  let castAbility = cl.castAbility || '';
+  if (!caster && sub?.caster) {
+    caster = sub.caster;
+    castAbility = sub.castAbility;
+  }
+  if (!caster && custom?.caster && custom.castAbility) {
+    caster = custom.caster;
+    castAbility = custom.castAbility;
+  }
+  const castMod = castAbility ? m[castAbility] : 0;
+  const spellDC = 8 + prof + castMod;
+  const spellAtk = prof + castMod;
+
+  let slots = [];
+  let maxSpellLevel = 0;
+  let pactSlots = '';
+  let pact = null;
+  if (caster === 'pact') {
+    const [n, l] = PACT[lvl - 1];
+    pactSlots = `${n} de nivel ${l}`;
+    pact = { n, lvl: l };
+    maxSpellLevel = l;
+  } else if (caster && SLOTS[caster]) {
+    slots = SLOTS[caster][lvl - 1] || [];
+    maxSpellLevel = slots.length;
+  }
+
+  // Lista de conjuros para la subclase manual
+  const spellList = cl.list || sub?.spellList || (castAbility === 'INT' ? 'mago' : castAbility === 'SAB' ? 'clerigo' : castAbility === 'CAR' ? 'bardo' : null);
+
+  // PG
+  const conM = m.CON;
+  const draconicSorc = sub?.id === 'draconica';
+  const hpCalc = cl.hitDie + conM + (lvl - 1) * (cl.hitDie / 2 + 1 + conM) + (sp.hpPerLevel || 0) * lvl + (draconicSorc ? lvl : 0)
+    + (feats.reduce((t, x) => t + (x.feat?.hpPerLevel || 0), 0) + (bgInfo.feat?.hpPerLevel || 0)) * lvl;
+  const hp = ch.hpOverride ? Number(ch.hpOverride) : hpCalc;
+
+  // CA
+  const ca = ch.customArmor || {};
+  const armor = ch.armorId === 'custom'
+    ? { name: ca.name || 'Armadura propia', base: Number(ca.base) || 10, dexMax: ca.dexMax === '' || ca.dexMax == null ? 99 : Number(ca.dexMax) }
+    : ARMORS[ch.armorId] || ARMORS.ninguna;
+  let ac = armor.base + Math.min(m.DES, armor.dexMax);
+  if (ch.armorId === 'ninguna') {
+    if (ch.classId === 'barbaro') ac = Math.max(ac, 10 + m.DES + m.CON);
+    if (ch.classId === 'monje' && !ch.shield) ac = Math.max(ac, 10 + m.DES + m.SAB);
+    if (draconicSorc) ac = Math.max(ac, 10 + m.DES + m.CAR);
+  }
+  if (ch.shield) ac += 2;
+  ac += Number(ch.acBonus) || 0;
+  if (ch.acOverride !== '' && ch.acOverride != null) ac = Number(ch.acOverride);
+
+  const initiative = m.DES + (bgInfo.feat?.initProf ? prof : 0);
+
+  // Conjuros otorgados por dotes (id -> nombre de la dote)
+  const granted = new Map();
+  feats.forEach(({ feat, entry }) => {
+    if (!feat) return;
+    (feat.spells || []).forEach((id) => granted.set(id, feat.name));
+    if (feat.spellChoice && entry?.spell) granted.set(entry.spell, feat.name);
+  });
+  if (bgInfo.feat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.bgSpells?.[k]; if (id) granted.set(id, bgInfo.feat.name); });
+
+  const speed = sp.speed + (ch.classId === 'monje' && lvl >= 2 ? 10 : 0) + (ch.classId === 'barbaro' && lvl >= 5 ? 10 : 0);
+
+  const skillBonus = (name) => {
+    const ab = SKILLS.find((s) => s[0] === name)?.[1];
+    if (!ab) return 0;
+    const p = ch.expertise.includes(name) ? prof * 2 : (ch.skills.includes(name) || bgInfo.skills.includes(name)) ? prof : 0;
+    return m[ab] + p;
+  };
+
+  // Salvaciones competentes (clase + dotes + rasgos)
+  const saves = new Set(cl.saves);
+  feats.forEach(({ feat, entry }) => { if (feat?.saveProf && entry?.abilities?.[0]) saves.add(entry.abilities[0]); });
+  if (ch.classId === 'picaro' && lvl >= 15) { saves.add('SAB'); saves.add('CAR'); }
+  if (ch.classId === 'monje' && lvl >= 14) ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'].forEach((x) => saves.add(x));
+
+  const cantripDice = 1 + tier(lvl, [5, 11, 17]);
+  const vals = {
+    level: lvl, prof, prof2: prof * 2, spellDC, spellAtk: fmt(spellAtk), castMod: fmt(castMod).replace('+', ''),
+    sneak: `${Math.ceil(lvl / 2)}d6`,
+    rageDmg: lvl < 9 ? 2 : lvl < 16 ? 3 : 4,
+    rages: [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6][lvl - 1],
+    unarmoredBarb: 10 + m.DES + m.CON, unarmoredMonk: 10 + m.DES + m.SAB,
+    martialDie: ['d6', 'd8', 'd10', 'd12'][tier(lvl, [5, 11, 17])],
+    bardicDie: ['d6', 'd8', 'd10', 'd12'][tier(lvl, [5, 10, 15])],
+    chaUses: Math.max(1, m.CAR),
+    secondWind: lvl < 4 ? 2 : lvl < 10 ? 3 : 4,
+    layOnHands: 5 * lvl, level5: 5 * lvl,
+    favoredFoe: lvl < 5 ? 2 : lvl < 9 ? 3 : lvl < 13 ? 4 : 5,
+    breathDC: 8 + m.CON + prof, breathDice: `${1 + tier(lvl, [5, 11, 17])}d10`,
+    beams: cantripDice, halfLevelUp: Math.ceil(lvl / 2),
+    dcDES: 8 + prof + m.DES, dcSAB: 8 + prof + m.SAB,
+    pactSlots,
+    dcFUE: 8 + prof + m.FUE, dcCAR: 8 + prof + m.CAR,
+    halfLevel: Math.max(1, Math.floor(lvl / 2)),
+    brutalDice: lvl >= 17 ? '2d10' : '1d10',
+    channel: ch.classId === 'paladin' ? (lvl >= 11 ? 3 : 2) : lvl >= 18 ? 4 : lvl >= 6 ? 3 : 2,
+    divineSpark: `${lvl >= 18 ? 4 : lvl >= 13 ? 3 : lvl >= 7 ? 2 : 1}d8 + ${Math.max(0, m.SAB)}`,
+    SABn: Math.max(1, m.SAB), CARn: Math.max(1, m.CAR),
+    wildShape: lvl >= 17 ? 4 : lvl >= 6 ? 3 : 2,
+    landAid: lvl >= 14 ? '4d6' : lvl >= 10 ? '3d6' : '2d6',
+    actionSurge: lvl >= 17 ? 2 : 1,
+    attacks: lvl >= 20 ? 4 : lvl >= 11 ? 3 : 2,
+    indomitable: lvl >= 17 ? 3 : lvl >= 13 ? 2 : 1,
+    monkMove: lvl >= 18 ? 30 : lvl >= 14 ? 25 : lvl >= 10 ? 20 : lvl >= 6 ? 15 : 10,
+    auraRange: lvl >= 18 ? 30 : 10, auraBonus: Math.max(1, m.CAR),
+    metamagic: lvl >= 17 ? 6 : lvl >= 10 ? 4 : 2,
+    invocations: lvl >= 18 ? 10 : lvl >= 15 ? 9 : lvl >= 12 ? 8 : lvl >= 9 ? 7 : lvl >= 7 ? 6 : lvl >= 5 ? 5 : lvl >= 2 ? 3 : 1,
+    arcanum: lvl >= 17 ? '6 a 9' : lvl >= 15 ? '6 a 8' : lvl >= 13 ? '6 y 7' : '6',
+    zealotDice: lvl >= 17 ? 7 : lvl >= 12 ? 6 : lvl >= 6 ? 5 : 4,
+    dcMarcial: 8 + prof + Math.max(m.FUE, m.DES),
+    supDice: lvl >= 15 ? 6 : lvl >= 7 ? 5 : 4, supDie: lvl >= 18 ? 'd12' : lvl >= 10 ? 'd10' : 'd8',
+    psiDice: prof * 2, psiDie: lvl >= 17 ? 'd12' : lvl >= 11 ? 'd10' : lvl >= 5 ? 'd8' : 'd6',
+    INTn: Math.max(1, m.INT),
+    moonCR: Math.max(1, Math.floor(lvl / 3)), moonTemp: 3 * lvl,
+    beastHp: 5 * lvl + 5, feyDie: lvl >= 11 ? '1d6' : '1d4',
+    healPool: 1 + lvl, wardHp: 2 * lvl + m.INT, portent: lvl >= 14 ? 3 : 2,
+    FUE: fmt(m.FUE), DES: fmt(m.DES), CON: fmt(m.CON), INT: fmt(m.INT), SAB: fmt(m.SAB), CAR: fmt(m.CAR),
+  };
+
+  return { scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
+}
+
+export function fill(text, d) {
+  if (!text) return '';
+  return String(text)
+    .replace(/\{cantrip:(d\d+)\}/g, (_, die) => `${d.cantripDice}${die}`)
+    .replace(/\{(\w+)\}/g, (all, k) => (d.vals[k] !== undefined ? d.vals[k] : all));
+}
+
+// Maestría con armas: cuántas armas pueden usar su maestría según clase y nivel
+export function masteryCount(classId, lvl) {
+  switch (classId) {
+    case 'guerrero': return lvl >= 16 ? 6 : lvl >= 10 ? 5 : lvl >= 4 ? 4 : 3;
+    case 'barbaro': return lvl >= 10 ? 4 : lvl >= 4 ? 3 : 2;
+    case 'picaro': case 'paladin': case 'explorador': return 2;
+    default: return 0;
+  }
+}
+// Armas con maestría elegida (si nunca se eligió, las primeras de la lista)
+export function masteredIds(ch, lvl) {
+  const n = masteryCount(ch.classId, lvl);
+  if (!n) return [];
+  const todas = [...(ch.weapons || []), ...(ch.customWeapons || []).filter((w) => w.mastery).map((w) => w.id)];
+  const elegidas = Array.isArray(ch.masteries) ? ch.masteries.filter((id) => todas.includes(id)) : todas;
+  return elegidas.slice(0, n);
+}
+
+// Recuadro de requisitos al final de la carta
+// (se guarda aparte en card.req para que editar el texto de la carta no lo borre)
+const featureReq = (name, d) => fill(FEATURE_REQS[slug(name)] || '', d);
+
+// Usos limitados: { n, rest } con n ya calculado
+const featureUses = (name, d) => {
+  const u = FEATURE_USES[slug(name)];
+  if (!u) return null;
+  const n = Number(fill(String(u.n), d));
+  return n > 0 ? { n, rest: u.rest } : null;
+};
+
+function spellReq(s) {
+  const parts = [];
+  if (s.lvl === 0) parts.push('A voluntad, sin gastar espacio');
+  else if (s.via) parts.push(`<b>1 vez gratis</b> por Descanso Largo (${s.via}); después, espacio de nivel ${s.lvl}+`);
+  else parts.push(`Espacio de nivel ${s.lvl} o superior`);
+  if (s.ritual) parts.push('o como Ritual (+10 min, sin espacio)');
+  const comp = SPELL_COMPONENTS[s.id];
+  if (comp) {
+    const notas = [];
+    if (comp.c.includes('S')) notas.push('una mano libre');
+    if (comp.c.includes('M')) notas.push(comp.m || 'foco o bolsa de componentes');
+    parts.push(`${comp.c}${notas.length ? ` (${notas.join('; ')})` : ''}`);
+  }
+  if (/conc/i.test(s.d || '')) parts.push('Concentración');
+  return parts.join(' · ');
+}
+
+const subjectBase = (ch, d) => `${d.sp.art}, ${d.cl.art}`;
+const artPrompt = (subject) => `${subject}. Estilo: ${ART_STYLE}.`;
+
+// Construye el mazo completo a partir del personaje
+export function buildDeck(ch) {
+  const d = derive(ch);
+  const cards = [];
+  const bgName = d.bgInfo.name;
+  const subclassName = d.lvl >= 3 ? (ch.useCustomSubclass ? ch.customSubclass.name || 'Subclase' : d.sub?.name || '') : '';
+
+  // 1. Carta de héroe
+  const featNames = [d.bgInfo.feat?.name, ...d.feats.filter((x) => x.feat && !x.feat.asi).map((x) => x.feat.name)].filter(Boolean);
+  const statCells = Object.entries(d.m).map(([k, v]) => `<div class="hc-stat"><span>${k}</span><b>${fmt(v)}</b></div>`).join('');
+  const expertiseOrSkills = [...new Set([...ch.expertise, ...ch.skills])];
+  const skillTxt = expertiseOrSkills.length
+    ? expertiseOrSkills.map((s) => `${s} ${fmt(d.skillBonus(s))}`).join(', ')
+    : '—';
+  const passive = 10 + d.skillBonus('Percepción');
+  const slotTxt = d.caster === 'pact'
+    ? `<b>Pacto:</b> ${d.pactSlots}`
+    : d.slots.length
+      ? d.slots.map((n, i) => `<b>Nv${i + 1}:</b> ${'○ '.repeat(n).trim()}`).join(' · ')
+      : '';
+  const magic = d.caster
+    ? `<div class="hc-sec"><b>Magia (${d.castAbility}):</b> CD <b>${d.spellDC}</b> · Atq. <b>${fmt(d.spellAtk)}</b>${ch.classId === 'picaro' ? ` · Furtivo <b>${d.vals.sneak}</b>` : ''}<br>${slotTxt}</div>`
+    : ch.classId === 'picaro' ? `<div class="hc-sec"><b>Ataque Furtivo:</b> ${d.vals.sneak}</div>` : '';
+  cards.push({
+    key: 'hero', kind: 'hero', theme: 'hero',
+    cost: `NV ${d.lvl}`, costSub: d.cl.name,
+    name: ch.name,
+    desc: `<div class="hc-grid">${statCells}</div>
+      <div class="hc-sec"><b>Inic:</b> ${fmt(d.initiative)} · <b>Comp:</b> +${d.prof} · <b>Perc. pasiva:</b> ${passive} · <b>Vel:</b> ${d.speed} p</div>
+      <div class="hc-sec"><b>Habilidades:</b> ${skillTxt}</div>
+      <div class="hc-sec"><b>Salvaciones:</b> ${[...d.saves].map((s) => `${s} ${fmt(d.m[s] + d.prof)}`).join(', ')} · <b>DG:</b> ${d.lvl}d${d.cl.hitDie} · <b>Armadura:</b> ${d.armor.name}${ch.shield ? ' + escudo' : ''}</div>
+      ${magic}${featNames.length ? `<div class="hc-sec"><b>Dotes:</b> ${featNames.join(', ')}</div>` : ''}`,
+    left: `CA ${d.ac} · ${d.speed}p`, right: `${d.hp} PG`,
+    tag: `${d.sp.name}${subclassName ? ' · ' + subclassName : ''}${bgName ? ' · ' + bgName : ''}`,
+    prompt: artPrompt(`Retrato heroico de ${ch.name}, ${subjectBase(ch, d)}, de cuerpo entero`),
+  });
+
+  // 2. Rasgos de especie
+  d.sp.traits.filter((t) => !t.minLevel || d.lvl >= t.minLevel).forEach((t) => cards.push({
+    key: `sp_${slug(t.name)}`, kind: 'species', theme: 'species',
+    cost: t.cost, costSub: d.sp.name, tag: `Rasgo de ${d.sp.name}`, name: t.name,
+    desc: fill(t.desc, d), req: featureReq(t.name, d), uses: featureUses(t.name, d), left: fill(t.left, d), right: fill(t.right, d), passive: t.cost === 'Pasiva',
+    prompt: artPrompt(`${d.sp.art}, escena que muestra el rasgo "${t.name}"`),
+  }));
+
+  // 2b. Dote de origen del trasfondo
+  if (d.bgInfo.feat) {
+    const f = { ...d.bgInfo.feat.card, name: d.bgInfo.feat.name };
+    cards.push({
+      key: `bg_${slug(f.name)}`, kind: 'background', theme: 'custom',
+      cost: f.cost, costSub: 'Trasfondo', tag: `Trasfondo${d.bgInfo.name ? ' · ' + d.bgInfo.name : ''}`, name: f.name,
+      req: featureReq(f.name, d), uses: featureUses(f.name, d), desc: fill(f.desc, d) + (d.bgInfo.skills.length || d.bgInfo.tool ? `<br><i>${[d.bgInfo.skills.join(', '), d.bgInfo.tool].filter(Boolean).join(' · ')}.</i>` : ''),
+      left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
+      prompt: artPrompt(`${subjectBase(ch, d)}, con pasado de ${(d.bgInfo.name || 'aventurero').toLowerCase()}`),
+    });
+  }
+
+  // 3. Rasgos de clase
+  d.cl.features.filter((f) => f.level <= d.lvl).forEach((f) => cards.push({
+    key: `cl_${slug(f.name)}`, kind: 'class', theme: 'class',
+    cost: f.cost, costSub: d.cl.name, tag: `Rasgo de clase · Nv ${f.level}`, name: f.name,
+    desc: fill(f.desc, d), req: featureReq(f.name, d), uses: featureUses(f.name, d), left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
+    prompt: artPrompt(`${d.cl.art}, usando la habilidad "${f.name}" en plena acción`),
+  }));
+
+  // 4. Subclase (SRD)
+  if (d.sub) {
+    d.sub.features.filter((f) => f.level <= d.lvl).forEach((f) => cards.push({
+      key: `sc_${slug(f.name)}`, kind: 'subclass', theme: 'subclass',
+      cost: f.cost, costSub: 'Subclase', tag: `${d.sub.name} · Nv ${f.level}`, name: f.name,
+      desc: fill(f.desc, d), req: featureReq(f.name, d), uses: featureUses(f.name, d), left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
+      prompt: artPrompt(`${d.cl.art}, poder de ${d.sub.name}: "${f.name}"`),
+    }));
+  }
+
+  // 4b. Dotes de los niveles de mejora
+  d.feats.forEach(({ level, feat, entry }) => {
+    if (!feat || !feat.card) return;
+    const abil = entry?.abilities?.[0] || '';
+    const sub = (t) => fill(String(t || '').replace(/\{abil\}/g, abil), d);
+    cards.push({
+      key: `feat_${feat.id}`, kind: 'feat', theme: feat.type === 'epic' ? 'subclass' : 'custom',
+      cost: feat.card.cost, costSub: feat.type === 'epic' ? 'Don épico' : 'Dote', tag: `Dote · Nivel ${level}`, name: feat.name,
+      desc: sub(feat.card.desc), req: featureReq(feat.name, d), uses: featureUses(feat.name, d), left: sub(feat.card.left), right: sub(feat.card.right), passive: feat.card.cost === 'Pasiva',
+      prompt: artPrompt(`${subjectBase(ch, d)}, representando la dote "${feat.name}"`),
+    });
+  });
+
+  // 5. Conjuros (elegidos, otorgados por dotes y propios)
+  const granted = d.granted;
+  const spellIds = [...new Set([...ch.spells, ...granted.keys()])];
+  [...spellIds.map((id) => SPELLS.find((s) => s.id === id)).filter(Boolean).map((s) => (granted.has(s.id) ? { ...s, via: granted.get(s.id) } : s)),
+    ...(ch.customSpells || []).map((s) => ({ ...s, lvl: Number(s.lvl) || 0, school: s.school || 'Personalizado' }))]
+    // Primero los de tu clase; los que vienen de dotes van aparte, al final
+    .sort((a, b) => (a.via ? 1 : 0) - (b.via ? 1 : 0) || a.lvl - b.lvl)
+    .forEach((s) => cards.push({
+      key: `spell_${s.id}`, kind: 'spell', theme: s.via ? 'granted' : s.lvl === 0 ? 'cantrip' : 'spell',
+      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual,
+      cost: s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
+      tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.via || s.school}`, name: s.name,
+      desc: fill(s.desc, d), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.right, d),
+      prompt: artPrompt(`${ch.name}, ${d.sp.art}, lanzando el conjuro "${s.name}" de la escuela de ${s.school}, efectos mágicos visibles`),
+    }));
+
+  // 6. Armas (de la lista y propias)
+  const mastered = masteredIds(ch, d.lvl);
+  const weapons = [
+    ...ch.weapons.map((id) => WEAPONS.find((w) => w.id === id)).filter(Boolean),
+    ...(ch.customWeapons || []).map((w) => ({ ...w, custom: true })),
+  ];
+  weapons.forEach((w) => {
+    const ab = w.ranged ? 'DES' : w.finesse ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE';
+    const magic = Number(w.bonus) || 0;
+    const atk = d.m[ab] + d.prof + magic;
+    const dmgMod = d.m[ab] + magic;
+    const dmgTxt = `${w.dmg}${dmgMod ? fmt(dmgMod) : ''}`;
+    const hasMastery = mastered.includes(w.id) && w.mastery && MASTERY_TEXT[w.mastery];
+    const mastery = hasMastery ? `<br><b>Maestría ${w.mastery}:</b> ${MASTERY_TEXT[w.mastery]}.` : '';
+    const extra = w.notes ? `<br>${w.notes}` : '';
+    cards.push({
+      key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon',
+      cost: '1A', costSub: 'Ataque', tag: `Arma${magic ? ` +${magic}` : ''} · ${w.type || 'daño'}`, name: w.name,
+      desc: `Ataque <b>${fmt(atk)}</b> (${ab}) · Daño <b>${dmgTxt}</b> ${w.type || ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${extra}`,
+      req: hasMastery ? `Para usar ${w.mastery} debes atacar con esta arma.` : '',
+      left: hasMastery ? `Maestría: ${w.mastery}` : (w.props || '').split(',')[0] || 'Arma', right: `${fmt(atk)} · ${dmgTxt}`,
+      prompt: artPrompt(`${w.name} ornamentada sobre una mesa de taller arcano, detalle de metal y cuero`),
+    });
+  });
+
+  // 7. Cartas personalizadas
+  ch.customCards.forEach((c) => cards.push({
+    key: `custom_${c.id}`, kind: 'custom', theme: 'custom', ...c, costSub: '', tag: c.tag,
+    name: fill(c.name, d), desc: fill(c.desc, d), req: fill(c.req || '', d), uses: Number(c.usesN) > 0 ? { n: Number(c.usesN), rest: c.usesRest || 'DL' } : null, left: fill(c.left, d), right: fill(c.right, d),
+    prompt: artPrompt(`${subjectBase(ch, d)}, representando "${c.name}"`),
+  }));
+
+  // Cambios hechos a mano sobre cartas generadas (sus marcadores {…} se siguen recalculando)
+  const overrides = ch.overrides || {};
+  cards.forEach((c) => {
+    const o = overrides[c.key];
+    if (!o) return;
+    ['name', 'cost', 'tag', 'desc', 'req', 'left', 'right'].forEach((f) => {
+      if (o[f] != null && o[f] !== '') c[f] = fill(o[f], d);
+    });
+    if (o.usesN !== undefined && o.usesN !== '') c.uses = Number(o.usesN) > 0 ? { n: Number(o.usesN), rest: o.usesRest || 'DL' } : null;
+    c.edited = true;
+  });
+
+  const hidden = ch.hidden || [];
+  cards.forEach((c) => { c.hidden = hidden.includes(c.key); });
+  return { d, cards };
+}

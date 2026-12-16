@@ -1,0 +1,1042 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import Carta from './Carta';
+import ModoMazo from './ModoMazo';
+import { useAuth } from '../../lib/AuthContext';
+import { supabase } from '../../lib/supabaseClient';
+import { listarMazos, guardarMazo, borrarMazo } from '../../lib/cartasService';
+import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS } from './dnd/dndData';
+import { buildDeck, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds } from './dnd/dndCalc';
+import './cartas.css';
+
+const STORE_KEY = 'zazu_cartas_dnd_v1';
+const STEPS = ['Raza y trasfondo', 'Clase y subclase', 'Características', 'Conjuros y equipo', 'Arte y revisión'];
+
+function loadStore() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (raw?.characters?.length) {
+      // El ejemplo sin tocar se reemplaza por la versión más reciente
+      raw.characters = raw.characters.map((c) => (c.isExample && !c.dirty ? { ...zazuExample(), isExample: true } : c));
+      return raw;
+    }
+  } catch { /* almacenamiento no disponible */ }
+  const z = { ...zazuExample(), isExample: true };
+  return { characters: [z], currentId: z.id };
+}
+
+const etiqueta = (c) => `${c.name}${c.isExample ? ' (ejemplo)' : ''}${c.dirty && c.cloudId ? ' •' : ''}`;
+
+// Reduce la imagen subida para que quepa en el almacenamiento del navegador
+function resizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const W = 640, H = 320;
+        const canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(W / img.width, H / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function CartasDnd() {
+  const [store, setStore] = useState(loadStore);
+  const [step, setStep] = useState(0);
+  const [spellScope, setSpellScope] = useState('mine');
+  const [notice, setNotice] = useState('');
+  const [draft, setDraft] = useState(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
+  const [scoreMode, setScoreMode] = useState('total'); // 'total' = copio los totales de mi hoja · 'base' = valores de nivel 1
+  const [editing, setEditing] = useState(null); // { key, name, cost, tag, desc, left, right }
+  const [wDraft, setWDraft] = useState(null);
+  const [sDraft, setSDraft] = useState(null);
+  const [mazoStart, setMazoStart] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const mazoOpen = params.get('mazo') === '1';
+  // Abrir/cerrar el modo mazo usa la URL, así el botón "atrás" del celular lo cierra
+  const openMazo = (key = null) => { setMazoStart(key); setParams((p) => { p.set('mazo', '1'); return p; }); };
+  const closeMazo = () => { if (window.history.length > 1) window.history.back(); else setParams((p) => { p.delete('mazo'); return p; }, { replace: true }); };
+  const { session, cargando: cargandoAuth } = useAuth();
+  const userId = session?.user?.id || null;
+
+  const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
+  const { d, cards } = useMemo(() => buildDeck(ch), [ch]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(store));
+    } catch {
+      setNotice('El navegador se quedó sin espacio para guardar imágenes. Usa imágenes más pequeñas o quita algunas.');
+    }
+  }, [store]);
+
+  // Sincroniza con la cuenta: al entrar trae los mazos guardados; al salir quita los de la cuenta de este navegador
+  useEffect(() => {
+    if (cargandoAuth || !supabase) return;
+    if (!userId) {
+      setStore((s) => {
+        const locales = s.characters.filter((c) => !c.ownerId);
+        const characters = locales.length ? locales : [{ ...zazuExample(), isExample: true }];
+        return { characters, currentId: characters.some((c) => c.id === s.currentId) ? s.currentId : characters[0].id };
+      });
+      return;
+    }
+    let activo = true;
+    listarMazos()
+      .then((mazos) => {
+        if (!activo) return;
+        setStore((s) => {
+          const locales = s.characters.filter((c) => !c.ownerId || c.ownerId === userId);
+          const deCuenta = mazos.map((m) => {
+            const local = locales.find((c) => c.cloudId === m.id);
+            if (local?.dirty) return local; // conserva cambios aún no guardados
+            return { ...m.datos, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
+          });
+          const borradores = locales.filter((c) => !c.cloudId);
+          const characters = [...deCuenta, ...borradores];
+          if (!characters.length) characters.push({ ...zazuExample(), isExample: true });
+          return { characters, currentId: characters.some((c) => c.id === s.currentId) ? s.currentId : characters[0].id };
+        });
+      })
+      .catch((err) => setNotice('No se pudieron cargar tus personajes guardados: ' + err.message));
+    return () => { activo = false; };
+  }, [userId, cargandoAuth]);
+
+  const update = (patch) => setStore((s) => ({
+    ...s,
+    characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...(typeof patch === 'function' ? patch(c) : patch), dirty: true } : c)),
+  }));
+
+  const saveToAccount = async () => {
+    if (!userId) return;
+    setGuardando(true);
+    try {
+      const guardado = await guardarMazo({ ...ch, isExample: false }, userId);
+      setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? guardado : c)) }));
+      setNotice(`${guardado.name} quedó guardado en tu cuenta.`);
+    } catch (err) {
+      setNotice('No se pudo guardar: ' + err.message);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const toggleIn = (field, value) => update((c) => ({
+    [field]: c[field].includes(value) ? c[field].filter((v) => v !== value) : [...c[field], value],
+  }));
+
+  const createCharacter = () => {
+    const n = newCharacter();
+    setStore((s) => ({ characters: [...s.characters, n], currentId: n.id }));
+    setStep(0);
+  };
+
+  const deleteCharacter = () => {
+    if (store.characters.length <= 1) return;
+    if (!confirmDel) { setConfirmDel(true); return; }
+    setConfirmDel(false);
+    if (ch.cloudId && userId) {
+      borrarMazo(ch.cloudId, userId).catch((err) => setNotice('No se pudo borrar de tu cuenta: ' + err.message));
+    }
+    setStore((s) => {
+      const rest = s.characters.filter((c) => c.id !== ch.id);
+      return { characters: rest, currentId: rest[0].id };
+    });
+  };
+
+  const uploadArt = async (key, file) => {
+    if (!file) return;
+    try {
+      const url = await resizeImage(file);
+      update((c) => ({ art: { ...c.art, [key]: url } }));
+    } catch {
+      setNotice('No se pudo leer esa imagen.');
+    }
+  };
+
+  const copyPrompt = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice('Descripción copiada. Pégala en tu generador de imágenes.');
+    } catch {
+      setNotice('No se pudo copiar automáticamente. Descripción: ' + text);
+    }
+  };
+
+  const saveCustom = () => {
+    if (!draft?.name?.trim()) return;
+    update((c) => {
+      const exists = c.customCards.some((x) => x.id === draft.id);
+      return { customCards: exists ? c.customCards.map((x) => (x.id === draft.id ? draft : x)) : [...c.customCards, draft] };
+    });
+    setDraft(null);
+  };
+
+  const toggleHidden = (key) => update((c) => {
+    const h = c.hidden || [];
+    return { hidden: h.includes(key) ? h.filter((k) => k !== key) : [...h, key] };
+  });
+  const openEdit = (c) => {
+    const o = (ch.overrides || {})[c.key] || {};
+    setEditing({ key: c.key, original: c, name: o.name ?? c.name, cost: o.cost ?? c.cost, tag: o.tag ?? c.tag, desc: o.desc ?? c.desc, req: o.req ?? c.req ?? '', usesN: o.usesN ?? (c.uses?.n || ''), usesRest: o.usesRest ?? (c.uses?.rest || 'DL'), left: o.left ?? c.left, right: o.right ?? c.right });
+  };
+  const saveEdit = () => {
+    const { key, original, ...vals } = editing;
+    update((c) => ({ overrides: { ...(c.overrides || {}), [key]: vals } }));
+    setEditing(null);
+  };
+  const restoreEdit = () => {
+    update((c) => { const o = { ...(c.overrides || {}) }; delete o[editing.key]; return { overrides: o }; });
+    setEditing(null);
+  };
+  const saveListItem = (field, draft, clear) => {
+    if (!draft?.name?.trim()) return;
+    update((c) => {
+      const list = c[field] || [];
+      return { [field]: list.some((x) => x.id === draft.id) ? list.map((x) => (x.id === draft.id ? draft : x)) : [...list, draft] };
+    });
+    clear(null);
+  };
+  const removeListItem = (field, id) => update((c) => ({ [field]: (c[field] || []).filter((x) => x.id !== id) }));
+  const chooseBackground = (id) => update((c) => ({ backgroundId: id, bgBonus: { ...(c.bgBonus || {}), mode: c.bgBonus?.mode === 'included' ? 'included' : '2-1', plus2: '', plus1: '' } }));
+  const setCb = (patch) => update((c) => ({ customBg: { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '', ...(c.customBg || {}), ...patch } }));
+  const setBb = (patch) => update((c) => ({ bgBonus: { mode: '2-1', plus2: '', plus1: '', ...(c.bgBonus || {}), ...patch } }));
+
+  const hiddenCount = cards.filter((c) => c.hidden).length;
+  const shownCards = showHidden ? cards : cards.filter((c) => !c.hidden);
+
+  const portrait = ch.art.hero;
+  const artFor = (card) => ch.art[card.key] || (card.kind !== 'hero' ? portrait : null);
+
+  // Conjuros disponibles
+  const grantedIds = d.granted;
+  const availableSpells = SPELLS.filter((s) => {
+    if (spellScope === 'all' || grantedIds.has(s.id)) return true;
+    if (!d.spellList) return false;
+    return s.cls.includes(d.spellList) && (s.lvl === 0 || s.lvl <= d.maxSpellLevel);
+  });
+  const spellsByLevel = [0, 1, 2, 3].map((l) => availableSpells.filter((s) => s.lvl === l)).filter((g) => g.length);
+
+  return (
+    <div className="zc-page">
+      <header className="zc-header no-print">
+        <div className="zc-brand">
+          <span className="zc-brand-kicker">Taller de Cartas</span>
+          <h1>Mazo de personaje · D&amp;D 2024</h1>
+        </div>
+        <div className="zc-header-actions">
+          <select value={ch.id} onChange={(e) => { setStore((s) => ({ ...s, currentId: e.target.value })); setStep(0); }}>
+            {store.characters.some((c) => c.cloudId) && (
+              <optgroup label="En tu cuenta">
+                {store.characters.filter((c) => c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
+              </optgroup>
+            )}
+            <optgroup label="Solo en este navegador">
+              {store.characters.filter((c) => !c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
+            </optgroup>
+          </select>
+          {supabase && (userId ? (
+            <button className="zc-btn zc-btn-gold" onClick={saveToAccount} disabled={guardando || (ch.cloudId && !ch.dirty)}>
+              {guardando ? 'Guardando…' : ch.cloudId && !ch.dirty ? 'Guardado ✓' : 'Guardar personaje'}
+            </button>
+          ) : (
+            <Link className="zc-btn zc-btn-gold" to="/cuenta/login?volver=/bitacora/cartas">Guardar personaje</Link>
+          ))}
+          <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
+          <button className="zc-btn" onClick={createCharacter}>+ Nuevo personaje</button>
+          <button className="zc-btn zc-btn-ghost" onClick={deleteCharacter} onBlur={() => setConfirmDel(false)} disabled={store.characters.length <= 1}>{confirmDel ? `¿Eliminar a ${ch.name}? Clic otra vez` : 'Eliminar'}</button>
+          <button className="zc-btn" onClick={() => window.print()}>Imprimir mazo (3×3)</button>
+        </div>
+      </header>
+
+      {supabase && !cargandoAuth && (
+        <div className="zc-status no-print">
+          {!userId
+            ? <>Tus personajes se guardan solo en este navegador. <Link to="/cuenta/login?volver=/bitacora/cartas">Inicia sesión o crea tu cuenta</Link> para guardarlos y abrirlos desde cualquier dispositivo.</>
+            : ch.isExample
+              ? <>Este es un personaje de ejemplo. Edítalo o crea uno nuevo, y usa <b>Guardar personaje</b> para dejarlo en tu cuenta.</>
+              : !ch.cloudId
+                ? <><b>{ch.name}</b> todavía no está en tu cuenta. Usa <b>Guardar personaje</b>.</>
+                : ch.dirty
+                  ? <><b>{ch.name}</b> tiene cambios sin guardar.</>
+                  : <><b>{ch.name}</b> está guardado en tu cuenta. Solo tú puedes verlo y editarlo.</>}
+        </div>
+      )}
+
+      {notice && (
+        <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
+      )}
+
+      <div className="zc-layout">
+        {/* ---------------- Asistente ---------------- */}
+        <aside className="zc-wizard no-print">
+          <ol className="zc-steps">
+            {STEPS.map((s, i) => (
+              <li key={s} className={i === step ? 'is-active' : i < step ? 'is-done' : ''}>
+                <button onClick={() => setStep(i)}><span>{i + 1}</span>{s}</button>
+              </li>
+            ))}
+          </ol>
+
+          <div className="zc-panel">
+            <div className="zc-row zc-name-level">
+              <label className="zc-field">
+                <span>Nombre del personaje</span>
+                <input value={ch.name} onChange={(e) => update({ name: e.target.value })} />
+              </label>
+              <div className="zc-field zc-level">
+                <span>Nivel</span>
+                <div className="zc-stepper">
+                  <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={d.lvl <= 1} aria-label="Bajar nivel">−</button>
+                  <input type="number" min="1" max="20" value={ch.level} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
+                  <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={d.lvl >= 20} aria-label="Subir nivel">+</button>
+                </div>
+              </div>
+            </div>
+
+            {step === 0 && (
+              <div className="zc-choice-grid">
+                {Object.entries(SPECIES).map(([id, s]) => (
+                  <button key={id} className={`zc-choice ${ch.speciesId === id ? 'is-on' : ''}`} onClick={() => update({ speciesId: id })}>
+                    <b>{s.name}</b>
+                    <small>{s.size} · {s.speed} pies{s.darkvision ? ` · Visión ${s.darkvision}` : ''}</small>
+                    <small className="zc-muted">{s.traits.map((t) => t.name).join(', ')}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {step === 0 && (() => {
+              const bi = d.bgInfo;
+              const bb = ch.bgBonus || { mode: 'included' };
+              const cb = { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '', ...(ch.customBg || {}) };
+              const mi = bi.feat?.magicInitiate;
+              const miCantrips = mi ? SPELLS.filter((x) => x.lvl === 0 && x.cls.includes(mi)) : [];
+              const miSpells = mi ? SPELLS.filter((x) => x.lvl === 1 && x.cls.includes(mi)) : [];
+              const setBs = (k, v) => update((c) => ({ bgSpells: { c1: '', c2: '', s1: '', ...(c.bgSpells || {}), [k]: v } }));
+              return (
+                <div className="zc-box">
+                  <h4>Trasfondo</h4>
+                  <select value={ch.backgroundId || ''} onChange={(e) => chooseBackground(e.target.value)}>
+                    <option value="">Otro / lo escribo yo</option>
+                    {Object.entries(BACKGROUNDS).map(([id, b]) => <option key={id} value={id}>{b.name}</option>)}
+                  </select>
+
+                  {ch.backgroundId && BACKGROUNDS[ch.backgroundId] ? (
+                    <dl className="zc-bg-info">
+                      <dt>Puedes mejorar</dt><dd>{bi.abilities.join(', ')}</dd>
+                      <dt>Habilidades</dt><dd>{bi.skills.join(' y ')} <small>(se marcan solas)</small></dd>
+                      <dt>Herramienta</dt><dd>{bi.tool}</dd>
+                      <dt>Dote de origen</dt><dd><b>{bi.feat?.name}</b> <small>(sale como carta)</small></dd>
+                    </dl>
+                  ) : (
+                    <div className="zc-bg-custom">
+                      <label className="zc-field"><span>Nombre</span>
+                        <input value={ch.customBackground || ''} placeholder="Ej: Ladrón de guante blanco" onChange={(e) => update({ customBackground: e.target.value })} />
+                      </label>
+                      <div className="zc-row">
+                        {[0, 1, 2].map((i) => (
+                          <label key={i} className="zc-field"><span>Caract. {i + 1}</span>
+                            <select value={cb.abilities[i] || ''} onChange={(e) => { const a = [...cb.abilities]; a[i] = e.target.value; setCb({ abilities: a }); }}>
+                              <option value="">—</option>
+                              {ABILITIES.map((a) => <option key={a} value={a}>{a}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                      <div className="zc-row">
+                        {[0, 1].map((i) => (
+                          <label key={i} className="zc-field"><span>Habilidad {i + 1}</span>
+                            <select value={cb.skills[i] || ''} onChange={(e) => { const a = [...cb.skills]; a[i] = e.target.value; setCb({ skills: a }); }}>
+                              <option value="">—</option>
+                              {SKILLS.map(([n]) => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Herramienta</span>
+                          <input value={cb.tool} placeholder="Herramientas de ladrón" onChange={(e) => setCb({ tool: e.target.value })} />
+                        </label>
+                        <label className="zc-field"><span>Dote de origen</span>
+                          <select value={cb.feat} onChange={(e) => setCb({ feat: e.target.value })}>
+                            <option value="">Ninguna / otra</option>
+                            {ORIGIN_FEATS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="zc-bg-bonus">
+                    <h5>Reparte las mejoras del trasfondo</h5>
+                    <p className="zc-hint">El trasfondo te da 3 puntos para subir {bi.abilities.length ? <b>{bi.abilities.join(', ')}</b> : 'sus 3 características'}. Elige cómo repartirlos:</p>
+                    <div className="zc-bg-modes" role="radiogroup" aria-label="Cómo repartir las mejoras">
+                      {[
+                        ['2-1', '+2 a una y +1 a otra', 'Lo más común'],
+                        ['1-1-1', '+1 a cada una', 'Las tres suben 1'],
+                        ['included', 'Ya las sumé', 'Mis puntuaciones ya las incluyen'],
+                      ].map(([k, t, sub]) => (
+                        <button key={k} role="radio" aria-checked={bb.mode === k} className={bb.mode === k ? 'is-on' : ''} onClick={() => setBb({ mode: k })}>
+                          <b>{t}</b><small>{sub}</small>
+                        </button>
+                      ))}
+                    </div>
+
+                    {!bi.abilities.length && bb.mode !== 'included' && <p className="zc-hint">Primero elige arriba las 3 características de tu trasfondo.</p>}
+
+                    {bb.mode === '2-1' && bi.abilities.length > 0 && (
+                      <div className="zc-bg-pick">
+                        {[['plus2', '+2', 'Sube 2'], ['plus1', '+1', 'Sube 1']].map(([campo, signo, txt]) => (
+                          <div key={campo} className="zc-bg-pick-row">
+                            <span className="zc-bg-sign">{signo}</span>
+                            <span className="zc-bg-label">{txt}:</span>
+                            {bi.abilities.map((a) => {
+                              const otro = campo === 'plus2' ? bb.plus1 : bb.plus2;
+                              return (
+                                <button key={a} className={bb[campo] === a ? 'is-on' : ''} disabled={otro === a}
+                                  onClick={() => setBb({ [campo]: bb[campo] === a ? '' : a })}>{a}</button>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {bb.mode !== 'included' && bi.abilities.length > 0 && (() => {
+                      const suma = {};
+                      if (bb.mode === '2-1') { if (bb.plus2) suma[bb.plus2] = 2; if (bb.plus1) suma[bb.plus1] = 1; }
+                      else bi.abilities.forEach((a) => { suma[a] = 1; });
+                      const falta = bb.mode === '2-1' && (!bb.plus2 || !bb.plus1);
+                      return (
+                        <p className={`zc-bg-result ${falta ? 'is-missing' : ''}`}>
+                          {Object.keys(suma).length
+                            ? Object.entries(suma).map(([a, n]) => `${a} ${ch.scores[a]} → ${Number(ch.scores[a]) + n}`).join(' · ')
+                            : null}
+                          {falta && <span>{Object.keys(suma).length ? ' · ' : ''}Falta elegir {!bb.plus2 ? 'dónde va el +2' : 'dónde va el +1'}</span>}
+                        </p>
+                      );
+                    })()}
+                    {bb.mode === 'included' && <p className="zc-hint">No se suma nada: tus puntuaciones del paso 3 ya traen el trasfondo.</p>}
+                  </div>
+
+                  {mi && (
+                    <div className="zc-row">
+                      <label className="zc-field"><span>Truco 1</span>
+                        <select value={ch.bgSpells?.c1 || ''} onChange={(e) => setBs('c1', e.target.value)}><option value="">—</option>{miCantrips.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                      </label>
+                      <label className="zc-field"><span>Truco 2</span>
+                        <select value={ch.bgSpells?.c2 || ''} onChange={(e) => setBs('c2', e.target.value)}><option value="">—</option>{miCantrips.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                      </label>
+                      <label className="zc-field"><span>Nivel 1</span>
+                        <select value={ch.bgSpells?.s1 || ''} onChange={(e) => setBs('s1', e.target.value)}><option value="">—</option>{miSpells.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {step === 1 && (
+              <>
+                <div className="zc-choice-grid">
+                  {Object.entries(CLASSES).map(([id, c]) => (
+                    <button key={id} className={`zc-choice ${ch.classId === id ? 'is-on' : ''}`} onClick={() => update({ classId: id, spells: [], subclassId: '' })}>
+                      <b>{c.name}</b>
+                      <small>d{c.hitDie} · Salv. {c.saves.join('/')}</small>
+                      <small className="zc-muted">{c.castAbility ? `Conjuros (${c.castAbility})` : 'Sin conjuros'} · {c.armor}</small>
+                    </button>
+                  ))}
+                </div>
+                <div className="zc-box">
+                  <h4>Subclase</h4>
+                  {d.lvl < 3 ? (
+                    <p className="zc-hint">
+                      El {d.cl.name.toLowerCase()} elige su subclase al llegar a <b>nivel 3</b>. Tu personaje es nivel {d.lvl}: súbelo con el selector de <b>Nivel</b> de arriba y podrás elegirla aquí.
+                    </p>
+                  ) : (
+                    <>
+                  {d.cl.subclasses.map((sc, i) => (
+                    <label key={sc.id} className="zc-radio">
+                      <input type="radio" checked={!ch.useCustomSubclass && (ch.subclassId === sc.id || (!ch.subclassId && i === 0))} onChange={() => update({ useCustomSubclass: false, subclassId: sc.id })} />
+                      {sc.name} <small className="zc-muted">{sc.features.map((x) => x.name).slice(0, 2).join(', ')}…{sc.caster ? ` · conjuros con ${sc.castAbility}` : ''}</small>
+                    </label>
+                  ))}
+                  <label className="zc-radio">
+                    <input type="radio" checked={ch.useCustomSubclass} onChange={() => update({ useCustomSubclass: true })} />
+                    Otra subclase (la escribo yo)
+                  </label>
+                  {ch.useCustomSubclass && (
+                    <div className="zc-row">
+                      <label className="zc-field"><span>Nombre</span>
+                        <input value={ch.customSubclass.name} placeholder="Ej: Embaucador Arcano" onChange={(e) => update((c) => ({ customSubclass: { ...c.customSubclass, name: e.target.value } }))} />
+                      </label>
+                      <label className="zc-field"><span>¿Lanza conjuros?</span>
+                        <select value={ch.customSubclass.caster ? ch.customSubclass.castAbility : ''} onChange={(e) => update((c) => ({ customSubclass: { ...c.customSubclass, castAbility: e.target.value, caster: e.target.value ? 'third' : '' } }))}>
+                          <option value="">No</option>
+                          <option value="INT">Sí, 1/3 lanzador con INT</option>
+                          <option value="SAB">Sí, 1/3 lanzador con SAB</option>
+                          <option value="CAR">Sí, 1/3 lanzador con CAR</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                  {ch.useCustomSubclass && <p className="zc-hint">Sus rasgos agrégalos como cartas personalizadas en el paso 4.</p>}
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <div className="zc-row">
+                  <label className="zc-field"><span>PG manual (opcional)</span>
+                    <input value={ch.hpOverride} placeholder={`Calculado: ${buildDeck({ ...ch, hpOverride: '' }).d.hp}`} onChange={(e) => update({ hpOverride: e.target.value.replace(/\D/g, '') })} />
+                  </label>
+                </div>
+                <h4>Puntuaciones de característica</h4>
+                <details className="zc-help zc-help-scores">
+                  <summary>¿Cómo funcionan? (para principiantes)</summary>
+                  <p className="zc-hint">
+                    Cada característica tiene una <b>puntuación</b> (normalmente de 8 a 20) y un <b>modificador</b>, que es lo que de verdad sumas a tus tiradas.
+                    El modificador sale de la puntuación: <b>10–11 = +0</b>, y cada 2 puntos más suma 1 (12–13 = +1, 14–15 = +2, 16–17 = +3, 18–19 = +4, 20 = +5); por debajo de 10 resta.
+                  </p>
+                  <p className="zc-hint">
+                    Escribe en <b>Base</b> tus números de nivel 1 sin bonos (array estándar 15, 14, 13, 12, 10, 8; compra de puntos o tiradas). Lo que suman el trasfondo y las dotes aparece en <b>Se suma</b>, con su origen.
+                    Si vas a copiar los números finales de tu hoja, ponlos en Base y elige “Ya las sumé” en el trasfondo.
+                  </p>
+                </details>
+                <div className="zc-score-mode">
+                  <span>¿Qué números vas a escribir?</span>
+                  <div className="zc-seg">
+                    <button className={scoreMode === 'total' ? 'is-on' : ''} onClick={() => setScoreMode('total')}>Los totales de mi hoja</button>
+                    <button className={scoreMode === 'base' ? 'is-on' : ''} onClick={() => setScoreMode('base')}>La base de nivel 1</button>
+                  </div>
+                  <p className="zc-hint">
+                    {scoreMode === 'total'
+                      ? 'Copia los números grandes de tu hoja (por ejemplo DES 16). La página resta lo que suman el trasfondo y las dotes y calcula tu base sola.'
+                      : 'Escribe tus números sin bonos (array estándar, compra de puntos o tiradas). Lo que suman el trasfondo y las dotes se agrega solo.'}
+                  </p>
+                </div>
+                <div className={`zc-score-table is-${scoreMode}`} role="table" aria-label="Características">
+                  <div className="zc-score-row zc-score-head" role="row">
+                    <span>Caract.</span><span>Base</span><span>Se suma</span><span>Total</span><span>Mod.</span>
+                  </div>
+                  {ABILITIES.map((a) => {
+                    const nombres = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
+                    const fuentes = d.scoreSources?.[a] || [];
+                    return (
+                      <div key={a} className="zc-score-row" role="row">
+                        <span className="zc-score-name"><b>{a}</b><small>{nombres[a]}</small></span>
+                        {scoreMode === 'base' ? (
+                          <input type="number" min="1" max="30" value={ch.scores[a]} aria-label={`${nombres[a]} base`}
+                            onChange={(e) => update((c) => ({ scores: { ...c.scores, [a]: Number(e.target.value) || 10 } }))} />
+                        ) : (
+                          <span className="zc-score-base">{ch.scores[a]}</span>
+                        )}
+                        <span className="zc-score-src">
+                          {fuentes.length
+                            ? fuentes.map((x) => <span key={x.label}>+{x.n} <small>{x.label}</small></span>)
+                            : <small className="zc-muted">—</small>}
+                        </span>
+                        {scoreMode === 'total' ? (
+                          <input className="zc-score-total-in" type="number" min="1" max="30" value={d.scores[a]} aria-label={`${nombres[a]} total`}
+                            onChange={(e) => {
+                              const total = Number(e.target.value);
+                              if (!total) return;
+                              const suma = fuentes.reduce((t, x) => t + x.n, 0);
+                              update((c) => ({ scores: { ...c.scores, [a]: Math.max(1, total - suma) } }));
+                            }} />
+                        ) : (
+                          <b className="zc-score-total">{d.scores[a]}</b>
+                        )}
+                        <b className="zc-score-mod">{fmt(d.m[a])}</b>
+                      </div>
+                    );
+                  })}
+                </div>
+                {scoreMode === 'base' && (
+                  <p className="zc-hint">
+                    <button className="zc-link" onClick={() => update({ scores: { FUE: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 } })}>Usar array estándar</button> (15, 14, 13, 12, 10, 8: repártelos como quieras)
+                  </p>
+                )}
+
+                {d.asiLevels.length > 0 ? (
+                  <div className="zc-box">
+                    <h4>Mejoras por nivel</h4>
+                    <p className="zc-hint">En cada uno de estos niveles eliges subir características o tomar una dote.</p>
+                    {d.asiLevels.map((L) => {
+                      const entry = (ch.feats || {})[L] || {};
+                      const feat = featById(entry.id);
+                      const setEntry = (patch) => update((c) => ({ feats: { ...(c.feats || {}), [L]: { ...((c.feats || {})[L] || {}), ...patch } } }));
+                      const opciones = FEATS.filter((x) => (L === 19 ? true : x.type !== 'epic'));
+                      const choices = feat?.spellChoice ? SPELLS.filter((sp) => sp.lvl === feat.spellChoice.lvl && feat.spellChoice.schools.includes(sp.school)) : [];
+                      return (
+                        <div key={L} className="zc-feat-row">
+                          <span className="zc-feat-lvl">Nv {L}</span>
+                          <select value={entry.id || ''} onChange={(e) => setEntry({ id: e.target.value, abilities: [], spell: '' })}>
+                            <option value="">— Sin elegir —</option>
+                            {opciones.map((x) => <option key={x.id} value={x.id}>{x.name}{x.type === 'epic' ? ' (don épico)' : ''}</option>)}
+                          </select>
+                          {feat?.asi && [0, 1].map((i) => (
+                            <select key={i} value={(entry.abilities || [])[i] || ''} onChange={(e) => { const a = [...(entry.abilities || [])]; a[i] = e.target.value; setEntry({ abilities: a }); }}>
+                              <option value="">+1 a…</option>
+                              {ABILITIES.map((a) => <option key={a} value={a}>+1 {a}</option>)}
+                            </select>
+                          ))}
+                          {feat && !feat.asi && feat.abil && (
+                            <select value={(entry.abilities || [])[0] || ''} onChange={(e) => setEntry({ abilities: [e.target.value] })}>
+                              <option value="">+1 a…</option>
+                              {feat.abil.map((a) => <option key={a} value={a}>+1 {a}</option>)}
+                            </select>
+                          )}
+                          {feat?.spellChoice && (
+                            <select value={entry.spell || ''} onChange={(e) => setEntry({ spell: e.target.value })}>
+                              <option value="">Conjuro…</option>
+                              {choices.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+                            </select>
+                          )}
+                          {feat && !feat.asi && <small className="zc-muted zc-feat-desc">{(feat.card?.desc || '').replace(/<[^>]+>/g, '').replace(/\{abil\}/g, (entry.abilities || [])[0] || 'la característica elegida').replace(/\{prof\}/g, d.prof).replace(/\{level\}/g, d.lvl)}</small>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="zc-hint">Las mejoras por nivel (subir características o tomar una dote) llegan en el nivel 4.</p>
+                )}
+                <h4>Habilidades <small className="zc-muted">(marca ★ para Pericia)</small></h4>
+                <div className="zc-skills">
+                  {SKILLS.map(([name, ab]) => (
+                    <div key={name} className="zc-skill">
+                      <label>
+                        <input type="checkbox" checked={ch.skills.includes(name) || d.bgInfo.skills.includes(name)} disabled={d.bgInfo.skills.includes(name)} title={d.bgInfo.skills.includes(name) ? 'Por tu trasfondo' : ''} onChange={() => toggleIn('skills', name)} />
+                        {name} <small className="zc-muted">{ab}</small>
+                      </label>
+                      <button className={`zc-star ${ch.expertise.includes(name) ? 'is-on' : ''}`} title="Pericia" onClick={() => toggleIn('expertise', name)}>★</button>
+                      <b>{fmt(d.skillBonus(name))}</b>
+                    </div>
+                  ))}
+                </div>
+                <div className="zc-row">
+                  <label className="zc-field"><span>Armadura</span>
+                    <select value={ch.armorId} onChange={(e) => update({ armorId: e.target.value })}>
+                      {Object.entries(ARMORS).map(([id, a]) => <option key={id} value={id}>{a.name}{a.type ? ` (${a.type})` : ''}</option>)}
+                      <option value="custom">Otra armadura (la escribo yo)</option>
+                    </select>
+                  </label>
+                  <label className="zc-check"><input type="checkbox" checked={ch.shield} onChange={(e) => update({ shield: e.target.checked })} /> Escudo (+2)</label>
+                </div>
+                {ch.armorId === 'custom' && (
+                  <div className="zc-row">
+                    <label className="zc-field"><span>Nombre</span>
+                      <input value={ch.customArmor?.name || ''} placeholder="Ej: Cota élfica" onChange={(e) => update((c) => ({ customArmor: { ...c.customArmor, name: e.target.value } }))} />
+                    </label>
+                    <label className="zc-field zc-narrow"><span>CA base</span>
+                      <input type="number" value={ch.customArmor?.base ?? 12} onChange={(e) => update((c) => ({ customArmor: { ...c.customArmor, base: e.target.value } }))} />
+                    </label>
+                    <label className="zc-field zc-narrow"><span>Tope DES</span>
+                      <input value={ch.customArmor?.dexMax ?? ''} placeholder="sin tope" onChange={(e) => update((c) => ({ customArmor: { ...c.customArmor, dexMax: e.target.value.replace(/[^0-9]/g, '') } }))} />
+                    </label>
+                  </div>
+                )}
+                <div className="zc-row">
+                  <label className="zc-field"><span>Bono mágico a la CA</span>
+                    <input type="number" value={ch.acBonus || 0} onChange={(e) => update({ acBonus: Number(e.target.value) || 0 })} />
+                  </label>
+                  <label className="zc-field"><span>CA final manual (opcional)</span>
+                    <input value={ch.acOverride ?? ''} placeholder={`Calculada: ${buildDeck({ ...ch, acOverride: '' }).d.ac}`} onChange={(e) => update({ acOverride: e.target.value.replace(/\D/g, '') })} />
+                  </label>
+                </div>
+                {(() => {
+                  const dexAc = Math.min(d.m.DES, d.armor.dexMax ?? 99);
+                  const caManual = ch.acOverride !== '' && ch.acOverride != null;
+                  const caCalc = caManual
+                    ? 'escrita a mano'
+                    : [`${d.armor.name} ${d.armor.base}`, d.armor.dexMax !== 0 ? `DES ${fmt(dexAc)}` : '', ch.shield ? 'escudo +2' : '', ch.acBonus ? `mágico ${fmt(Number(ch.acBonus))}` : ''].filter(Boolean).join(' + ');
+                  const tiles = [
+                    { v: d.ac, t: 'Clase de Armadura (CA)', q: 'Lo que un enemigo debe sacar (o más) en su ataque para golpearte.', c: caCalc },
+                    { v: d.hp, t: 'Puntos de Golpe (PG)', q: 'Tu vida. Si llegas a 0 caes inconsciente.', c: ch.hpOverride ? 'escritos a mano' : `d${d.cl.hitDie} por nivel + CON ${fmt(d.m.CON)} por nivel` },
+                    { v: fmt(d.initiative), t: 'Iniciativa', q: 'Se suma al d20 al empezar un combate para ver quién actúa primero.', c: `DES ${fmt(d.m.DES)}${d.initiative !== d.m.DES ? ` + competencia +${d.prof}` : ''}` },
+                    { v: `+${d.prof}`, t: 'Bonificador de competencia', q: 'Se suma a todo lo que dominas: ataques, habilidades, salvaciones y conjuros. Sube con el nivel.', c: `nivel ${d.lvl}` },
+                  ];
+                  if (d.caster) {
+                    tiles.push(
+                      { v: d.spellDC, t: 'CD de conjuros', q: 'El número que un enemigo debe igualar o superar en su salvación para resistir tus conjuros.', c: `8 + competencia ${d.prof} + ${d.castAbility} ${fmt(d.castMod)}` },
+                      { v: fmt(d.spellAtk), t: 'Ataque de conjuro', q: 'Lo que sumas al d20 cuando atacas con un conjuro (por ejemplo, Descarga de Fuego).', c: `competencia ${d.prof} + ${d.castAbility} ${fmt(d.castMod)}` },
+                    );
+                  }
+                  return (
+                    <div className="zc-summary-tiles">
+                      <h4>Así queda tu personaje</h4>
+                      <div className="zc-tiles">
+                        {tiles.map((x) => (
+                          <div key={x.t} className="zc-tile">
+                            <b className="zc-tile-v">{x.v}</b>
+                            <div>
+                              <strong>{x.t}</strong>
+                              <p>{x.q}</p>
+                              <small>Cálculo: {x.c}</small>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <div className="zc-box">
+                  <h4>Conjuros</h4>
+                  {d.caster ? (
+                    <p className="zc-hint">
+                      Lista de {d.spellList} · hasta nivel {d.maxSpellLevel}
+                      {d.caster === 'pact' ? ` · Pacto: ${d.pactSlots}` : d.slots.length ? ` · Espacios: ${d.slots.map((n, i) => `${n}×Nv${i + 1}`).join(', ')}` : ''}
+                    </p>
+                  ) : (
+                    <p className="zc-hint">Tu clase no lanza conjuros a este nivel. Puedes mostrar todos si tienes una dote mágica.</p>
+                  )}
+                  <div className="zc-seg">
+                    <button className={spellScope === 'mine' ? 'is-on' : ''} onClick={() => setSpellScope('mine')}>Mi lista</button>
+                    <button className={spellScope === 'all' ? 'is-on' : ''} onClick={() => setSpellScope('all')}>Todos (dotes, rasgos)</button>
+                  </div>
+                  {spellsByLevel.map((group) => (
+                    <div key={group[0].lvl} className="zc-spell-group">
+                      <h5>{group[0].lvl === 0 ? 'Trucos' : `Nivel ${group[0].lvl}`}</h5>
+                      <div className="zc-tags">
+                        {group.map((s) => (
+                          grantedIds.has(s.id) ? (
+                            <span key={s.id} className="zc-tag is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦</span>
+                          ) : (
+                            <button key={s.id} className={`zc-tag ${ch.spells.includes(s.id) ? 'is-on' : ''}`} onClick={() => toggleIn('spells', s.id)} title={s.school}>
+                              {s.name}{s.ritual ? ' ®' : ''}
+                            </button>
+                          )
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="zc-box">
+                  <h4>Conjuros propios</h4>
+                  <p className="zc-hint">Para conjuros que no están en la lista. Usa {'{spellDC}'} o {'{spellAtk}'} en el texto y se recalculan solos.</p>
+                  {(ch.customSpells || []).map((x) => (
+                    <div key={x.id} className="zc-custom-row">
+                      <span>{x.name} <small className="zc-muted">{Number(x.lvl) ? `Nv ${x.lvl}` : 'Truco'}</small></span>
+                      <button className="zc-link" onClick={() => setSDraft({ ...x })}>Editar</button>
+                      <button className="zc-link zc-danger" onClick={() => removeListItem('customSpells', x.id)}>Quitar</button>
+                    </div>
+                  ))}
+                  {sDraft ? (
+                    <div className="zc-draft">
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Nombre</span><input value={sDraft.name} onChange={(e) => setSDraft({ ...sDraft, name: e.target.value })} /></label>
+                        <label className="zc-field zc-narrow"><span>Nivel</span>
+                          <select value={sDraft.lvl} onChange={(e) => setSDraft({ ...sDraft, lvl: e.target.value })}>
+                            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n === 0 ? 'Truco' : n}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Escuela</span><input value={sDraft.school} placeholder="Evocación" onChange={(e) => setSDraft({ ...sDraft, school: e.target.value })} /></label>
+                        <label className="zc-field zc-narrow"><span>Tiempo</span>
+                          <select value={sDraft.t} onChange={(e) => setSDraft({ ...sDraft, t: e.target.value })}>
+                            <option value="1A">Acción</option><option value="BA">Adicional</option><option value="1R">Reacción</option><option value="1 min">1 minuto</option><option value="10 min">10 minutos</option><option value="1 h">1 hora</option>
+                          </select>
+                        </label>
+                      </div>
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Alcance</span><input value={sDraft.r} placeholder="60 pies" onChange={(e) => setSDraft({ ...sDraft, r: e.target.value })} /></label>
+                        <label className="zc-field"><span>Duración</span><input value={sDraft.d} placeholder="Instant." onChange={(e) => setSDraft({ ...sDraft, d: e.target.value })} /></label>
+                      </div>
+                      <label className="zc-field"><span>Descripción</span><textarea rows="4" value={sDraft.desc} placeholder="Salvación de SAB CD {spellDC} o queda Asustado…" onChange={(e) => setSDraft({ ...sDraft, desc: e.target.value })} /></label>
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Pie derecho</span><input value={sDraft.right} placeholder="CD {spellDC}" onChange={(e) => setSDraft({ ...sDraft, right: e.target.value })} /></label>
+                        <label className="zc-check"><input type="checkbox" checked={!!sDraft.ritual} onChange={(e) => setSDraft({ ...sDraft, ritual: e.target.checked })} /> Ritual</label>
+                      </div>
+                      <div className="zc-row-end">
+                        <button className="zc-btn zc-btn-ghost" onClick={() => setSDraft(null)}>Cancelar</button>
+                        <button className="zc-btn zc-btn-gold" onClick={() => saveListItem('customSpells', sDraft, setSDraft)}>Guardar conjuro</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button className="zc-btn" onClick={() => setSDraft({ id: 'cs' + Date.now(), name: '', lvl: 1, school: '', t: '1A', r: '', d: 'Instant.', desc: '', right: '', ritual: false })}>+ Conjuro propio</button>
+                  )}
+                </div>
+
+                <div className="zc-box">
+                  <h4>Armas</h4>
+                  <div className="zc-tags">
+                    {WEAPONS.map((w) => (
+                      <button key={w.id} className={`zc-tag ${ch.weapons.includes(w.id) ? 'is-on' : ''}`} onClick={() => toggleIn('weapons', w.id)}>
+                        {w.name} <small>{w.dmg}</small>
+                      </button>
+                    ))}
+                  </div>
+                  {(ch.customWeapons || []).map((x) => (
+                    <div key={x.id} className="zc-custom-row">
+                      <span>{x.name}{Number(x.bonus) ? ` +${x.bonus}` : ''} <small className="zc-muted">{x.dmg}</small></span>
+                      <button className="zc-link" onClick={() => setWDraft({ ...x })}>Editar</button>
+                      <button className="zc-link zc-danger" onClick={() => removeListItem('customWeapons', x.id)}>Quitar</button>
+                    </div>
+                  ))}
+                  {(() => {
+                    const n = masteryCount(ch.classId, d.lvl);
+                    const armas = [
+                      ...ch.weapons.map((id) => WEAPONS.find((w) => w.id === id)).filter(Boolean),
+                      ...(ch.customWeapons || []).filter((w) => w.mastery),
+                    ];
+                    if (!n) {
+                      return <p className="zc-hint">Tu clase no usa Maestría con armas (la tienen Guerrero, Bárbaro, Pícaro, Paladín y Explorador).</p>;
+                    }
+                    const elegidas = masteredIds(ch, d.lvl);
+                    const toggle = (id) => update((c) => {
+                      const actuales = masteredIds(c, d.lvl);
+                      return { masteries: actuales.includes(id) ? actuales.filter((x) => x !== id) : [...actuales, id] };
+                    });
+                    return (
+                      <div className="zc-mastery">
+                        <h5>Maestría con armas · elige {n} ({elegidas.length}/{n})</h5>
+                        <p className="zc-hint">Cada arma tiene su propia maestría (no se puede cambiar), pero solo usas la de las armas que elijas aquí. Puedes cambiarlas tras un Descanso Largo.</p>
+                        {armas.length === 0 && <p className="zc-hint">Primero elige tus armas arriba.</p>}
+                        {armas.map((w) => {
+                          const on = elegidas.includes(w.id);
+                          const lleno = !on && elegidas.length >= n;
+                          return (
+                            <label key={w.id} className={`zc-mastery-row ${on ? 'is-on' : ''} ${lleno ? 'is-full' : ''}`}>
+                              <input type="checkbox" checked={on} disabled={lleno} onChange={() => toggle(w.id)} />
+                              <span><b>{w.name}</b> — <i>{w.mastery}</i>: {MASTERY_TEXT[w.mastery] || ''}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                  {wDraft ? (
+                    <div className="zc-draft">
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Nombre</span><input value={wDraft.name} placeholder="Ej: Daga de plata +1" onChange={(e) => setWDraft({ ...wDraft, name: e.target.value })} /></label>
+                        <label className="zc-field zc-narrow"><span>Bono mágico</span><input type="number" value={wDraft.bonus} onChange={(e) => setWDraft({ ...wDraft, bonus: e.target.value })} /></label>
+                      </div>
+                      <div className="zc-row">
+                        <label className="zc-field zc-narrow"><span>Daño</span><input value={wDraft.dmg} placeholder="1d8" onChange={(e) => setWDraft({ ...wDraft, dmg: e.target.value })} /></label>
+                        <label className="zc-field"><span>Tipo de daño</span><input value={wDraft.type} placeholder="cortante" onChange={(e) => setWDraft({ ...wDraft, type: e.target.value })} /></label>
+                        <label className="zc-field"><span>Maestría</span>
+                          <select value={wDraft.mastery} onChange={(e) => setWDraft({ ...wDraft, mastery: e.target.value })}>
+                            <option value="">Ninguna</option>
+                            {Object.keys(MASTERY_TEXT).map((k) => <option key={k} value={k}>{k}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      <div className="zc-row">
+                        <label className="zc-check"><input type="checkbox" checked={!!wDraft.finesse} onChange={(e) => setWDraft({ ...wDraft, finesse: e.target.checked })} /> Sutil</label>
+                        <label className="zc-check"><input type="checkbox" checked={!!wDraft.ranged} onChange={(e) => setWDraft({ ...wDraft, ranged: e.target.checked })} /> A distancia</label>
+                      </div>
+                      <label className="zc-field"><span>Propiedades</span><input value={wDraft.props} placeholder="Ligera, arrojadiza 20/60" onChange={(e) => setWDraft({ ...wDraft, props: e.target.value })} /></label>
+                      <label className="zc-field"><span>Efecto extra (opcional)</span><input value={wDraft.notes} placeholder="+1d6 de fuego al impactar" onChange={(e) => setWDraft({ ...wDraft, notes: e.target.value })} /></label>
+                      <div className="zc-row-end">
+                        <button className="zc-btn zc-btn-ghost" onClick={() => setWDraft(null)}>Cancelar</button>
+                        <button className="zc-btn zc-btn-gold" onClick={() => saveListItem('customWeapons', wDraft, setWDraft)}>Guardar arma</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button className="zc-btn" onClick={() => setWDraft({ id: 'cw' + Date.now(), name: '', bonus: 0, dmg: '1d6', type: '', mastery: '', finesse: false, ranged: false, props: '', notes: '' })}>+ Arma propia</button>
+                  )}
+                </div>
+
+                <div className="zc-box">
+                  <h4>Cartas personalizadas</h4>
+                  <p className="zc-hint">Para dotes, objetos mágicos o rasgos de una subclase propia.</p>
+                  {ch.customCards.map((c) => (
+                    <div key={c.id} className="zc-custom-row">
+                      <span>{c.name}</span>
+                      <button className="zc-link" onClick={() => setDraft({ ...c })}>Editar</button>
+                      <button className="zc-link zc-danger" onClick={() => update((x) => ({ customCards: x.customCards.filter((y) => y.id !== c.id) }))}>Quitar</button>
+                    </div>
+                  ))}
+                  {draft ? (
+                    <div className="zc-draft">
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Nombre</span><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
+                        <label className="zc-field zc-narrow"><span>Coste</span><input value={draft.cost} placeholder="1A, BA, Pasiva" onChange={(e) => setDraft({ ...draft, cost: e.target.value })} /></label>
+                      </div>
+                      <label className="zc-field"><span>Etiqueta</span><input value={draft.tag} onChange={(e) => setDraft({ ...draft, tag: e.target.value })} /></label>
+                      <label className="zc-field"><span>Descripción (admite &lt;b&gt;negrita&lt;/b&gt;)</span><textarea rows="4" value={draft.desc} onChange={(e) => setDraft({ ...draft, desc: e.target.value })} /></label>
+                      <label className="zc-field"><span>Requisitos para usarla (opcional)</span><input value={draft.req || ''} placeholder="Ej: Usa tu Reacción; ver al atacante" onChange={(e) => setDraft({ ...draft, req: e.target.value })} /></label>
+                      <div className="zc-row">
+                        <label className="zc-field zc-narrow"><span>Usos limitados</span><input type="number" min="0" value={draft.usesN || ''} placeholder="—" onChange={(e) => setDraft({ ...draft, usesN: e.target.value })} /></label>
+                        <label className="zc-field"><span>Se recuperan en</span>
+                          <select value={draft.usesRest || 'DL'} onChange={(e) => setDraft({ ...draft, usesRest: e.target.value })}>
+                            <option value="DL">Descanso largo</option>
+                            <option value="DC">Descanso corto</option>
+                          </select>
+                        </label>
+                      </div>
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Pie izquierdo</span><input value={draft.left} onChange={(e) => setDraft({ ...draft, left: e.target.value })} /></label>
+                        <label className="zc-field"><span>Pie derecho</span><input value={draft.right} onChange={(e) => setDraft({ ...draft, right: e.target.value })} /></label>
+                      </div>
+                      <div className="zc-row-end">
+                        <button className="zc-btn zc-btn-ghost" onClick={() => setDraft(null)}>Cancelar</button>
+                        <button className="zc-btn zc-btn-gold" onClick={saveCustom}>Guardar carta</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button className="zc-btn" onClick={() => setDraft({ id: 'cc' + Date.now(), name: '', cost: 'Pasiva', tag: 'Dote', desc: '', left: '', right: '' })}>+ Carta personalizada</button>
+                  )}
+                </div>
+              </>
+            )}
+
+            {step === 4 && (
+              <>
+                <p className="zc-hint">
+                  Sube una imagen por carta, o solo el <b>retrato</b>: las cartas sin imagen propia usan el retrato.
+                  Cada carta trae una descripción lista para pegar en tu generador de imágenes.
+                </p>
+                <div className="zc-art-list">
+                  {cards.map((c) => (
+                    <div key={c.key} className="zc-art-row">
+                      <div className="zc-thumb">{ch.art[c.key] ? <img src={ch.art[c.key]} alt="" /> : <span>sin arte</span>}</div>
+                      <div className="zc-art-info">
+                        <b>{c.kind === 'hero' ? `Retrato · ${c.name}` : c.name}</b>
+                        <div className="zc-art-actions">
+                          <label className="zc-link">
+                            Subir imagen
+                            <input type="file" accept="image/*" hidden onChange={(e) => uploadArt(c.key, e.target.files[0])} />
+                          </label>
+                          <button className="zc-link" onClick={() => copyPrompt(c.prompt)}>Copiar descripción</button>
+                          {ch.art[c.key] && (
+                            <button className="zc-link zc-danger" onClick={() => update((x) => { const art = { ...x.art }; delete art[c.key]; return { art }; })}>Quitar</button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className="zc-nav">
+              <button className="zc-btn zc-btn-ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>← Anterior</button>
+              {step < STEPS.length - 1
+                ? <button className="zc-btn zc-btn-gold" onClick={() => setStep(step + 1)}>Siguiente →</button>
+                : <button className="zc-btn zc-btn-gold" onClick={() => window.print()}>Imprimir mazo</button>}
+            </div>
+          </div>
+        </aside>
+
+        {/* ---------------- Mazo en vivo ---------------- */}
+        <main className="zc-deck-wrap">
+          <div className="zc-deck-head no-print">
+            <h2>{ch.name}</h2>
+            <span>{d.sp.name} · {d.cl.name} {d.lvl} · {cards.length - hiddenCount} cartas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}</span>
+            {hiddenCount > 0 && (
+              <button className="zc-link" onClick={() => setShowHidden((v) => !v)}>{showHidden ? 'Esconder ocultas' : 'Ver ocultas'}</button>
+            )}
+          </div>
+          <p className="zc-hint no-print zc-deck-tip">Toca una carta para verla en grande. Las cartas ocultas no aparecen en el modo mazo ni se imprimen.</p>
+          <div className="zc-deck">
+            {shownCards.map((c) => (
+              <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
+                <Carta card={c} art={artFor(c)} onClick={() => !c.hidden && openMazo(c.key)} />
+                <button className="zc-edit no-print" onClick={() => openEdit(c)} aria-label={`Editar ${c.name}`} title="Editar texto de la carta">{c.edited ? 'Editada' : 'Editar'}</button>
+                <button
+                  className="zc-hide no-print"
+                  onClick={() => toggleHidden(c.key)}
+                  aria-label={c.hidden ? `Mostrar ${c.name}` : `Ocultar ${c.name}`}
+                  title={c.hidden ? 'Mostrar en el mazo' : 'Ocultar del mazo'}
+                >{c.hidden ? 'Mostrar' : 'Ocultar'}</button>
+              </div>
+            ))}
+          </div>
+          {editing && (
+            <div className="zc-modal no-print" role="dialog" aria-modal="true" aria-label="Editar carta" onClick={(e) => e.target === e.currentTarget && setEditing(null)}>
+              <div className="zc-modal-box">
+                <h4>Editar «{editing.original.name}»</h4>
+                <div className="zc-modal-grid">
+                  <div className="zc-modal-form">
+                    <div className="zc-row">
+                      <label className="zc-field"><span>Nombre</span><input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
+                      <label className="zc-field zc-narrow"><span>Coste</span><input value={editing.cost} onChange={(e) => setEditing({ ...editing, cost: e.target.value })} /></label>
+                    </div>
+                    <label className="zc-field"><span>Etiqueta</span><input value={editing.tag} onChange={(e) => setEditing({ ...editing, tag: e.target.value })} /></label>
+                    <label className="zc-field"><span>Texto (admite &lt;b&gt;negrita&lt;/b&gt;)</span><textarea rows="6" value={editing.desc} onChange={(e) => setEditing({ ...editing, desc: e.target.value })} /></label>
+                    <label className="zc-field"><span>Requisitos para usarla</span><textarea rows="2" value={editing.req} onChange={(e) => setEditing({ ...editing, req: e.target.value })} /></label>
+                    <div className="zc-row">
+                      <label className="zc-field zc-narrow"><span>Usos limitados</span><input type="number" min="0" value={editing.usesN} placeholder="—" onChange={(e) => setEditing({ ...editing, usesN: e.target.value })} /></label>
+                      <label className="zc-field"><span>Se recuperan en</span>
+                        <select value={editing.usesRest} onChange={(e) => setEditing({ ...editing, usesRest: e.target.value })}>
+                          <option value="DL">Descanso largo</option>
+                          <option value="DC">Descanso corto</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="zc-row">
+                      <label className="zc-field"><span>Pie izquierdo</span><input value={editing.left} onChange={(e) => setEditing({ ...editing, left: e.target.value })} /></label>
+                      <label className="zc-field"><span>Pie derecho</span><input value={editing.right} onChange={(e) => setEditing({ ...editing, right: e.target.value })} /></label>
+                    </div>
+                    <details className="zc-help">
+                      <summary>Números que se recalculan solos</summary>
+                      <p className="zc-hint">Los números que escribas quedan fijos. Si usas estos marcadores, cambian cuando subes de nivel o de característica:</p>
+                      <ul>{PLACEHOLDERS.map(([k, v]) => <li key={k}><code>{k}</code> {v}</li>)}</ul>
+                    </details>
+                  </div>
+                  <div className="zc-modal-preview">
+                    <Carta card={{ ...editing.original, ...buildDeck({ ...ch, overrides: { ...(ch.overrides || {}), [editing.key]: { name: editing.name, cost: editing.cost, tag: editing.tag, desc: editing.desc, req: editing.req, usesN: editing.usesN, usesRest: editing.usesRest, left: editing.left, right: editing.right } } }).cards.find((x) => x.key === editing.key) }} art={artFor(editing.original)} />
+                  </div>
+                </div>
+                <div className="zc-nav">
+                  {(ch.overrides || {})[editing.key]
+                    ? <button className="zc-btn zc-btn-ghost" onClick={restoreEdit}>Restaurar original</button>
+                    : <span />}
+                  <div className="zc-row-end">
+                    <button className="zc-btn zc-btn-ghost" onClick={() => setEditing(null)}>Cancelar</button>
+                    <button className="zc-btn zc-btn-gold" onClick={saveEdit}>Guardar cambios</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          {mazoOpen && (
+            <ModoMazo
+              cards={cards}
+              artFor={artFor}
+              startKey={mazoStart}
+              onClose={closeMazo}
+              title={ch.name}
+              charId={ch.id}
+              stats={{
+                hpMax: d.hp, ac: d.ac, slots: d.slots, pact: d.pact,
+                subtitle: `${d.sp.name} · ${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''} · Nivel ${d.lvl}`,
+                portrait: ch.art?.hero || null,
+                init: d.initiative, speed: d.speed, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
+                caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk,
+              }}
+            />
+          )}
+          <p className="zc-legal no-print">
+            Reglas basadas en el SRD 5.2 de Wizards of the Coast, bajo licencia CC-BY-4.0. Textos resumidos para las cartas.
+          </p>
+        </main>
+      </div>
+    </div>
+  );
+}

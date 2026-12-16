@@ -1,11 +1,15 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../lib/AuthContext";
 import "./cuenta.css";
 
 export default function CuentaLogin() {
   const { login, registrar, session } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Permite volver a la página de origen (ej. /cuenta/login?volver=/bitacora/cartas)
+  const volver = params.get("volver");
+  const destino = volver && volver.startsWith("/") && !volver.startsWith("//") ? volver : "/cuenta";
   const [modo, setModo] = useState("login"); // login | registro
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState(null);
@@ -13,7 +17,7 @@ export default function CuentaLogin() {
   const [cargando, setCargando] = useState(false);
 
   if (session) {
-    navigate("/cuenta", { replace: true });
+    navigate(destino, { replace: true });
   }
 
   const handleSubmit = async (e) => {
@@ -25,7 +29,7 @@ export default function CuentaLogin() {
     try {
       if (modo === "login") {
         await login(form.email, form.password);
-        navigate("/cuenta", { replace: true });
+        navigate(destino, { replace: true });
       } else {
         await registrar(form.email, form.password);
         setAviso("Cuenta creada");
