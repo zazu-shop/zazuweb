@@ -58,7 +58,8 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [drawer, setDrawer] = useState(false);
   const [girada, setGirada] = useState(null);
-  const [verPreparar, setVerPreparar] = useState(false); // panel para cambiar los conjuros preparados // carta mostrando el reverso (cuadrícula)
+  const [verPreparar, setVerPreparar] = useState(false); // panel para cambiar los conjuros preparados
+  const [hojaPreparar, setHojaPreparar] = useState(false); // ventana que aparece tras el Descanso largo // carta mostrando el reverso (cuadrícula)
   const [q, setQ] = useState('');
   const [tipo, setTipo] = useState('all');
   const [accion, setAccion] = useState('all');
@@ -75,10 +76,9 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
   // Bloquea el desplazamiento de la página de atrás mientras el modo mazo está abierto
   useEffect(() => {
     const html = document.documentElement;
-    const antes = [html.style.overflow, document.body.style.overflow];
+    // (el body ya lo bloquea el efecto del teclado; aquí solo el <html>, y al cerrar se libera sí o sí)
     html.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-    return () => { html.style.overflow = antes[0]; document.body.style.overflow = antes[1]; };
+    return () => { html.style.overflow = ''; };
   }, []);
 
   const hpMax = stats?.hpMax || 0;
@@ -221,7 +221,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
       if (e.key === 'ArrowLeft') irA(index - 1);
     };
     window.addEventListener('keydown', onKey);
-    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+    return () => { document.body.style.overflow = prev === 'hidden' ? '' : prev; window.removeEventListener('keydown', onKey); };
   });
 
   const onScroll = () => {
@@ -381,7 +381,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-1 3 2 4 2 7a2 2 0 1 1-4 0c0-1 .5-2 1-2.5C8 9 6 11.5 6 14a6 6 0 0 0 12 0c0-4.5-3-8-6-11z" /></svg>
           <b>Descanso corto</b><small>Usos de desc. corto{pact ? ' y espacios de pacto' : ''}</small>
         </button>
-        <button onClick={() => { descansoLargo(); if (preparar) setVerPreparar(true); }}>
+        <button onClick={() => { descansoLargo(); if (preparar) setHojaPreparar(true); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z" /></svg>
           <b>Descanso largo</b><small>PG, espacios y todos los usos{preparar ? '; puedes cambiar tus conjuros' : ''}</small>
         </button>
@@ -554,6 +554,20 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
       </nav>
 
       {view === 'cards' && panelFiltros}
+
+      {hojaPreparar && preparar && (
+        <div className="zm-sheet-back" onClick={(e) => e.target === e.currentTarget && setHojaPreparar(false)}>
+          <section className="zm-sheet" role="dialog" aria-label="Preparar conjuros">
+            <p className="eyebrow">Descanso largo completado</p>
+            <h2>¿Cambias tus conjuros preparados?</h2>
+            <p className="zm-small">PG, espacios y usos ya se recuperaron. Marca los conjuros {preparar.esMago ? 'de tu libro ' : ''}que llevarás hoy: solo esos aparecen en tus cartas.</p>
+            <div className="zm-sheet-list">
+              <PrepararConjuros compacto pool={preparar.pool} preparados={preparar.preparados} max={preparar.max} esMago={preparar.esMago} onCambio={onPreparar} />
+            </div>
+            <button className="zm-cast" onClick={() => setHojaPreparar(false)}>Listo</button>
+          </section>
+        </div>
+      )}
     </div>,
     document.body,
   );

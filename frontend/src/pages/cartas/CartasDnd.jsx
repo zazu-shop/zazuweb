@@ -59,6 +59,9 @@ function leerParaEditar(file, max = 2000) {
   });
 }
 
+// Nombre de conjuro en las listas: español · inglés
+const nombreConjuro = (x) => `${x.name}${x.en ? ` · ${x.en}` : ''}`;
+
 // Selector de puntuación (1 a max): evita teclear y borrar números
 function SelectorPuntos({ valor, max, etiqueta, onCambio, className = '' }) {
   const v = Number(valor) || 10;
@@ -463,12 +466,12 @@ export default function CartasDnd() {
                     </label>
                   )}
                   {lista && (
-                    <div className="zc-row">
+                    <div className="zc-row zc-row-stack">
                       {[['c1', 'Truco 1', 0], ['c2', 'Truco 2', 0], ['s1', 'Conjuro nv 1', 1]].map(([k, label, nv]) => (
                         <label key={k} className="zc-field"><span>{label}</span>
                           <select value={ch.speciesSpells?.[k] || ''} onChange={(e) => setSs(k, e.target.value)}>
                             <option value="">—</option>
-                            {SPELLS.filter((x) => x.lvl === nv && x.cls.includes(lista)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                            {SPELLS.filter((x) => x.lvl === nv && x.cls.includes(lista)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
                           </select>
                         </label>
                       ))}
@@ -532,7 +535,7 @@ export default function CartasDnd() {
                         <label className="zc-field"><span>Dote de origen</span>
                           <select value={cb.feat} onChange={(e) => setCb({ feat: e.target.value })}>
                             <option value="">Ninguna / otra</option>
-                            {ORIGIN_FEATS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                            {ORIGIN_FEATS.map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
                           </select>
                         </label>
                       </div>
@@ -595,15 +598,15 @@ export default function CartasDnd() {
                   </div>
 
                   {mi && (
-                    <div className="zc-row">
+                    <div className="zc-row zc-row-stack">
                       <label className="zc-field"><span>Truco 1</span>
-                        <select value={ch.bgSpells?.c1 || ''} onChange={(e) => setBs('c1', e.target.value)}><option value="">—</option>{miCantrips.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                        <select value={ch.bgSpells?.c1 || ''} onChange={(e) => setBs('c1', e.target.value)}><option value="">—</option>{miCantrips.map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}</select>
                       </label>
                       <label className="zc-field"><span>Truco 2</span>
-                        <select value={ch.bgSpells?.c2 || ''} onChange={(e) => setBs('c2', e.target.value)}><option value="">—</option>{miCantrips.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                        <select value={ch.bgSpells?.c2 || ''} onChange={(e) => setBs('c2', e.target.value)}><option value="">—</option>{miCantrips.map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}</select>
                       </label>
                       <label className="zc-field"><span>Nivel 1</span>
-                        <select value={ch.bgSpells?.s1 || ''} onChange={(e) => setBs('s1', e.target.value)}><option value="">—</option>{miSpells.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                        <select value={ch.bgSpells?.s1 || ''} onChange={(e) => setBs('s1', e.target.value)}><option value="">—</option>{miSpells.map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}</select>
                       </label>
                     </div>
                   )}
@@ -798,7 +801,7 @@ export default function CartasDnd() {
                           {feat?.spellChoice && (
                             <select value={entry.spell || ''} onChange={(e) => setEntry({ spell: e.target.value })}>
                               <option value="">Conjuro…</option>
-                              {choices.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+                              {choices.map((sp) => <option key={sp.id} value={sp.id}>{nombreConjuro(sp)}</option>)}
                             </select>
                           )}
                           {feat && !feat.asi && <small className="zc-muted zc-feat-desc">{(feat.card?.desc || '').replace(/<[^>]+>/g, '').replace(/\{abil\}/g, (entry.abilities || [])[0] || 'la característica elegida').replace(/\{prof\}/g, d.prof).replace(/\{level\}/g, d.lvl)}</small>}
@@ -854,7 +857,7 @@ export default function CartasDnd() {
                             <div key={name} className={`zc-skill ${deClase ? 'is-class' : ''}`}>
                               <label>
                                 <input type="checkbox" checked={comp} disabled={deTrasfondo} title={deTrasfondo ? 'Por tu trasfondo' : ''} onChange={() => toggleIn('skills', name)} />
-                                <span className="zc-skill-txt">{name} <small className="zc-muted">{ab}</small>{deClase && <span className="zc-skill-mark" title={`Opción de ${d.cl.name}`}>◆</span>}<small className="zc-en">{SKILLS_EN[name]}</small></span>
+                                <span className="zc-skill-txt">{name} <small className="zc-muted">{ab}</small>{deClase && <span className="zc-skill-mark" title={`Opción de ${d.cl.name}`}>◆</span>}</span>
                               </label>
                               {verEstrella ? (
                                 <button className={`zc-star ${d.expertSkills.has(name) ? 'is-on' : ''} ${ch.expertise.includes(name) && !comp ? 'is-bad' : ''}`} title={comp ? 'Pericia' : 'Primero marca la habilidad'} disabled={!comp && !ch.expertise.includes(name)} onClick={() => toggleIn('expertise', name)}>★</button>
@@ -869,6 +872,9 @@ export default function CartasDnd() {
                   );
                 })()}
                 <div className="zc-row">
+                  {d.armorProf.size === 0 && ch.armorId === 'ninguna' && !verSinComp ? (
+                    <div className="zc-field"><span>Armadura</span><p className="zc-noarmor">No disponible para {d.cl.name}</p></div>
+                  ) : (
                   <label className="zc-field"><span>Armadura</span>
                     <select value={ch.armorId} onChange={(e) => update({ armorId: e.target.value })}>
                       {Object.entries(ARMORS)
@@ -877,14 +883,14 @@ export default function CartasDnd() {
                       <option value="custom">Otra armadura (la escribo yo)</option>
                     </select>
                   </label>
-                  {(d.armorProf.has('escudo') || ch.shield || verSinComp) && (
-                    <label className="zc-check"><input type="checkbox" checked={ch.shield} onChange={(e) => update({ shield: e.target.checked })} /> Escudo (+2){!d.armorProf.has('escudo') ? ' ⚠ sin competencia' : ''}</label>
                   )}
+                  {d.armorProf.has('escudo') || ch.shield
+                    ? <label className="zc-check"><input type="checkbox" checked={ch.shield} onChange={(e) => update({ shield: e.target.checked })} /> Escudo (+2){!d.armorProf.has('escudo') ? ' ⚠ sin competencia' : ''}</label>
+                    : <div className="zc-field"><span>Escudo</span><p className="zc-noarmor">No disponible para {d.cl.name}</p></div>}
                 </div>
-                <p className="zc-hint">
-                  Armaduras de {d.cl.name}: <b>{[...d.armorProf].filter((x) => x !== 'escudo').map((x) => x.toLowerCase()).join(', ') || 'ninguna'}</b>{d.armorProf.has('escudo') ? ' y escudo' : ', sin escudo'}. Las demás están ocultas.{' '}
-                  <button className="zc-link" onClick={() => setVerSinComp(!verSinComp)}>{verSinComp ? 'Ocultar las que no domina' : 'Mostrar todas'}</button>
-                </p>
+                {d.armorProf.size > 0 && (
+                  <p className="zc-hint">Armaduras de {d.cl.name}: <b>{[...d.armorProf].filter((x) => x !== 'escudo').map((x) => x.toLowerCase()).join(', ')}</b>{d.armorProf.has('escudo') ? ' y escudo' : ''}. Las que no domina no aparecen.</p>
+                )}
                 {ch.armorId === 'custom' && (
                   <div className="zc-row">
                     <label className="zc-field"><span>Nombre</span>
@@ -899,9 +905,6 @@ export default function CartasDnd() {
                   </div>
                 )}
                 <div className="zc-row">
-                  <label className="zc-field"><span>Bono mágico a la CA</span>
-                    <input type="number" value={ch.acBonus || 0} onChange={(e) => update({ acBonus: Number(e.target.value) || 0 })} />
-                  </label>
                   <label className="zc-field"><span>CA final manual (opcional)</span>
                     <input value={ch.acOverride ?? ''} placeholder={`Calculada: ${buildDeck({ ...ch, acOverride: '' }).d.ac}`} onChange={(e) => update({ acOverride: e.target.value.replace(/\D/g, '') })} />
                   </label>
@@ -911,7 +914,7 @@ export default function CartasDnd() {
                   const caManual = ch.acOverride !== '' && ch.acOverride != null;
                   const caCalc = caManual
                     ? 'escrita a mano'
-                    : [`${d.armor.name} ${d.armor.base}`, d.armor.dexMax !== 0 ? `DES ${fmt(dexAc)}` : '', ch.shield ? 'escudo +2' : '', ch.acBonus ? `mágico ${fmt(Number(ch.acBonus))}` : ''].filter(Boolean).join(' + ');
+                    : [`${d.armor.name} ${d.armor.base}`, d.armor.dexMax !== 0 ? `DES ${fmt(dexAc)}` : '', ch.shield ? 'escudo +2' : ''].filter(Boolean).join(' + ');
                   const tiles = [
                     { v: d.ac, t: 'Clase de Armadura (CA)', q: 'Lo que un enemigo debe sacar (o más) en su ataque para golpearte.', c: caCalc },
                     { v: d.hp, t: 'Puntos de Golpe (PG)', q: 'Tu vida. Si llegas a 0 caes inconsciente.', c: ch.hpOverride ? 'escritos a mano' : `d${d.cl.hitDie} por nivel + CON ${fmt(d.m.CON)} por nivel` },

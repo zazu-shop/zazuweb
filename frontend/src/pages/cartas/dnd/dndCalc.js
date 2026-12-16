@@ -244,7 +244,7 @@ export function derive(ch) {
   // Estilo de combate (Guerrero nv 1, Paladín y Explorador nv 2)
   const fightingStyle = fightingStyleLevel(ch.classId) && lvl >= fightingStyleLevel(ch.classId) ? ch.fightingStyle || '' : '';
   if (fightingStyle === 'defensa' && ch.armorId !== 'ninguna') ac += 1;
-  ac += Number(ch.acBonus) || 0;
+  // Los bonos temporales o mágicos a la CA se ajustan en el modo mazo (−1 / +1 / +5)
   if (ch.acOverride !== '' && ch.acOverride != null) ac = Number(ch.acOverride);
 
   // Aprendiz de Todo (Bardo nv 2): suma media competencia a pruebas sin competencia, también la Iniciativa

@@ -747,3 +747,16 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-skills.is-pend .zc-skill.is-class:not(:has(input:checked)) { background: rgba(232, 196, 104, .08); border-radius: 6px; }
 .zc-skill-txt { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
 .zc-skill-txt .zc-en { flex-basis: 100%; }
+
+.zc-noarmor { margin: 0; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 8px; color: #a99f8c; font-style: italic; }
+.zc-row-stack { flex-direction: column; align-items: stretch; }
+.zc-row-stack .zc-field { width: 100%; }
+
+/* Ventana tras el descanso largo: preparar conjuros */
+.zm-sheet-back { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgba(5, 3, 8, .72); }
+.zm-sheet { width: min(560px, 100%); max-height: 88%; display: flex; flex-direction: column; gap: 8px; padding: 18px 16px 16px;
+  background: linear-gradient(180deg, #1d1428, #0f0a16); border: 1px solid var(--gold, #C9A227); border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .6); }
+.zm-sheet h2 { margin: 0; font-family: 'Cinzel', serif; font-size: 18px; color: var(--gold-2, #E8C468); }
+.zm-sheet-list { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; }
+.zm-sheet .zc-preparar-item { color: var(--zz-parchment, #ECE3CE); }
+.zm-sheet .zm-cast { align-self: center; min-width: 60%; }
