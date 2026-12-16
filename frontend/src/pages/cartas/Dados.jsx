@@ -58,6 +58,8 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
   const [res, setRes] = useState(null);
   const [girando, setGirando] = useState(false);
   const [visto, setVisto] = useState('?');
+  const [visto2, setVisto2] = useState('?'); // segundo d20 (Ventaja / Desventaja)
+  const [dosDados, setDosDados] = useState(false);
   const timer = useRef(null);
 
   const tirarFuente = (fu, x2) => {
@@ -75,6 +77,7 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
     const tipo = tipoForzado || modo;
     setModo(tipo);
     setGirando(true);
+    setDosDados(tipo === 'golpe' && ventajaUsada !== 'normal');
     let r;
     if (tipo === 'golpe') {
       // Un d20 por proyectil/rayo (Rayo Abrasador, Estallido Sobrenatural); uno solo en lo demás
@@ -107,11 +110,12 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
     const inicio = Date.now();
     timer.current = setInterval(() => {
       setVisto(azar(caras));
+      setVisto2(azar(caras));
       if (Date.now() - inicio > 700) {
         clearInterval(timer.current);
         setGirando(false);
         setRes(r);
-        setVisto(r.tipo === 'golpe' ? r.usado : r.total);
+        if (r.tipo === 'golpe' && r.dados.length > 1) { setVisto(r.dados[0]); setVisto2(r.dados[1]); } else setVisto(r.tipo === 'golpe' ? r.usado : r.total);
         if (r.tipo === 'golpe' && veces > 1) setImpactan(r.golpes.filter((g) => !g.nat1).length);
         if (navigator.vibrate) navigator.vibrate(r.nat20 ? [40, 40, 80] : 30);
       }
@@ -152,7 +156,20 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
           </div>
         ) : (
           <div className="zd-mesa">
-            {modo === 'golpe' || (modo === 'libre' && tirada.caras === 20) ? caraD20(visto, clase) : (
+            {modo === 'golpe' && dosDados ? (
+              // Ventaja / Desventaja: dos d20; el que vale queda iluminado y el otro se apaga
+              (() => {
+                const elegido = !girando && res?.dados?.length > 1 ? (res.ventaja === 'ventaja' ? (res.dados[0] >= res.dados[1] ? 0 : 1) : (res.dados[0] <= res.dados[1] ? 0 : 1)) : -1;
+                const cl = (i) => (girando ? 'is-rolling' : i === elegido ? `${clase} is-elegido` : 'is-descartado');
+                return (
+                  <div className="zd-par">
+                    {caraD20(visto, cl(0))}
+                    {caraD20(visto2, cl(1))}
+                    {!girando && res && <p className="zd-par-nota">{res.ventaja === 'ventaja' ? 'Ventaja: vale el mayor' : 'Desventaja: vale el menor'}</p>}
+                  </div>
+                );
+              })()
+            ) : modo === 'golpe' || (modo === 'libre' && tirada.caras === 20) ? caraD20(visto, clase) : (
               <div className={`zd-dado-num ${clase}`}><span>{visto}</span></div>
             )}
           </div>

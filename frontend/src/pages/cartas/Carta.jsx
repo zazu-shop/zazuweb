@@ -55,6 +55,9 @@ export function Reverso({ card, onClick }) {
   );
 }
 
+// Etiquetas del pie: si el texto es largo, letra más compacta en vez de cortarlo con «…»
+const largo = (t, n) => (String(t || '').length > n + 8 ? 'is-muy-largo' : String(t || '').length > n ? 'is-largo' : '');
+
 export default function Carta({ card, art, onClick, reverso = false }) {
   if (reverso) return <Reverso card={card} onClick={onClick} />;
   return <CartaFrente card={card} art={art} onClick={onClick} />;
@@ -117,8 +120,8 @@ function CartaFrente({ card, art, onClick }) {
             dangerouslySetInnerHTML={{ __html: (card.desc || '') + (card.req ? `<div class="zc-req"><b>Requisitos:</b> ${card.req}</div>` : '') + usosHtml(card.uses) }}
           />
           <div className="zc-footer">
-            <span className="zc-badge-left">{card.left}</span>
-            <span className={`zc-badge-right ${card.passive ? 'is-passive' : ''}`}>{card.right}</span>
+            <span className={`zc-badge-left ${largo(card.left, 22)}`}>{card.left}</span>
+            <span className={`zc-badge-right ${card.passive ? 'is-passive' : ''} ${largo(card.right, 14)}`}>{card.right}</span>
           </div>
         </div>
       </div>

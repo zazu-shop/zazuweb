@@ -155,9 +155,18 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
     }
     return { tipo: 'nada', label: c.ritual ? `${pre}sin espacios: lánzalo como Ritual` : `${pre}sin espacios Nv ${c.spellLevel}+ (Desc. largo)` };
   };
+  // Animación al lanzar: círculo arcano, destellos y aviso de lo gastado
+  const [hechizo, setHechizo] = useState(null);
+  const fxTimer = useRef(null);
+  useEffect(() => () => clearTimeout(fxTimer.current), []);
   const lanzar = (c) => {
     const op = opcionLanzar(c);
-    if (!op) return;
+    if (!op || op.tipo === 'nada') return;
+    const aviso = op.tipo === 'gratis' ? 'Uso gratis gastado' : op.tipo === 'pacto' ? 'Espacio de pacto gastado' : op.tipo === 'espacio' ? `Espacio Nv ${op.nivel} gastado` : '¡Lanzado!';
+    setHechizo({ key: c.key, n: Date.now(), libre: op.tipo === 'gratis', aviso });
+    clearTimeout(fxTimer.current);
+    fxTimer.current = setTimeout(() => setHechizo(null), 1600);
+    if (navigator.vibrate) navigator.vibrate([20, 40, 60]);
     if (op.tipo === 'gratis') sumarUso(c, 1);
     if (op.tipo === 'pacto') set((e) => ({ pactUsed: (e.pactUsed || 0) + 1 }));
     if (op.tipo === 'espacio') set((e) => ({ used: { ...e.used, [op.nivel]: (e.used?.[op.nivel] || 0) + 1 } }));
@@ -482,12 +491,31 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
           <div className="zm-track" ref={trackRef} onScroll={onScroll}>
             {visibles.map((c, i) => (
               <div className="zm-slide" key={c.key}>
-                <div className="zm-scale" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
+                <div className={`zm-scale ${hechizo?.key === c.key ? 'is-lanzando' : ''}`} style={{ width: CARD_W * scale, height: CARD_H * scale }}>
                   {Math.abs(i - index) <= 1 ? (
                     <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
                       <Carta card={c} art={artFor(c)} reverso={girada === c.key} onClick={() => alcanceDe(c) && setGirada(girada === c.key ? null : c.key)} />
                     </div>
                   ) : null}
+                  {hechizo?.key === c.key && (
+                    <div className={`zm-fx ${hechizo.libre ? 'is-libre' : ''}`} key={hechizo.n} aria-hidden="true">
+                      <span className="zm-fx-flash" />
+                      <span className="zm-fx-anillo" />
+                      <span className="zm-fx-anillo zm-fx-anillo2" />
+                      <svg className="zm-fx-sello" viewBox="0 0 200 200">
+                        <circle cx="100" cy="100" r="92" />
+                        <circle cx="100" cy="100" r="78" strokeDasharray="4 7" />
+                        <polygon points="100,22 167,139 33,139" />
+                        <polygon points="100,178 33,61 167,61" />
+                        <circle cx="100" cy="100" r="30" />
+                        {Array.from({ length: 12 }, (_, i) => <line key={i} x1="100" y1="8" x2="100" y2="16" transform={`rotate(${i * 30} 100 100)`} />)}
+                      </svg>
+                      {Array.from({ length: 14 }, (_, i) => (
+                        <i key={i} className="zm-fx-chispa" style={{ '--a': `${i * (360 / 14) + (i % 2) * 9}deg`, '--d': `${90 + (i % 4) * 28}px`, '--t': `${0.15 + (i % 5) * 0.05}s` }} />
+                      ))}
+                      <b className="zm-fx-aviso">{hechizo.aviso}</b>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

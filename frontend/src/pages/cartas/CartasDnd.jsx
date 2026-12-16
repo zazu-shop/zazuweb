@@ -63,15 +63,21 @@ function leerParaEditar(file, max = 2000) {
 const nombreConjuro = (x) => `${x.name}${x.en ? ` · ${x.en}` : ''}`;
 
 // Selector de puntuación (1 a max): evita teclear y borrar números
-function SelectorPuntos({ valor, max, etiqueta, onCambio, className = '' }) {
+function SelectorPuntos({ valor, max, min = 1, etiqueta, onCambio, className = '', opciones: lista, texto }) {
   const v = Number(valor) || 10;
-  const opciones = Array.from({ length: Math.max(max, v) }, (_, i) => i + 1);
+  let opciones = lista || Array.from({ length: Math.max(max, v) - min + 1 }, (_, i) => i + min);
+  if (!opciones.includes(v)) opciones = [...opciones, v].sort((a, b) => b - a); // valor fuera de la lista: se conserva visible
   return (
     <select className={`zc-score-sel ${className}`} value={v} aria-label={etiqueta} onChange={(e) => onCambio(Number(e.target.value))}>
-      {opciones.map((n) => <option key={n} value={n}>{n}</option>)}
+      {opciones.map((n) => <option key={n} value={n}>{texto ? texto(n) : n}</option>)}
     </select>
   );
 }
+
+// Métodos para la base de nivel 1 (reglas 2024)
+const ARRAY_ESTANDAR = [15, 14, 13, 12, 10, 8];
+const COSTO_PUNTOS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+const NOMBRE_CORTO = { FUE: 'FUE', DES: 'DES', CON: 'CON', INT: 'INT', SAB: 'SAB', CAR: 'CAR' };
 
 export default function CartasDnd() {
   const [store, setStore] = useState(loadStore);
@@ -107,6 +113,18 @@ export default function CartasDnd() {
     // Al cambiar de modo, los números se convierten para que el resultado no cambie
     update({ scoresAre: modo, scores: modo === 'total' ? { ...d.scores } : { ...d.baseScores } });
   };
+  // Método de la base: array estándar, compra de puntos (27) o libre/tiradas
+  const valoresBase = ABILITIES.map((x) => Number(ch.scores[x]));
+  const esArray = [...valoresBase].sort((x, y) => y - x).join() === ARRAY_ESTANDAR.join();
+  const metodo = ch.scoreMethod || (esArray ? 'array' : valoresBase.every((n) => n >= 8 && n <= 15) ? 'compra' : 'libre');
+  const arrayFaltan = ARRAY_ESTANDAR.filter((n, i, arr) => valoresBase.filter((x) => x === n).length < arr.filter((y) => y === n).length);
+  const arrayOk = esArray;
+  const puntosUsados = valoresBase.reduce((t, n) => t + (COSTO_PUNTOS[n] ?? 99), 0);
+  const elegirMetodo = (m) => update((c) => {
+    if (m === 'array' && !esArray) return { scoreMethod: m, scores: { FUE: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 } };
+    if (m === 'compra' && !valoresBase.every((n) => n >= 8 && n <= 15)) return { scoreMethod: m, scores: Object.fromEntries(ABILITIES.map((x) => [x, Math.min(15, Math.max(8, Number(c.scores[x])))])) };
+    return { scoreMethod: m };
+  });
 
   useEffect(() => {
     try {
@@ -736,8 +754,28 @@ export default function CartasDnd() {
                   <p className="zc-hint">
                     {scoreMode === 'total'
                       ? 'Copia los números grandes de tu hoja (por ejemplo DES 16). Esos son los que usa la página; la base se calcula restando lo que suman el trasfondo y las dotes. Si subes de nivel y mejoras una característica, actualiza aquí el total.'
-                      : 'Escribe tus números sin bonos (array estándar, compra de puntos o tiradas). Lo que suman el trasfondo y las dotes se agrega solo.'}
+                      : 'Elige tus números sin bonos. Lo que suman el trasfondo y las dotes se agrega solo.'}
                   </p>
+                  {scoreMode === 'base' && (
+                    <div className="zc-metodo">
+                      <div className="zc-seg zc-seg-3">
+                        <button className={metodo === 'array' ? 'is-on' : ''} onClick={() => elegirMetodo('array')}>Array estándar</button>
+                        <button className={metodo === 'compra' ? 'is-on' : ''} onClick={() => elegirMetodo('compra')}>Compra de puntos</button>
+                        <button className={metodo === 'libre' ? 'is-on' : ''} onClick={() => elegirMetodo('libre')}>Tiradas / libre</button>
+                      </div>
+                      {metodo === 'array' && (
+                        <p className={`zc-metodo-estado ${arrayOk ? 'is-ok' : 'is-pend'}`}>
+                          {arrayOk ? '✓ Usas 15, 14, 13, 12, 10 y 8, una vez cada uno.' : <>Cada número va una sola vez. Faltan: <b>{arrayFaltan.join(', ')}</b>. Al elegir uno ya usado, se intercambia con esa característica (⇄).</>}
+                        </p>
+                      )}
+                      {metodo === 'compra' && (
+                        <p className={`zc-metodo-estado ${puntosUsados === 27 ? 'is-ok' : puntosUsados > 27 ? 'is-over' : 'is-pend'}`}>
+                          Puntos gastados: <b>{puntosUsados} de 27</b>{puntosUsados > 27 ? ' · te pasaste' : puntosUsados < 27 ? ` · te quedan ${27 - puntosUsados}` : ' ✓'}. Cada característica va de 8 a 15.
+                        </p>
+                      )}
+                      {metodo === 'libre' && <p className="zc-metodo-estado">Para tiradas de 4d6 (quitando el menor) o lo que acuerde tu mesa: de 3 a 18.</p>}
+                    </div>
+                  )}
                 </div>
                 <div className={`zc-score-table is-${scoreMode}`} role="table" aria-label="Características">
                   <div className="zc-score-row zc-score-head" role="row">
@@ -750,8 +788,23 @@ export default function CartasDnd() {
                       <div key={a} className="zc-score-row" role="row">
                         <span className="zc-score-name"><b>{a}</b><small>{nombres[a]}</small></span>
                         {scoreMode === 'base' ? (
-                          <SelectorPuntos valor={ch.scores[a]} max={20} etiqueta={`${nombres[a]} base`}
-                            onCambio={(v) => update((c) => ({ scores: { ...c.scores, [a]: v } }))} />
+                          metodo === 'array' ? (
+                            <SelectorPuntos valor={ch.scores[a]} etiqueta={`${nombres[a]} base`} opciones={ARRAY_ESTANDAR}
+                              texto={(n) => { const otra = ABILITIES.find((b) => b !== a && Number(ch.scores[b]) === n); return otra ? `${n} ⇄ ${NOMBRE_CORTO[otra]}` : `${n}`; }}
+                              onCambio={(v) => update((c) => {
+                                // Si otra característica ya tiene ese número, se intercambian: el array nunca se repite
+                                const otra = ABILITIES.find((b) => b !== a && Number(c.scores[b]) === v);
+                                return { scores: { ...c.scores, [a]: v, ...(otra ? { [otra]: Number(c.scores[a]) } : {}) } };
+                              })} />
+                          ) : metodo === 'compra' ? (
+                            <SelectorPuntos valor={ch.scores[a]} etiqueta={`${nombres[a]} base`} opciones={[15, 14, 13, 12, 11, 10, 9, 8]}
+                              texto={(n) => (COSTO_PUNTOS[n] != null ? `${n} · ${COSTO_PUNTOS[n]} pt` : `${n}`)}
+                              onCambio={(v) => update((c) => ({ scores: { ...c.scores, [a]: v } }))} />
+                          ) : (
+                            <SelectorPuntos valor={ch.scores[a]} min={3} max={18} etiqueta={`${nombres[a]} base`}
+                              opciones={Array.from({ length: 16 }, (_, i) => 18 - i)}
+                              onCambio={(v) => update((c) => ({ scores: { ...c.scores, [a]: v } }))} />
+                          )
                         ) : (
                           <span className="zc-score-base">{d.baseScores[a]}</span>
                         )}
@@ -771,9 +824,11 @@ export default function CartasDnd() {
                     );
                   })}
                 </div>
-                {scoreMode === 'base' && (
+                {scoreMode === 'base' && metodo !== 'libre' && (
                   <p className="zc-hint">
-                    <button className="zc-link" onClick={() => update({ scores: { FUE: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 } })}>Usar array estándar</button> (15, 14, 13, 12, 10, 8: repártelos como quieras)
+                    <button className="zc-link" onClick={() => update({ scores: metodo === 'compra' ? { FUE: 8, DES: 8, CON: 8, INT: 8, SAB: 8, CAR: 8 } : { FUE: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 } })}>
+                      {metodo === 'compra' ? 'Empezar todo en 8' : 'Reiniciar al array estándar'}
+                    </button>
                   </p>
                 )}
 
