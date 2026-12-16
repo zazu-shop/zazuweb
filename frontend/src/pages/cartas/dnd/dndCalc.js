@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\dndCalc.js
-import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES, weaponProficient, FIGHTING_STYLES, fightingStyleLevel } from './dndData';
+import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELLS_KNOWN, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES, weaponProficient, FIGHTING_STYLES, fightingStyleLevel } from './dndData';
 import { CLASS_SKILLS } from './dndClases';
 import { eleccionesDe } from './dndElecciones';
 
@@ -347,7 +347,18 @@ export function derive(ch) {
     FUE: fmt(m.FUE), DES: fmt(m.DES), CON: fmt(m.CON), INT: fmt(m.INT), SAB: fmt(m.SAB), CAR: fmt(m.CAR),
   };
 
-  return { elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
+  // Cuántos trucos y conjuros le tocan, y cuántos eligió (sin contar los que dan dotes o la especie)
+  const tabla = SPELLS_KNOWN[ch.classId] && cl.caster ? SPELLS_KNOWN[ch.classId](lvl) : sub?.caster === 'third' ? SPELLS_KNOWN.tercio(lvl) : null;
+  const propios = (ch.spells || []).filter((id) => !granted.has(id)).map((id) => SPELLS.find((x) => x.id === id)).filter(Boolean);
+  const conjurosCuenta = tabla ? {
+    trucos: tabla.trucos, preparados: tabla.preparados,
+    trucosElegidos: propios.filter((x) => x.lvl === 0).length,
+    preparadosElegidos: propios.filter((x) => x.lvl > 0).length,
+  } : null;
+  // Características sin tocar: siguen siendo el array estándar por defecto
+  const scoresDefault = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((a) => Number(ch.scores?.[a])).join() === '15,14,13,12,10,8';
+
+  return { conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
 }
 
 export function fill(text, d) {
@@ -640,6 +651,7 @@ export function buildDeck(ch) {
       return;
     }
     if (!dados) return;
+    if (/^\s*[−-]/.test(String(c.right || ''))) return; // penalizadores (Perdición, Guarda contra Cuchillas): no son tiradas de daño
     const ataque = /ataque de conjuro|ataque cuerpo a cuerpo de conjuro/i.test(texto);
     const salv = texto.match(/salvaci[oó]n de (\w+)/i);
     const marca = /^\s*\+/.test(String(c.right || ''));
@@ -710,6 +722,7 @@ export function resumenTexto(ch) {
     const fuentes = (d.scoreSources[a] || []).map((x) => `+${x.n} ${x.label}`).join(', ');
     L.push(`${a} ${String(d.scores[a]).padStart(2)} (${fmt(d.m[a])})  base ${d.baseScores[a]}${fuentes ? ` · ${fuentes}` : ''}  — ${nombres[a]}`);
   });
+  if (d.scoresDefault) L.push('¡OJO! Son los valores por defecto (15, 14, 13, 12, 10, 8): copia los de tu hoja en el paso 3.');
   L.push(`(Los números ${ch.scoresAre === 'total' ? 'se copiaron como totales de la hoja' : 'se escribieron como base sin bonos'}.)`);
 
   titulo('Salvaciones');
@@ -734,6 +747,7 @@ export function resumenTexto(ch) {
     L.push(`Característica ${d.castAbility} · CD ${d.spellDC} · Ataque de conjuro ${fmt(d.spellAtk)}`);
     if (d.caster === 'pact') L.push(`Espacios de pacto: ${d.pactSlots}`);
     else if (d.slots.length) L.push(`Espacios: ${d.slots.map((n, i) => `nivel ${i + 1}: ${n}`).join(' · ')}`);
+    if (d.conjurosCuenta) L.push(`Trucos: ${d.conjurosCuenta.trucosElegidos} de ${d.conjurosCuenta.trucos} · Conjuros preparados: ${d.conjurosCuenta.preparadosElegidos} de ${d.conjurosCuenta.preparados} (sin contar los de dotes y especie)`);
   }
   const conjuros = cards.filter((c) => c.kind === 'spell');
   if (conjuros.length) {

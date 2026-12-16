@@ -658,6 +658,9 @@ export default function CartasDnd() {
                     Si vas a copiar los números finales de tu hoja, ponlos en Base y elige “Ya las sumé” en el trasfondo.
                   </p>
                 </details>
+                {d.scoresDefault && (
+                  <p className="zc-hint zc-warn">Estos son los valores por defecto (15, 14, 13, 12, 10, 8). Copia los de tu hoja: si no, ataques, salvaciones, habilidades y CD salen mal.</p>
+                )}
                 <div className="zc-score-mode">
                   <span>¿Qué números vas a escribir?</span>
                   <div className="zc-seg">
@@ -893,7 +896,14 @@ export default function CartasDnd() {
                     <button className={spellScope === 'all' ? 'is-on' : ''} onClick={() => setSpellScope('all')}>Todos (dotes, rasgos)</button>
                   </div>
                   <input className="zc-spell-search" type="search" value={spellQ} onChange={(e) => setSpellQ(e.target.value)} placeholder="Buscar: fuego, curar, Abjuración…" aria-label="Buscar conjuro" />
-                  {ch.spells.length > 0 && <p className="zc-hint">Elegidos: <b>{ch.spells.length}</b>{d.granted.size ? ` · otorgados por rasgos o dotes: ${d.granted.size}` : ''}</p>}
+                  {d.conjurosCuenta && (
+                    <p className="zc-hint">
+                      {d.conjurosCuenta.trucos > 0 && <>Trucos: <b className={d.conjurosCuenta.trucosElegidos > d.conjurosCuenta.trucos ? 'zc-warn' : ''}>{d.conjurosCuenta.trucosElegidos} de {d.conjurosCuenta.trucos}</b> · </>}
+                      Conjuros preparados: <b className={d.conjurosCuenta.preparadosElegidos > d.conjurosCuenta.preparados ? 'zc-warn' : ''}>{d.conjurosCuenta.preparadosElegidos} de {d.conjurosCuenta.preparados}</b>
+                      {d.granted.size ? ` · además ${d.granted.size} de dotes o especie (✦, no cuentan)` : ''}
+                    </p>
+                  )}
+                  {!d.conjurosCuenta && ch.spells.length > 0 && <p className="zc-hint">Elegidos: <b>{ch.spells.length}</b></p>}
                   {spellsByLevel.length === 0 && <p className="zc-hint">No hay conjuros que coincidan.</p>}
                   {spellsByLevel.map((group) => (
                     <div key={group[0].lvl} className="zc-spell-group">
@@ -1217,7 +1227,7 @@ export default function CartasDnd() {
         <main className="zc-deck-wrap">
           <div className="zc-deck-head no-print">
             <h2>{ch.name}</h2>
-            <span>{d.sp.name} · {d.cl.name} {d.lvl} · {cards.length - hiddenCount} cartas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}</span>
+            <span>{d.sp.name} · {d.cl.name} {d.lvl} · {cards.length - hiddenCount} cartas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}{d.scoresDefault ? <b className="zc-warn"> · características por defecto: cópialas en el paso 3</b> : null}</span>
             {hiddenCount > 0 && (
               <button className="zc-link" onClick={() => setShowHidden((v) => !v)}>{showHidden ? 'Esconder ocultas' : 'Ver ocultas'}</button>
             )}

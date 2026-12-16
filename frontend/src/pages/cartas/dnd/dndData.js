@@ -153,7 +153,7 @@ export const SPECIES = {
   },
 };
 
-export { CLASSES, SLOTS, PACT, ASI_LEVELS } from './dndClases';
+export { CLASSES, SLOTS, PACT, ASI_LEVELS, SPELLS_KNOWN } from './dndClases';
 export { FEATS, featById, ORIGIN_FEATS, originFeatById } from './dndDotes';
 
 // ---------------------------------------------------------------------------

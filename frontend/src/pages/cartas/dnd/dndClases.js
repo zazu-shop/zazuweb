@@ -395,3 +395,21 @@ export const CLASS_SKILLS = {
   brujo: { n: 2, list: ['Arcanos', 'Engaño', 'Historia', 'Intimidación', 'Investigación', 'Naturaleza', 'Religión'] },
   mago: { n: 2, list: ['Arcanos', 'Historia', 'Perspicacia', 'Investigación', 'Medicina', 'Naturaleza', 'Religión'] },
 };
+
+// Cuántos trucos conoce y cuántos conjuros prepara cada clase por nivel (PHB 2024, índice = nivel − 1)
+const PREP_FULL = [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22];
+const PREP_HALF = [2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15];
+const PREP_THIRD = [0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13];
+const tramos = (l, a, b, c) => (l >= 10 ? c : l >= 4 ? b : a);
+export const SPELLS_KNOWN = {
+  bardo: (l) => ({ trucos: tramos(l, 2, 3, 4), preparados: PREP_FULL[l - 1] }),
+  clerigo: (l) => ({ trucos: tramos(l, 3, 4, 5), preparados: PREP_FULL[l - 1] }),
+  druida: (l) => ({ trucos: tramos(l, 2, 3, 4), preparados: PREP_FULL[l - 1] }),
+  hechicero: (l) => ({ trucos: tramos(l, 4, 5, 6), preparados: [2, 4, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22][l - 1] }),
+  brujo: (l) => ({ trucos: tramos(l, 2, 3, 4), preparados: [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15][l - 1] }),
+  mago: (l) => ({ trucos: tramos(l, 3, 4, 5), preparados: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 18, 19, 21, 22, 23, 24, 25][l - 1] }),
+  paladin: (l) => ({ trucos: 0, preparados: PREP_HALF[l - 1] }),
+  explorador: (l) => ({ trucos: 0, preparados: PREP_HALF[l - 1] }),
+  // Subclases lanzadoras (Caballero Arcano, Embaucador Arcano)
+  tercio: (l) => ({ trucos: l >= 10 ? 3 : l >= 3 ? 2 : 0, preparados: PREP_THIRD[l - 1] }),
+};
