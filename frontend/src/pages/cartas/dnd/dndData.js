@@ -44,8 +44,8 @@ export const SPECIES = {
     lineages: {
       drow: { name: 'Drow', darkvision: 120, spells: [['luces-danzantes', 1], ['fuego-feerico', 3], ['oscuridad', 5]],
         desc: 'Tu visión en la oscuridad llega a <b>120 pies</b>. Conoces <i>Luces Danzantes</i>; en nivel 3, <i>Fuego Feérico</i>, y en nivel 5, <i>Oscuridad</i>: cada uno <b>1 vez gratis</b> por Descanso Largo o con espacios.', right: 'Drow' },
-      alto: { name: 'Alto elfo', spells: [['prestidigitacion', 1], ['detectar-magia', 3], ['paso-brumoso', 5]],
-        desc: 'Conoces <i>Prestidigitación</i> (puedes cambiarlo por otro truco de mago tras un Descanso Largo); en nivel 3, <i>Detectar Magia</i>, y en nivel 5, <i>Paso Brumoso</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Alto elfo' },
+      alto: { name: 'Alto elfo', cantripSwap: 'mago', spells: [['prestidigitacion', 1], ['detectar-magia', 3], ['paso-brumoso', 5]],
+        desc: 'Conoces un truco de Mago: <i>Prestidigitación</i> u otro que elijas (puedes cambiarlo tras un Descanso Largo); en nivel 3, <i>Detectar Magia</i>, y en nivel 5, <i>Paso Brumoso</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Alto elfo' },
       silvano: { name: 'Elfo silvano', speed: 35, spells: [['artesania-druidica', 1], ['zancada-prodigiosa', 3], ['pasar-sin-rastro', 5]],
         desc: 'Tu velocidad es <b>35 pies</b>. Conoces <i>Artesanía Druídica</i>; en nivel 3, <i>Zancada Prodigiosa</i>, y en nivel 5, <i>Pasar sin Rastro</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Elfo silvano' },
     },

@@ -447,6 +447,14 @@ export default function CartasDnd() {
                   )}
                   {sp.lineages && !d.lineage && <p className="zc-hint zc-warn">Sin elegir: las cartas muestran el texto general.</p>}
                   {d.lineage?.desc && <p className="zc-hint" dangerouslySetInnerHTML={{ __html: d.lineage.desc.replace(/\{prof\}/g, d.prof).replace(/\{CON\}/g, fmt(d.m.CON)) }} />}
+                  {d.lineage?.cantripSwap && (
+                    <label className="zc-field">
+                      <span>Truco del {d.lineage.name}</span>
+                      <select value={ch.lineageCantrip || 'prestidigitacion'} onChange={(e) => update({ lineageCantrip: e.target.value })}>
+                        {SPELLS.filter((x) => x.lvl === 0 && x.cls.includes(d.lineage.cantripSwap)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
+                      </select>
+                    </label>
+                  )}
                   {sp.lineageAbility && (d.lineage?.spells || []).length > 0 && (
                     <label className="zc-field">
                       <span>Característica para esa magia</span>

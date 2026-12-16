@@ -262,8 +262,11 @@ export function derive(ch) {
   if (bgInfo.feat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.bgSpells?.[k]; if (id) granted.set(id, bgInfo.feat.name); });
   if (speciesFeat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.speciesSpells?.[k]; if (id && !granted.has(id)) granted.set(id, speciesFeat.name); });
   // Conjuros de la especie y del linaje (los de nivel 1+ se lanzan 1 vez gratis por Descanso Largo)
-  [...(spBase.spells || []), ...(lin?.spells || [])].forEach(([id, nivel]) => {
-    if (lvl >= nivel && !granted.has(id)) granted.set(id, lin?.spells?.some((x) => x[0] === id) ? `${spBase.name} · ${lin.name}` : spBase.name);
+  // Alto elfo: su truco (Prestidigitación) se puede cambiar por otro truco de Mago
+  const cambio = lin?.cantripSwap && ch.lineageCantrip && SPELLS.some((x) => x.id === ch.lineageCantrip && x.lvl === 0 && x.cls.includes(lin.cantripSwap)) ? ch.lineageCantrip : null;
+  const linSpells = (lin?.spells || []).map(([id, nivel], i) => (i === 0 && cambio ? [cambio, nivel] : [id, nivel]));
+  [...(spBase.spells || []), ...linSpells].forEach(([id, nivel]) => {
+    if (lvl >= nivel && !granted.has(id)) granted.set(id, linSpells.some((x) => x[0] === id) ? `${spBase.name} · ${lin.name}` : spBase.name);
   });
 
   const speed = sp.speed + (ch.classId === 'monje' && lvl >= 2 ? 10 : 0) + (ch.classId === 'barbaro' && lvl >= 5 ? 10 : 0) + dotesFlag('speedBonus');
