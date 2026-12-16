@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Carta from './Carta';
+import Sigil from '../../components/Sigil';
 
 // Modo mazo (pensado para el celular en plena partida):
 //  · "Personaje": resumen grande con PG, CA, espacios de conjuro, usos y descansos.
@@ -48,14 +49,6 @@ function guardarEstado(charId, estado) {
 const CARD_W = 252;
 const CARD_H = 353;
 const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
-
-// Adorno de esquinas para los recuadros
-const Esquinas = () => (
-  <>
-    <i className="zm-corner tl" aria-hidden="true" /><i className="zm-corner tr" aria-hidden="true" />
-    <i className="zm-corner bl" aria-hidden="true" /><i className="zm-corner br" aria-hidden="true" />
-  </>
-);
 
 export default function ModoMazo({ cards, artFor, startKey, onClose, title, charId, stats }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
@@ -237,65 +230,80 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
         </div>
       </section>
 
-      <div className="zm-grid">
-        <section className="zm-panel zm-hp">
-          <Esquinas />
-          <h3>Puntos de Golpe</h3>
-          <div className="zm-hp-num">
-            <b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b><span>/ {hpMax}</span>
-            {estado.temp > 0 && <em>+{estado.temp} temp</em>}
-          </div>
-          <div className="zm-hp-bar" aria-hidden="true">
-            <i style={{ width: `${hpPct}%` }} />
-            {estado.temp > 0 && <i className="zm-hp-temp" style={{ width: `${Math.min(100, (estado.temp / hpMax) * 100)}%` }} />}
-          </div>
-          <div className="zm-hp-ctrl">
-            <button className="zm-btn zm-btn-dmg" onClick={danar}>Daño</button>
-            <input type="number" inputMode="numeric" min="1" value={hpAmount} onChange={(e) => setHpAmount(e.target.value)} aria-label="Cantidad de daño o curación" />
-            <button className="zm-btn zm-btn-heal" onClick={curar}>Curar</button>
-          </div>
-          <div className="zm-temp">
-            <span>PG temporales</span>
-            <button onClick={() => sumarTemp(-1)} aria-label="Quitar 1 PG temporal">−</button>
-            <b>{estado.temp || 0}</b>
-            <button onClick={() => sumarTemp(1)} aria-label="Sumar 1 PG temporal">+</button>
-            <button className="zm-link" onClick={() => sumarTemp(cantidad())}>+{cantidad()}</button>
-          </div>
-        </section>
+      <section className="zm-panel zm-hp">
+        <p className="eyebrow">Puntos de golpe</p>
+        <div className="zm-hp-num">
+          <b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b><span>/ {hpMax}</span>
+          {estado.temp > 0 && <em>+{estado.temp} temporales</em>}
+        </div>
+        <div className="zm-hp-bar" aria-hidden="true">
+          <i style={{ width: `${hpPct}%` }} />
+        </div>
+        <div className="zm-hp-ctrl">
+          <button className="zm-btn zm-btn-dmg" onClick={danar}>− Daño</button>
+          <input type="number" inputMode="numeric" min="1" value={hpAmount} onChange={(e) => setHpAmount(e.target.value)} aria-label="Cantidad de daño o curación" />
+          <button className="zm-btn zm-btn-heal" onClick={curar}>+ Curar</button>
+        </div>
+        <div className="zm-temp">
+          <span>PG temporales</span>
+          <button onClick={() => sumarTemp(-1)} aria-label="Quitar 1 PG temporal">−</button>
+          <b>{estado.temp || 0}</b>
+          <button onClick={() => sumarTemp(1)} aria-label="Sumar 1 PG temporal">+</button>
+        </div>
+      </section>
 
+      <div className="zm-pair">
         <section className="zm-panel zm-ac">
-          <Esquinas />
-          <h3>Clase de Armadura</h3>
+          <p className="eyebrow">Armadura</p>
           <div className="zm-shield" aria-label={`CA ${ac}`}>
             <svg viewBox="0 0 100 116" aria-hidden="true"><path d="M50 4 L92 18 V54 C92 84 72 102 50 112 C28 102 8 84 8 54 V18 Z" /></svg>
             <b className={estado.acMod ? 'is-mod' : ''}>{ac}</b>
           </div>
-          <p className="zm-small">{estado.acMod ? `Base ${stats?.ac} ${fmt(estado.acMod)} (magia o ayuda)` : 'Sin cambios'}</p>
+          <p className="zm-small">{estado.acMod ? `base ${stats?.ac} ${fmt(estado.acMod)}` : 'sin cambios'}</p>
           <div className="zm-ac-ctrl">
             <button onClick={() => sumarCA(-1)} aria-label="Bajar CA">−1</button>
             <button onClick={() => sumarCA(1)} aria-label="Subir CA">+1</button>
-            <button onClick={() => sumarCA(5)}>+5 Escudo</button>
-            {estado.acMod ? <button onClick={() => set({ acMod: 0 })}>Quitar</button> : null}
+            <button onClick={() => sumarCA(5)}>+5</button>
+            {estado.acMod ? <button onClick={() => set({ acMod: 0 })} aria-label="Quitar cambios de CA">↺</button> : null}
           </div>
+        </section>
+
+        <section className="zm-panel zm-init">
+          <p className="eyebrow">Iniciativa</p>
+          <b className="zm-big">{stats?.init != null ? fmt(stats.init) : '—'}</b>
+          <p className="zm-small">súmalo al d20 al empezar un combate</p>
         </section>
       </div>
 
-      <section className="zm-stats-row">
-        {[
-          ['Iniciativa', stats?.init != null ? fmt(stats.init) : '—'],
-          ['Velocidad', `${stats?.speed ?? '—'} p`],
-          ['Competencia', `+${stats?.prof ?? 2}`],
-          ['Percepción pasiva', stats?.passive ?? '—'],
-          ...(stats?.caster ? [['CD conjuros', stats.spellDC], ['Ataque conjuro', fmt(stats.spellAtk)]] : []),
-        ].map(([t, v]) => (
-          <div key={t} className="zm-stat"><b>{v}</b><span>{t}</span></div>
-        ))}
-      </section>
+      {stats?.rolls?.length > 0 && (
+        <section className="zm-panel zm-rolls">
+          <p className="eyebrow">Tus tiradas</p>
+          <p className="zm-small">Primero tira <b>d20 + golpe</b>; si impactas, tira el <b>daño</b>.</p>
+          {['Armas', 'Magia', 'Extras al impactar'].map((g) => {
+            const lista = stats.rolls.filter((r) => r.grupo === g);
+            if (!lista.length) return null;
+            return (
+              <div key={g} className="zm-roll-group">
+                <h4>{g}</h4>
+                {lista.map((r) => (
+                  <div key={r.name} className="zm-roll">
+                    <div className="zm-roll-name">
+                      <b>{r.name}</b>
+                      {(r.tipo || r.nota) && <small>{[r.tipo, r.nota].filter(Boolean).join(' · ')}</small>}
+                    </div>
+                    <div className="zm-die zm-die-hit"><span>golpe</span><b>{/^[+−-]\d/.test(r.hit) ? `d20 ${r.hit}` : r.hit}</b></div>
+                    <div className="zm-die zm-die-dmg"><span>daño</span><b>{r.dmg}</b></div>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {(slots.length > 0 || pact) && (
         <section className="zm-panel zm-slots-big">
-          <Esquinas />
-          <h3>Espacios de conjuro</h3>
+          <p className="eyebrow">Espacios de conjuro</p>
           <p className="zm-small">Toca un orbe para gastarlo; tócalo otra vez para recuperarlo.</p>
           {pact ? (
             <div className="zm-slot-line">
@@ -318,8 +326,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
 
       {conUsos.length > 0 && (
         <section className="zm-panel zm-uses-big">
-          <Esquinas />
-          <h3>Usos por descanso</h3>
+          <p className="eyebrow">Usos por descanso</p>
           {conUsos.map((c) => (
             <div key={c.key} className="zm-use-line">
               <button className="zm-use-name" onClick={() => abrirCarta(c.key)}>
@@ -383,12 +390,14 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
           </div>
         ) : (
           <div className="zm-track" ref={trackRef} onScroll={onScroll}>
-            {visibles.map((c) => (
+            {visibles.map((c, i) => (
               <div className="zm-slide" key={c.key}>
                 <div className="zm-scale" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
-                  <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
-                    <Carta card={c} art={artFor(c)} />
-                  </div>
+                  {Math.abs(i - index) <= 1 ? (
+                    <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
+                      <Carta card={c} art={artFor(c)} />
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ))}
@@ -478,7 +487,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
           <small>Mazo de</small>
           <h1>{title}</h1>
         </div>
-        <span className="zm-head-sigil" aria-hidden="true" />
+        <span className="zm-head-sigil" aria-hidden="true"><Sigil size={40} /></span>
       </header>
 
       <main className="zm-body">{view === 'home' ? vistaPersonaje : vistaCartas}</main>

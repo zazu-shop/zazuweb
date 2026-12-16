@@ -310,7 +310,8 @@ export const FEATURE_REQS = {
   'arma-de-aliento': 'Sustituye uno de tus ataques de la acción de Atacar.',
   // Dotes
   alerta: 'Siempre activo al tirar Iniciativa.',
-  'toque-feerico': 'Cada conjuro de la dote: 1 vez gratis por Descanso Largo; después, con tus espacios.',
+  'tocado-por-las-hadas': 'Cada conjuro de la dote: 1 vez gratis por Descanso Largo; después, con tus espacios.',
+  'tocado-por-las-sombras': 'Cada conjuro de la dote: 1 vez gratis por Descanso Largo; después, con tus espacios.',
   afortunado: 'Gasta un punto de suerte antes o después de tirar, pero antes del resultado.',
   'atacante-salvaje': 'Al impactar con un arma. Una vez por turno.',
   'maestro-de-armas-pesadas': 'Arma con la propiedad Pesada, en la acción de Atacar.',

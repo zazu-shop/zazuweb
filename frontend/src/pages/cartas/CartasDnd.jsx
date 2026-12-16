@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../lib/cartasService';
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS } from './dnd/dndData';
-import { buildDeck, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds } from './dnd/dndCalc';
+import { buildDeck, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
 import './cartas.css';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -74,7 +74,7 @@ export default function CartasDnd() {
   const userId = session?.user?.id || null;
 
   const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
-  const { d, cards } = useMemo(() => buildDeck(ch), [ch]);
+  const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
 
   useEffect(() => {
     try {
@@ -217,6 +217,14 @@ export default function CartasDnd() {
   const setBb = (patch) => update((c) => ({ bgBonus: { mode: '2-1', plus2: '', plus1: '', ...(c.bgBonus || {}), ...patch } }));
 
   const hiddenCount = cards.filter((c) => c.hidden).length;
+  const repetidas = duplicatedCustoms(ch, cards);
+  const nRepetidas = Object.keys(repetidas).length;
+  const [confirmRep, setConfirmRep] = [notice === '__rep__', (v) => setNotice(v ? '__rep__' : '')];
+  const quitarRepetidas = () => {
+    if (!confirmRep) { setConfirmRep(true); return; }
+    update((c) => ({ customCards: (c.customCards || []).filter((x) => !repetidas[x.id]) }));
+    setConfirmRep(false);
+  };
   const shownCards = showHidden ? cards : cards.filter((c) => !c.hidden);
 
   const portrait = ch.art.hero;
@@ -277,7 +285,7 @@ export default function CartasDnd() {
         </div>
       )}
 
-      {notice && (
+      {notice && notice !== '__rep__' && (
         <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
       )}
 
@@ -865,8 +873,8 @@ export default function CartasDnd() {
                   <h4>Cartas personalizadas</h4>
                   <p className="zc-hint">Para dotes, objetos mágicos o rasgos de una subclase propia.</p>
                   {ch.customCards.map((c) => (
-                    <div key={c.id} className="zc-custom-row">
-                      <span>{c.name}</span>
+                    <div key={c.id} className={`zc-custom-row ${repetidas[c.id] ? 'is-dup' : ''}`}>
+                      <span>{c.name}{repetidas[c.id] && <small className="zc-dup"> · repite «{repetidas[c.id]}», que ya se genera sola</small>}</span>
                       <button className="zc-link" onClick={() => setDraft({ ...c })}>Editar</button>
                       <button className="zc-link zc-danger" onClick={() => update((x) => ({ customCards: x.customCards.filter((y) => y.id !== c.id) }))}>Quitar</button>
                     </div>
@@ -952,6 +960,17 @@ export default function CartasDnd() {
               <button className="zc-link" onClick={() => setShowHidden((v) => !v)}>{showHidden ? 'Esconder ocultas' : 'Ver ocultas'}</button>
             )}
           </div>
+          {nRepetidas > 0 && (
+            <div className="zc-dup-banner no-print">
+              <span>
+                {nRepetidas === 1 ? 'Una carta personalizada repite' : `${nRepetidas} cartas personalizadas repiten`} cartas que la página ya genera:{' '}
+                <b>{(ch.customCards || []).filter((x) => repetidas[x.id]).map((x) => x.name).join(', ')}</b>.
+              </span>
+              <button className="zc-btn zc-btn-ghost" onClick={quitarRepetidas} onBlur={() => setConfirmRep(false)}>
+                {confirmRep ? 'Clic otra vez para quitarlas' : 'Quitar repetidas'}
+              </button>
+            </div>
+          )}
           <p className="zc-hint no-print zc-deck-tip">Toca una carta para verla en grande. Las cartas ocultas no aparecen en el modo mazo ni se imprimen.</p>
           <div className="zc-deck">
             {shownCards.map((c) => (
@@ -1028,7 +1047,7 @@ export default function CartasDnd() {
                 subtitle: `${d.sp.name} · ${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''} · Nivel ${d.lvl}`,
                 portrait: ch.art?.hero || null,
                 init: d.initiative, speed: d.speed, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
-                caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk,
+                caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls,
               }}
             />
           )}

@@ -294,7 +294,7 @@ export const CLASSES = {
         f(17, 'Reflejos de Ladrón', 'Pasiva', 'En el primer asalto de combate tomas <b>dos turnos</b>: uno con tu Iniciativa y otro con Iniciativa −10.', '1er asalto', '2 turnos'),
       ] },
       { id: 'embaucador', name: 'Embaucador Arcano', caster: 'third', castAbility: 'INT', spellList: 'mago', features: [
-        f(3, 'Mano de Mago Prestidigitadora', 'BA', 'Tu <i>Mano de Mago</i> es <b>Invisible</b>, la controlas con <b>Acción Adicional</b> y puede usar Herramientas de Ladrón o Juego de Manos a distancia.', '30 pies', 'Invisible · BA'),
+        { ...f(3, 'Mano de Mago Prestidigitadora', 'BA', 'Tu <i>Mano de Mago</i> es <b>Invisible</b>, la controlas con <b>Acción Adicional</b> y puede usar Herramientas de Ladrón o Juego de Manos a distancia.', '30 pies', 'Invisible · BA'), mergeInto: 'mano-mago' },
         f(9, 'Emboscada Mágica', 'Pasiva', 'Si estás <b>Invisible</b> por Esconderte al lanzar un conjuro, el objetivo tiene <b>Desventaja</b> en la salvación.', 'Oculto', 'Desventaja'),
         f(13, 'Embaucador Versátil', 'Pasiva', 'Al usar Tropiezo de Golpe Astuto, también puedes usarlo con tu Mano de Mago sobre otra criatura a 5 pies de ella.', 'Golpe Astuto', 'Doble'),
         f(17, 'Ladrón de Conjuros', '1R', 'Cuando una criatura te lanza un conjuro, salvación de su aptitud mágica (CD {spellDC}) o lo anulas y lo <b>aprendes</b> 8 horas.', '1/DL', 'Roba conjuro'),

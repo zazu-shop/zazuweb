@@ -13,10 +13,10 @@ export const FEATS = [
     desc: '+2 a una característica, o +1 a dos características (máximo 20).' },
 
   // ---- Generales (nivel 4+)
-  { id: 'toque-feerico', name: 'Toque Feérico', type: 'general', abil: MENTAL,
+  { id: 'toque-feerico', name: 'Tocado por las Hadas', aliases: ['Toque Feérico', 'Fey Touched'], type: 'general', abil: MENTAL,
     spells: ['paso-brumoso'], spellChoice: { lvl: 1, schools: ['Adivinación', 'Encantamiento'] },
     card: { cost: 'Dote', desc: 'Aprendes <b>Paso Brumoso</b> y un conjuro de nivel 1 de Adivinación o Encantamiento. Puedes lanzar cada uno <b>1 vez gratis</b> por Descanso Largo, o con tus espacios.', left: '1 gratis c/u por DL', right: '+1 {abil}' } },
-  { id: 'toque-sombrio', name: 'Toque Sombrío', type: 'general', abil: MENTAL,
+  { id: 'toque-sombrio', name: 'Tocado por las Sombras', aliases: ['Toque Sombrío', 'Shadow Touched'], type: 'general', abil: MENTAL,
     spells: ['invisibilidad'], spellChoice: { lvl: 1, schools: ['Ilusión', 'Nigromancia'] },
     card: { cost: 'Dote', desc: 'Aprendes <b>Invisibilidad</b> y un conjuro de nivel 1 de Ilusión o Nigromancia. Puedes lanzar cada uno <b>1 vez gratis</b> por Descanso Largo, o con tus espacios.', left: '1 gratis c/u por DL', right: '+1 {abil}' } },
   { id: 'lanzador-guerra', name: 'Lanzador de Guerra', type: 'general', abil: MENTAL,

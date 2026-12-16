@@ -12,15 +12,27 @@ function usosHtml(u) {
 export default function Carta({ card, art, onClick }) {
   const bodyRef = useRef(null);
 
+  // Ajusta el tamaño del texto para que quepa (búsqueda binaria: pocas mediciones)
   useLayoutEffect(() => {
     const el = bodyRef.current;
-    if (!el) return;
-    let size = card.kind === "hero" ? 10.5 : 12.5;
-    el.style.fontSize = size + 'px';
-    while (el.scrollHeight > el.clientHeight + 1 && size > 6.4) {
-      size -= 0.3;
-      el.style.fontSize = size + 'px';
-    }
+    if (!el) return undefined;
+    const ajustar = () => {
+      let lo = 6.4;
+      let hi = card.kind === 'hero' ? 10.5 : 12.5;
+      el.style.fontSize = hi + 'px';
+      if (el.scrollHeight <= el.clientHeight + 1) return;
+      for (let i = 0; i < 7; i++) {
+        const mid = (lo + hi) / 2;
+        el.style.fontSize = mid + 'px';
+        if (el.scrollHeight > el.clientHeight + 1) hi = mid; else lo = mid;
+      }
+      el.style.fontSize = lo + 'px';
+    };
+    ajustar();
+    // Cuando terminan de cargar las fuentes cambian las medidas: se vuelve a ajustar
+    let vivo = true;
+    if (document.fonts?.status !== 'loaded') document.fonts?.ready.then(() => { if (vivo) ajustar(); });
+    return () => { vivo = false; };
   }, [card.desc, card.req, card.uses, card.kind]);
 
   const initial = (card.name || '?').trim().charAt(0).toUpperCase();

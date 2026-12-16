@@ -59,18 +59,10 @@ export function zazuExample() {
     backgroundId: 'criminal',
     bgBonus: { mode: 'included', plus2: '', plus1: '' }, // sus puntuaciones ya traen el trasfondo
     useCustomSubclass: false,
-    // INT 13 + 1 de Toque Feérico = 14
+    // INT 13 + 1 de Tocado por las Hadas = 14
     scores: { FUE: 8, DES: 16, CON: 15, INT: 13, SAB: 13, CAR: 10 },
     feats: { 4: { id: 'toque-feerico', abilities: ['INT'], spell: 'maleficio' } },
     hpOverride: '31',
-    // Ejemplo de carta editada: Mano de Mago del Embaucador Arcano (como en el mazo v11)
-    overrides: {
-      'spell_mano-mago': {
-        tag: 'Truco · Embaucador Arcano',
-        desc: 'Creas una mano espectral <b>Invisible</b> (Embaucador Arcano). Manipula objetos hasta 10 lb, abre cerraduras o desactiva trampas a distancia con Herramientas de Ladrón. Puedes controlarla con tu <b>Acción Adicional (BA)</b>.',
-        right: 'Invisible · BA',
-      },
-    },
     // Como en su hoja: Pericia en Sigilo y Percepción
     skills: ['Sigilo', 'Investigación', 'Juego de Manos', 'Percepción'],
     expertise: ['Sigilo', 'Percepción'],
@@ -82,7 +74,7 @@ export function zazuExample() {
       { id: 'cc-vex-nick', name: 'Combo Vex + Nick', cost: '1A', tag: 'Maestrías D&D 2024', desc: '<b>1º Ataque:</b> Espada Corta o Ballesta de Mano (<b>+5</b>, <b>1d6+3</b>) &rarr; <b>Vex</b> te da <b>Ventaja</b> en el siguiente golpe.<br><b>2º Ataque (gratis):</b> Daga con <b>Nick</b> (<b>+5</b> con Ventaja, <b>1d4</b>) sin gastar BA.', req: 'Acción de Atacar con un arma Ligera y la daga en la otra mano. Requiere las maestrías Vex y Nick.', left: '2 ataques en 1A', right: '1d6+3 + 1d4' },
     ],
     // Como en el mazo v11: estas cartas existen pero no se muestran ni se imprimen
-    hidden: ['cl_pericia', 'cl_jerga-de-ladrones', 'wpn_espada-corta', 'wpn_daga', 'wpn_ballesta-mano', 'sc_mano-de-mago-prestidigitadora', 'feat_toque-feerico'],
+    hidden: ['cl_pericia', 'cl_jerga-de-ladrones', 'wpn_espada-corta', 'wpn_daga', 'wpn_ballesta-mano', 'feat_toque-feerico'],
   };
 }
 
@@ -396,8 +388,12 @@ export function buildDeck(ch) {
   }));
 
   // 4. Subclase (SRD)
+  // Rasgos que mejoran un conjuro (p. ej. Mano de Mago del Embaucador) se escriben en la carta de ese conjuro
+  const mergeNotes = {};
+  const tieneConjuro = (id) => ch.spells.includes(id) || d.granted.has(id);
   if (d.sub) {
-    d.sub.features.filter((f) => f.level <= d.lvl).forEach((f) => cards.push({
+    d.sub.features.filter((f) => f.level <= d.lvl && f.mergeInto && tieneConjuro(f.mergeInto)).forEach((f) => { mergeNotes[f.mergeInto] = f; });
+    d.sub.features.filter((f) => f.level <= d.lvl && !(f.mergeInto && tieneConjuro(f.mergeInto))).forEach((f) => cards.push({
       key: `sc_${slug(f.name)}`, kind: 'subclass', theme: 'subclass',
       cost: f.cost, costSub: 'Subclase', tag: `${d.sub.name} · Nv ${f.level}`, name: f.name,
       desc: fill(f.desc, d), req: featureReq(f.name, d), uses: featureUses(f.name, d), left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
@@ -411,7 +407,7 @@ export function buildDeck(ch) {
     const abil = entry?.abilities?.[0] || '';
     const sub = (t) => fill(String(t || '').replace(/\{abil\}/g, abil), d);
     cards.push({
-      key: `feat_${feat.id}`, kind: 'feat', theme: feat.type === 'epic' ? 'subclass' : 'custom',
+      key: `feat_${feat.id}`, aliases: feat.aliases || [], kind: 'feat', theme: feat.type === 'epic' ? 'subclass' : 'custom',
       cost: feat.card.cost, costSub: feat.type === 'epic' ? 'Don épico' : 'Dote', tag: `Dote · Nivel ${level}`, name: feat.name,
       desc: sub(feat.card.desc), req: featureReq(feat.name, d), uses: featureUses(feat.name, d), left: sub(feat.card.left), right: sub(feat.card.right), passive: feat.card.cost === 'Pasiva',
       prompt: artPrompt(`${subjectBase(ch, d)}, representando la dote "${feat.name}"`),
@@ -428,9 +424,10 @@ export function buildDeck(ch) {
     .forEach((s) => cards.push({
       key: `spell_${s.id}`, kind: 'spell', theme: s.via ? 'granted' : s.lvl === 0 ? 'cantrip' : 'spell',
       spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual,
-      cost: s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
+      cost: mergeNotes[s.id] ? mergeNotes[s.id].cost : s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
       tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.via || s.school}`, name: s.name,
-      desc: fill(s.desc, d), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.right, d),
+      desc: fill(s.desc, d) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.right, d),
+      ...(mergeNotes[s.id] ? { right: fill(mergeNotes[s.id].right, d), merged: mergeNotes[s.id].name } : {}),
       prompt: artPrompt(`${ch.name}, ${d.sp.art}, lanzando el conjuro "${s.name}" de la escuela de ${s.school}, efectos mágicos visibles`),
     }));
 
@@ -466,6 +463,40 @@ export function buildDeck(ch) {
     prompt: artPrompt(`${subjectBase(ch, d)}, representando "${c.name}"`),
   }));
 
+  // Tiradas que usa el personaje (para el modo mazo): armas, sin armas y magia
+  const rolls = [];
+  weapons.forEach((w) => {
+    const ab = w.ranged ? 'DES' : w.finesse ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE';
+    const magic = Number(w.bonus) || 0;
+    const dm = d.m[ab] + magic;
+    rolls.push({ grupo: 'Armas', name: w.name, hit: fmt(d.m[ab] + d.prof + magic), dmg: `${w.dmg}${dm ? fmt(dm) : ''}`, tipo: w.type || '',
+      nota: mastered.includes(w.id) && w.mastery ? `Maestría ${w.mastery}` : '' });
+  });
+  if (ch.classId === 'monje') {
+    const ab = d.m.DES >= d.m.FUE ? 'DES' : 'FUE';
+    rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m[ab] + d.prof), dmg: `1${d.vals.martialDie}${fmt(d.m[ab])}`, tipo: 'contundente', nota: 'Artes Marciales' });
+  } else {
+    rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `${Math.max(0, 1 + d.m.FUE)}`, tipo: 'contundente', nota: `puñetazo o patada (1 ${fmt(d.m.FUE)} FUE)` });
+  }
+  if (ch.classId === 'picaro') rolls.push({ grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.vals.sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
+  cards.filter((c) => c.kind === 'spell' && !(ch.hidden || []).includes(c.key)).forEach((c) => {
+    const texto = String(c.desc || '').replace(/<[^>]+>/g, ' ');
+    const dados = String(c.right || '').match(/\d*d\d+(?:\s*[+−-]\s*\d+)?/);
+    if (c.spellId === 'impacto-certero') {
+      rolls.push({ grupo: 'Magia', name: c.name, hit: fmt(d.prof + d.castMod), dmg: `dado del arma ${fmt(d.castMod)}`, tipo: 'radiante o del arma', nota: 'ataque con arma usando INT' });
+      return;
+    }
+    if (!dados) return;
+    const ataque = /ataque de conjuro|ataque cuerpo a cuerpo de conjuro/i.test(texto);
+    const salv = texto.match(/salvaci[oó]n de (\w+)/i);
+    const marca = /^\s*\+/.test(String(c.right || ''));
+    rolls.push({
+      grupo: marca ? 'Extras al impactar' : 'Magia', name: c.name,
+      hit: ataque ? fmt(d.spellAtk) : salv ? `salv. ${salv[1].toUpperCase().slice(0, 3)} CD ${d.spellDC}` : marca ? 'al impactar' : 'automático',
+      dmg: (marca ? '+' : '') + dados[0].replace(/\s+/g, ''), tipo: String(c.right).replace(dados[0], '').replace(/^[\s+]+/, '').replace(/^necro$/, 'necrótico').replace(/^rad\.?$/, 'radiante').replace(/^psíq\.?$/, 'psíquico').trim(), nota: c.via ? c.via : '',
+    });
+  });
+
   // Cambios hechos a mano sobre cartas generadas (sus marcadores {…} se siguen recalculando)
   const overrides = ch.overrides || {};
   cards.forEach((c) => {
@@ -480,5 +511,20 @@ export function buildDeck(ch) {
 
   const hidden = ch.hidden || [];
   cards.forEach((c) => { c.hidden = hidden.includes(c.key); });
-  return { d, cards };
+  return { d, cards, rolls };
+}
+
+// Detecta cartas personalizadas que repiten una carta que la página ya genera
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+export function duplicatedCustoms(ch, cards) {
+  const generadas = cards.filter((c) => c.kind !== 'custom');
+  const nombres = generadas.flatMap((c) => [c.name, ...(c.aliases || []), c.merged || ''].filter(Boolean).map((n) => ({ n: norm(n), card: c })));
+  const res = {};
+  (ch.customCards || []).forEach((cc) => {
+    const n = norm(cc.name);
+    if (n.length < 4) return;
+    const hit = nombres.find((x) => x.n.length >= 4 && (n.includes(x.n) || x.n.includes(n)));
+    if (hit) res[cc.id] = hit.card.name;
+  });
+  return res;
 }
