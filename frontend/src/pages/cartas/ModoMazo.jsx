@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import Carta from './Carta';
 import { alcanceDe } from './dnd/dndAlcance';
 import PrepararConjuros from './PrepararConjuros';
-import Dados, { leerTirada, leerGolpe } from './Dados';
+import Dados, { IconoDado, leerTirada, leerGolpe } from './Dados';
 import Sigil from '../../components/Sigil';
 
 // Modo mazo (pensado para el celular en plena partida):
@@ -54,6 +54,15 @@ const RESERVA_ACCION = 0; // los botones flotan sobre la carta: no se reserva es
 const CARD_W = 240;
 const CARD_H = 336;
 const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
+
+/** Parte la etiqueta del botón flotante en «línea chica» + «línea grande», como los botones de golpe/daño. */
+function textoFab(op) {
+  const L = op.label || '';
+  let m = L.match(/^Lanzar · (.+)$/); if (m) return { chico: m[1], grande: 'Lanzar' };
+  m = L.match(/^Usar gratis \((.+)\)$/); if (m) return { chico: `gratis · ${m[1]}`, grande: 'Lanzar' };
+  m = L.match(/^Uso gratis gastado · (.+)$/); if (m) return { chico: 'gratis ya usado', grande: m[1] };
+  return { chico: 'no disponible', grande: L };
+}
 
 export default function ModoMazo({ cards, artFor, startKey, onClose, title, charId, stats, preparar, onPreparar }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
@@ -306,7 +315,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
       {stats?.rolls?.length > 0 && (
         <section className="zm-panel zm-rolls">
           <p className="eyebrow">Tus tiradas</p>
-          <p className="zm-small">Toca <b>golpe 🎲</b> para tirar d20 y, si impactas, el <b>daño</b>. Toca el nombre para ver su carta.</p>
+          <p className="zm-small">Toca <b>golpe <IconoDado /></b> para tirar d20 y, si impactas, el <b>daño</b>. Toca el nombre para ver su carta.</p>
           {[
             ['Armas', ''],
             ['Trucos', 'a voluntad: no gastan espacios'],
@@ -333,10 +342,10 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
                       {cura
                         ? <div className="zm-die zm-die-hit"><span>tirada</span><b>no</b></div>
                         : golpe != null
-                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, dano, tipoDano: r.tipo })}><span>golpe 🎲</span><b>d20 {r.hit}</b></button>
+                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, dano, tipoDano: r.tipo })}><span>golpe <IconoDado /></span><b>d20 {r.hit}</b></button>
                           : <div className="zm-die zm-die-hit"><span>golpe</span><b>{r.hit}</b></div>}
                       {dano
-                        ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? 'PG recuperados' : r.tipo })}><span>{cura ? 'cura' : 'daño'} 🎲</span><b>{r.dmg}</b></button>
+                        ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? 'PG recuperados' : r.tipo })}><span>{cura ? 'cura' : 'daño'} <IconoDado /></span><b>{r.dmg}</b></button>
                         : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : 'daño'}</span><b>{r.dmg}</b></div>}
                     </div>
                   );
@@ -504,7 +513,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
                 )}
               </div>
             )}
-            {op && <button className={`zm-fab ${op.tipo === 'nada' ? 'is-off' : ''}`} disabled={op.tipo === 'nada'} onClick={() => lanzar(actual)}><span className="zm-fab-ico" aria-hidden="true">✦</span><span>{op.label}</span></button>}
+            {op && (() => { const t = textoFab(op); return <button className={`zm-fab ${op.tipo === 'nada' ? 'is-off' : ''} ${op.tipo === 'gratis' ? 'is-free' : ''}`} disabled={op.tipo === 'nada'} onClick={() => lanzar(actual)}><span className="zm-fab-ico" aria-hidden="true">✦</span><span className="zm-fab-txt"><small>{t.chico}</small><b>{t.grande}</b></span></button>; })()}
           </div>
         )}
       </div>

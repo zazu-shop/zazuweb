@@ -844,3 +844,71 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zd-quitar { background: none; border: 0; color: #fca5a5; text-decoration: underline; cursor: pointer; font: inherit; }
 .zd-parte { color: #cfc4ad; }
 .zd-cuenta b { color: #fff4d6; }
+
+
+/* =====================================================================
+   Botones con el mismo lenguaje que «golpe / daño» del panel:
+   etiqueta mono chica arriba, valor en Cinzel, borde rugoso y tinte.
+   (Dados, botón flotante Lanzar, Casillas, Ventaja y bandeja de dados)
+   ===================================================================== */
+.zd-ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; display: inline-block; }
+.zm-die span .zd-ico { width: 12px; height: 12px; vertical-align: -2px; margin-left: 2px; }
+
+.zd-botones { gap: 10px; }
+.zd-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; padding: 6px 10px;
+  border: 0; border-radius: 2px; box-shadow: none; cursor: pointer; font: inherit;
+  color: var(--zz-gold-bright, #e8c468); background: rgba(201, 162, 39, .07); transition: box-shadow .15s, background .15s; }
+.zd-btn::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .6; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zd-btn span { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 9px; letter-spacing: .2em; text-transform: uppercase; opacity: .85; display: inline-flex; align-items: center; gap: 5px; }
+.zd-btn span .zd-ico { width: 13px; height: 13px; }
+.zd-btn b { font-family: 'Cinzel', serif; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.zd-btn:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--gold-2, #E8C468), 0 0 14px rgba(232, 196, 104, .35); }
+.zd-btn:active:not(:disabled) { transform: translateY(1px); }
+.zd-btn-main { grid-column: 1 / -1; min-height: 62px; color: #f1a3a3; background: rgba(185, 28, 28, .14); border: 0; }
+.zd-btn-main b { font-size: 20px; }
+.zd-btn-main:hover:not(:disabled) { box-shadow: 0 0 0 1px #f1a3a3, 0 0 18px rgba(241, 163, 163, .35); }
+.zd-btn-ghost { color: var(--zz-parchment-dim, #b9ae95); background: rgba(236, 227, 206, .03); border: 0; }
+.zd-btn-ghost::before { opacity: .35; }
+
+/* Ventaja / Normal / Desventaja */
+.zd-ventaja { border: 0; border-radius: 2px; gap: 6px; overflow: visible; }
+.zd-ventaja button { position: relative; min-height: 38px; border-radius: 2px; color: var(--zz-parchment-dim, #b9ae95); background: rgba(236, 227, 206, .03);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+.zd-ventaja button::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .4; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zd-ventaja button.is-on { color: var(--zz-gold-bright, #e8c468); background: rgba(201, 162, 39, .14); }
+.zd-ventaja button.is-on::before { opacity: .85; }
+
+/* Sumar al daño: mismo marco rugoso */
+.zd-chips button { position: relative; border: 0; border-radius: 2px; background: rgba(75, 33, 112, .18); color: #ddd2f7; }
+.zd-chips button::before { content: ''; position: absolute; inset: 0; border: 1px solid #c4b5fd; opacity: .5; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zd-chips button.is-on { background: rgba(75, 33, 112, .6); box-shadow: 0 0 12px rgba(196, 181, 253, .3); }
+.zd-chips button.is-on::before { border-color: #E8C468; opacity: .9; }
+.zd-chips .zd-libre { background: rgba(201, 162, 39, .07); color: var(--zz-gold-bright, #e8c468); }
+.zd-chips .zd-libre::before { border-color: currentColor; }
+
+/* Bandeja de dados sueltos y botón Casillas */
+.zm-tray-row button { position: relative; border: 0; border-radius: 2px; background: rgba(201, 162, 39, .07); }
+.zm-tray-row button::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .55; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zm-tray-row button:hover { box-shadow: 0 0 0 1px var(--gold-2, #E8C468), 0 0 14px rgba(232, 196, 104, .35); }
+.zm-flip { border: 0; border-radius: 2px; color: var(--zz-gold-bright, #e8c468); background: rgba(18, 11, 24, .92); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+.zm-flip::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .65; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zm-flip.is-on { background: rgba(201, 162, 39, .9); color: #1a0f05; }
+
+/* Botón flotante Lanzar: mismo estilo, más grande y con brillo */
+.zm-fab { position: relative; gap: 12px; min-height: 58px; padding: 7px 22px 7px 10px; border: 0; border-radius: 2px; text-align: left;
+  color: var(--zz-gold-bright, #e8c468); background: linear-gradient(180deg, rgba(36, 22, 48, .97), rgba(14, 9, 20, .97));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .6), 0 0 20px rgba(232, 196, 104, .35); animation: zm-fab-brillo2 2.6s ease-in-out infinite; }
+.zm-fab::before { content: ''; position: absolute; inset: 0; border: 1.5px solid currentColor; opacity: .85; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zm-fab::after { content: ''; position: absolute; inset: 4px; border: 1px solid currentColor; opacity: .2; border-radius: 1px; pointer-events: none; }
+.zm-fab-ico { width: 36px; height: 36px; border-radius: 2px; transform: rotate(45deg); font-size: 0; position: relative;
+  background: radial-gradient(circle at 35% 30%, #8b5cf6, #4B2170 70%); border: 1px solid #E8C468; }
+.zm-fab-ico::after { content: '✦'; position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(-45deg); font-size: 17px; color: #fff4d6; }
+.zm-fab-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.zm-fab-txt small { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 9px; letter-spacing: .18em; text-transform: uppercase; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zm-fab-txt b { font-family: 'Cinzel', serif; font-size: 19px; font-weight: 700; letter-spacing: .04em; line-height: 1.1; }
+.zm-fab.is-free { color: #c4b5fd; box-shadow: 0 8px 22px rgba(0, 0, 0, .6), 0 0 20px rgba(196, 181, 253, .35); }
+.zm-fab.is-off { animation: none; color: #8f8574; background: rgba(14, 9, 20, .95); box-shadow: 0 8px 22px rgba(0, 0, 0, .6); }
+.zm-fab.is-off .zm-fab-ico { background: #2a1f35; border-color: #5c5244; }
+.zm-fab.is-off .zm-fab-ico::after { color: #8f8574; }
+.zm-fab.is-off .zm-fab-txt b { font-size: 13px; white-space: normal; }
+@keyframes zm-fab-brillo2 { 0%, 100% { filter: drop-shadow(0 0 0 rgba(232, 196, 104, 0)); } 50% { filter: drop-shadow(0 0 10px rgba(232, 196, 104, .55)); } }

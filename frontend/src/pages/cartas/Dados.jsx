@@ -2,6 +2,16 @@
 // Tirador de dados animado del modo mazo: d20 + golpe (con Ventaja/Desventaja), daño y crítico, y dados sueltos.
 import { useEffect, useRef, useState } from 'react';
 
+/** Pequeño d20 de línea (reemplaza al emoji de dado, que rompía la estética). */
+export function IconoDado({ className = 'zd-ico' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
+      <path d="M12 2.5 20.5 7.3v9.4L12 21.5 3.5 16.7V7.3Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M12 7.5 16.6 15H7.4Z M12 2.5v5 M3.5 7.3 7.4 15 M20.5 7.3 16.6 15 M7.4 15 12 21.5 16.6 15" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" opacity=".75" />
+    </svg>
+  );
+}
+
 const azar = (caras) => 1 + Math.floor(Math.random() * caras);
 
 // "2d6+3", "1d10", "+1d6", "1d4+1", "3d8 / 1d10" → { grupos: [{n, caras}], suma }
@@ -155,19 +165,19 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
           <div className="zd-botones">
             {tirada.dano && modo === 'golpe' && res && !girando && !res.nat1 && (
               <button className="zd-btn zd-btn-main" onClick={() => tirar(res.nat20, 'dano')}>
-                <span aria-hidden="true">⚔</span>{res.nat20 ? 'Tirar daño crítico' : '¡Impacta! Tirar daño'}
+                <span><IconoDado /> {res.nat20 ? 'crítico · dados x2' : 'impacta'}</span><b>{res.nat20 ? 'Tirar daño crítico' : 'Tirar daño'}</b>
               </button>
             )}
             {modo === 'dano' && !girando && (
-              <button className="zd-btn zd-btn-main" onClick={() => tirar(res?.critico, 'dano')}><span aria-hidden="true">🎲</span>Tirar daño de nuevo</button>
+              <button className="zd-btn zd-btn-main" onClick={() => tirar(res?.critico, 'dano')}><span><IconoDado /> {res?.critico ? 'crítico · dados x2' : 'daño'}</span><b>Tirar de nuevo</b></button>
             )}
             {modo !== 'dano' && (
-              <button className="zd-btn" disabled={girando} onClick={() => tirar(false, modo)}><span aria-hidden="true">↻</span>Tirar otra vez</button>
+              <button className="zd-btn" disabled={girando} onClick={() => tirar(false, modo)}><span><IconoDado /> {modo === 'golpe' ? 'golpe' : 'dado'}</span><b>Tirar otra vez</b></button>
             )}
             {modo === 'dano' && tirada.golpe != null && (
-              <button className="zd-btn" onClick={() => tirar(false, 'golpe')}><span aria-hidden="true">↺</span>Nuevo ataque</button>
+              <button className="zd-btn" onClick={() => tirar(false, 'golpe')}><span><IconoDado /> golpe</span><b>Nuevo ataque</b></button>
             )}
-            <button className="zd-btn zd-btn-ghost" onClick={onCerrar}>Cerrar</button>
+            <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><span>mesa</span><b>Cerrar</b></button>
           </div>
         </div>
       </section>
