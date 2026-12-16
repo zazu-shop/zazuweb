@@ -641,7 +641,7 @@ export function buildDeck(ch) {
     const notas = a.notas.length ? `<br>${a.notas.join('<br>')}` : '';
     const extra = w.notes ? `<br>${w.notes}` : '';
     cards.push({
-      key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon', rango: `${w.props || ''}${/alcance/i.test(w.props || '') ? '' : ''}`, aDistancia: !!(w.ranged && !w.thrown),
+      key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon', en: w.en || '', rango: `${w.props || ''}${/alcance/i.test(w.props || '') ? '' : ''}`, aDistancia: !!(w.ranged && !w.thrown),
       cost: '1A', costSub: 'Ataque', tag: `Arma${a.magic ? ` +${a.magic}` : ''}${w.cat ? ` ${w.cat}` : w.custom ? ' propia' : ''}${w.type ? ` · ${w.type}` : ''}`, name: w.name,
       desc: `Ataque <b>${a.hit}</b> (${a.ab}${a.prof ? '' : ', sin competencia'}) · Daño <b>${a.dmg}</b>${w.type ? ` ${w.type}` : ''}${a.vers ? ` (<b>${a.vers}</b> a dos manos)` : ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${notas}${extra}`,
       req: a.mastery ? `Para usar ${w.mastery} debes atacar con esta arma.` : '',
@@ -660,7 +660,7 @@ export function buildDeck(ch) {
   // Tiradas que usa el personaje (para el modo mazo): armas, sin armas y magia
   const rolls = [];
   ataques.forEach((a) => {
-    rolls.push({ grupo: 'Armas', name: a.w.name, hit: a.hit, dmg: a.dmg + (a.vers ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
+    rolls.push({ key: `wpn_${a.w.id}`, grupo: 'Armas', name: a.w.name, hit: a.hit, dmg: a.dmg + (a.vers ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
       nota: [a.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.cd})` : ''}` : '', a.vers ? 'una mano / dos manos' : '', a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
   });
   if (ch.classId === 'monje') {
@@ -670,13 +670,13 @@ export function buildDeck(ch) {
     if (d.fightingStyle === 'sin-armas') rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `1d6${fmt(d.m.FUE)} / 1d8${fmt(d.m.FUE)}`, tipo: 'contundente', nota: 'Combate sin Armas (1d8 con las manos libres)' });
     else rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `${Math.max(0, 1 + d.m.FUE)}`, tipo: 'contundente', nota: `puñetazo o patada (1 ${fmt(d.m.FUE)} FUE)` });
   }
-  if (ch.classId === 'barbaro') rolls.push({ grupo: 'Extras al impactar', name: 'Furia', hit: 'en Furia', dmg: `+${d.vals.rageDmg}`, tipo: '', nota: 'ataques con Fuerza (armas cuerpo a cuerpo, arrojadas o sin armas)' });
-  if (ch.classId === 'picaro') rolls.push({ grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.vals.sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
+  if (ch.classId === 'barbaro') rolls.push({ key: 'cl_furia', grupo: 'Extras al impactar', name: 'Furia', hit: 'en Furia', dmg: `+${d.vals.rageDmg}`, tipo: '', nota: 'ataques con Fuerza (armas cuerpo a cuerpo, arrojadas o sin armas)' });
+  if (ch.classId === 'picaro') rolls.push({ key: 'cl_ataque-furtivo', grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.vals.sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
   cards.filter((c) => c.kind === 'spell' && !(ch.hidden || []).includes(c.key)).forEach((c) => {
     const texto = String(c.desc || '').replace(/<[^>]+>/g, ' ');
     const dados = String(c.right || '').match(/\d*d\d+(?:\s*[+−-]\s*\d+)?/);
     if (c.spellId === 'impacto-certero') {
-      rolls.push({ grupo: 'Magia', name: c.name, hit: fmt(d.prof + d.castMod), dmg: `dado del arma ${fmt(d.castMod)}`, tipo: 'radiante o del arma', nota: 'ataque con arma usando INT' });
+      rolls.push({ key: c.key, grupo: 'Trucos', name: c.name, hit: fmt(d.prof + d.castMod), dmg: `dado del arma ${fmt(d.castMod)}`, tipo: 'radiante o del arma', nota: 'ataque con arma usando INT' });
       return;
     }
     if (!dados) return;
@@ -684,13 +684,16 @@ export function buildDeck(ch) {
     const ataque = /ataque de conjuro|ataque cuerpo a cuerpo de conjuro/i.test(texto);
     const salv = texto.match(/salvaci[oó]n de (\w+)/i);
     const marca = /^\s*\+/.test(String(c.right || ''));
+    // Coste: los trucos son a voluntad; los demás gastan un espacio (o su uso gratis si vienen de una dote o la especie)
+    const coste = c.spellLevel === 0 ? 'a voluntad' : c.via ? `1 gratis/DL o espacio Nv ${c.spellLevel}` : `gasta espacio Nv ${c.spellLevel}+`;
     // Conjuros que curan: van en su propio grupo, sin tirada de ataque
     if (/recuperan?\s*(<b>)?\s*(\d|todos)/i.test(texto) && !/da[ñn]o/i.test(texto)) {
-      rolls.push({ grupo: 'Curación', name: c.name, hit: 'sin tirada', dmg: dados[0].replace(/\s+/g, ''), tipo: 'PG', nota: [String(c.left || '').split(' · ')[0], c.via || ''].filter(Boolean).join(' · ') });
+      rolls.push({ key: c.key, nivel: c.spellLevel, coste, grupo: 'Curación', name: c.name, hit: 'sin tirada', dmg: dados[0].replace(/\s+/g, ''), tipo: 'PG', nota: [String(c.left || '').split(' · ')[0], c.via || ''].filter(Boolean).join(' · ') });
       return;
     }
     rolls.push({
-      grupo: marca ? 'Extras al impactar' : 'Magia', name: c.name,
+      key: c.key, nivel: c.spellLevel, coste,
+      grupo: marca ? 'Extras al impactar' : c.spellLevel === 0 ? 'Trucos' : 'Conjuros', name: c.name,
       hit: ataque ? fmt(d.spellAtk) : salv ? `salv. ${salv[1].toUpperCase().slice(0, 3)} CD ${d.spellDC}` : marca ? 'al impactar' : 'automático',
       dmg: (marca ? '+' : '') + dados[0].replace(/\s+/g, ''), tipo: String(c.right).replace(dados[0], '').replace(/^[\s+]+/, '').replace(/^necro$/, 'necrótico').replace(/^rad\.?$/, 'radiante').replace(/^psíq\.?$/, 'psíquico').trim(), nota: c.via ? c.via : '',
     });

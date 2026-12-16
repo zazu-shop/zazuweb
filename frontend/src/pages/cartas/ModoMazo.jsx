@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import Carta from './Carta';
 import { alcanceDe } from './dnd/dndAlcance';
 import PrepararConjuros from './PrepararConjuros';
+import Dados, { leerTirada, leerGolpe } from './Dados';
 import Sigil from '../../components/Sigil';
 
 // Modo mazo (pensado para el celular en plena partida):
@@ -59,7 +60,8 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
   const [drawer, setDrawer] = useState(false);
   const [girada, setGirada] = useState(null);
   const [verPreparar, setVerPreparar] = useState(false); // panel para cambiar los conjuros preparados
-  const [hojaPreparar, setHojaPreparar] = useState(false); // ventana que aparece tras el Descanso largo // carta mostrando el reverso (cuadrícula)
+  const [hojaPreparar, setHojaPreparar] = useState(false); // ventana que aparece tras el Descanso largo
+  const [tirada, setTirada] = useState(null); // dados animados en pantalla // carta mostrando el reverso (cuadrícula)
   const [q, setQ] = useState('');
   const [tipo, setTipo] = useState('all');
   const [accion, setAccion] = useState('all');
@@ -304,25 +306,41 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
       {stats?.rolls?.length > 0 && (
         <section className="zm-panel zm-rolls">
           <p className="eyebrow">Tus tiradas</p>
-          <p className="zm-small">Primero tira <b>d20 + golpe</b>; si impactas, tira el <b>daño</b>. Las curaciones no necesitan tirada de ataque.</p>
-          {['Armas', 'Magia', 'Curación', 'Extras al impactar'].map((g) => {
+          <p className="zm-small">Toca <b>golpe 🎲</b> para tirar d20 y, si impactas, el <b>daño</b>. Toca el nombre para ver su carta.</p>
+          {[
+            ['Armas', ''],
+            ['Trucos', 'a voluntad: no gastan espacios'],
+            ['Conjuros', 'gastan un espacio de conjuro (o su uso gratis)'],
+            ['Curación', ''],
+            ['Extras al impactar', ''],
+          ].map(([g, sub]) => {
             const lista = stats.rolls.filter((r) => r.grupo === g);
             if (!lista.length) return null;
+            const cura = g === 'Curación';
             return (
-              <div key={g} className="zm-roll-group">
-                <h4>{g}</h4>
-                {lista.map((r) => (
-                  <div key={r.name} className="zm-roll">
-                    <div className="zm-roll-name">
-                      <b>{r.name}</b>
-                      {(r.tipo || r.nota) && <small>{[r.tipo, r.nota].filter(Boolean).join(' · ')}</small>}
+              <div key={g} className={`zm-roll-group zm-grupo-${g === 'Trucos' ? 'trucos' : g === 'Conjuros' ? 'conjuros' : 'otros'}`}>
+                <h4>{g}{sub ? <small> · {sub}</small> : null}</h4>
+                {lista.map((r) => {
+                  const golpe = leerGolpe(r.hit);
+                  const dano = leerTirada(r.dmg) ? r.dmg : null;
+                  return (
+                    <div key={r.name} className="zm-roll">
+                      <button className="zm-roll-name" onClick={() => r.key && abrirCarta(r.key)} disabled={!r.key} title={r.key ? 'Ver la carta' : ''}>
+                        <b>{r.name}{r.key ? <span className="zm-ir" aria-hidden="true"> ›</span> : null}</b>
+                        {r.coste && <em className={`zm-coste ${r.nivel === 0 ? 'is-libre' : 'is-espacio'}`}>{r.coste}</em>}
+                        {(r.tipo || r.nota) && <small>{[r.tipo, r.nota].filter(Boolean).join(' · ')}</small>}
+                      </button>
+                      {cura
+                        ? <div className="zm-die zm-die-hit"><span>tirada</span><b>no</b></div>
+                        : golpe != null
+                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, dano, tipoDano: r.tipo })}><span>golpe 🎲</span><b>d20 {r.hit}</b></button>
+                          : <div className="zm-die zm-die-hit"><span>golpe</span><b>{r.hit}</b></div>}
+                      {dano
+                        ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? 'PG recuperados' : r.tipo })}><span>{cura ? 'cura' : 'daño'} 🎲</span><b>{r.dmg}</b></button>
+                        : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : 'daño'}</span><b>{r.dmg}</b></div>}
                     </div>
-                    {g === 'Curación'
-                      ? <div className="zm-die zm-die-hit"><span>tirada</span><b>no</b></div>
-                      : <div className="zm-die zm-die-hit"><span>golpe</span><b>{/^[+−-]\d/.test(r.hit) ? `d20 ${r.hit}` : r.hit}</b></div>}
-                    <div className={`zm-die ${g === 'Curación' ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{g === 'Curación' ? 'cura' : 'daño'}</span><b>{r.dmg}</b></div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             );
           })}
@@ -375,6 +393,15 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
           ))}
         </section>
       )}
+
+      <section className="zm-panel zm-tray">
+        <p className="eyebrow">Dados sueltos</p>
+        <div className="zm-tray-row">
+          {[4, 6, 8, 10, 12, 20, 100].map((c) => (
+            <button key={c} onClick={() => setTirada({ titulo: `d${c}`, tipo: 'libre', caras: c })}>d{c}</button>
+          ))}
+        </div>
+      </section>
 
       <section className="zm-rests-big">
         <button onClick={descansoCorto}>
@@ -554,6 +581,8 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
       </nav>
 
       {view === 'cards' && panelFiltros}
+
+      {tirada && <Dados key={JSON.stringify(tirada)} tirada={tirada} onCerrar={() => setTirada(null)} />}
 
       {hojaPreparar && preparar && (
         <div className="zm-sheet-back" onClick={(e) => e.target === e.currentTarget && setHojaPreparar(false)}>
