@@ -351,14 +351,14 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
                       {cura || r.hit === 'sin tirada'
                         ? <div className="zm-die zm-die-hit"><span>tirada</span><b>no</b></div>
                         : golpe != null
-                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, dano, tipoDano: r.tipo, veces: r.veces, nombreVez: r.nombreVez })}><span>{r.veces ? `${r.veces} golpes` : 'golpe'} <IconoDado /></span><b>d20 {r.hit}</b></button>
+                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, dano, tipoDano: r.tipo, veces: r.veces, nombreVez: r.nombreVez, opciones: r.opciones, gwf: r.gwf })}><span>{r.veces ? `${r.veces} golpes` : 'golpe'} <IconoDado /></span><b>d20 {r.hit}</b></button>
                           : /^salv\. /.test(r.hit)
                             ? <div className="zm-die zm-die-hit zm-die-salv"><span>salvación</span><b>{r.hit.replace(/^salv\. /, '')}</b></div>
                             : <div className="zm-die zm-die-hit"><span>golpe</span><b>{r.hit}</b></div>}
                       {r.efecto
                         ? <div className="zm-die zm-die-efecto"><span>efecto</span><b>{r.efecto}</b></div>
                         : dano
-                          ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? (r.tipo === 'PG temporales' ? 'PG temporales' : 'PG recuperados') : r.tipo, veces: r.veces, nombreVez: r.nombreVez })}><span>{cura ? (r.tipo === 'PG temporales' ? 'PG temp.' : 'cura') : (r.tipo || 'daño')} <IconoDado /></span><b>{r.veces ? `${r.veces}× ${r.dmg}` : r.dmg}</b></button>
+                          ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? (r.tipo === 'PG temporales' ? 'PG temporales' : 'PG recuperados') : r.tipo, veces: r.veces, nombreVez: r.nombreVez, opciones: r.opciones, gwf: r.gwf })}><span>{cura ? (r.tipo === 'PG temporales' ? 'PG temp.' : 'cura') : (r.tipo || 'daño')} <IconoDado /></span><b>{r.veces ? `${r.veces}× ${r.dmg}` : r.dmg}</b></button>
                           : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : (r.tipo || 'daño')}</span><b>{r.dmg}</b></div>}
                     </div>
                   );

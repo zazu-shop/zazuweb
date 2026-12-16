@@ -87,15 +87,15 @@ function CartaFrente({ card, art, onClick }) {
     let vivo = true;
     if (document.fonts?.status !== 'loaded') document.fonts?.ready.then(() => { if (vivo) ajustar(); });
     return () => { vivo = false; };
-  }, [card.desc, card.req, card.uses, card.kind]);
+  }, [card.desc, card.req, card.uses, card.kind, card.layout]);
 
   // Sin imagen subida: dibujo vectorial (no ocupa espacio y se imprime nítido)
   // o el dibujo elegido a mano ("vec:<id>")
   const elegido = esVectorial(art);
-  const svg = useMemo(() => (elegido ? dibujo(art.slice(4)) : art ? '' : vectorArt(card)), [art, elegido, card.key, card.kind, card.school]);
+  const svg = useMemo(() => (elegido ? dibujo(art.slice(4)) : art ? '' : card.svg || vectorArt(card)), [art, elegido, card.key, card.kind, card.school, card.svg]);
 
   return (
-    <article className={`zc-card zc-theme-${card.theme} ${card.kind === 'hero' ? 'zc-hero' : ''}`} onClick={onClick}>
+    <article className={`zc-card zc-theme-${card.theme} ${card.kind === 'hero' ? 'zc-hero' : ''} ${card.layout ? `zc-layout-${card.layout}` : ''}`} onClick={onClick}>
       <div className="zc-frame">
         <div className="zc-gem">
           <span className="zc-gem-cost">{card.cost}</span>

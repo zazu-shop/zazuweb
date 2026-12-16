@@ -495,7 +495,7 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
     : w.mastery === 'Graze'
       ? `si fallas, igual haces <b>${Math.max(0, d.m[ab] + magic)}</b> de daño ${w.type || ''} (tu modificador)`
       : MASTERY_TEXT[w.mastery];
-  return { w, ab, prof, magic, hit, dmg, vers, notas, mastery: !!hasMastery, masteryText, cd };
+  return { w, ab, prof, magic, hit, dmg, vers, notas, mastery: !!hasMastery, masteryText, cd, die, dm };
 }
 
 // Construye el mazo completo a partir del personaje
@@ -512,6 +512,35 @@ function tipoDano(etiqueta, texto) {
   if (m2 && buscar(m2[1])) return buscar(m2[1]);
   if (/\brayo\b|relámpago/.test(t) && /daño/.test(t)) return '';
   return '';
+}
+
+// Formas de usar un arma que cambian el dado o el daño fijo: el jugador elige al preparar el daño
+const sumarFijo = (dmg, n) => {
+  const m = String(dmg).match(/^(.*?)([+-]\d+)?$/);
+  const total = (Number(m[2]) || 0) + n;
+  return `${m[1]}${total ? fmt(total) : ''}`;
+};
+function opcionesArma(a, d) {
+  const w = a.w;
+  const cuerpo = !w.ranged || w.thrown;
+  const duelo = d.fightingStyle === 'duelo' && !w.ranged && !w.two;
+  const gwf = d.fightingStyle === 'gran-arma' && !w.ranged;
+  const op = [];
+  if (a.vers) {
+    op.push({ label: 'Una mano', dmg: a.dmg });
+    if (duelo) op.push({ label: 'Una mano + Duelo', dmg: sumarFijo(a.dmg, 2), nota: 'sin otra arma en la otra mano' });
+    op.push({ label: 'Dos manos', dmg: a.vers, gwf });
+  } else {
+    op.push({ label: duelo ? 'Normal' : 'Ataque', dmg: a.dmg, gwf: gwf && w.two });
+    if (duelo) op.push({ label: 'Duelo (+2)', dmg: sumarFijo(a.dmg, 2), nota: 'sin otra arma en la otra mano' });
+  }
+  if (w.thrown && d.fightingStyle === 'arrojadizas') op.push({ label: 'Lanzada (+2)', dmg: sumarFijo(a.dmg, 2) });
+  // Ataque extra con un arma Ligera: sin el modificador al daño, salvo Combate con Dos Armas (o si es negativo)
+  if (w.light && cuerpo !== false) {
+    const extra = d.fightingStyle === 'dos-armas' || a.dm < 0 ? a.dmg : a.die;
+    op.push({ label: 'Ataque extra (Ligera)', dmg: extra, nota: d.fightingStyle === 'dos-armas' ? 'Combate con Dos Armas: sumas el modificador' : 'sin tu modificador al daño' });
+  }
+  return op;
 }
 
 export function buildDeck(ch) {
@@ -678,14 +707,17 @@ export function buildDeck(ch) {
   // Tiradas que usa el personaje (para el modo mazo): armas, sin armas y magia
   const rolls = [];
   ataques.forEach((a) => {
+    const op = opcionesArma(a, d);
     rolls.push({ key: `wpn_${a.w.id}`, grupo: 'Armas', name: a.w.name, hit: a.hit, dmg: a.dmg + (a.vers ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
+      opciones: op.length > 1 ? op : undefined, gwf: op.length === 1 && op[0].gwf ? true : undefined,
       nota: [a.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.cd})` : ''}` : '', a.vers ? 'una mano / dos manos' : '', a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
   });
   if (ch.classId === 'monje') {
     const ab = d.m.DES >= d.m.FUE ? 'DES' : 'FUE';
     rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m[ab] + d.prof), dmg: `1${d.vals.martialDie}${d.m[ab] ? fmt(d.m[ab]) : ''}`, tipo: 'contundente', nota: 'Artes Marciales' });
   } else {
-    if (d.fightingStyle === 'sin-armas') rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `1d6${fmt(d.m.FUE)} / 1d8${fmt(d.m.FUE)}`, tipo: 'contundente', nota: 'Combate sin Armas (1d8 con las manos libres)' });
+    if (d.fightingStyle === 'sin-armas') rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `1d6${fmt(d.m.FUE)} / 1d8${fmt(d.m.FUE)}`, tipo: 'contundente', nota: 'Combate sin Armas (1d8 con las manos libres)',
+      opciones: [{ label: 'Algo en las manos', dmg: `1d6${fmt(d.m.FUE)}` }, { label: 'Manos libres', dmg: `1d8${fmt(d.m.FUE)}` }] });
     else rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `${Math.max(0, 1 + d.m.FUE)}`, tipo: 'contundente', nota: `puñetazo o patada (1 ${fmt(d.m.FUE)} FUE)` });
   }
   if (ch.classId === 'barbaro') rolls.push({ key: 'cl_furia', grupo: 'Extras al impactar', name: 'Furia', hit: 'en Furia', dmg: `+${d.vals.rageDmg}`, tipo: '', nota: 'ataques con Fuerza (armas cuerpo a cuerpo, arrojadas o sin armas)' });
@@ -727,6 +759,12 @@ export function buildDeck(ch) {
       return;
     }
     // Varios proyectiles o rayos (Proyectil Mágico, Rayo Abrasador, Estallido Sobrenatural): cada uno tira su propio dado
+    // Dos dados posibles según el objetivo (Doblar por los Difuntos: d8 ileso / d12 herido)
+    const alt = right.match(/^(\d+)d(\d+)\s*\/\s*(\d*)d(\d+)/);
+    const opcionesConjuro = alt ? [
+      { label: 'Ileso', dmg: `${alt[1]}d${alt[2]}` },
+      { label: 'Herido', dmg: `${alt[3] || alt[1]}d${alt[4]}` },
+    ] : undefined;
     const multi = right.match(/^(\d+)\s*×/);
     const veces = multi ? Number(multi[1]) : 1;
     const nombreVez = /dardo/i.test(texto) ? 'Dardo' : /rayo/i.test(texto) ? 'Rayo' : 'Proyectil';
@@ -735,7 +773,7 @@ export function buildDeck(ch) {
       grupo: extraDano ? 'Extras al impactar' : c.spellLevel === 0 ? 'Trucos' : 'Conjuros', name: c.name,
       hit: hit || (extraDano ? 'al impactar' : 'automático'),
       dmg: (extraDano ? '+' : '') + dados[0].replace(/\s+/g, ''), tipo, nota,
-      veces: veces > 1 ? veces : undefined, nombreVez: veces > 1 ? nombreVez : undefined,
+      veces: veces > 1 ? veces : undefined, nombreVez: veces > 1 ? nombreVez : undefined, opciones: opcionesConjuro,
     });
   });
 

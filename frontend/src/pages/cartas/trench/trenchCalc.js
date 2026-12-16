@@ -1,0 +1,192 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\trench\trenchCalc.js
+// Lógica de Trench Crusade: banda → cartas (unidades, reglas, glosario, counters) y tiradas de dados.
+// En Trench Crusade solo se usan d6: se tiran 2d6 y cada +D/-D agrega un dado (se suman los 2 más altos o los 2 más bajos).
+import { CATEGORIAS, GRUPOS_GLOSARIO, KEYWORDS, FACCIONES, INJURY } from './trenchData';
+import { arteTC } from './trenchArte';
+
+export const fmtD = (n) => (n > 0 ? `+${n}D` : n < 0 ? `${n}D` : '0D');
+const fmtN = (n) => (n > 0 ? `+${n}` : `${n}`);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const clonar = (x) => JSON.parse(JSON.stringify(x));
+
+export function nuevaBanda() {
+  return {
+    id: 'tc_' + Date.now(),
+    juego: 'trench',
+    name: 'Nueva banda',
+    factionId: 'grial-negro',
+    ducadosMax: 700,
+    units: [],
+    keywordsExtra: {}, // palabras propias: { NOMBRE: { grupo, cuando, desc } }
+    counters: null, // null = los de la facción; si se editan se guardan aquí
+    reglas: null, // texto propio de la carta de reglas (null = el de la facción)
+    hidden: [],
+    art: {},
+  };
+}
+
+// Banda de ejemplo: la del generador inicial (Cult of the Black Grail)
+export function bandaEjemplo() {
+  const b = nuevaBanda();
+  b.name = 'Culto del Grial Negro';
+  b.id = 'tc_ejemplo';
+  const f = FACCIONES['grial-negro'];
+  b.units = f.unidades.map((u) => unidadDesde(u));
+  return b;
+}
+
+export function unidadDesde(base) {
+  return { ...clonar(base), uid: uid(), baseId: base.id || null, count: 1 };
+}
+
+export function unidadVacia() {
+  return {
+    uid: uid(), baseId: null, count: 1, name: 'Nueva unidad', cat: 'tropa', cost: 0, tag: '', base: '25mm', arte: 'tcThrall',
+    mov: '6" Inf', rango: 0, mele: 0, armadura: 0, keywords: [], armas: [nuevaArma()], habilidades: [],
+  };
+}
+
+export function nuevaArma() {
+  return { name: 'Arma', tipo: 'mele', alcance: 'Melé', mod: 0, herida: 0, auto: false, sinHerida: false, marcas: 0, keywords: [], nota: '' };
+}
+
+export const faccionDe = (banda) => FACCIONES[banda.factionId] || FACCIONES.personalizada;
+export const keywordsDe = (banda) => ({ ...KEYWORDS, ...(banda.keywordsExtra || {}) });
+export const countersDe = (banda) => banda.counters || faccionDe(banda).counters;
+
+// Palabras que usa una unidad (propias + de sus armas)
+const palabrasUnidad = (u) => [...new Set([...(u.keywords || []), ...(u.armas || []).flatMap((a) => a.keywords || [])])];
+
+// Ducados y modelos
+export function totales(banda) {
+  const ducados = banda.units.reduce((t, u) => t + (Number(u.cost) || 0) * (Number(u.count) || 1), 0);
+  const modelos = banda.units.reduce((t, u) => t + (Number(u.count) || 1), 0);
+  return { ducados, modelos, max: Number(banda.ducadosMax) || 0 };
+}
+
+// Grupos de glosario que se usan en la banda, con quién usa cada palabra
+function glosarioUsado(banda) {
+  const kw = keywordsDe(banda);
+  const quien = {};
+  banda.units.forEach((u) => palabrasUnidad(u).forEach((p) => { (quien[p] = quien[p] || []).push(u.name); }));
+  return GRUPOS_GLOSARIO.map((g) => ({
+    ...g,
+    entradas: Object.keys(quien).filter((p) => kw[p]?.grupo === g.grupo).map((p) => ({ p, ...kw[p], quien: [...new Set(quien[p])] })),
+  })).filter((g) => g.entradas.length);
+}
+
+// Referencias de glosario de una unidad: "[G1] Tough, Fear · [G3] Blast"
+function refsUnidad(u, grupos, kw) {
+  const pal = palabrasUnidad(u);
+  return grupos
+    .map((g) => ({ id: g.id, ps: pal.filter((p) => kw[p]?.grupo === g.grupo) }))
+    .filter((x) => x.ps.length);
+}
+const titulo = (p) => p.toLowerCase().replace(/(^|[\s/-])([a-záéíóú])/g, (m, a, b) => a + b.toUpperCase());
+
+// ---------- Cartas
+export function buildBanda(banda) {
+  const f = faccionDe(banda);
+  const kw = keywordsDe(banda);
+  const grupos = glosarioUsado(banda);
+  const cards = [];
+
+  banda.units.forEach((u) => {
+    const cat = CATEGORIAS[u.cat] || CATEGORIAS.tropa;
+    const refs = refsUnidad(u, grupos, kw);
+    const armas = (u.armas || []).map((a) => {
+      const det = [
+        a.alcance && a.alcance !== 'Melé' ? a.alcance : 'melé',
+        a.mod ? `${fmtD(a.mod)} impactar` : '',
+        a.herida ? `${fmtD(a.herida)} herir` : '',
+      ].filter(Boolean).join(' · ');
+      const kws = (a.keywords || []).length ? ` [<i>${a.keywords.map(titulo).join(', ')}</i>]` : '';
+      return `<b>${a.name} (${det}):</b>${a.auto && !/auto/i.test(a.nota || '') ? ' Impacto auto.' : ''}${kws}${a.nota ? ` ${a.nota}.` : ''}`;
+    });
+    const habs = (u.habilidades || []).map((h) => `<b>${h.name}:</b> ${h.desc}`);
+    const stats = `<div class="tc-stats"><div><span>Mov</span><b>${u.mov}</b></div><div><span>Rango</span><b>${fmtD(Number(u.rango) || 0)}</b></div><div><span>Melé</span><b>${fmtD(Number(u.mele) || 0)}</b></div><div><span>Arm</span><b>${Number(u.armadura) || 0}</b></div></div>`;
+    const ref = refs.length ? `<div class="tc-ref"><b>Ver Glosario:</b> ${refs.map((r) => `<b>[${r.id}]</b> <i>${r.ps.map(titulo).join(', ')}</i>`).join(' · ')}</div>` : '';
+    const n = Number(u.count) || 1;
+    cards.push({
+      key: `u_${u.uid}`, kind: 'unidad', uid: u.uid, theme: cat.theme,
+      cost: `${u.cost}d`, costSub: cat.name,
+      tag: [u.tag, u.base].filter(Boolean).join(' · ') + (n > 1 ? ` · ×${n}` : ''),
+      name: u.name, svg: arteTC(u.arte), arte: u.arte,
+      desc: stats + `<div class="tc-body">${[...armas, ...habs].join('<br>')}</div>` + ref,
+      left: `Base ${u.base}${refs.length ? ' · ' + refs.map((r) => `[${r.id}]`).join('') : ''}`,
+      right: Number(u.armadura) ? `Armour ${u.armadura}` : (u.keywords || []).includes('CORPULENT') ? '-2 Injury Dice' : (u.keywords || []).includes('UNDEAD FORTITUDE') ? '-1 Injury Dice' : (u.keywords || []).includes('FLYING') ? `${u.mov}` : 'Armour 0',
+    });
+  });
+
+  // Reglas de facción [G0]
+  const reglas = banda.reglas || f.reglas;
+  if (reglas) {
+    cards.push({ key: 'g0', kind: 'regla', theme: 'tc-regla', cost: 'G0', costSub: 'Facción', tag: reglas.tag, name: reglas.name, svg: arteTC(f.arte), desc: `<div class="tc-body">${reglas.desc}</div>`, left: reglas.left, right: reglas.right });
+  }
+  // Glosario [G1]…[G4] según las palabras que usa la banda, y [G5] heridas (siempre)
+  const totalG = grupos.length + 1;
+  grupos.forEach((g, i) => {
+    cards.push({
+      key: `g_${g.id}`, kind: 'glosario', layout: 'glosario', theme: 'tc-glosario', cost: g.id, costSub: 'Glosario', tag: g.tag,
+      name: `Glosario [${g.id}]: ${g.name}`, svg: arteTC('tcGlossary'),
+      desc: `<div class="tc-glossary">${g.entradas.map((e) => `<p><b>${e.p}</b>${e.quien.length && e.quien.length < banda.units.length ? ` (<i>${e.quien.join(', ')}</i>)` : e.quien.length > 1 ? ' (<i>Toda la banda</i>)' : ''} · <b>${e.cuando}:</b> ${e.desc}</p>`).join('')}</div>`,
+      left: g.left, right: `Glosario ${i + 1}/${totalG}`,
+    });
+  });
+  cards.push({ key: 'g_G5', kind: 'glosario', layout: 'glosario', theme: 'tc-glosario', cost: 'G5', costSub: 'Glosario', tag: INJURY.tag, name: `Glosario [G5]: ${INJURY.name}`, svg: arteTC('tcGlossary'), desc: `<div class="tc-glossary">${INJURY.desc}${defensasHtml(banda, kw)}</div>`, left: INJURY.left, right: `Glosario ${totalG}/${totalG}` });
+
+  // Counters [C1]…
+  const cs = countersDe(banda);
+  cs.forEach((c, i) => {
+    cards.push({ key: `c_${c.id}`, kind: 'counter', layout: 'glosario', theme: 'tc-counter', cost: c.id, costSub: 'Counter', tag: c.tag, name: `Counter [${c.id}]: ${c.name}`, svg: arteTC('tcCounter'), desc: `<div class="tc-glossary">${c.desc}</div>`, left: c.left, right: `Counter ${i + 1}/${cs.length}` });
+  });
+
+  const hidden = banda.hidden || [];
+  cards.forEach((c) => { c.hidden = hidden.includes(c.key); });
+  return { cards, grupos, tot: totales(banda), rolls: tiradasBanda(banda) };
+}
+
+// Cómo se salvan las unidades de esta banda (parte de la carta [G5])
+function defensasHtml(banda, kw) {
+  const lineas = [];
+  const con = (p) => banda.units.filter((u) => palabrasUnidad(u).includes(p)).map((u) => u.name);
+  const arm = banda.units.filter((u) => Number(u.armadura)).map((u) => `${u.name} <b>${u.armadura}</b>`);
+  if (arm.length) lineas.push(`• <b>Armadura:</b> Resta al resultado (${arm.join(', ')}).`);
+  [['TOUGH', 'La 1ª vez que sacan <b>9+</b>, no mueren; quedan <i>Down</i>.'], ['CORPULENT', 'El rival tira <b>-2 Injury Dice</b>.'], ['UNDEAD FORTITUDE', 'El rival tira <b>-1 Injury Dice</b> (salvo <i>FIRE</i>).'], ['COMBAT HELMET', 'Anula la marca extra de <i>Shrapnel</i>.']]
+    .forEach(([p, t]) => { const q = con(p); if (q.length && kw[p]) lineas.push(`• <b>${titulo(p)}</b> (<i>${q.join(', ')}</i>): ${t}`); });
+  return lineas.length ? `<p><b>CÓMO SE SALVAN TUS UNIDADES:</b><br>${lineas.join('<br>')}</p>` : '';
+}
+
+// ---------- Tiradas por unidad y arma (para el modo mazo)
+export function tiradasBanda(banda) {
+  const kw = keywordsDe(banda);
+  return banda.units.map((u) => ({
+    uid: u.uid, name: u.name, armadura: Number(u.armadura) || 0, keywords: u.keywords || [],
+    armas: (u.armas || []).map((a, i) => {
+      const base = a.tipo === 'dist' ? Number(u.rango) || 0 : Number(u.mele) || 0;
+      const heridaKw = (a.keywords || []).reduce((t, p) => t + (kw[p]?.dados?.herida || 0), 0);
+      return {
+        id: `${u.uid}_${i}`, name: a.name, tipo: a.tipo, alcance: a.alcance, keywords: a.keywords || [], nota: a.nota,
+        impacto: base + (Number(a.mod) || 0), // dados para impactar (stat de la unidad + arma)
+        herida: (Number(a.herida) || 0) || heridaKw, auto: !!a.auto, sinHerida: !!a.sinHerida, marcas: Number(a.marcas) || 0,
+        horda: (u.keywords || []).includes('OVERWHELMING HORDE') && a.tipo === 'mele',
+        infecta: (a.keywords || []).includes('INFECTION'), metralla: (a.keywords || []).includes('SHRAPNEL'),
+        ignoraArmadura: (a.keywords || []).includes('IGNORE ARMOUR'),
+      };
+    }),
+  }));
+}
+
+// ---------- Dados: 2d6 con +D/-D (se suman los 2 más altos o los 2 más bajos) y un número fijo
+const d6 = () => 1 + Math.floor(Math.random() * 6);
+export function tirarTC(netD = 0, fijo = 0) {
+  const n = 2 + Math.abs(netD);
+  const dados = Array.from({ length: n }, () => d6());
+  const orden = dados.map((v, i) => ({ v, i })).sort((a, b) => (netD < 0 ? a.v - b.v : b.v - a.v));
+  const usados = new Set(orden.slice(0, 2).map((x) => x.i));
+  const suma = dados.filter((_, i) => usados.has(i)).reduce((t, v) => t + v, 0);
+  return { dados, usados: [...usados], suma, fijo, total: suma + fijo, netD };
+}
+
+export const describirD = (netD) => (netD > 0 ? `${2 + netD}d6, suma los 2 más altos` : netD < 0 ? `${2 - netD}d6, suma los 2 más bajos` : '2d6');
+export { fmtN };

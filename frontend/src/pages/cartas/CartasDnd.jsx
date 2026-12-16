@@ -151,7 +151,8 @@ export default function CartasDnd() {
         if (!activo) return;
         setStore((s) => {
           const locales = s.characters.filter((c) => !c.ownerId || c.ownerId === userId);
-          const deCuenta = mazos.map((m) => {
+          // Las bandas de Trench Crusade viven en la misma tabla: aquí solo los personajes de D&D
+          const deCuenta = mazos.filter((m) => m.datos?.juego !== 'trench').map((m) => {
             const local = locales.find((c) => c.cloudId === m.id);
             if (local?.dirty) return { ...local, id: m.id }; // conserva cambios aún no guardados
             // El id del personaje es el de su fila en la cuenta: dos filas nunca comparten id
@@ -341,7 +342,10 @@ export default function CartasDnd() {
   return (
     <div className="zc-page">
       <header className="zc-header no-print">
-        <span className="zc-brand-kicker">Taller de Cartas · D&amp;D 2024</span>
+        <div className="zt-juegos" role="tablist" aria-label="Juego">
+          <span role="tab" aria-selected="true" className="is-on">D&amp;D 2024</span>
+          <Link to="/bitacora/cartas/trench" role="tab" aria-selected="false">Trench Crusade</Link>
+        </div>
         {/* Barra del personaje: elegir o crear, nombre y nivel (a la vista en todos los pasos) y acciones */}
         <div className="zc-charbar">
           <div className="zc-char-pick">
