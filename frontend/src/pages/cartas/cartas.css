@@ -912,3 +912,19 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zm-fab.is-off .zm-fab-ico::after { color: #8f8574; }
 .zm-fab.is-off .zm-fab-txt b { font-size: 13px; white-space: normal; }
 @keyframes zm-fab-brillo2 { 0%, 100% { filter: drop-shadow(0 0 0 rgba(232, 196, 104, 0)); } 50% { filter: drop-shadow(0 0 10px rgba(232, 196, 104, .55)); } }
+
+/* ---------- Paso «Preparar daño» ---------- */
+.zd-botones { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.zd-receta { width: 100%; display: grid; gap: 6px; margin: 6px 0 4px; padding: 12px 14px; position: relative; background: rgba(185, 28, 28, .08); color: #f1a3a3; text-align: left; }
+.zd-receta::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .45; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zd-receta p { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.zd-receta p span { font-family: 'EB Garamond', serif; font-size: 16px; color: var(--zz-parchment, #ECE3CE); }
+.zd-receta p b { font-family: 'Cinzel', serif; font-size: 18px; white-space: nowrap; }
+.zd-receta p + p:not(.zd-receta-nota) { border-top: 1px dashed rgba(241, 163, 163, .25); padding-top: 6px; }
+.zd-receta .zd-receta-nota { display: block; font-family: 'EB Garamond', serif; font-style: italic; font-size: 14px; color: #fde68a; }
+.zd-critico { position: relative; justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 0; border-radius: 2px; cursor: pointer;
+  background: rgba(201, 162, 39, .07); color: var(--zz-gold-bright, #e8c468); font-family: 'Cinzel', serif; font-size: 14px; }
+.zd-critico::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .55; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zd-critico span { width: 16px; height: 16px; display: grid; place-items: center; border: 1px solid currentColor; font-size: 12px; }
+.zd-critico small { font-family: 'JetBrains Mono', monospace; font-size: 10px; opacity: .8; }
+.zd-critico.is-on { background: rgba(201, 162, 39, .2); box-shadow: 0 0 12px rgba(232, 196, 104, .35); }

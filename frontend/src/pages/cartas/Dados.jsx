@@ -42,7 +42,11 @@ const caraD20 = (n, clase) => (
 
 export default function Dados({ tirada, onCerrar, extras = [] }) {
   // tirada: { titulo, tipo: 'golpe'|'dano'|'libre', golpe, dano, caras }
-  const [modo, setModo] = useState(tirada.tipo); // golpe → luego daño
+  // golpe → preparar (elegir extras) → daño. El daño directo también pasa por «preparar», salvo curaciones.
+  const esCura = /PG recuperados/i.test(tirada.tipoDano || '');
+  const inicial = tirada.tipo === 'dano' && !esCura ? 'preparar' : tirada.tipo;
+  const [modo, setModo] = useState(inicial);
+  const [critico, setCritico] = useState(false);
   const [ventaja, setVentaja] = useState('normal');
   // Extras que se suman al daño: los de "al impactar" (Ataque Furtivo, Maleficio, Furia…) y dados libres
   const [sumar, setSumar] = useState([]); // [{ id, name, dmg, tipo }]
@@ -96,22 +100,40 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
     }, 60);
   };
 
-  useEffect(() => { tirar(false, tirada.tipo); return () => clearInterval(timer.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (inicial !== 'preparar') tirar(false, inicial); return () => clearInterval(timer.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
+  // Fórmula legible de una fuente de daño; en crítico se duplican solo los dados
+  const formula = (dmg, x2) => {
+    const f = leerTirada(dmg, true);
+    if (!f) return dmg;
+    const dados = f.grupos.map((g) => `${Math.abs(g.n) * (x2 ? 2 : 1)}d${g.caras}`).join(' + ');
+    return `${dados}${f.suma ? ` ${f.suma > 0 ? '+' : '−'} ${Math.abs(f.suma)}` : ''}` || String(f.suma);
+  };
+  const fuentesDano = [{ id: 'base', name: tirada.titulo, dmg: tirada.dano, tipo: tirada.tipoDano }, ...sumar];
+  const prepararDano = (x2) => { clearInterval(timer.current); setGirando(false); setCritico(!!x2); setRes(null); setModo('preparar'); };
   const clase = girando ? 'is-rolling' : res?.nat20 ? 'is-crit' : res?.nat1 ? 'is-fail' : '';
 
   return (
     <div className="zd-back" onClick={(e) => e.target === e.currentTarget && onCerrar()}>
       <section className="zd-panel" role="dialog" aria-label={`Tirada: ${tirada.titulo}`}>
-        <p className="eyebrow">{modo === 'golpe' ? 'Tirada de ataque' : modo === 'libre' ? `d${tirada.caras}` : res?.critico ? 'Daño crítico' : 'Daño'}</p>
+        <p className="eyebrow">{modo === 'golpe' ? 'Tirada de ataque' : modo === 'libre' ? `d${tirada.caras}` : modo === 'preparar' ? (critico ? 'Preparar daño crítico' : 'Preparar daño') : res?.critico ? 'Daño crítico' : 'Daño'}</p>
         <h2>{tirada.titulo}</h2>
+        {modo === 'preparar' ? (
+          <div className="zd-receta" aria-live="polite">
+            {fuentesDano.map((fu) => (
+              <p key={fu.id}><span>{fu.id === 'base' ? 'Arma / conjuro' : fu.name}{fu.tipo && fu.id !== 'base' ? ` (${fu.tipo})` : fu.id === 'base' && fu.tipo ? ` (${fu.tipo})` : ''}</span><b>{formula(fu.dmg, critico)}</b></p>
+            ))}
+            {critico && <p className="zd-receta-nota">Crítico: se duplican todos los dados del ataque, también los extras; los números fijos se suman una sola vez.</p>}
+          </div>
+        ) : (
         <div className="zd-mesa">
           {modo === 'golpe' || (modo === 'libre' && tirada.caras === 20) ? caraD20(visto, clase) : (
             <div className={`zd-dado-num ${clase}`}><span>{visto}</span></div>
           )}
         </div>
-        {res && !girando && (
+        )}
+        {res && !girando && modo !== 'preparar' && (
           <div className="zd-detalle" aria-live="polite">
             {res.tipo === 'golpe' && (
               <>
@@ -145,8 +167,11 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
               ))}
             </div>
           )}
-          {tirada.dano && (
+          {modo === 'preparar' && (
             <div className="zd-extras">
+              <button className={`zd-critico ${critico ? 'is-on' : ''}`} onClick={() => setCritico((v) => !v)}>
+                <span>{critico ? '✓' : ''}</span> Impacto crítico <small>(dados ×2)</small>
+              </button>
               <p>Sumar al daño</p>
               <div className="zd-chips">
                 {extras.map((x) => (
@@ -164,18 +189,26 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
           )}
           <div className="zd-botones">
             {tirada.dano && modo === 'golpe' && res && !girando && !res.nat1 && (
-              <button className="zd-btn zd-btn-main" onClick={() => tirar(res.nat20, 'dano')}>
-                <span><IconoDado /> {res.nat20 ? 'crítico · dados x2' : 'impacta'}</span><b>{res.nat20 ? 'Tirar daño crítico' : 'Tirar daño'}</b>
+              <button className="zd-btn zd-btn-main" onClick={() => prepararDano(res.nat20)}>
+                <span><IconoDado /> {res.nat20 ? '¡crítico!' : 'impacta'}</span><b>Preparar daño</b>
+              </button>
+            )}
+            {modo === 'preparar' && (
+              <button className="zd-btn zd-btn-main" onClick={() => tirar(critico, 'dano')}>
+                <span><IconoDado /> {critico ? 'crítico · dados ×2' : `${fuentesDano.length} ${fuentesDano.length === 1 ? 'fuente' : 'fuentes'}`}</span><b>{critico ? 'Tirar daño crítico' : 'Tirar daño'}</b>
               </button>
             )}
             {modo === 'dano' && !girando && (
-              <button className="zd-btn zd-btn-main" onClick={() => tirar(res?.critico, 'dano')}><span><IconoDado /> {res?.critico ? 'crítico · dados x2' : 'daño'}</span><b>Tirar de nuevo</b></button>
+              <button className="zd-btn zd-btn-main" onClick={() => tirar(res?.critico, 'dano')}><span><IconoDado /> {res?.critico ? 'crítico · dados ×2' : 'daño'}</span><b>Tirar de nuevo</b></button>
             )}
-            {modo !== 'dano' && (
+            {(modo === 'golpe' || modo === 'libre') && (
               <button className="zd-btn" disabled={girando} onClick={() => tirar(false, modo)}><span><IconoDado /> {modo === 'golpe' ? 'golpe' : 'dado'}</span><b>Tirar otra vez</b></button>
             )}
-            {modo === 'dano' && tirada.golpe != null && (
-              <button className="zd-btn" onClick={() => tirar(false, 'golpe')}><span><IconoDado /> golpe</span><b>Nuevo ataque</b></button>
+            {modo === 'dano' && !esCura && !girando && (
+              <button className="zd-btn" onClick={() => prepararDano(res?.critico)}><span>extras</span><b>Cambiar extras</b></button>
+            )}
+            {(modo === 'dano' || modo === 'preparar') && tirada.golpe != null && (
+              <button className="zd-btn" onClick={() => { setCritico(false); tirar(false, 'golpe'); }}><span><IconoDado /> golpe</span><b>Nuevo ataque</b></button>
             )}
             <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><span>mesa</span><b>Cerrar</b></button>
           </div>
