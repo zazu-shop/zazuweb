@@ -436,8 +436,11 @@ const featureUses = (name, d) => {
   return n > 0 ? { n, rest: u.rest, ...(u.short ? { short: u.short } : {}) } : null;
 };
 
+const ACCION_LARGA = { '1A': 'Acción', BA: 'Acción Adicional', '1R': 'Reacción' };
 function spellReq(s) {
   const parts = [];
+  // Aunque sea gratis o a voluntad, lanzarlo sigue gastando tu Acción Adicional o tu Reacción
+  if (s.t === 'BA' || s.t === '1R') parts.push(`Gasta tu <b>${ACCION_LARGA[s.t]}</b>${s.via || s.lvl === 0 ? ' (aunque sea gratis)' : ''}`);
   if (s.lvl === 0) parts.push('A voluntad, sin gastar espacio');
   else if (s.via) parts.push(`<b>1 vez gratis</b> por Descanso Largo (${s.via}); después, espacio de nivel ${s.lvl}+`);
   else parts.push(`Espacio de nivel ${s.lvl} o superior`);
@@ -685,7 +688,9 @@ export function buildDeck(ch) {
     const salv = texto.match(/salvaci[oó]n de (\w+)/i);
     const marca = /^\s*\+/.test(String(c.right || ''));
     // Coste: los trucos son a voluntad; los demás gastan un espacio (o su uso gratis si vienen de una dote o la especie)
-    const coste = c.spellLevel === 0 ? 'a voluntad' : c.via ? `1 gratis/DL o espacio Nv ${c.spellLevel}` : `gasta espacio Nv ${c.spellLevel}+`;
+    const sp = SPELLS.find((x) => x.id === c.spellId);
+    const accion = sp ? ({ '1A': 'Acción', BA: 'Acción Adicional', '1R': 'Reacción' }[sp.t] || sp.t) : '';
+    const coste = [c.spellLevel === 0 ? 'a voluntad' : c.via ? `1 gratis/DL o espacio Nv ${c.spellLevel}` : `espacio Nv ${c.spellLevel}+`, accion].filter(Boolean).join(' · ');
     // Conjuros que curan: van en su propio grupo, sin tirada de ataque
     if (/recuperan?\s*(<b>)?\s*(\d|todos)/i.test(texto) && !/da[ñn]o/i.test(texto)) {
       rolls.push({ key: c.key, nivel: c.spellLevel, coste, grupo: 'Curación', name: c.name, hit: 'sin tirada', dmg: dados[0].replace(/\s+/g, ''), tipo: 'PG', nota: [String(c.left || '').split(' · ')[0], c.via || ''].filter(Boolean).join(' · ') });

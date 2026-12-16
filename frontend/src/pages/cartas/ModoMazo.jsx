@@ -50,7 +50,7 @@ function guardarEstado(charId, estado) {
   } catch { /* sin almacenamiento: dura mientras la página esté abierta */ }
 }
 
-const RESERVA_ACCION = 96; // alto de la zona flotante de usos y «Lanzar»
+const RESERVA_ACCION = 0; // los botones flotan sobre la carta: no se reserva espacio
 const CARD_W = 240;
 const CARD_H = 336;
 const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
@@ -504,7 +504,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
                 )}
               </div>
             )}
-            {op && <button className="zm-cast" disabled={op.tipo === 'nada'} onClick={() => lanzar(actual)}>{op.label}</button>}
+            {op && <button className={`zm-fab ${op.tipo === 'nada' ? 'is-off' : ''}`} disabled={op.tipo === 'nada'} onClick={() => lanzar(actual)}><span className="zm-fab-ico" aria-hidden="true">✦</span><span>{op.label}</span></button>}
           </div>
         )}
       </div>
@@ -582,7 +582,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
 
       {view === 'cards' && panelFiltros}
 
-      {tirada && <Dados key={JSON.stringify(tirada)} tirada={tirada} onCerrar={() => setTirada(null)} />}
+      {tirada && <Dados key={JSON.stringify(tirada)} tirada={tirada} onCerrar={() => setTirada(null)} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar').map((r) => ({ id: r.name, name: r.name, dmg: r.dmg, tipo: r.tipo }))} />}
 
       {hojaPreparar && preparar && (
         <div className="zm-sheet-back" onClick={(e) => e.target === e.currentTarget && setHojaPreparar(false)}>

@@ -712,7 +712,6 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zm-stage .zm-action { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 4; padding: 0 12px; pointer-events: none; }
 .zm-stage .zm-action > * { pointer-events: auto; }
 .zm-stage .zm-uses { background: rgba(12, 8, 18, .88); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; backdrop-filter: blur(4px); }
-.zm-stage .zm-scale { margin-bottom: 96px; }
 
 /* Selector de características */
 .zc-page .zc-score-sel { width: 100%; min-width: 0; height: 44px; padding: 4px 2px; text-align: center; text-align-last: center; font-family: 'Cinzel', serif; font-weight: 700; font-size: 17px; color: var(--gold-2); cursor: pointer; }
@@ -807,3 +806,41 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zd-ventaja button.is-on { background: var(--gold, #C9A227); color: #1a0f05; }
 .zd-botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .is-rolling, .zd-dado, .zd-dado-num { animation: none !important; } }
+
+/* ---------- Botón flotante «Lanzar» y usos, sobre la carta ---------- */
+.zm-stage .zm-action { position: absolute; left: 0; right: 0; bottom: 14px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; }
+.zm-fab { pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; max-width: 92%; min-height: 50px; padding: 8px 22px 8px 10px; border-radius: 999px; cursor: pointer;
+  font-family: 'Cinzel', serif; font-weight: 800; font-size: 14px; letter-spacing: .02em; color: #1a0f05; text-align: left; line-height: 1.15;
+  background: radial-gradient(120% 140% at 30% 20%, #fff3c4 0%, #f2cf6b 35%, #c9a227 70%, #8a6a12 100%);
+  border: 1.5px solid #fff0b8; box-shadow: 0 6px 18px rgba(0, 0, 0, .55), 0 0 0 3px rgba(11, 7, 16, .75), 0 0 26px rgba(232, 196, 104, .55);
+  animation: zm-fab-brillo 2.6s ease-in-out infinite; }
+.zm-fab:active { transform: scale(.97); }
+.zm-fab-ico { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font-size: 18px; color: #fff4d6;
+  background: radial-gradient(circle at 35% 30%, #8b5cf6, #4B2170 70%); border: 1px solid #fff0b8; box-shadow: inset 0 0 8px rgba(0, 0, 0, .5); }
+.zm-fab.is-off { animation: none; cursor: default; color: #cfc4ad; background: rgba(18, 11, 24, .94); border-color: var(--line, rgba(201,162,39,.35)); box-shadow: 0 6px 18px rgba(0, 0, 0, .55); }
+.zm-fab.is-off .zm-fab-ico { background: #2a1f35; color: #8f8574; }
+@keyframes zm-fab-brillo { 0%, 100% { box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 0 3px rgba(11,7,16,.75), 0 0 18px rgba(232,196,104,.35); } 50% { box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 0 3px rgba(11,7,16,.75), 0 0 34px rgba(232,196,104,.75); } }
+@media (prefers-reduced-motion: reduce) { .zm-fab { animation: none; } }
+
+/* ---------- Dados: botones y extras ---------- */
+.zd-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.zd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 12px; border-radius: 10px; cursor: pointer;
+  font-family: 'Cinzel', serif; font-weight: 700; font-size: 14px; color: var(--gold-2, #E8C468); background: linear-gradient(180deg, #2a1d3a, #160f20);
+  border: 1px solid var(--gold, #C9A227); box-shadow: inset 0 1px 0 rgba(255, 240, 184, .15); }
+.zd-btn span { font-size: 16px; }
+.zd-btn:disabled { opacity: .5; cursor: default; }
+.zd-btn-main { grid-column: 1 / -1; min-height: 54px; font-size: 16px; color: #1a0f05; border-color: #fff0b8;
+  background: radial-gradient(120% 160% at 30% 10%, #fff3c4 0%, #f2cf6b 40%, #c9a227 75%, #8a6a12 100%); box-shadow: 0 0 22px rgba(232, 196, 104, .45); }
+.zd-btn-ghost { background: transparent; border-color: var(--line, rgba(201,162,39,.35)); color: #cfc4ad; }
+.zd-extras { width: 100%; display: grid; gap: 6px; text-align: left; }
+.zd-extras > p { margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold, #C9A227); }
+.zd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.zd-chips button { padding: 6px 10px; border-radius: 999px; cursor: pointer; font-size: 13px; color: #ECE3CE; background: rgba(0, 0, 0, .35); border: 1px solid rgba(196, 181, 253, .45); font-family: 'EB Garamond', serif; }
+.zd-chips button b { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c4b5fd; margin-left: 4px; }
+.zd-chips button.is-on { background: #4B2170; border-color: #E8C468; box-shadow: 0 0 10px rgba(232, 196, 104, .4); }
+.zd-chips button.is-on b { color: #fde68a; }
+.zd-chips .zd-libre { border-color: var(--gold, #C9A227); color: var(--gold-2, #E8C468); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.zd-sumados { margin: 0; font-size: 12px; color: #cfc4ad; }
+.zd-quitar { background: none; border: 0; color: #fca5a5; text-decoration: underline; cursor: pointer; font: inherit; }
+.zd-parte { color: #cfc4ad; }
+.zd-cuenta b { color: #fff4d6; }

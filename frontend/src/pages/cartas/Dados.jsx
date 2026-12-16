@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 const azar = (caras) => 1 + Math.floor(Math.random() * caras);
 
 // "2d6+3", "1d10", "+1d6", "1d4+1", "3d8 / 1d10" → { grupos: [{n, caras}], suma }
-export function leerTirada(texto) {
+export function leerTirada(texto, permitirFijo = false) {
   const t = String(texto || '').split('/')[0].replace(/\s+/g, '').replace(/−/g, '-');
   const grupos = [];
   let suma = 0;
@@ -16,6 +16,7 @@ export function leerTirada(texto) {
     else if (m[4]) suma += Number(m[4]);
   }
   if (/[a-ce-zñ]/i.test(t)) return null; // texto ("dado del arma +2"): no se puede tirar
+  if (permitirFijo && !grupos.length && /^[+]?\d+$/.test(t)) return { grupos: [], suma: Number(t) };
   return grupos.length ? { grupos, suma } : null; // un número fijo (p. ej. sin armas: 3) no necesita dados
 }
 // "+5", "d20 +5" → 5
@@ -29,16 +30,20 @@ const caraD20 = (n, clase) => (
   </svg>
 );
 
-export default function Dados({ tirada, onCerrar }) {
+export default function Dados({ tirada, onCerrar, extras = [] }) {
   // tirada: { titulo, tipo: 'golpe'|'dano'|'libre', golpe, dano, caras }
   const [modo, setModo] = useState(tirada.tipo); // golpe → luego daño
   const [ventaja, setVentaja] = useState('normal');
+  // Extras que se suman al daño: los de "al impactar" (Ataque Furtivo, Maleficio, Furia…) y dados libres
+  const [sumar, setSumar] = useState([]); // [{ id, name, dmg, tipo }]
+  const alternar = (x) => setSumar((l) => (l.some((y) => y.id === x.id) ? l.filter((y) => y.id !== x.id) : [...l, x]));
+  const sumarDado = (caras) => setSumar((l) => [...l, { id: `libre-${Date.now()}-${caras}`, name: `+1d${caras}`, dmg: `1d${caras}`, tipo: '' }]);
   const [res, setRes] = useState(null);
   const [girando, setGirando] = useState(false);
   const [visto, setVisto] = useState('?');
   const timer = useRef(null);
 
-  const tirar = (comoCritico = false, tipoForzado) => {
+  const tirar = (comoCritico = false, tipoForzado, ventajaUsada = ventaja) => {
     const tipo = tipoForzado || modo;
     setModo(tipo);
     setGirando(true);
@@ -46,19 +51,24 @@ export default function Dados({ tirada, onCerrar }) {
     if (tipo === 'golpe') {
       const a = azar(20);
       const b = azar(20);
-      const usado = ventaja === 'ventaja' ? Math.max(a, b) : ventaja === 'desventaja' ? Math.min(a, b) : a;
-      r = { tipo, dados: ventaja === 'normal' ? [a] : [a, b], usado, mod: tirada.golpe, total: usado + tirada.golpe, nat20: usado === 20, nat1: usado === 1 };
+      const usado = ventajaUsada === 'ventaja' ? Math.max(a, b) : ventajaUsada === 'desventaja' ? Math.min(a, b) : a;
+      r = { tipo, ventaja: ventajaUsada, dados: ventajaUsada === 'normal' ? [a] : [a, b], usado, mod: tirada.golpe, total: usado + tirada.golpe, nat20: usado === 20, nat1: usado === 1 };
     } else if (tipo === 'libre') {
       const v = azar(tirada.caras);
       r = { tipo, dados: [v], total: v, caras: tirada.caras };
     } else {
-      const f = leerTirada(tirada.dano);
-      const tiros = [];
-      f.grupos.forEach((g) => {
-        const veces = Math.abs(g.n) * (comoCritico ? 2 : 1);
-        for (let i = 0; i < veces; i++) tiros.push({ v: azar(g.caras) * Math.sign(g.n), caras: g.caras });
+      // Daño base + extras elegidos; en crítico se duplican los dados (no los números fijos)
+      const fuentes = [{ name: tirada.titulo, dmg: tirada.dano, tipo: tirada.tipoDano }, ...sumar];
+      const partes = fuentes.map((fu) => {
+        const f = leerTirada(fu.dmg, true) || { grupos: [], suma: 0 };
+        const tiros = [];
+        f.grupos.forEach((g) => {
+          const veces = Math.abs(g.n) * (comoCritico ? 2 : 1);
+          for (let i = 0; i < veces; i++) tiros.push({ v: azar(g.caras) * Math.sign(g.n), caras: g.caras });
+        });
+        return { name: fu.name, tipo: fu.tipo, tiros, mod: f.suma, total: tiros.reduce((t, x) => t + x.v, 0) + f.suma };
       });
-      r = { tipo, tiros, mod: f.suma, total: Math.max(0, tiros.reduce((t, x) => t + x.v, 0) + f.suma), critico: comoCritico };
+      r = { tipo, partes, total: Math.max(0, partes.reduce((t, x) => t + x.total, 0)), critico: comoCritico };
     }
     // Animación: números al azar ~0,7 s y luego el resultado
     clearInterval(timer.current);
@@ -97,7 +107,7 @@ export default function Dados({ tirada, onCerrar }) {
               <>
                 <p className="zd-total"><b>{res.total}</b> para impactar</p>
                 <p className="zd-cuenta">
-                  d20 {res.dados.length > 1 ? `(${res.dados.join(' y ')}, ${ventaja === 'ventaja' ? 'el mayor' : 'el menor'}) ` : ''}{res.usado} {fmt(res.mod)}
+                  d20 {res.dados.length > 1 ? `(${res.dados.join(' y ')}: ${res.ventaja === 'ventaja' ? 'Ventaja, el mayor' : 'Desventaja, el menor'}) ` : ''}{res.usado} {fmt(res.mod)}
                 </p>
                 {res.nat20 && <p className="zd-crit">¡20 natural! Impacto crítico: los dados de daño se duplican.</p>}
                 {res.nat1 && <p className="zd-pifia">1 natural: fallas sin importar el total.</p>}
@@ -105,8 +115,13 @@ export default function Dados({ tirada, onCerrar }) {
             )}
             {res.tipo === 'dano' && (
               <>
-                <p className="zd-total"><b>{res.total}</b> {tirada.tipoDano || 'de daño'}</p>
-                <p className="zd-cuenta">{res.tiros.map((x) => `${x.v} (d${x.caras})`).join(' + ')}{res.mod ? ` ${fmt(res.mod)}` : ''}</p>
+                <p className="zd-total"><b>{res.total}</b> {res.partes.length > 1 ? 'de daño en total' : tirada.tipoDano || 'de daño'}</p>
+                {res.partes.map((pt, i) => (
+                  <p key={i} className="zd-cuenta">
+                    <span className="zd-parte">{pt.name}{pt.tipo ? ` (${pt.tipo})` : ''}:</span> <b>{pt.total}</b>
+                    {pt.tiros.length ? ` = ${pt.tiros.map((x) => `${x.v}`).join('+')}${pt.mod ? fmt(pt.mod) : ''}` : ''}
+                  </p>
+                ))}
               </>
             )}
             {res.tipo === 'libre' && <p className="zd-total"><b>{res.total}</b> en el d{res.caras}</p>}
@@ -116,16 +131,43 @@ export default function Dados({ tirada, onCerrar }) {
           {modo === 'golpe' && (
             <div className="zd-ventaja" role="group" aria-label="Ventaja">
               {[['desventaja', 'Desventaja'], ['normal', 'Normal'], ['ventaja', 'Ventaja']].map(([k, l]) => (
-                <button key={k} className={ventaja === k ? 'is-on' : ''} onClick={() => setVentaja(k)}>{l}</button>
+                <button key={k} className={ventaja === k ? 'is-on' : ''} onClick={() => { setVentaja(k); tirar(false, 'golpe', k); }}>{l}</button>
               ))}
             </div>
           )}
+          {tirada.dano && (
+            <div className="zd-extras">
+              <p>Sumar al daño</p>
+              <div className="zd-chips">
+                {extras.map((x) => (
+                  <button key={x.id} className={sumar.some((y) => y.id === x.id) ? 'is-on' : ''} onClick={() => alternar(x)}>
+                    {x.name} <b>{x.dmg}</b>
+                  </button>
+                ))}
+                {[4, 6, 8, 10, 12].map((c) => <button key={c} className="zd-libre" onClick={() => sumarDado(c)}>+d{c}</button>)}
+              </div>
+              {sumar.filter((x) => x.id.startsWith('libre-')).length > 0 && (
+                <p className="zd-sumados">Dados libres: {sumar.filter((x) => x.id.startsWith('libre-')).map((x) => x.dmg).join(' + ')}{' '}
+                  <button className="zd-quitar" onClick={() => setSumar((l) => l.filter((x) => !x.id.startsWith('libre-')))}>quitar</button></p>
+              )}
+            </div>
+          )}
           <div className="zd-botones">
-            <button className="zm-btn" disabled={girando} onClick={() => tirar(false, modo)}>Tirar otra vez</button>
             {tirada.dano && modo === 'golpe' && res && !girando && !res.nat1 && (
-              <button className="zm-cast" onClick={() => tirar(res.nat20, 'dano')}>{res.nat20 ? 'Tirar daño crítico' : 'Impacta: tirar daño'}</button>
+              <button className="zd-btn zd-btn-main" onClick={() => tirar(res.nat20, 'dano')}>
+                <span aria-hidden="true">⚔</span>{res.nat20 ? 'Tirar daño crítico' : '¡Impacta! Tirar daño'}
+              </button>
             )}
-            <button className="zm-btn zd-cerrar" onClick={onCerrar}>Cerrar</button>
+            {modo === 'dano' && !girando && (
+              <button className="zd-btn zd-btn-main" onClick={() => tirar(res?.critico, 'dano')}><span aria-hidden="true">🎲</span>Tirar daño de nuevo</button>
+            )}
+            {modo !== 'dano' && (
+              <button className="zd-btn" disabled={girando} onClick={() => tirar(false, modo)}><span aria-hidden="true">↻</span>Tirar otra vez</button>
+            )}
+            {modo === 'dano' && tirada.golpe != null && (
+              <button className="zd-btn" onClick={() => tirar(false, 'golpe')}><span aria-hidden="true">↺</span>Nuevo ataque</button>
+            )}
+            <button className="zd-btn zd-btn-ghost" onClick={onCerrar}>Cerrar</button>
           </div>
         </div>
       </section>
