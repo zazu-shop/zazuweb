@@ -12,8 +12,32 @@ function usosHtml(u) {
 }
 
 // Carta de juego (63.5 × 88.9 mm). El texto se reduce solo si no cabe.
+// Dorso de carta con el arte del jugador (o el dorso de la casa si no subió ninguno)
+export function DorsoArte({ card, fondo, onClick }) {
+  return (
+    <article className={`zc-card zc-back zc-dorso zc-theme-${card.theme}`} onClick={onClick}>
+      {fondo
+        ? <img className="zc-dorso-img" src={fondo} alt="" />
+        : (
+          <div className="zc-frame zc-dorso-casa">
+            <svg viewBox="0 0 100 140" aria-hidden="true">
+              <rect x="6" y="6" width="88" height="128" rx="6" fill="none" stroke="#E8C468" strokeWidth="1.2" />
+              <rect x="11" y="11" width="78" height="118" rx="4" fill="none" stroke="#E8C468" strokeWidth=".5" strokeDasharray="2 2" />
+              <circle cx="50" cy="70" r="28" fill="rgba(124,77,190,.35)" stroke="#E8C468" strokeWidth="1.2" />
+              <polygon points="50,46 56,63 74,63 60,74 65,92 50,81 35,92 40,74 26,63 44,63" fill="rgba(232,196,104,.3)" stroke="#E8C468" strokeWidth="1" />
+              <text x="50" y="122" textAnchor="middle" fontFamily="Cinzel, serif" fontSize="9" fill="#E8C468" letterSpacing="3">ZAZU</text>
+            </svg>
+          </div>
+        )}
+    </article>
+  );
+}
+
 // Reverso: alcance y área en cuadrícula (1 casilla = 5 pies)
-export function Reverso({ card, onClick }) {
+//   modo 'cuadricula': siempre la cuadrícula (las cartas sin distancias muestran el arte del dorso)
+//   modo 'mixto': la cuadrícula sobre el arte del dorso cuando la carta tiene distancias; si no, el arte
+//   modo 'arte': solo el arte del dorso
+export function Reverso({ card, onClick, fondo = null, modo = 'mixto' }) {
   const info = useMemo(() => alcanceDe(card), [card.key, card.desc, card.rango]);
   const figura = useMemo(() => {
     if (!info) return '';
@@ -23,15 +47,17 @@ export function Reverso({ card, onClick }) {
     return '';
   }, [info]);
   const lineas = info ? textosReverso(info) : [];
+  if (modo === 'arte' || !info) return <DorsoArte card={card} fondo={fondo} onClick={onClick} />;
+  const conFondo = modo === 'mixto' && fondo;
   return (
-    <article className={`zc-card zc-back zc-theme-${card.theme}`} onClick={onClick}>
+    <article className={`zc-card zc-back zc-theme-${card.theme} ${conFondo ? 'zc-back-con-arte' : ''}`} onClick={onClick}
+      style={conFondo ? { '--zc-dorso': `url("${fondo}")` } : undefined}>
       <div className="zc-frame">
         <div className="zc-back-head">
           <h3>{card.name}</h3>
           <small>Cuadrícula · 1 casilla = {PIES_CASILLA} pies</small>
         </div>
-        {info ? (
-          <>
+        <>
             <dl className="zc-back-datos">
               {lineas.map((l) => (
                 <div key={l.k}><dt>{l.k}</dt><dd><b>{l.v}</b>{l.s ? <small>{l.s}</small> : null}</dd></div>
@@ -40,16 +66,10 @@ export function Reverso({ card, onClick }) {
             {figura && <div className="zc-back-grid" dangerouslySetInnerHTML={{ __html: figura }} />}
             <p className="zc-back-ley">
               <span className="zc-ley-yo" /> tú
-              {info.area ? <><span className="zc-ley-area" /> área{info.area.forma === 'esfera' || info.area.forma === 'cilindro' ? <> · <span className="zc-ley-punto" /> centro</> : null}</> : <><span className="zc-ley-area" /> casillas que alcanzas</>}
+              {info.area ? <><span className="zc-ley-area" /> área{info.area.forma === 'esfera' || info.area.forma === 'cilindro' ? <> · <span className="zc-ley-punto" /> centro</> : null}</> : <><span className="zc-ley-area" /> hasta donde llegas, en cualquier dirección</>}
               {info.area && info.alcance?.tipo === 'distancia' ? <> · lo colocas hasta a {info.alcance.casillas} casillas</> : null}
             </p>
-          </>
-        ) : (
-          <div className="zc-back-vacio">
-            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="#E8C468" strokeWidth="1.5" strokeDasharray="3 4" /><polygon points="50,18 58,42 82,42 62,56 70,80 50,66 30,80 38,56 18,42 42,42" fill="rgba(232,196,104,.25)" stroke="#E8C468" strokeWidth="1.5" /></svg>
-            <p>Sin distancias que medir</p>
-          </div>
-        )}
+        </>
       </div>
     </article>
   );
@@ -58,8 +78,8 @@ export function Reverso({ card, onClick }) {
 // Etiquetas del pie: si el texto es largo, letra más compacta en vez de cortarlo con «…»
 const largo = (t, n) => (String(t || '').length > n + 8 ? 'is-muy-largo' : String(t || '').length > n ? 'is-largo' : '');
 
-export default function Carta({ card, art, onClick, reverso = false }) {
-  if (reverso) return <Reverso card={card} onClick={onClick} />;
+export default function Carta({ card, art, onClick, reverso = false, fondoReverso = null, modoReverso = 'mixto' }) {
+  if (reverso) return <Reverso card={card} onClick={onClick} fondo={fondoReverso} modo={modoReverso} />;
   return <CartaFrente card={card} art={art} onClick={onClick} />;
 }
 

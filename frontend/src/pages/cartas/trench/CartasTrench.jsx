@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import CartaTrench from './CartaTrench';
+import { DorsoArte } from '../Carta';
 import EditorArte from '../EditorArte';
 import ModoMazoTrench from './ModoMazoTrench';
 import { dibujo, esVectorial, valorVectorial, CATALOGO } from '../arteVectorial';
@@ -82,6 +83,8 @@ export default function CartasTrench() {
   const [galeria, setGaleria] = useState(null);
   const [encuadre, setEncuadre] = useState(null);
   const [showHidden, setShowHidden] = useState(false);
+  const [verReversos, setVerReversos] = useState(false);
+  const [imprimirReverso, setImprimirReverso] = useState(false); // hoja de frentes + hoja de dorsos en espejo
   const [mazoStart, setMazoStart] = useState(null);
   const [params, setParams] = useSearchParams();
   const mazoOpen = params.get('mazo') === '1';
@@ -176,7 +179,29 @@ export default function CartasTrench() {
     if (!file) return;
     if (!FORMATOS.includes(file.type)) { setNotice('Formato no admitido. Usa JPG, PNG, WebP, GIF o AVIF.'); return; }
     if (file.size > MAX_MB * 1024 * 1024) { setNotice(`La imagen pesa ${(file.size / 1024 / 1024).toFixed(1)} MB; el máximo es ${MAX_MB} MB.`); return; }
-    try { setEncuadre({ key, src: await leerParaEditar(file), titulo: cards.find((c) => c.key === key)?.name }); } catch { setNotice('No se pudo leer esa imagen.'); }
+    try {
+      setEncuadre({ key, src: await leerParaEditar(file), titulo: key === 'reverso' ? 'Reverso de las cartas' : cards.find((c) => c.key === key)?.name, alto: key === 'reverso' ? 896 : 320 });
+    } catch { setNotice('No se pudo leer esa imagen.'); }
+  };
+
+  // Descripción lista para pegar en un generador de imágenes
+  const promptDe = (c) => {
+    const u = c.uid ? banda.units.find((x) => x.uid === c.uid) : null;
+    const tema = u
+      ? `${u.name}, guerrero de ${f.es}${banda.variante ? ` (${banda.variante})` : ''}${u.keywords?.length ? `, rasgos: ${u.keywords.slice(0, 5).join(', ').toLowerCase()}` : ''}${u.armas?.length ? `, armado con ${u.armas.map((a) => a.name).join(' y ')}` : ''}`
+      : c.kind === 'regla' ? `emblema de ${f.es}, estandarte y símbolos de la facción` : `ilustración simbólica para "${c.name}"`;
+    return `${tema}. Estilo: guerra de trincheras grimdark de 1914 con horror bíblico y demoníaco, barro, alambre de púas, humo y luz de bengalas, grabado sucio y óleo oscuro, paleta apagada con acentos rojo sangre y oro, sin texto. Formato horizontal 2:1.`;
+  };
+  const copiarPrompt = async (c) => {
+    const t = promptDe(c);
+    try { await navigator.clipboard.writeText(t); setNotice('Descripción copiada. Pégala en tu generador de imágenes.'); } catch { setNotice('No se pudo copiar automáticamente. Descripción: ' + t); }
+  };
+
+  // «Editar» en una carta: lleva al lugar del editor donde se cambia lo que muestra
+  const editarCarta = (c) => {
+    setEditando(true);
+    if (c.kind === 'unidad') { setStep(1); setAbierta(c.uid); } else if (c.kind === 'regla') setStep(0); else setStep(2);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const toggleHidden = (key) => update((b) => ({ hidden: (b.hidden || []).includes(key) ? b.hidden.filter((k) => k !== key) : [...(b.hidden || []), key] }));
@@ -550,7 +575,26 @@ export default function CartasTrench() {
             {/* ---------------- 4. Arte y revisión ---------------- */}
             {step === 3 && (
               <>
-                <p className="zc-hint">Cada carta trae un dibujo vectorial. Puedes subir tu propia imagen (se encuadra antes de guardarla) o elegir otro dibujo.</p>
+                <div className="zc-box zc-reverso-box">
+                  <h4>Reverso de las cartas</h4>
+                  <div className="zc-reverso-fila">
+                    <div className="zc-reverso-mini"><DorsoArte card={{ theme: 'tc-regla' }} fondo={banda.art?.reverso || null} /></div>
+                    <div className="zc-reverso-ops">
+                      <label className="zc-btn zc-btn-gold zc-file">
+                        {banda.art?.reverso ? 'Cambiar imagen del reverso' : 'Cargar imagen para el reverso'}
+                        <input type="file" hidden accept={FORMATOS.join(',')} onChange={(e) => { subirArte('reverso', e.target.files?.[0]); e.target.value = ''; }} />
+                      </label>
+                      {banda.art?.reverso && (
+                        <div className="zc-row-end">
+                          <button className="zc-link" onClick={() => setEncuadre({ key: 'reverso', src: banda.art.reverso, titulo: 'Reverso de las cartas', alto: 896 })}>Ajustar</button>
+                          <button className="zc-link zc-danger" onClick={() => update((b) => { const art = { ...b.art }; delete art.reverso; return { art }; })}>Quitar (usar el de Zazu)</button>
+                        </div>
+                      )}
+                      <p className="zc-hint">La imagen ocupa la carta entera (63 × 89 mm), en vertical. Se ve con «Ver reversos» y se imprime eligiendo «Con reverso» junto al mazo.</p>
+                    </div>
+                  </div>
+                </div>
+                <p className="zc-hint">Cada carta trae un dibujo vectorial. Puedes subir tu propia imagen (se encuadra antes de guardarla), elegir otro dibujo o copiar una descripción para tu generador de imágenes.</p>
                 <div className="zc-art-list">
                   {cards.map((c) => (
                     <div key={c.key} className="zc-art-row">
@@ -560,6 +604,8 @@ export default function CartasTrench() {
                         <div className="zc-art-actions">
                           <label className="zc-link">Subir imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => subirArte(c.key, e.target.files[0])} /></label>
                           <button className="zc-link" onClick={() => setGaleria(galeria === c.key ? null : c.key)}>{galeria === c.key ? 'Cerrar dibujos' : 'Elegir dibujo'}</button>
+                          <button className="zc-link" onClick={() => copiarPrompt(c)}>Copiar descripción</button>
+                          {banda.art?.[c.key] && !esVectorial(banda.art[c.key]) && <button className="zc-link" onClick={() => setEncuadre({ key: c.key, src: banda.art[c.key], titulo: c.name, alto: 320 })}>Ajustar</button>}
                           {banda.art?.[c.key] && <button className="zc-link zc-danger" onClick={() => update((b) => { const art = { ...b.art }; delete art[c.key]; return { art }; })}>Quitar</button>}
                         </div>
                       </div>
@@ -596,23 +642,52 @@ export default function CartasTrench() {
           </>)}
         </aside>
 
-        <main className="zc-deck-wrap">
+        <main className={`zc-deck-wrap ${imprimirReverso ? 'zc-print-on' : ''}`}>
           <div className="zc-deck-head no-print">
             <h2>{banda.name}</h2>
             <span>{f.es} · {tot.modelos} miniaturas · {tot.ducados}/{tot.max || '—'} ducados · {cards.length - ocultas} cartas{ocultas ? ` · ${ocultas} ocultas` : ''}</span>
             {ocultas > 0 && <button className="zc-link" onClick={() => setShowHidden((v) => !v)}>{showHidden ? 'Esconder ocultas' : 'Ver ocultas'}</button>}
+            <button className={`zc-btn zc-btn-ghost zc-flip-toggle ${verReversos ? 'is-on' : ''}`} onClick={() => setVerReversos((v) => !v)}>{verReversos ? 'Ver frentes' : 'Ver reversos'}</button>
+            <label className="zc-print-sel" title="Con reverso: una hoja de frentes y otra de dorsos, en espejo, para imprimir a doble cara (volteo por el borde largo)">
+              <span>Imprimir</span>
+              <select value={imprimirReverso ? 'si' : ''} onChange={(e) => setImprimirReverso(!!e.target.value)}>
+                <option value="">Solo frentes</option>
+                <option value="si">Con reverso (arte)</option>
+              </select>
+            </label>
           </div>
           <p className="zc-hint no-print zc-deck-tip">Toca una carta para verla en grande. Las cartas ocultas no aparecen en el modo mazo ni se imprimen.</p>
           <div className="zc-deck">
             {shownCards.map((c) => (
               <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
-                <CartaTrench card={c} art={artFor(c)} onClick={() => !c.hidden && openMazo(c.key)} />
+                {verReversos
+                  ? <DorsoArte card={c} fondo={banda.art?.reverso || null} onClick={() => !c.hidden && openMazo(c.key)} />
+                  : <CartaTrench card={c} art={artFor(c)} onClick={() => !c.hidden && openMazo(c.key)} />}
+                {c.key !== 'g0' && <button className="zc-edit no-print" onClick={() => editarCarta(c)} title="Ir al editor de esta carta">Editar</button>}
                 <button className="zc-hide no-print" onClick={() => toggleHidden(c.key)} aria-label={c.hidden ? `Mostrar ${c.name}` : `Ocultar ${c.name}`}>{c.hidden ? 'Mostrar' : 'Ocultar'}</button>
               </div>
             ))}
           </div>
+          {imprimirReverso && (() => {
+            // Hojas de 9: frentes y luego dorsos con las columnas invertidas (así coinciden al voltear la hoja)
+            const visibles = cards.filter((c) => !c.hidden);
+            const hojas = [];
+            for (let i = 0; i < visibles.length; i += 9) hojas.push(visibles.slice(i, i + 9));
+            const espejo = (hoja) => [0, 1, 2].flatMap((fila) => [2, 1, 0].map((col) => hoja[fila * 3 + col] || null));
+            const llenar = (hoja) => Array.from({ length: 9 }, (_, i) => hoja[i] || null);
+            return (
+              <div className="zc-print-dual" aria-hidden="true">
+                {hojas.map((hoja, h) => (
+                  <div key={h}>
+                    <div className="zc-print-page">{llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <CartaTrench card={c} art={artFor(c)} />}</div>)}</div>
+                    <div className="zc-print-page">{espejo(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <DorsoArte card={c} fondo={banda.art?.reverso || null} />}</div>)}</div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
           {encuadre && (
-            <EditorArte src={encuadre.src} titulo={encuadre.titulo} onCancelar={() => setEncuadre(null)}
+            <EditorArte src={encuadre.src} titulo={encuadre.titulo} alto={encuadre.alto || 320} onCancelar={() => setEncuadre(null)}
               onGuardar={(url) => { update((b) => ({ art: { ...b.art, [encuadre.key]: url } })); setEncuadre(null); }} />
           )}
           {mazoOpen && (

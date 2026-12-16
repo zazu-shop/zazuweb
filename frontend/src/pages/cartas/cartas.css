@@ -1124,3 +1124,23 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zd-tipo-btn.tono-acido { --dc-fill: #365314; --dc-line: #d9f99d; }
 .zd-tipo-falta { color: #fca5a5 !important; border-color: rgba(252, 165, 165, .5) !important; }
 .zd-azar { font-family: 'EB Garamond', serif; font-style: italic; color: #fde68a; }
+
+/* ---------- Dorso de carta con arte propio ---------- */
+.zc-card.zc-dorso { padding: 0; overflow: hidden; }
+.zc-dorso-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.zc-dorso-casa { display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #3a2156, #0d0a12 75%); }
+.zc-dorso-casa svg { width: 86%; height: auto; }
+/* Cuadrícula sobre el arte: la imagen se oscurece para que los datos se lean */
+.zc-card.zc-back-con-arte { background-image: linear-gradient(rgba(10, 6, 16, .72), rgba(10, 6, 16, .82)), var(--zc-dorso); background-size: cover; background-position: center; }
+.zc-card.zc-back-con-arte .zc-frame { background: transparent; }
+.zc-back-con-arte .zc-back-grid { background: rgba(0, 0, 0, .55); }
+.zc-reverso-fila { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: start; }
+.zc-reverso-mini { width: 120px; }
+.zc-reverso-mini .zc-card { --card-w: 120px; --card-h: 168px; border-radius: 8px; }
+.zc-reverso-ops { display: grid; gap: 8px; align-content: start; }
+.zc-file { cursor: pointer; justify-self: start; }
+.zc-editor-marco.is-carta { aspect-ratio: 640 / 896; max-width: min(100%, 320px); margin: 0 auto; }
+.zc-print-sel { display: inline-flex; align-items: center; gap: 6px; }
+.zc-print-sel span { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.zc-page .zc-print-sel select { width: auto; height: 36px; font-size: 14px; }
+@media (max-width: 520px) { .zc-reverso-fila { grid-template-columns: 1fr; } }

@@ -87,7 +87,8 @@ export default function CartasDnd() {
   const [spellQ, setSpellQ] = useState(''); // búsqueda de conjuros
   const [verSinComp, setVerSinComp] = useState(false); // mostrar armas sin competencia
   const [verReversos, setVerReversos] = useState(false); // mostrar el reverso (cuadrícula) en el mazo
-  const [imprimirDual, setImprimirDual] = useState(false); // imprimir frentes y reversos a doble cara
+  // Imprimir a doble cara: '' = solo frentes · 'mixto' = reverso con arte y cuadrícula · 'arte' = reverso con arte · 'cuadricula' = solo cuadrícula
+  const [imprimirReverso, setImprimirReverso] = useState('');
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState(null);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -111,6 +112,7 @@ export default function CartasDnd() {
   const [editando, setEditando] = useState(false);
   useEffect(() => { setEditando(false); }, [store.currentId]);
   const bloqueado = !!(userId && ch.cloudId && !ch.dirty && !editando);
+  const fondoReverso = ch.art?.reverso || null; // arte propio para el dorso de las cartas
   const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
   // ¿Los números escritos son los totales de la hoja o la base sin bonos? (se guarda en el personaje)
   const scoreMode = ch.scoresAre === 'total' ? 'total' : 'base';
@@ -270,7 +272,7 @@ export default function CartasDnd() {
       // Primero se abre el editor de encuadre; se guarda solo el recorte final
       const src = await leerParaEditar(file);
       const card = cards.find((x) => x.key === key);
-      setEncuadre({ key, src, titulo: card?.kind === 'hero' ? 'Retrato' : card?.name });
+      setEncuadre({ key, src, titulo: key === 'reverso' ? 'Reverso de las cartas' : card?.kind === 'hero' ? 'Retrato' : card?.name, alto: key === 'reverso' ? 896 : 320 });
     } catch {
       setNotice('No se pudo leer esa imagen.');
     }
@@ -1348,6 +1350,34 @@ export default function CartasDnd() {
                       : 'Cada carta lleva un dibujo según su tipo o escuela de magia; con «Elegir dibujo» puedes cambiarlo por otro del catálogo. No ocupa espacio y se imprime nítido.'}
                   </p>
                 </div>
+                <div className="zc-box zc-reverso-box">
+                  <h4>Reverso de las cartas</h4>
+                  <div className="zc-reverso-fila">
+                    <div className="zc-reverso-mini">
+                      <Carta card={{ key: 'muestra', theme: 'spell', name: 'Muestra' }} reverso fondoReverso={fondoReverso} modoReverso="arte" />
+                    </div>
+                    <div className="zc-reverso-ops">
+                      <label className="zc-btn zc-btn-gold zc-file">
+                        {fondoReverso ? 'Cambiar imagen del reverso' : 'Cargar imagen para el reverso'}
+                        <input type="file" hidden accept={FORMATOS.join(',')} onChange={(e) => { uploadArt('reverso', e.target.files?.[0]); e.target.value = ''; }} />
+                      </label>
+                      {fondoReverso && (
+                        <div className="zc-row-end">
+                          <button className="zc-link" onClick={() => setEncuadre({ key: 'reverso', src: fondoReverso, titulo: 'Reverso de las cartas', alto: 896 })}>Ajustar</button>
+                          <button className="zc-link zc-danger" onClick={() => update((c) => { const { reverso, ...resto } = c.art || {}; return { art: resto }; })}>Quitar (usar el de Zazu)</button>
+                        </div>
+                      )}
+                      <label className="zc-field"><span>Qué muestra el reverso</span>
+                        <select value={ch.reversoModo || 'mixto'} onChange={(e) => update({ reversoModo: e.target.value })}>
+                          <option value="mixto">Arte, y cuadrícula en las cartas con distancias</option>
+                          <option value="arte">Solo el arte</option>
+                          <option value="cuadricula">Solo la cuadrícula (arte en las demás)</option>
+                        </select>
+                      </label>
+                      <p className="zc-hint">La imagen ocupa la carta entera (63 × 89 mm). Haz tu propio dorso con tu generador de imágenes, en vertical. Al imprimir puedes elegir otra opción sin cambiar esta.</p>
+                    </div>
+                  </div>
+                </div>
                 <div className="zc-box">
                   <h4>Subir imágenes</h4>
                   <p className="zc-hint">
@@ -1418,7 +1448,7 @@ export default function CartasDnd() {
         </aside>
 
         {/* ---------------- Mazo en vivo ---------------- */}
-        <main className={`zc-deck-wrap ${imprimirDual ? 'zc-print-on' : ''}`}>
+        <main className={`zc-deck-wrap ${imprimirReverso ? 'zc-print-on' : ''}`}>
           <div className="zc-deck-head no-print">
             <h2>{ch.name}</h2>
             <span>{d.sp.name} · {d.cl.name} {d.lvl} · {cards.length - hiddenCount} cartas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}{d.scoresDefault ? <b className="zc-warn"> · características por defecto: cópialas en el paso 3</b> : null}</span>
@@ -1426,10 +1456,16 @@ export default function CartasDnd() {
               <button className="zc-link" onClick={() => setShowHidden((v) => !v)}>{showHidden ? 'Esconder ocultas' : 'Ver ocultas'}</button>
             )}
             <button className={`zc-btn zc-btn-ghost zc-flip-toggle ${verReversos ? 'is-on' : ''}`} onClick={() => setVerReversos((v) => !v)}>
-              {verReversos ? 'Ver frentes' : 'Ver reversos (cuadrícula)'}
+              {verReversos ? 'Ver frentes' : 'Ver reversos'}
             </button>
-            <label className="zc-check" title="Imprime una hoja de frentes y otra de reversos, en espejo, para imprimir a doble cara (volteo por el borde largo)">
-              <input type="checkbox" checked={imprimirDual} onChange={(e) => setImprimirDual(e.target.checked)} /> Imprimir con reverso
+            <label className="zc-print-sel" title="Con reverso: una hoja de frentes y otra de reversos, en espejo, para imprimir a doble cara (volteo por el borde largo)">
+              <span>Imprimir</span>
+              <select value={imprimirReverso} onChange={(e) => setImprimirReverso(e.target.value)}>
+                <option value="">Solo frentes</option>
+                <option value="mixto">Con reverso: arte y cuadrícula</option>
+                <option value="arte">Con reverso: solo arte</option>
+                <option value="cuadricula">Con reverso: solo cuadrícula</option>
+              </select>
             </label>
           </div>
           {nRepetidas > 0 && (
@@ -1447,7 +1483,7 @@ export default function CartasDnd() {
           <div className="zc-deck">
             {shownCards.map((c) => (
               <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
-                <Carta card={c} art={artFor(c)} reverso={verReversos} onClick={() => !c.hidden && openMazo(c.key)} />
+                <Carta card={c} art={artFor(c)} reverso={verReversos} fondoReverso={fondoReverso} modoReverso={ch.reversoModo || 'mixto'} onClick={() => !c.hidden && openMazo(c.key)} />
                 <button className="zc-edit no-print" onClick={() => openEdit(c)} aria-label={`Editar ${c.name}`} title="Editar texto de la carta">{c.edited ? 'Editada' : 'Editar'}</button>
                 <button
                   className="zc-hide no-print"
@@ -1458,7 +1494,7 @@ export default function CartasDnd() {
               </div>
             ))}
           </div>
-          {imprimirDual && (() => {
+          {imprimirReverso && (() => {
             // Hojas de 9: frentes y luego reversos con las columnas invertidas (así coinciden al voltear la hoja)
             const visibles = cards.filter((c) => !c.hidden);
             const hojas = [];
@@ -1473,7 +1509,7 @@ export default function CartasDnd() {
                       {llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} art={artFor(c)} />}</div>)}
                     </div>
                     <div className="zc-print-page">
-                      {espejo(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} reverso />}</div>)}
+                      {espejo(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} reverso fondoReverso={fondoReverso} modoReverso={imprimirReverso} />}</div>)}
                     </div>
                   </div>
                 ))}
@@ -1484,6 +1520,7 @@ export default function CartasDnd() {
             <EditorArte
               src={encuadre.src}
               titulo={encuadre.titulo}
+              alto={encuadre.alto || 320}
               onCancelar={() => setEncuadre(null)}
               onGuardar={(url) => { update((c) => ({ art: { ...c.art, [encuadre.key]: url } })); setEncuadre(null); }}
             />

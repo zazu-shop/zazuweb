@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 // Editor de encuadre: mueves y haces zoom sobre la imagen antes de guardarla en la carta.
-// Solo se guarda el recorte final (640 × 320), así cada imagen sigue pesando 20–60 KB.
-const W = 640;
-const H = 320;
+// Solo se guarda el recorte final (640 × 320 para el arte; 640 × 896 para el reverso de carta completa),
+// así cada imagen sigue pesando poco.
+const ANCHO = 640;
 
 function cargar(src) {
   return new Promise((resolve, reject) => {
@@ -16,7 +16,10 @@ function cargar(src) {
   });
 }
 
-export default function EditorArte({ src, titulo, onGuardar, onCancelar }) {
+export default function EditorArte({ src, titulo, onGuardar, onCancelar, alto = 320 }) {
+  const W = ANCHO;
+  const H = alto;
+  const esCarta = alto > ANCHO;
   const [img, setImg] = useState(null);
   const [error, setError] = useState('');
   const [vista, setVista] = useState({ s: 1, x: 0, y: 0 }); // escala y posición en píxeles de salida
@@ -114,11 +117,11 @@ export default function EditorArte({ src, titulo, onGuardar, onCancelar }) {
     <div className="zc-modal no-print" role="dialog" aria-modal="true" aria-label="Ajustar imagen" onClick={(e) => e.target === e.currentTarget && onCancelar()}>
       <div className="zc-modal-box zc-editor-arte">
         <h4>Ajustar imagen{titulo ? ` · ${titulo}` : ''}</h4>
-        <p className="zc-hint">Arrastra la imagen para moverla y usa el zoom (o la rueda del ratón / dos dedos). Lo que queda dentro del arco es lo que se ve en la carta.</p>
+        <p className="zc-hint">Arrastra la imagen para moverla y usa el zoom (o la rueda del ratón / dos dedos). {esCarta ? 'El marco es la carta completa (63 × 89 mm).' : 'Lo que queda dentro del arco es lo que se ve en la carta.'}</p>
         {error && <p className="zc-warn">{error}</p>}
         <div
           ref={marco}
-          className="zc-editor-marco"
+          className={`zc-editor-marco ${esCarta ? 'is-carta' : ''}`}
           tabIndex={0}
           onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}
           onWheel={rueda} onKeyDown={tecla}
@@ -132,7 +135,7 @@ export default function EditorArte({ src, titulo, onGuardar, onCancelar }) {
               }}
             />
           )}
-          <div className="zc-editor-arco" aria-hidden="true" />
+          {!esCarta && <div className="zc-editor-arco" aria-hidden="true" />}
         </div>
         <div className="zc-editor-ctrl">
           <button className="zc-btn zc-btn-ghost" onClick={() => zoom(vista.s / 1.15)} aria-label="Alejar">−</button>
