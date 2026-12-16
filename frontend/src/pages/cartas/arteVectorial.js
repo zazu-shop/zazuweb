@@ -1,3 +1,5 @@
+import { GLIFOS, GRUPOS_EXTRA, ARMA_DIBUJO, REGLAS, DANO_CONJURO } from './iconosExtra';
+
 // Arte vectorial para las cartas: no ocupa espacio, se imprime nítido y no necesita subir nada.
 // Los íconos de Zazu vienen del mazo v11 (generador_carta_v11.html); el resto son emblemas por tipo y escuela.
 
@@ -46,7 +48,6 @@ const EMBLEMAS = {
 
 // Cartas concretas que tienen su propio dibujo del mazo v11
 const POR_CARTA = {
-  hero: 'zazuHero',
   'spell_mano-mago': 'mageHand', 'spell_ilusion-menor': 'minorIllusion', 'spell_impacto-certero': 'trueStrike',
   spell_maleficio: 'hex', 'spell_paso-brumoso': 'mistyStep', spell_escudo: 'shield', 'spell_imagen-silenciosa': 'silentImage',
   'spell_encontrar-familiar': 'owl', 'spell_detectar-magia': 'detectMagic', spell_identificar: 'identify',
@@ -63,6 +64,7 @@ export const CATALOGO = [
   { grupo: 'Rasgos', items: [['lucky', 'Suerte'], ['brave', 'Valiente'], ['nimble', 'Agilidad'], ['stealth', 'Sigilo'], ['sneakAttack', 'Ataque furtivo'], ['cunningAction', 'Acción astuta'], ['vexNick', 'Combo de armas']] },
   { grupo: 'Escuelas', items: ['Abjuración', 'Adivinación', 'Conjuración', 'Encantamiento', 'Evocación', 'Ilusión', 'Nigromancia', 'Transmutación'].map((e) => [e, e]) },
   { grupo: 'Tipos', items: [['arma', 'Arma'], ['raza', 'Raza'], ['clase', 'Clase'], ['subclase', 'Subclase'], ['dote', 'Dote'], ['extra', 'Nota']] },
+  ...GRUPOS_EXTRA,
 ];
 
 // Valor que se guarda en ch.art[carta] cuando eliges un dibujo: "vec:<id>" (no es un archivo, no ocupa espacio)
@@ -82,22 +84,41 @@ function unico(svg) {
 
 // Un dibujo concreto del catálogo
 export function dibujo(id) {
-  const svg = V11[id] || EMBLEMAS[id];
+  const svg = V11[id] || EMBLEMAS[id] || GLIFOS[id]?.svg;
   return svg ? unico(svg) : '';
 }
 
 // Dibujo automático para una carta según su tipo o escuela
-export function vectorArt(card) {
-  let svg = V11[POR_CARTA[card.key]];
-  if (!svg) {
-    if (card.kind === 'spell') svg = EMBLEMAS[card.school] || EMBLEMAS['Conjuración'];
-    else if (card.kind === 'weapon') svg = EMBLEMAS.arma;
-    else if (card.kind === 'species') svg = EMBLEMAS.raza;
-    else if (card.kind === 'class') svg = EMBLEMAS.clase;
-    else if (card.kind === 'subclass') svg = EMBLEMAS.subclase;
-    else if (card.kind === 'feat' || card.kind === 'background') svg = EMBLEMAS.dote;
-    else if (card.kind === 'hero') svg = V11.zazuHero;
-    else svg = EMBLEMAS.extra;
+const textoPlano = (t) => String(t || '').replace(/<[^>]+>/g, ' ');
+const porReglas = (texto) => REGLAS.find(([re]) => re.test(texto))?.[1];
+
+// Elige el dibujo de una carta: primero los propios de Zazu, luego por arma, tipo de daño o palabras del nombre
+export function idDibujo(card) {
+  if (POR_CARTA[card.key]) return POR_CARTA[card.key];
+  if (card.kind === 'hero') {
+    // Retrato por clase (el pícaro encapuchado es el de Zazu)
+    const porClase = { 'Pícaro': 'zazuHero', 'Bárbaro': 'furia', Guerrero: 'espada', Mago: 'libro', 'Clérigo': 'simbolo', Druida: 'hoja', Bardo: 'musica', 'Paladín': 'escudo-arma', Explorador: 'arco', Monje: 'puno', Hechicero: 'dragon', Brujo: 'espiral' };
+    return porClase[card.costSub] || 'zazuHero';
   }
+  if (card.kind === 'weapon') {
+    const id = String(card.key).replace(/^wpn_/, '');
+    if (ARMA_DIBUJO[id]) return ARMA_DIBUJO[id];
+    const nombre = String(card.name || '').toLowerCase();
+    const parecida = Object.keys(ARMA_DIBUJO).find((k) => nombre.includes(k.replace(/-/g, ' ')));
+    return parecida ? ARMA_DIBUJO[parecida] : (porReglas(card.name) || 'espada');
+  }
+  if (card.kind === 'spell') {
+    const dano = DANO_CONJURO.find(([re]) => re.test(textoPlano(card.desc)))?.[1];
+    return dano || card.school || 'Conjuración';
+  }
+  const regla = porReglas(card.name);
+  if (regla) return regla;
+  return { species: 'raza', class: 'clase', subclass: 'subclase', feat: 'dote', background: 'dote' }[card.kind] || 'extra';
+}
+
+// Dibujo automático para una carta según su tipo, arma, daño o nombre
+export function vectorArt(card) {
+  const id = idDibujo(card);
+  const svg = V11[id] || GLIFOS[id]?.svg || EMBLEMAS[id] || EMBLEMAS['Conjuración'];
   return unico(svg);
 }

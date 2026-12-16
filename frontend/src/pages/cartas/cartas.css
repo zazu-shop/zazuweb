@@ -615,3 +615,6 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 }
 .zc-editor-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .zc-editor-ctrl input[type=range] { flex: 1; min-width: 160px; accent-color: #E8C468; }
+
+.zc-mastery-row { justify-content: space-between; }
+.zc-mastery-acc { display: flex; gap: 10px; flex: none; }

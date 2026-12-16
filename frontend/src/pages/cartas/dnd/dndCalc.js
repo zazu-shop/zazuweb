@@ -326,12 +326,19 @@ export function masteryCount(classId, lvl) {
   }
 }
 // Armas con maestría elegida (si nunca se eligió, las primeras de la lista)
+// Las maestrías se eligen por tipo de arma: no hace falta llevarla (como en la hoja de Shard)
 export function masteredIds(ch, lvl) {
   const n = masteryCount(ch.classId, lvl);
   if (!n) return [];
-  const todas = [...(ch.weapons || []), ...(ch.customWeapons || []).filter((w) => w.mastery).map((w) => w.id)];
-  const elegidas = Array.isArray(ch.masteries) ? ch.masteries.filter((id) => todas.includes(id)) : todas;
+  const existe = (id) => WEAPONS.some((w) => w.id === id) || (ch.customWeapons || []).some((w) => w.id === id && w.mastery);
+  const llevadas = [...(ch.weapons || []), ...(ch.customWeapons || []).filter((w) => w.mastery).map((w) => w.id)];
+  const elegidas = Array.isArray(ch.masteries) ? ch.masteries.filter(existe) : llevadas;
   return elegidas.slice(0, n);
+}
+// Armas cuya maestría puede elegir la clase (Bárbaro: solo cuerpo a cuerpo; todas: con competencia)
+export function masteryOptions(ch) {
+  const propias = (ch.customWeapons || []).filter((w) => w.mastery).map((w) => ({ ...w, custom: true }));
+  return [...WEAPONS, ...propias].filter((w) => weaponProficient(ch.classId, w) && !(ch.classId === 'barbaro' && w.ranged && !w.thrown));
 }
 
 // Recuadro de requisitos al final de la carta
@@ -367,7 +374,9 @@ const subjectBase = (ch, d) => `${d.sp.art}, ${d.cl.art}`;
 const artPrompt = (subject) => `${subject}. Estilo: ${ART_STYLE}.`;
 
 // Ataque y daño de un arma según la clase, las características, el estilo y la maestría
-export function weaponAttack(ch, d, w, mastered = masteredIds(ch, d.lvl)) {
+export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
+  // Armas propias antiguas: si dice "arrojadiza" (sin munición) se lanza con FUE, como la jabalina
+  const w = w0.custom && !w0.thrown && /arrojadiza/i.test(w0.props || '') && !/munici/i.test(w0.props || '') ? { ...w0, thrown: true } : w0;
   const monkWeapon = ch.classId === 'monje' && !w.ranged && (w.cat === 'simple' || w.light) && !w.heavy && !w.two;
   const ab = w.ranged && !w.thrown ? 'DES' : (w.finesse || monkWeapon) ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE';
   const prof = weaponProficient(ch.classId, w);
@@ -520,8 +529,8 @@ export function buildDeck(ch) {
     const extra = w.notes ? `<br>${w.notes}` : '';
     cards.push({
       key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon',
-      cost: '1A', costSub: 'Ataque', tag: `Arma${a.magic ? ` +${a.magic}` : ''}${w.cat ? ` ${w.cat}` : ''} · ${w.type || 'daño'}`, name: w.name,
-      desc: `Ataque <b>${a.hit}</b> (${a.ab}${a.prof ? '' : ', sin competencia'}) · Daño <b>${a.dmg}</b> ${w.type || ''}${a.vers ? ` (<b>${a.vers}</b> a dos manos)` : ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${notas}${extra}`,
+      cost: '1A', costSub: 'Ataque', tag: `Arma${a.magic ? ` +${a.magic}` : ''}${w.cat ? ` ${w.cat}` : w.custom ? ' propia' : ''}${w.type ? ` · ${w.type}` : ''}`, name: w.name,
+      desc: `Ataque <b>${a.hit}</b> (${a.ab}${a.prof ? '' : ', sin competencia'}) · Daño <b>${a.dmg}</b>${w.type ? ` ${w.type}` : ''}${a.vers ? ` (<b>${a.vers}</b> a dos manos)` : ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${notas}${extra}`,
       req: a.mastery ? `Para usar ${w.mastery} debes atacar con esta arma.` : '',
       left: a.mastery ? `Maestría: ${w.mastery}` : (w.props || '').split(',')[0] || 'Arma', right: `${a.hit} · ${a.dmg}`,
       prompt: artPrompt(`${w.name} ornamentada sobre una mesa de taller arcano, detalle de metal y cuero`),
@@ -641,6 +650,7 @@ export function resumenTexto(ch) {
   L.push(`Pasivas: Percepción ${10 + d.skillBonus('Percepción')} · Perspicacia ${10 + d.skillBonus('Perspicacia')} · Investigación ${10 + d.skillBonus('Investigación')}`);
 
   titulo('Tiradas');
+  if (masteryCount(ch.classId, d.lvl)) L.push(`Maestrías (${masteryCount(ch.classId, d.lvl)}): ${masteredIds(ch, d.lvl).map((id) => { const w = WEAPONS.find((x) => x.id === id) || (ch.customWeapons || []).find((x) => x.id === id) || { name: id }; return `${w.name} (${w.mastery || '—'})${ch.weapons.includes(id) || (ch.customWeapons || []).some((x) => x.id === id) ? '' : ' [no la llevas]'}`; }).join(', ') || '—'}`);
   rolls.forEach((r) => L.push(`${r.grupo}: ${r.name} · golpe ${r.hit} · daño ${r.dmg}${r.tipo ? ` ${r.tipo}` : ''}${r.nota ? ` · ${r.nota}` : ''}`));
 
   if (d.caster) {

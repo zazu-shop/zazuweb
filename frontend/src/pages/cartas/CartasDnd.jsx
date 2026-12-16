@@ -8,7 +8,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../lib/cartasService';
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './dnd/dndData';
-import { buildDeck, resumenTexto, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
+import { buildDeck, resumenTexto, masteryOptions, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
 import './cartas.css';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -892,40 +892,61 @@ export default function CartasDnd() {
                   )}
                   {(ch.customWeapons || []).map((x) => (
                     <div key={x.id} className="zc-custom-row">
-                      <span>{x.name}{Number(x.bonus) ? ` +${x.bonus}` : ''} <small className="zc-muted">{x.dmg}</small></span>
+                      <span>{x.name}{Number(x.bonus) ? ` +${x.bonus}` : ''} <small className="zc-muted">{x.dmg}</small>
+                        {WEAPONS.some((w) => w.name.toLowerCase() === String(x.name).trim().toLowerCase()) && !Number(x.bonus) && <small className="zc-warn"> · ya está en la lista: márcala ahí y quita esta</small>}
+                      </span>
                       <button className="zc-link" onClick={() => setWDraft({ ...x })}>Editar</button>
                       <button className="zc-link zc-danger" onClick={() => removeListItem('customWeapons', x.id)}>Quitar</button>
                     </div>
                   ))}
                   {(() => {
                     const n = masteryCount(ch.classId, d.lvl);
-                    const armas = [
-                      ...ch.weapons.map((id) => WEAPONS.find((w) => w.id === id)).filter(Boolean),
-                      ...(ch.customWeapons || []).filter((w) => w.mastery),
-                    ];
                     if (!n) {
                       return <p className="zc-hint">Tu clase no usa Maestría con armas (la tienen Guerrero, Bárbaro, Pícaro, Paladín y Explorador).</p>;
                     }
+                    const opciones = masteryOptions(ch);
                     const elegidas = masteredIds(ch, d.lvl);
-                    const toggle = (id) => update((c) => {
-                      const actuales = masteredIds(c, d.lvl);
-                      return { masteries: actuales.includes(id) ? actuales.filter((x) => x !== id) : [...actuales, id] };
-                    });
+                    const buscar = (id) => opciones.find((w) => w.id === id) || WEAPONS.find((w) => w.id === id) || (ch.customWeapons || []).find((w) => w.id === id);
+                    const llevo = (id) => ch.weapons.includes(id) || (ch.customWeapons || []).some((w) => w.id === id);
+                    const poner = (lista) => update({ masteries: lista });
+                    const libres = opciones.filter((w) => !elegidas.includes(w.id));
                     return (
                       <div className="zc-mastery">
-                        <h5>Maestría con armas · elige {n} ({elegidas.length}/{n})</h5>
-                        <p className="zc-hint">Cada arma tiene su propia maestría (no se puede cambiar), pero solo usas la de las armas que elijas aquí. Puedes cambiarlas tras un Descanso Largo.</p>
-                        {armas.length === 0 && <p className="zc-hint">Primero elige tus armas arriba.</p>}
-                        {armas.map((w) => {
-                          const on = elegidas.includes(w.id);
-                          const lleno = !on && elegidas.length >= n;
+                        <h5>Maestría con armas · {elegidas.length} de {n}</h5>
+                        <p className="zc-hint">
+                          Eliges <b>tipos de arma</b>, no hace falta llevarlas (como en tu hoja). La maestría se usa al atacar con esa arma; puedes cambiar una tras un Descanso Largo.
+                          {ch.classId === 'barbaro' ? ' El Bárbaro solo puede elegir armas cuerpo a cuerpo (las arrojadizas sirven).' : ''}
+                        </p>
+                        {elegidas.map((id) => {
+                          const w = buscar(id);
+                          if (!w) return null;
                           return (
-                            <label key={w.id} className={`zc-mastery-row ${on ? 'is-on' : ''} ${lleno ? 'is-full' : ''}`}>
-                              <input type="checkbox" checked={on} disabled={lleno} onChange={() => toggle(w.id)} />
-                              <span><b>{w.name}</b> — <i>{w.mastery}</i>: {MASTERY_TEXT[w.mastery] || ''}</span>
-                            </label>
+                            <div key={id} className="zc-mastery-row is-on">
+                              <span><b>{w.name}</b> — <i>{w.mastery}</i>: {MASTERY_TEXT[w.mastery] || ''}
+                                {!llevo(id) && <small className="zc-warn"> · no la llevas, no tendrá carta</small>}
+                              </span>
+                              <span className="zc-mastery-acc">
+                                {!llevo(id) && <button className="zc-link" onClick={() => update((c) => ({ weapons: [...c.weapons, id] }))}>Agregar arma</button>}
+                                <button className="zc-link zc-danger" onClick={() => poner(elegidas.filter((x) => x !== id))}>Quitar</button>
+                              </span>
+                            </div>
                           );
                         })}
+                        {elegidas.length < n && (
+                          <label className="zc-field">
+                            <span>Agregar maestría</span>
+                            <select value="" onChange={(e) => e.target.value && poner([...elegidas, e.target.value])}>
+                              <option value="">— Elige un arma —</option>
+                              {[['Las que llevas', libres.filter((w) => llevo(w.id))], ['Simples', libres.filter((w) => !llevo(w.id) && w.cat === 'simple')], ['Marciales', libres.filter((w) => !llevo(w.id) && w.cat === 'marcial')], ['Propias', libres.filter((w) => !llevo(w.id) && w.custom)]]
+                                .filter(([, l]) => l.length)
+                                .map(([g, l]) => (
+                                  <optgroup key={g} label={g}>
+                                    {l.map((w) => <option key={w.id} value={w.id}>{w.name} — {w.mastery}</option>)}
+                                  </optgroup>
+                                ))}
+                            </select>
+                          </label>
+                        )}
                       </div>
                     );
                   })()}
@@ -947,7 +968,18 @@ export default function CartasDnd() {
                       </div>
                       <div className="zc-row">
                         <label className="zc-check"><input type="checkbox" checked={!!wDraft.finesse} onChange={(e) => setWDraft({ ...wDraft, finesse: e.target.checked })} /> Sutil</label>
-                        <label className="zc-check"><input type="checkbox" checked={!!wDraft.ranged} onChange={(e) => setWDraft({ ...wDraft, ranged: e.target.checked })} /> A distancia</label>
+                        <label className="zc-field"><span>Cómo se usa</span>
+                          <select value={wDraft.thrown ? 'arrojadiza' : wDraft.ranged ? 'distancia' : 'cuerpo'} onChange={(e) => setWDraft({ ...wDraft, thrown: e.target.value === 'arrojadiza', ranged: e.target.value !== 'cuerpo' })}>
+                            <option value="cuerpo">Cuerpo a cuerpo (FUE)</option>
+                            <option value="arrojadiza">Arrojadiza: se lanza con FUE (jabalina, hacha de mano)</option>
+                            <option value="distancia">A distancia con munición (DES): arco, ballesta</option>
+                          </select>
+                        </label>
+                        <label className="zc-field zc-narrow"><span>Categoría</span>
+                          <select value={wDraft.cat || ''} onChange={(e) => setWDraft({ ...wDraft, cat: e.target.value })}>
+                            <option value="">—</option><option value="simple">Simple</option><option value="marcial">Marcial</option>
+                          </select>
+                        </label>
                       </div>
                       <label className="zc-field"><span>Propiedades</span><input value={wDraft.props} placeholder="Ligera, arrojadiza 20/60" onChange={(e) => setWDraft({ ...wDraft, props: e.target.value })} /></label>
                       <label className="zc-field"><span>Efecto extra (opcional)</span><input value={wDraft.notes} placeholder="+1d6 de fuego al impactar" onChange={(e) => setWDraft({ ...wDraft, notes: e.target.value })} /></label>
