@@ -1220,3 +1220,16 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
   .zm-hero-especial .zm-temp span { flex-basis: 100%; text-align: center; }
   .zm-hero-especial .zm-temp button { width: 36px; height: 36px; }
 }
+
+/* Tus tiradas: cada sección con el color de su tipo de carta (armas acero, trucos azul, conjuros violeta, curación verde) */
+.zm-roll-group { --grp: #E8C468; position: relative; margin-top: 14px; padding: 2px 0 2px 12px; border-left: 2px solid color-mix(in srgb, var(--grp) 55%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--grp) 7%, transparent), transparent 55%); border-radius: 0 4px 4px 0; }
+.zm-grupo-armas { --grp: #d6d3d1; }
+.zm-grupo-trucos { --grp: #60a5fa; }
+.zm-grupo-conjuros { --grp: #c084fc; }
+.zm-grupo-curacion { --grp: #4ade80; }
+.zm-grupo-otros { --grp: #fbbf24; }
+.zm-roll-group h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 4px; padding-bottom: 4px; color: var(--grp);
+  border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, color-mix(in srgb, var(--grp) 70%, transparent), transparent 80%) 1;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--grp) 35%, transparent); }
+.zm-roll-group h4::before { content: ''; flex: none; width: 8px; height: 8px; transform: rotate(45deg) translateY(-1px); background: var(--grp); box-shadow: 0 0 8px var(--grp); }

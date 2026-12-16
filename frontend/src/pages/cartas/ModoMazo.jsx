@@ -353,7 +353,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
             if (!lista.length) return null;
             const cura = g === 'Curación';
             return (
-              <div key={g} className={`zm-roll-group zm-grupo-${g === 'Trucos' ? 'trucos' : g === 'Conjuros' ? 'conjuros' : 'otros'}`}>
+              <div key={g} className={`zm-roll-group zm-grupo-${{ Armas: 'armas', Trucos: 'trucos', Conjuros: 'conjuros', 'Curación': 'curacion' }[g] || 'otros'}`}>
                 <h4>{g}{sub ? <small> · {sub}</small> : null}</h4>
                 {lista.map((r) => {
                   const golpe = leerGolpe(r.hit);
