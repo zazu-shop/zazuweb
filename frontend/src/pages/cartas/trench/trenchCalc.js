@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\trench\trenchCalc.js
 // Lógica de Trench Crusade: banda → cartas (unidades, reglas, glosario, counters) y tiradas de dados.
 // En Trench Crusade solo se usan d6: se tiran 2d6 y cada +D/-D agrega un dado (se suman los 2 más altos o los 2 más bajos).
-import { CATEGORIAS, GRUPOS_GLOSARIO, KEYWORDS, FACCIONES, COUNTERS, REGLAS_BASE, EJEMPLO_GRIAL, INJURY, formato } from './trenchData';
+import { CATEGORIAS, GRUPOS_GLOSARIO, KEYWORDS, FACCIONES, COUNTERS, REGLAS_BASE, EJEMPLO_GRIAL, INJURY, formato, VARIANTES, MERCENARIOS, SIN_MERCENARIOS, arma } from './trenchData';
 import { arteTC } from './trenchArte';
 
 export const fmtD = (n) => (n > 0 ? `+${n}D` : n < 0 ? `${n}D` : '0D');
@@ -55,6 +55,41 @@ export const keywordsDe = (banda) => ({ ...KEYWORDS, ...(banda.keywordsExtra || 
 export const countersDe = (banda) => banda.counters || COUNTERS[banda.factionId] || [];
 // Reglas de la facción como lista { name, desc } (las bandas viejas guardaban HTML: se ignora)
 export const reglasDe = (banda) => (Array.isArray(banda.reglas) ? banda.reglas : faccionDe(banda).reglas || []);
+// ---------- Variantes y mercenarios
+export const varianteDe = (banda) => (VARIANTES[banda.factionId] || []).find((v) => v.name === banda.variante) || null;
+export const reglasVarianteDe = (banda) => varianteDe(banda)?.reglas || [];
+
+// Aplica los cambios de una variante a una unidad del catálogo base
+function aplicarCambio(base, c = {}, todos = {}) {
+  const x = clonar(base);
+  ['limite', 'cost', 'name', 'mov', 'rango', 'mele', 'armadura', 'sinRango', 'keywords', 'armas'].forEach((k) => { if (c[k] !== undefined) x[k] = clonar(c[k]); });
+  if (todos.keywords) x.keywords = [...new Set([...(x.keywords || []), ...todos.keywords])];
+  if (c.quitaHab) x.habilidades = x.habilidades.filter((h) => !c.quitaHab.includes(h.name));
+  if (c.mas) x.habilidades = [...x.habilidades, ...c.mas.map(([name, desc]) => ({ name, desc }))];
+  if (c.nota) x.habilidades = [...x.habilidades, { name: 'Variante', desc: c.nota }];
+  if (c.sinRango === false && !x.armas.some((a) => a.tipo === 'dist')) x.armas = [arma('Arma a distancia', 'dist', '24"', { nota: 'renómbrala con tu arma de la armería' }), ...x.armas];
+  return x;
+}
+
+// Catálogo de la banda: unidades de la facción con los cambios de la variante + unidades propias de la variante
+export function catalogoDe(banda) {
+  const f = faccionDe(banda);
+  const v = varianteDe(banda);
+  if (!v) return f.unidades || [];
+  const fuera = (v.quita || []).filter((id) => !(v.conservar || []).includes(id));
+  const base = (f.unidades || []).filter((x) => !fuera.includes(x.id)).map((x) => ({ ...aplicarCambio(x, v.cambia?.[x.id], v.todos), cambiada: !!v.cambia?.[x.id] }));
+  const propias = (v.unidades || []).map((x) => ({ ...aplicarCambio(x, v.cambia?.[x.id], v.todos), deVariante: true }));
+  return [...base, ...propias];
+}
+
+// Mercenarios que puede contratar la banda (se pagan con Gloria)
+export function mercenariosDe(banda) {
+  const v = varianteDe(banda);
+  const veto = v ? SIN_MERCENARIOS[v.id] : null;
+  if (veto === true) return [];
+  return MERCENARIOS.filter((m) => m.facciones.includes(banda.factionId) && !(Array.isArray(veto) && veto.includes(m.id)));
+}
+
 export const marcaDe = (banda) => banda.marcaEnemiga ?? faccionDe(banda).marcaEnemiga ?? '';
 
 // Counter → HTML de la carta (los viejos traían HTML en `desc`)
@@ -70,7 +105,8 @@ const palabrasUnidad = (u) => [...new Set([...(u.keywords || []), ...(u.armas ||
 export function totales(banda) {
   const ducados = banda.units.reduce((t, u) => t + (Number(u.cost) || 0) * (Number(u.count) || 1), 0);
   const modelos = banda.units.reduce((t, u) => t + (Number(u.count) || 1), 0);
-  return { ducados, modelos, max: Number(banda.ducadosMax) || 0 };
+  const gloria = banda.units.reduce((t, u) => t + (Number(u.gloria) || 0) * (Number(u.count) || 1), 0);
+  return { ducados, modelos, gloria, max: Number(banda.ducadosMax) || 0 };
 }
 
 // Grupos de glosario que se usan en la banda, con quién usa cada palabra
@@ -118,7 +154,7 @@ export function buildBanda(banda) {
     const n = Number(u.count) || 1;
     cards.push({
       key: `u_${u.uid}`, kind: 'unidad', uid: u.uid, theme: cat.theme,
-      cost: `${u.cost}d`, costSub: cat.name,
+      cost: u.gloria ? `${u.gloria}G` : `${u.cost}d`, costSub: u.gloria ? 'Mercenario' : cat.name,
       tag: [u.tag, u.base].filter(Boolean).join(' · ') + (n > 1 ? ` · ×${n}` : ''),
       name: u.name, svg: arteTC(u.arte), arte: u.arte,
       desc: stats + `<div class="tc-body">${[...armas, ...habs].join('<br>')}</div>` + ref,
@@ -132,9 +168,28 @@ export function buildBanda(banda) {
   cards.push({
     key: 'faccion', kind: 'regla', theme: 'tc-regla', cost: 'F', costSub: 'Facción', tag: [f.bando, banda.variante].filter(Boolean).join(' · ') || 'Facción',
     name: f.es === 'Personalizada' ? banda.name : f.es, svg: arteTC(f.arte),
-    desc: `<div class="tc-body">${f.descripcion && banda.factionId !== 'personalizada' ? `<i>${f.descripcion}</i>` : ''}${reglas.map((r) => `<br><b>${formato(r.name)}:</b> ${formato(r.desc)}`).join('')}</div>`.replace('<div class="tc-body"><br>', '<div class="tc-body">'),
+    // La descripción solo entra si las reglas son cortas (en el modo mazo se ve siempre)
+    desc: `<div class="tc-body">${f.descripcion && banda.factionId !== 'personalizada' && reglas.reduce((t, r) => t + r.name.length + r.desc.length, 0) + f.descripcion.length < 520 ? `<i>${f.descripcion}</i>` : ''}${reglas.map((r) => `<br><b>${formato(r.name)}:</b> ${formato(r.desc)}`).join('')}</div>`.replace('<div class="tc-body"><br>', '<div class="tc-body">'),
     left: f.name.length > 26 ? f.es : f.name, right: marcaDe(banda) ? `Marca: ${marcaDe(banda)}` : `${reglas.length} reglas`,
   });
+  // Variante de banda: sus reglas van en cartas V propias (se reparten si son largas)
+  const v = varianteDe(banda);
+  if (v) {
+    const trozos = [[]];
+    let largo = 0;
+    v.reglas.forEach((r) => {
+      const n = r.name.length + r.desc.replace(/\*\*|_/g, '').length;
+      if (largo + n > 560 && trozos[trozos.length - 1].length) { trozos.push([]); largo = 0; }
+      trozos[trozos.length - 1].push(r);
+      largo += n;
+    });
+    trozos.forEach((rs, i) => cards.push({
+      key: `variante${i ? '_' + (i + 1) : ''}`, kind: 'regla', theme: 'tc-regla', cost: 'V', costSub: trozos.length > 1 ? `${i + 1}/${trozos.length}` : 'Variante',
+      tag: `Variante de ${f.es}`, name: v.es || v.name, svg: arteTC(f.arte),
+      desc: `<div class="tc-body">${rs.map((r) => `<b>${formato(r.name)}:</b> ${formato(r.desc)}`).join('<br>')}</div>`,
+      left: v.name.length > 30 ? 'Variante' : v.name, right: `${v.reglas.length} reglas`,
+    }));
+  }
   cards.push({
     key: 'g0', kind: 'regla', theme: 'tc-regla', cost: 'G0', costSub: 'Dados', tag: 'Reglas Base · d6', name: 'Dados, impacto y heridas', svg: arteTC('dado'),
     desc: `<div class="tc-body">${REGLAS_BASE.map((r, i) => `<b>${i + 1}. ${r.name}:</b> ${formato(r.desc)}`).join('<br>')}</div>`,
@@ -200,7 +255,7 @@ export function tiradasBanda(banda) {
         impacto: base + (Number(a.mod) || 0), // dados para impactar (stat de la unidad + arma)
         herida: (Number(a.herida) || 0) || heridaKw, auto: !!a.auto, sinHerida: !!a.sinHerida, marcas: Number(a.marcas) || 0,
         horda: (u.keywords || []).includes('OVERWHELMING HORDE') && a.tipo === 'mele',
-        infecta: (a.keywords || []).includes('INFECTION'), metralla: (a.keywords || []).includes('SHRAPNEL'),
+        infecta: (a.keywords || []).includes('INFECTION'), infectaCritico: (a.keywords || []).includes('SEMI-SENTIENT BULLETS'), metralla: (a.keywords || []).includes('SHRAPNEL'),
         ignoraArmadura: (a.keywords || []).includes('IGNORE ARMOUR'),
       };
     }),

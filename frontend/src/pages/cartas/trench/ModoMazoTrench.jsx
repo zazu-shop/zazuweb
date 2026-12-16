@@ -9,7 +9,7 @@ import CartaTrench from './CartaTrench';
 import { IconoDado } from '../Dados';
 import Sigil from '../../../components/Sigil';
 import DadosTrench from './DadosTrench';
-import { fmtD } from './trenchCalc';
+import { fmtD, varianteDe } from './trenchCalc';
 import { arteTC } from './trenchArte';
 import { formato } from './trenchData';
 
@@ -43,6 +43,7 @@ const IcoCalavera = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M
 const IcoGota = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="currentColor" opacity=".85" /></svg>;
 
 export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, onClose, marcaEnemiga, faccion, reglas = [] }) {
+  const variante = varianteDe(banda);
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [grupo, setGrupo] = useState('all');
   const [index, setIndex] = useState(0);
@@ -67,18 +68,20 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
   const mod = (id) => ({ sangre: 0, estado: 'ok', tough: false, ...(estado.modelos[id] || {}) });
   const setMod = (id, patch) => set((e) => ({ modelos: { ...e.modelos, [id]: { ...mod(id), ...(e.modelos[id] || {}), ...patch } } }));
   const fuera = modelos.filter((m) => mod(m.id).estado === 'fuera').length;
-  const mitad = modelos.length > 0 && fuera * 2 >= modelos.length;
+  // Regla 1.1: prueba de moral en la fase de moral si la mitad (redondeando hacia arriba) está Down o Out of Action
+  const caidos = modelos.filter((m) => mod(m.id).estado !== 'ok').length;
+  const mitad = modelos.length > 0 && caidos >= Math.ceil(modelos.length / 2);
 
-  // Cambiar el estado: Down suma 2 marcas; si un modelo TOUGH queda fuera por primera vez, queda Down
+  // Cambiar el estado: Down suma 1 marca (2 si ya estaba Down); si un modelo TOUGH queda fuera por primera vez, queda Down
   const cambiarEstado = (m, k) => {
     const st = mod(m.id);
     const tough = (m.u.keywords || []).includes('TOUGH');
     if (k === 'fuera' && tough && !st.tough && st.estado !== 'fuera') {
-      setMod(m.id, { estado: 'down', tough: true, sangre: st.estado === 'ok' ? st.sangre + 2 : st.sangre });
+      setMod(m.id, { estado: 'down', tough: true, sangre: Math.min(6, st.sangre + (st.estado === 'down' ? 2 : 1)) });
       setAviso({ id: m.id, texto: 'TOUGH: en vez de morir queda Down (ficha gastada). Toca Fuera otra vez si de verdad cae.' });
       return;
     }
-    setMod(m.id, { estado: k, ...(k === 'down' && st.estado === 'ok' ? { sangre: st.sangre + 2 } : {}) });
+    setMod(m.id, { estado: k, ...(k === 'down' && st.estado === 'ok' ? { sangre: Math.min(6, st.sangre + 1) } : {}) });
   };
 
   // Bloquea el scroll de la página de atrás
@@ -142,11 +145,9 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
   };
 
   // ---------- Ronda y enemigos
-  const finRonda = () => set((e) => ({
-    ronda: (e.ronda || 1) + 1,
-    // Las marcas de tu facción crecen al final de la ronda en quien ya tenga al menos una (máx. 6)
-    enemigos: marcaEnemiga ? e.enemigos.map((x) => (x.marcas > 0 ? { ...x, marcas: Math.min(6, x.marcas + 1) } : x)) : e.enemigos,
-  }));
+  // La ronda solo avanza: las marcas de infección crecen cuando el enemigo marcado SE ACTIVA (reglas v1.0)
+  const finRonda = () => set((e) => ({ ronda: (e.ronda || 1) + 1 }));
+  const seActiva = (id) => set((e) => ({ enemigos: e.enemigos.map((x) => (x.id === id && x.marcas > 0 ? { ...x, marcas: Math.min(6, x.marcas + 1), activado: (e.ronda || 1) } : x)) }));
   const agregarEnemigo = () => {
     const nombre = nuevoEnemigo.trim() || `Enemigo ${estado.enemigos.length + 1}`;
     set((e) => ({ enemigos: [...e.enemigos, { id: Date.now().toString(36), name: nombre, marcas: 0, sangre: 0 }] }));
@@ -184,6 +185,14 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
           {reglas.filter((r) => r.name || r.desc).map((r, i) => (
             <p key={i} className="zt-regla"><b>{r.name}</b> <span dangerouslySetInnerHTML={{ __html: formato(r.desc) }} /></p>
           ))}
+          {variante && (
+            <>
+              <p className="eyebrow zt-variante-tit">Variante · {variante.es || variante.name}</p>
+              {variante.reglas.map((r, i) => (
+                <p key={`v${i}`} className="zt-regla"><b>{r.name}</b> <span dangerouslySetInnerHTML={{ __html: formato(r.desc) }} /></p>
+              ))}
+            </>
+          )}
         </details>
       )}
 
@@ -192,13 +201,13 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
           <p className="eyebrow">Ronda</p>
           <b className="zt-ronda-n">{estado.ronda || 1}</b>
           <button className="zt-chip zt-chip-oro" onClick={finRonda}><span>siguiente</span><b>Fin de ronda</b></button>
-          {marcaEnemiga && <p className="zm-small">+1 marca de {marcaEnemiga.toLowerCase()} a cada enemigo que ya tenga alguna (máx. 6).</p>}
+          <p className="zm-small">Pasa a la siguiente ronda.</p>
         </section>
         <section className={`zm-panel zt-moral ${mitad ? 'is-alerta' : ''}`}>
           <p className="eyebrow">Moral</p>
           <b className="zt-ronda-n">{vivos}<small>/{modelos.length}</small></b>
           <button className={`zt-chip ${mitad ? 'zt-chip-rojo' : ''}`} onClick={() => setTirada({ titulo: 'Break Test', modo: 'moral' })}><span>2d6 · 7+</span><b>Prueba de moral</b></button>
-          <p className="zm-small">{mitad ? 'Perdiste la mitad: prueba al inicio de cada ronda.' : 'Al perder la mitad empiezan las pruebas.'}</p>
+          <p className="zm-small">{mitad ? 'La mitad está Down o fuera: prueba en la fase de moral, al final del turno (LEADER en pie: +1D).' : 'Con la mitad Down o fuera hay prueba al final del turno. Si fallas quedas Shaken; si vuelves a fallar, huyes.'}</p>
         </section>
       </div>
 
@@ -260,12 +269,15 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
       {marcaEnemiga && (
         <section className="zm-panel zt-enemigos">
           <p className="eyebrow">Enemigos marcados</p>
-          <p className="zm-small">Las marcas de {marcaEnemiga.toLowerCase()} y de sangre de cada rival. Al herirlo puedes gastarlas: +1D cada una.</p>
+          <p className="zm-small">Cuando un rival marcado <b>se activa</b>, toca su botón: gana +1 marca antes de actuar (máx. 6). Al herirlo puedes gastar sus marcas de {marcaEnemiga.toLowerCase()} y de sangre, juntas: +1D cada una.</p>
           {estado.enemigos.map((x) => (
             <div key={x.id} className="zt-enemigo">
               <input value={x.name} onChange={(e) => setEnemigo(x.id, { name: e.target.value })} aria-label="Nombre del enemigo" />
               {contador(x.marcas, () => setEnemigo(x.id, { marcas: Math.max(0, x.marcas - 1) }), () => setEnemigo(x.id, { marcas: Math.min(6, x.marcas + 1) }), marcaEnemiga, 'is-infeccion')}
-              {contador(x.sangre, () => setEnemigo(x.id, { sangre: Math.max(0, x.sangre - 1) }), () => setEnemigo(x.id, { sangre: x.sangre + 1 }), 'Sangre', 'is-sangre', <IcoGota />)}
+              {contador(x.sangre, () => setEnemigo(x.id, { sangre: Math.max(0, x.sangre - 1) }), () => setEnemigo(x.id, { sangre: Math.min(6, x.sangre + 1) }), 'Sangre', 'is-sangre', <IcoGota />)}
+              <button className={`zt-chip zt-activa ${x.activado === (estado.ronda || 1) ? 'is-on' : ''}`} disabled={!x.marcas} onClick={() => seActiva(x.id)} title="Suma +1 marca al activarse">
+                <span>{x.activado === (estado.ronda || 1) ? 'ya activado' : 'se activa'}</span><b>+1</b>
+              </button>
               <button className="zt-quitar" onClick={() => set((e) => ({ enemigos: e.enemigos.filter((y) => y.id !== x.id) }))} aria-label={`Quitar ${x.name}`}>×</button>
             </div>
           ))}

@@ -216,3 +216,20 @@
 .zt-panel { overflow-x: hidden; }
 .zt-panel .zt-cont { flex-wrap: wrap; }
 .zt-panel .zt-cont > span { flex: 1 1 150px; }
+
+
+.zt-activa { min-height: 40px; padding: 4px 10px; color: #bef264; }
+.zt-activa:disabled { opacity: .35; cursor: default; }
+.zt-activa.is-on { background: rgba(132, 204, 22, .2); }
+.zt-version { margin: -4px 0 8px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .06em; color: #fde68a; }
+.zt-version.is-ok { color: #bef264; }
+
+/* Variantes de banda y mercenarios */
+.zt-variante h4 { margin: 0 0 4px; }
+.zt-variante ul { margin: 6px 0; padding-left: 18px; font-size: 14px; color: #d6ccb6; line-height: 1.35; }
+.zt-variante li { margin: 3px 0; }
+.zt-variante li b { color: #f4e9d0; }
+.zt-cat-item b i { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .06em; color: #fde68a; }
+.zt-cat-item.is-variante { border-color: rgba(253, 230, 138, .45); }
+.zt-cat-item.is-merc em { color: #fde68a; }
+.zt-variante-tit { margin: 10px 0 2px; color: #fde68a; }

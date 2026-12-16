@@ -679,9 +679,31 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zm-flip.is-on { background: var(--gold, #C9A227); color: #1a0f05; }
 
 /* ---------- Encabezado: barra del personaje ---------- */
-.zc-header { display: grid; gap: 8px; padding: 12px 24px; }
+.zc-header { display: grid; gap: 8px; padding: 12px 24px; justify-content: stretch; grid-template-columns: minmax(0, 1fr); }
+.zc-header .zt-juegos { justify-self: start; }
 .zc-header .zc-brand-kicker { font-size: 10px; }
-.zc-charbar { display: grid; grid-template-columns: auto minmax(160px, 1fr) auto auto; gap: 10px; align-items: end; }
+.zc-charbar { display: grid; grid-template-columns: auto minmax(160px, 1fr) auto auto auto; gap: 10px; align-items: end; }
+
+/* Estado de guardado (a la derecha de la barra) */
+.zc-estado { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 6px; min-width: 0;
+  border: 1px solid var(--line); background: rgba(18, 11, 24, .6); }
+.zc-estado-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #bef264; box-shadow: 0 0 8px rgba(190, 242, 100, .7); }
+.zc-estado-txt { display: grid; line-height: 1.15; min-width: 0; }
+.zc-estado-txt b { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--parch, #ECE3CE); white-space: nowrap; }
+.zc-estado-txt small { font-family: 'EB Garamond', serif; font-size: 14px; color: #b9ae98; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zc-estado-txt a { color: var(--gold-2); }
+.zc-estado.is-ok { border-color: rgba(190, 242, 100, .45); }
+.zc-estado.is-aviso { border-color: rgba(253, 224, 71, .55); }
+.zc-estado.is-aviso .zc-estado-dot { background: #fde047; box-shadow: 0 0 8px rgba(253, 224, 71, .7); }
+.zc-estado.is-local { border-color: rgba(124, 77, 190, .6); }
+.zc-estado.is-local .zc-estado-dot { background: #a78bfa; box-shadow: 0 0 8px rgba(167, 139, 250, .7); }
+
+/* Personaje o banda guardados: configuración cerrada hasta tocar «Editar» */
+.zc-bloqueado { display: grid; gap: 10px; }
+.zc-bloqueado h3 { margin: 0; font-family: 'Cinzel', serif; font-size: 22px; color: var(--gold-2); }
+.zc-bloqueado p { margin: 0; font-size: 16px; color: #cfc4ad; line-height: 1.35; }
+.zc-bloqueado-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.zc-page .zc-char-name input[readonly] { cursor: default; border-color: transparent; background: transparent; }
 .zc-char-pick { display: flex; gap: 6px; align-items: center; }
 .zc-page .zc-char-pick select { width: auto; min-width: 150px; max-width: 220px; height: 40px; }
 .zc-btn-icon { width: 40px; height: 40px; padding: 0; font-size: 20px; line-height: 1; display: inline-grid; place-items: center; }
@@ -705,6 +727,7 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
   .zc-char-pick { grid-column: 1 / -1; }
   .zc-page .zc-char-pick select { flex: 1; max-width: none; }
   .zc-char-actions { grid-column: 1 / -1; }
+  .zc-estado { grid-column: 1 / -1; }
   .zc-char-actions .zc-btn-deck, .zc-char-actions .zc-btn-gold { flex: 1; justify-content: center; }
 }
 

@@ -12,8 +12,9 @@ import { ARTE_TC, arteTC } from './trenchArte';
 import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../../lib/cartasService';
-import { CATEGORIAS, FACCIONES, GRUPOS_GLOSARIO, PALABRAS_ARMA } from './trenchData';
-import { nuevaBanda, bandaEjemplo, unidadDesde, unidadVacia, nuevaArma, buildBanda, faccionDe, countersDe, keywordsDe, reglasDe, marcaDe, fmtD } from './trenchCalc';
+import { CATEGORIAS, FACCIONES, GRUPOS_GLOSARIO, PALABRAS_ARMA, formato } from './trenchData';
+import { nuevaBanda, bandaEjemplo, unidadDesde, unidadVacia, nuevaArma, buildBanda, faccionDe, countersDe, keywordsDe, reglasDe, marcaDe, fmtD, varianteDe, catalogoDe, mercenariosDe } from './trenchCalc';
+import EstadoGuardado from '../EstadoGuardado';
 import '../cartas.css';
 import './trench.css';
 
@@ -90,9 +91,15 @@ export default function CartasTrench() {
   const userId = session?.user?.id || null;
 
   const banda = store.bandas.find((b) => b.id === store.currentId) || store.bandas[0];
+  // Una banda guardada en la cuenta queda bloqueada (solo lectura) hasta tocar «Editar»
+  const [editando, setEditando] = useState(false);
+  useEffect(() => { setEditando(false); }, [store.currentId]);
+  const bloqueado = !!(userId && banda.cloudId && !banda.dirty && !editando);
   const { cards, grupos, tot, rolls } = useMemo(() => buildBanda(banda), [banda]);
   const f = faccionDe(banda);
   const kw = keywordsDe(banda);
+  const catalogo = useMemo(() => catalogoDe(banda), [banda.factionId, banda.variante]);
+  const mercenarios = useMemo(() => mercenariosDe(banda), [banda.factionId, banda.variante]);
   const artFor = (c) => banda.art?.[c.key] || null;
 
   useEffect(() => {
@@ -130,10 +137,10 @@ export default function CartasTrench() {
     return () => { activo = false; };
   }, [userId, cargandoAuth]);
 
-  const update = (patch) => setStore((s) => ({
+  const update = (patch) => (bloqueado ? setNotice('La banda está guardada. Toca «Editar» para hacer cambios.') : setStore((s) => ({
     ...s,
     bandas: s.bandas.map((b) => (b.id === banda.id ? { ...b, ...(typeof patch === 'function' ? patch(b) : patch), dirty: true } : b)),
-  }));
+  })));
   const updUnidad = (uid, patch) => update((b) => ({ units: b.units.map((u) => (u.uid === uid ? { ...u, ...(typeof patch === 'function' ? patch(u) : patch) } : u)) }));
   const updArma = (uid, i, patch) => updUnidad(uid, (u) => ({ armas: u.armas.map((a, j) => (j === i ? { ...a, ...patch } : a)) }));
 
@@ -156,7 +163,8 @@ export default function CartasTrench() {
       const g = await guardarMazo({ ...banda, juego: 'trench', isExample: false }, userId);
       const conId = { ...g, id: g.cloudId };
       setStore((s) => ({ ...s, bandas: s.bandas.map((b) => (b.id === banda.id ? conId : b)), currentId: conId.id }));
-      setNotice(`${g.name} quedó guardada en tu cuenta.`);
+      setEditando(false);
+      setNotice('');
     } catch (err) {
       setNotice('No se pudo guardar: ' + err.message);
     } finally {
@@ -211,7 +219,7 @@ export default function CartasTrench() {
           </div>
           <label className="zc-char-name">
             <span>Nombre de la banda</span>
-            <input value={banda.name} onChange={(e) => update({ name: e.target.value })} />
+            <input value={banda.name} readOnly={bloqueado} onChange={(e) => update({ name: e.target.value })} />
           </label>
           <div className={`zt-ducados ${excede ? 'is-over' : ''}`}>
             <span>Ducados</span>
@@ -220,9 +228,11 @@ export default function CartasTrench() {
           <div className="zc-char-actions">
             <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
             {supabase && (userId ? (
-              <button className="zc-btn zc-btn-gold" onClick={guardar} disabled={guardando || (banda.cloudId && !banda.dirty)}>
-                {guardando ? 'Guardando…' : banda.cloudId && !banda.dirty ? 'Guardado ✓' : 'Guardar'}
-              </button>
+              bloqueado
+                ? <button className="zc-btn zc-btn-gold" onClick={() => setEditando(true)}>Editar</button>
+                : banda.cloudId && !banda.dirty
+                  ? <button className="zc-btn zc-btn-gold" onClick={() => setEditando(false)} title="Cerrar la edición sin cambios">Listo</button>
+                  : <button className="zc-btn zc-btn-gold" onClick={guardar} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
             ) : (
               <Link className="zc-btn zc-btn-gold" to={`/cuenta/login?volver=${VOLVER}`}>Guardar</Link>
             ))}
@@ -236,22 +246,25 @@ export default function CartasTrench() {
               </div>
             </details>
           </div>
+          {supabase && !cargandoAuth && <EstadoGuardado userId={userId} item={banda} volver={VOLVER} femenino />}
         </div>
       </header>
 
-      {supabase && !cargandoAuth && (
-        <div className="zc-status no-print">
-          {!userId
-            ? <>Tus bandas se guardan solo en este navegador. <Link to={`/cuenta/login?volver=${VOLVER}`}>Inicia sesión o crea tu cuenta</Link> para abrirlas desde cualquier dispositivo.</>
-            : banda.isExample ? <>Esta es la banda de ejemplo. Edítala o crea una nueva, y usa <b>Guardar</b> para dejarla en tu cuenta.</>
-              : !banda.cloudId ? <><b>{banda.name}</b> todavía no está en tu cuenta. Usa <b>Guardar</b>.</>
-                : banda.dirty ? <><b>{banda.name}</b> tiene cambios sin guardar.</> : <><b>{banda.name}</b> está guardada en tu cuenta.</>}
-        </div>
-      )}
       {notice && <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>}
 
       <div className="zc-layout">
         <aside className="zc-wizard no-print">
+          {bloqueado ? (
+            <div className="zc-panel zc-bloqueado">
+              <p className="eyebrow">Banda guardada</p>
+              <h3>{banda.name}</h3>
+              <p>La configuración está cerrada para que nada cambie sin querer. Puedes jugar en <b>Modo mazo</b>, imprimir o revisar las cartas.</p>
+              <div className="zc-bloqueado-acc">
+                <button className="zc-btn zc-btn-gold" onClick={() => setEditando(true)}>Editar banda</button>
+                <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
+              </div>
+            </div>
+          ) : (<>
           <ol className="zc-steps">
             {STEPS.map((s, i) => (
               <li key={s} className={i === step ? 'is-active' : i < step ? 'is-done' : ''}>
@@ -271,7 +284,7 @@ export default function CartasTrench() {
                       <span className="zt-faccion-ico" dangerouslySetInnerHTML={{ __html: arteTC(x.arte) }} />
                       <span className="zt-faccion-txt">
                         <b>{x.es}</b>
-                        <small>{x.bando ? `${x.bando} · ` : ''}{x.unidades.length ? `${x.unidades.length} unidades` : 'Armas tus unidades desde cero'}</small>
+                        <small>{x.bando ? `${x.bando} · ` : ''}{x.unidades.length ? `${x.unidades.length} unidades${x.variantes.length ? ` · ${x.variantes.length} variantes` : ''}` : 'Armas tus unidades desde cero'}</small>
                       </span>
                     </button>
                   ))}
@@ -279,9 +292,9 @@ export default function CartasTrench() {
                 {f.descripcion && banda.factionId !== 'personalizada' && <p className="zt-faccion-desc">{f.descripcion}</p>}
                 <div className="zc-row">
                   {f.variantes.length > 0 && (
-                    <label className="zc-field"><span>{banda.factionId === 'court' ? 'Pecado capital' : 'Variante'}</span>
+                    <label className="zc-field"><span>{banda.factionId === 'court' ? 'Pecado capital (variante)' : 'Variante de banda'}</span>
                       <select value={banda.variante || ''} onChange={(e) => update({ variante: e.target.value })}>
-                        <option value="">{banda.factionId === 'court' ? 'Elige un pecado…' : 'Banda estándar'}</option>
+                        <option value="">Banda estándar</option>
                         {f.variantes.map((v) => <option key={v} value={v}>{v}</option>)}
                       </select>
                     </label>
@@ -290,6 +303,15 @@ export default function CartasTrench() {
                     <input type="number" min="0" step="25" value={banda.ducadosMax} onChange={(e) => update({ ducadosMax: Number(e.target.value) || 0 })} />
                   </label>
                 </div>
+                {varianteDe(banda) && (
+                  <div className="zc-box zt-variante">
+                    <h4>{varianteDe(banda).es || varianteDe(banda).name}</h4>
+                    {varianteDe(banda).descripcion && <p className="zt-faccion-desc">{varianteDe(banda).descripcion}</p>}
+                    <ul>{varianteDe(banda).reglas.map((r, i) => <li key={i}><b>{r.name}:</b> <span dangerouslySetInnerHTML={{ __html: formato(r.desc) }} /></li>)}</ul>
+                    <p className="zc-hint">Estas reglas salen en su propia carta [V] y en el modo mazo. El catálogo de unidades ya muestra lo que cambia la variante.</p>
+                  </div>
+                )}
+                {banda.variante && !varianteDe(banda) && <p className="zc-hint">La variante guardada ({banda.variante}) ya no existe en la 1.1: elige otra en la lista.</p>}
                 <label className="zc-field"><span>Marca que pones a los enemigos (opcional)</span>
                   <input value={marcaDe(banda)} placeholder="Infección, Fuego… (vacío = ninguna)" onChange={(e) => update({ marcaEnemiga: e.target.value })} />
                 </label>
@@ -318,18 +340,35 @@ export default function CartasTrench() {
                 <div className={`zt-totales ${excede ? 'is-over' : ''}`}>
                   <span><b>{tot.ducados}</b> de {tot.max || '—'} ducados</span>
                   <span><b>{tot.modelos}</b> miniaturas</span>
+                  {tot.gloria > 0 && <span><b>{tot.gloria}</b> de Gloria</span>}
                   {excede && <span className="zt-aviso">Te pasaste por {tot.ducados - tot.max}</span>}
                 </div>
-                {f.unidades.length > 0 && (
+                {catalogo.length > 0 && (
                   <>
-                    <h4 className="zt-h">Catálogo · {f.es}</h4>
+                    <h4 className="zt-h">Catálogo · {varianteDe(banda) ? varianteDe(banda).es || varianteDe(banda).name : f.es}</h4>
+                    {f.version && <p className={`zt-version ${/oficial/.test(f.version) ? 'is-ok' : ''}`}>Reglas 1.1 · {f.version}{/oficial/.test(f.version) ? '' : '. Revisa los perfiles con el compendio oficial.'}</p>}
                     <div className="zt-catalogo">
-                      {f.unidades.map((u) => (
-                        <button key={u.id} className="zt-cat-item" onClick={() => { const nu = unidadDesde(u); update((b) => ({ units: [...b.units, nu] })); setAbierta(null); }}>
+                      {catalogo.map((u) => (
+                        <button key={u.id} className={`zt-cat-item ${u.deVariante ? 'is-variante' : u.cambiada ? 'is-cambiada' : ''}`} onClick={() => { const { deVariante, cambiada, ...limpia } = u; const nu = unidadDesde(limpia); update((b) => ({ units: [...b.units, nu] })); setAbierta(null); }}>
                           <span className={`zt-cat-dot zc-theme-${CATEGORIAS[u.cat].theme}`} aria-hidden="true" />
-                          <b>{u.name}</b>
+                          <b>{u.name}{u.deVariante ? <i> · variante</i> : u.cambiada ? <i> · cambia</i> : null}</b>
                           <small>{u.cost}d · {CATEGORIAS[u.cat].name}{u.limite ? ` · ${u.limite}` : ''} · Rango {u.sinRango ? 'N/A' : fmtD(u.rango)} · Melé {fmtD(u.mele)} · Arm {u.armadura}</small>
                           <em>+ Agregar</em>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {mercenarios.length > 0 && (
+                  <>
+                    <h4 className="zt-h">Mercenarios · se pagan con Gloria</h4>
+                    <div className="zt-catalogo">
+                      {mercenarios.map((u) => (
+                        <button key={u.id} className="zt-cat-item is-merc" onClick={() => { const nu = unidadDesde(u); update((b) => ({ units: [...b.units, nu] })); setAbierta(null); }}>
+                          <span className={`zt-cat-dot zc-theme-${CATEGORIAS[u.cat].theme}`} aria-hidden="true" />
+                          <b>{u.name}</b>
+                          <small>{u.gloria} de Gloria · {u.limite} · Rango {u.sinRango ? 'N/A' : fmtD(u.rango)} · Melé {fmtD(u.mele)} · Arm {u.armadura}</small>
+                          <em>+ Contratar</em>
                         </button>
                       ))}
                     </div>
@@ -345,7 +384,7 @@ export default function CartasTrench() {
                       <button className="zt-unidad-nombre" onClick={() => setAbierta(abierta === u.uid ? null : u.uid)} aria-expanded={abierta === u.uid}>
                         <span className={`zt-cat-dot zc-theme-${(CATEGORIAS[u.cat] || CATEGORIAS.tropa).theme}`} aria-hidden="true" />
                         <b>{u.name}</b>
-                        <small>{u.cost}d{Number(u.count) > 1 ? ` × ${u.count} = ${u.cost * u.count}d` : ''}</small>
+                        <small>{u.gloria ? `${u.gloria} de Gloria` : `${u.cost}d${Number(u.count) > 1 ? ` × ${u.count} = ${u.cost * u.count}d` : ''}`}</small>
                       </button>
                       <div className="zc-stepper zt-count-ed">
                         <button onClick={() => updUnidad(u.uid, { count: Math.max(1, (Number(u.count) || 1) - 1) })} aria-label="Una menos">−</button>
@@ -358,7 +397,8 @@ export default function CartasTrench() {
                       <div className="zt-unidad-ed">
                         <div className="zc-row">
                           <label className="zc-field"><span>Nombre</span><input value={u.name} onChange={(e) => updUnidad(u.uid, { name: e.target.value })} /></label>
-                          <label className="zc-field zc-narrow"><span>Ducados</span><input type="number" min="0" value={u.cost} onChange={(e) => updUnidad(u.uid, { cost: Number(e.target.value) || 0 })} /></label>
+                          {u.gloria ? <label className="zc-field zc-narrow"><span>Gloria</span><input type="number" min="0" value={u.gloria} onChange={(e) => updUnidad(u.uid, { gloria: Number(e.target.value) || 0 })} /></label>
+                            : <label className="zc-field zc-narrow"><span>Ducados</span><input type="number" min="0" value={u.cost} onChange={(e) => updUnidad(u.uid, { cost: Number(e.target.value) || 0 })} /></label>}
                         </div>
                         <div className="zc-row">
                           <label className="zc-field"><span>Categoría</span>
@@ -553,6 +593,7 @@ export default function CartasTrench() {
                 : <button className="zc-btn zc-btn-gold" onClick={() => openMazo()}>Abrir modo mazo</button>}
             </div>
           </div>
+          </>)}
         </aside>
 
         <main className="zc-deck-wrap">

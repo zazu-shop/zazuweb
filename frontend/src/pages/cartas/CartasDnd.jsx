@@ -1,5 +1,6 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\CartasDnd.jsx
 import { useEffect, useMemo, useState } from 'react';
+import EstadoGuardado from './EstadoGuardado';
 import { Link, useSearchParams } from 'react-router-dom';
 import Carta from './Carta';
 import ModoMazo from './ModoMazo';
@@ -105,6 +106,11 @@ export default function CartasDnd() {
   const userId = session?.user?.id || null;
 
   const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
+  // Un personaje guardado en la cuenta queda bloqueado (solo lectura) hasta tocar «Editar»:
+  // así mover algo sin querer no lo marca como cambiado.
+  const [editando, setEditando] = useState(false);
+  useEffect(() => { setEditando(false); }, [store.currentId]);
+  const bloqueado = !!(userId && ch.cloudId && !ch.dirty && !editando);
   const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
   // ¿Los números escritos son los totales de la hoja o la base sin bonos? (se guarda en el personaje)
   const scoreMode = ch.scoresAre === 'total' ? 'total' : 'base';
@@ -170,10 +176,10 @@ export default function CartasDnd() {
     return () => { activo = false; };
   }, [userId, cargandoAuth]);
 
-  const update = (patch) => setStore((s) => ({
+  const update = (patch) => (bloqueado ? setNotice('El personaje está guardado. Toca «Editar» para hacer cambios.') : setStore((s) => ({
     ...s,
     characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...(typeof patch === 'function' ? patch(c) : patch), dirty: true } : c)),
-  }));
+  })));
 
   // modo: undefined = revisar nombre · 'reemplazar' = sobrescribir al del mismo nombre · 'otro' = guardar aparte
   const saveToAccount = async (modo) => {
@@ -200,11 +206,26 @@ export default function CartasDnd() {
         sin.splice(Math.min(i, sin.length), 0, conId);
         return { ...s, characters: sin, currentId: conId.id };
       });
-      setNotice(`${guardado.name} quedó guardado en tu cuenta.`);
+      setEditando(false);
+      setNotice('');
     } catch (err) {
       setNotice('No se pudo guardar: ' + err.message);
     } finally {
       setGuardando(false);
+    }
+  };
+
+  // Preparar conjuros desde el modo mazo es parte de jugar: se permite aunque el personaje esté bloqueado
+  // y, si ya estaba en la cuenta, se guarda solo.
+  const prepararEnMesa = async (ids) => {
+    const nuevo = { ...ch, prepared: ids };
+    setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...nuevo, dirty: true } : c)) }));
+    if (!userId || !ch.cloudId || ch.dirty) return;
+    try {
+      await guardarMazo({ ...nuevo, isExample: false }, userId);
+      setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, dirty: false } : c)) }));
+    } catch (err) {
+      setNotice('No se pudieron guardar los conjuros preparados: ' + err.message);
     }
   };
 
@@ -363,22 +384,24 @@ export default function CartasDnd() {
           </div>
           <label className="zc-char-name">
             <span>Nombre</span>
-            <input value={ch.name} onChange={(e) => update({ name: e.target.value })} />
+            <input value={ch.name} readOnly={bloqueado} onChange={(e) => update({ name: e.target.value })} />
           </label>
           <div className="zc-char-level">
             <span>Nivel</span>
             <div className="zc-stepper">
-              <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={d.lvl <= 1} aria-label="Bajar nivel">−</button>
-              <input type="number" min="1" max="20" value={ch.level} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
-              <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={d.lvl >= 20} aria-label="Subir nivel">+</button>
+              <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={bloqueado || d.lvl <= 1} aria-label="Bajar nivel">−</button>
+              <input type="number" min="1" max="20" value={ch.level} readOnly={bloqueado} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
+              <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={bloqueado || d.lvl >= 20} aria-label="Subir nivel">+</button>
             </div>
           </div>
           <div className="zc-char-actions">
             <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
             {supabase && (userId ? (
-              <button className="zc-btn zc-btn-gold" onClick={() => saveToAccount()} disabled={guardando || (ch.cloudId && !ch.dirty)}>
-                {guardando ? 'Guardando…' : ch.cloudId && !ch.dirty ? 'Guardado ✓' : 'Guardar'}
-              </button>
+              bloqueado
+                ? <button className="zc-btn zc-btn-gold" onClick={() => setEditando(true)}>Editar</button>
+                : ch.cloudId && !ch.dirty
+                  ? <button className="zc-btn zc-btn-gold" onClick={() => setEditando(false)} title="Cerrar la edición sin cambios">Listo</button>
+                  : <button className="zc-btn zc-btn-gold" onClick={() => saveToAccount()} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
             ) : (
               <Link className="zc-btn zc-btn-gold" to="/cuenta/login?volver=/bitacora/cartas">Guardar</Link>
             ))}
@@ -394,22 +417,9 @@ export default function CartasDnd() {
               </div>
             </details>
           </div>
+          {supabase && !cargandoAuth && <EstadoGuardado userId={userId} item={ch} volver="/bitacora/cartas" />}
         </div>
       </header>
-
-      {supabase && !cargandoAuth && (
-        <div className="zc-status no-print">
-          {!userId
-            ? <>Tus personajes se guardan solo en este navegador. <Link to="/cuenta/login?volver=/bitacora/cartas">Inicia sesión o crea tu cuenta</Link> para guardarlos y abrirlos desde cualquier dispositivo.</>
-            : ch.isExample
-              ? <>Este es un personaje de ejemplo. Edítalo o crea uno nuevo, y usa <b>Guardar personaje</b> para dejarlo en tu cuenta.</>
-              : !ch.cloudId
-                ? <><b>{ch.name}</b> todavía no está en tu cuenta. Usa <b>Guardar personaje</b>.</>
-                : ch.dirty
-                  ? <><b>{ch.name}</b> tiene cambios sin guardar.</>
-                  : <><b>{ch.name}</b> está guardado en tu cuenta. Solo tú puedes verlo y editarlo.</>}
-        </div>
-      )}
 
       {dupGuardar && (
         <div className="zc-dup-banner no-print">
@@ -426,6 +436,17 @@ export default function CartasDnd() {
       <div className="zc-layout">
         {/* ---------------- Asistente ---------------- */}
         <aside className="zc-wizard no-print">
+          {bloqueado ? (
+            <div className="zc-panel zc-bloqueado">
+              <p className="eyebrow">Personaje guardado</p>
+              <h3>{ch.name}</h3>
+              <p>La configuración está cerrada para que nada cambie sin querer. Puedes jugar en <b>Modo mazo</b>, imprimir o revisar las cartas.</p>
+              <div className="zc-bloqueado-acc">
+                <button className="zc-btn zc-btn-gold" onClick={() => setEditando(true)}>Editar personaje</button>
+                <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
+              </div>
+            </div>
+          ) : (<>
           <ol className="zc-steps">
             {STEPS.map((s, i) => (
               <li key={s} className={i === step ? 'is-active' : i < step ? 'is-done' : ''}>
@@ -1393,6 +1414,7 @@ export default function CartasDnd() {
                 : <button className="zc-btn zc-btn-gold" onClick={() => window.print()}>Imprimir mazo</button>}
             </div>
           </div>
+          </>)}
         </aside>
 
         {/* ---------------- Mazo en vivo ---------------- */}
@@ -1526,7 +1548,7 @@ export default function CartasDnd() {
                 pool: ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id)),
                 preparados: [...d.preparados], max: d.conjurosCuenta.preparados, esMago: ch.classId === 'mago',
               } : null}
-              onPreparar={(ids) => update({ prepared: ids })}
+              onPreparar={prepararEnMesa}
               stats={{
                 senses: [...d.senses, ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
                 hpMax: d.hp, ac: d.ac, slots: d.slots, pact: d.pact,
