@@ -31,11 +31,23 @@ export async function listarMazos() {
   return data;
 }
 
-// Sube a Storage las imágenes que todavía están en el navegador (data:...) y devuelve el arte con URLs
+// Sube a Storage las imágenes que todavía están en el navegador (data:...), copia las reusadas de otro mazo
+// y devuelve el arte con URLs
 async function subirArte(art, userId, mazoId) {
   const resultado = {};
+  const base = supabase.storage.from("cartas").getPublicUrl("").data.publicUrl;
+  const carpeta = `${userId}/${mazoId}/`;
   for (const [clave, valor] of Object.entries(art || {})) {
-    if (typeof valor === "string" && valor.startsWith("data:")) {
+    const ruta = typeof valor === "string" && !valor.startsWith("data:") ? rutaDeUrl(valor, base) : null;
+    if (ruta && !ruta.startsWith(carpeta)) {
+      // Imagen reusada de otro mazo ("Mis imágenes"): se copia a la carpeta de este mazo, así cada mazo
+      // tiene la suya y borrar o cambiar el otro no la rompe.
+      const destino = `${carpeta}${clave}.${ruta.split(".").pop()}`;
+      await supabase.storage.from("cartas").remove([destino]);
+      const { error } = await supabase.storage.from("cartas").copy(ruta, destino);
+      lanzar(error);
+      resultado[clave] = `${supabase.storage.from("cartas").getPublicUrl(destino).data.publicUrl}?v=${Date.now()}`;
+    } else if (typeof valor === "string" && valor.startsWith("data:")) {
       const blob = await dataUrlABlob(valor);
       const ext = extension(valor);
       const ruta = `${userId}/${mazoId}/${clave}.${ext}`;

@@ -64,7 +64,7 @@ function textoFab(op) {
   return { chico: 'no disponible', grande: L };
 }
 
-export default function ModoMazo({ cards, artFor, startKey, onClose, title, charId, stats, preparar, onPreparar }) {
+export default function ModoMazo({ cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [drawer, setDrawer] = useState(false);
   const [girada, setGirada] = useState(null);
@@ -496,7 +496,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
                 <div className={`zm-scale ${hechizo?.key === c.key ? 'is-lanzando' : ''}`} style={{ width: CARD_W * scale, height: CARD_H * scale }}>
                   {Math.abs(i - index) <= 1 ? (
                     <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
-                      <Carta card={c} art={artFor(c)} reverso={girada === c.key} onClick={() => alcanceDe(c) && setGirada(girada === c.key ? null : c.key)} />
+                      <Carta card={c} art={artFor(c)} completa={completaFor(c)} reverso={girada === c.key} onClick={() => alcanceDe(c) && setGirada(girada === c.key ? null : c.key)} />
                     </div>
                   ) : null}
                   {hechizo?.key === c.key && (

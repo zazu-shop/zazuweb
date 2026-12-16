@@ -42,7 +42,7 @@ const IcoEscudo = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12
 const IcoCalavera = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a7 7 0 0 0-7 7v3l2 2v3h3v-2h4v2h3v-3l2-2v-3a7 7 0 0 0-7-7z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><circle cx="9" cy="11" r="1.6" fill="currentColor" /><circle cx="15" cy="11" r="1.6" fill="currentColor" /></svg>;
 const IcoGota = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="currentColor" opacity=".85" /></svg>;
 
-export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, onClose, marcaEnemiga, faccion, reglas = [] }) {
+export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFor = () => null, startKey, onClose, marcaEnemiga, faccion, reglas = [] }) {
   const variante = varianteDe(banda);
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [grupo, setGrupo] = useState('all');
@@ -321,7 +321,7 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
               <div className="zm-scale" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
                 {Math.abs(i - index) <= 1 ? (
                   <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
-                    <CartaTrench card={c} art={artFor(c)} />
+                    <CartaTrench card={c} art={artFor(c)} completa={completaFor(c)} />
                   </div>
                 ) : null}
               </div>

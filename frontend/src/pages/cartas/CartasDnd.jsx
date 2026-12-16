@@ -1,6 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\CartasDnd.jsx
 import { useEffect, useMemo, useState } from 'react';
 import EstadoGuardado from './EstadoGuardado';
+import MisImagenes from './MisImagenes';
 import { Link, useSearchParams } from 'react-router-dom';
 import Carta from './Carta';
 import ModoMazo from './ModoMazo';
@@ -113,6 +114,9 @@ export default function CartasDnd() {
   useEffect(() => { setEditando(false); }, [store.currentId]);
   const bloqueado = !!(userId && ch.cloudId && !ch.dirty && !editando);
   const fondoReverso = ch.art?.reverso || null; // arte propio para el dorso de las cartas
+  const completaFor = (c) => ch.art?.[`full_${c.key}`] || null; // carta especial: arte en toda la carta
+  const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
+  const usarImagen = (key, src) => { update((x) => ({ art: { ...x.art, [key]: src } })); setMisImg(null); };
   const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
   // ¿Los números escritos son los totales de la hoja o la base sin bonos? (se guarda en el personaje)
   const scoreMode = ch.scoresAre === 'total' ? 'total' : 'base';
@@ -272,7 +276,8 @@ export default function CartasDnd() {
       // Primero se abre el editor de encuadre; se guarda solo el recorte final
       const src = await leerParaEditar(file);
       const card = cards.find((x) => x.key === key);
-      setEncuadre({ key, src, titulo: key === 'reverso' ? 'Reverso de las cartas' : card?.kind === 'hero' ? 'Retrato' : card?.name, alto: key === 'reverso' ? 896 : 320 });
+      const vertical = key === 'reverso' || key.startsWith('full_');
+      setEncuadre({ key, src, titulo: key === 'reverso' ? 'Reverso de las cartas' : vertical ? 'Carta especial (arte completo)' : card?.kind === 'hero' ? 'Retrato' : card?.name, alto: vertical ? 896 : 320 });
     } catch {
       setNotice('No se pudo leer esa imagen.');
     }
@@ -1361,6 +1366,8 @@ export default function CartasDnd() {
                         {fondoReverso ? 'Cambiar imagen del reverso' : 'Cargar imagen para el reverso'}
                         <input type="file" hidden accept={FORMATOS.join(',')} onChange={(e) => { uploadArt('reverso', e.target.files?.[0]); e.target.value = ''; }} />
                       </label>
+                      <button className="zc-link" style={{ justifySelf: 'start' }} onClick={() => setMisImg(misImg === 'reverso' ? null : 'reverso')}>Usar una de mis imágenes</button>
+                      {misImg === 'reverso' && <MisImagenes clave="reverso" actual={fondoReverso} onElegir={(src) => usarImagen('reverso', src)} onCerrar={() => setMisImg(null)} />}
                       {fondoReverso && (
                         <div className="zc-row-end">
                           <button className="zc-link" onClick={() => setEncuadre({ key: 'reverso', src: fondoReverso, titulo: 'Reverso de las cartas', alto: 896 })}>Ajustar</button>
@@ -1386,7 +1393,7 @@ export default function CartasDnd() {
                   <p className="zc-hint">
                     Se guarda <b>en este navegador</b> hasta que uses <b>Guardar personaje</b>; ahí se sube a tu cuenta. Si cambias o quitas una imagen, la anterior se borra del servidor al guardar.
                   </p>
-                  <p className="zc-hint">Cada carta trae una descripción lista para pegar en tu generador de imágenes.</p>
+                  <p className="zc-hint">Cada carta trae una descripción lista para pegar en tu generador de imágenes. Con <b>Mis imágenes</b> reusas una que ya subiste en otro personaje o banda (la de «Mano de Mago» de tu pícaro sirve para tu mago) sin volver a cargarla.</p>
                 </div>
                 <div className="zc-art-list">
                   {cards.map((c) => (
@@ -1400,6 +1407,7 @@ export default function CartasDnd() {
                             <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => uploadArt(c.key, e.target.files[0])} />
                           </label>
                           <button className="zc-link" onClick={() => setGaleria(galeria === c.key ? null : c.key)}>{galeria === c.key ? 'Cerrar dibujos' : 'Elegir dibujo'}</button>
+                          <button className="zc-link" onClick={() => setMisImg(misImg === c.key ? null : c.key)}>Mis imágenes</button>
                           <button className="zc-link" onClick={() => copyPrompt(c.prompt)}>Copiar descripción</button>
                           {ch.art[c.key] && !esVectorial(ch.art[c.key]) && (
                             <button className="zc-link" onClick={() => setEncuadre({ key: c.key, src: ch.art[c.key], titulo: c.kind === 'hero' ? 'Retrato' : c.name })}>Ajustar</button>
@@ -1408,7 +1416,21 @@ export default function CartasDnd() {
                             <button className="zc-link zc-danger" onClick={() => update((x) => { const art = { ...x.art }; delete art[c.key]; return { art }; })}>Quitar</button>
                           )}
                         </div>
+                        {c.kind === 'hero' && (
+                          <div className="zc-especial">
+                            <b>Carta especial · arte en toda la carta{ch.art[`full_${c.key}`] ? ' ✓' : ''}</b>
+                            <p className="zc-hint">Una imagen vertical que cubre toda la carta del personaje, con brillo holográfico y destellos. Reemplaza al retrato en esta carta.</p>
+                            <div className="zc-art-actions">
+                              <label className="zc-link">{ch.art[`full_${c.key}`] ? 'Cambiar imagen' : 'Subir imagen'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => { uploadArt(`full_${c.key}`, e.target.files[0]); e.target.value = ''; }} /></label>
+                              <button className="zc-link" onClick={() => setMisImg(misImg === `full_${c.key}` ? null : `full_${c.key}`)}>Mis imágenes</button>
+                              {ch.art[`full_${c.key}`] && <button className="zc-link" onClick={() => setEncuadre({ key: `full_${c.key}`, src: ch.art[`full_${c.key}`], titulo: 'Carta especial (arte completo)', alto: 896 })}>Ajustar</button>}
+                              {ch.art[`full_${c.key}`] && <button className="zc-link zc-danger" onClick={() => update((x) => { const art = { ...x.art }; delete art[`full_${c.key}`]; return { art }; })}>Quitar</button>}
+                            </div>
+                          </div>
+                        )}
                       </div>
+                      {misImg === c.key && <MisImagenes clave={c.key} actual={ch.art[c.key]} onElegir={(src) => usarImagen(c.key, src)} onCerrar={() => setMisImg(null)} />}
+                      {misImg === `full_${c.key}` && <MisImagenes clave={`full_${c.key}`} actual={ch.art[`full_${c.key}`]} onElegir={(src) => usarImagen(`full_${c.key}`, src)} onCerrar={() => setMisImg(null)} />}
                       {galeria === c.key && (
                         <div className="zc-galeria">
                           {CATALOGO.map((g) => (
@@ -1483,7 +1505,7 @@ export default function CartasDnd() {
           <div className="zc-deck">
             {shownCards.map((c) => (
               <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
-                <Carta card={c} art={artFor(c)} reverso={verReversos} fondoReverso={fondoReverso} modoReverso={ch.reversoModo || 'mixto'} onClick={() => !c.hidden && openMazo(c.key)} />
+                <Carta card={c} art={artFor(c)} completa={completaFor(c)} reverso={verReversos} fondoReverso={fondoReverso} modoReverso={ch.reversoModo || 'mixto'} onClick={() => !c.hidden && openMazo(c.key)} />
                 <button className="zc-edit no-print" onClick={() => openEdit(c)} aria-label={`Editar ${c.name}`} title="Editar texto de la carta">{c.edited ? 'Editada' : 'Editar'}</button>
                 <button
                   className="zc-hide no-print"
@@ -1506,7 +1528,7 @@ export default function CartasDnd() {
                 {hojas.map((hoja, h) => (
                   <div key={h}>
                     <div className="zc-print-page">
-                      {llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} art={artFor(c)} />}</div>)}
+                      {llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} art={artFor(c)} completa={completaFor(c)} />}</div>)}
                     </div>
                     <div className="zc-print-page">
                       {espejo(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} reverso fondoReverso={fondoReverso} modoReverso={imprimirReverso} />}</div>)}
@@ -1577,6 +1599,7 @@ export default function CartasDnd() {
             <ModoMazo
               cards={cards}
               artFor={artFor}
+              completaFor={completaFor}
               startKey={mazoStart}
               onClose={closeMazo}
               title={ch.name}

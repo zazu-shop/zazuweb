@@ -1,13 +1,14 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\trench\CartaTrench.jsx
 // Carta de Trench Crusade (63.5 × 88.9 mm, igual que las de D&D). Componente propio: los cambios aquí
 // no tocan las cartas de D&D. El texto se reduce solo si no cabe.
+import { Brillo } from '../Carta';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { dibujo, esVectorial } from '../arteVectorial';
 
 // Etiquetas y títulos largos: letra más compacta en vez de cortarlos
 const largo = (t, n) => (String(t || '').length > n + 8 ? 'is-muy-largo' : String(t || '').length > n ? 'is-largo' : '');
 
-export default function CartaTrench({ card, art, onClick }) {
+export default function CartaTrench({ card, art, onClick, completa = null }) {
   const bodyRef = useRef(null);
 
   // Ajusta el tamaño del texto para que quepa (búsqueda binaria)
@@ -37,7 +38,9 @@ export default function CartaTrench({ card, art, onClick }) {
   const svg = useMemo(() => (elegido ? dibujo(art.slice(4)) : art ? '' : card.svg), [art, elegido, card.svg]);
 
   return (
-    <article className={`zc-card tc-card zc-theme-${card.theme} ${card.layout ? `zc-layout-${card.layout}` : ''}`} onClick={onClick}>
+    <article className={`zc-card tc-card zc-theme-${card.theme} ${card.layout ? `zc-layout-${card.layout}` : ''} ${completa ? 'zc-full' : ''}`} onClick={onClick}
+      style={completa ? { '--zc-full': `url("${completa}")` } : undefined}>
+      {completa && <span className="zc-full-bg" aria-hidden="true" />}
       <div className="zc-frame">
         <div className="zc-gem">
           <span className="zc-gem-cost">{card.cost}</span>
@@ -56,6 +59,7 @@ export default function CartaTrench({ card, art, onClick }) {
           </div>
         </div>
       </div>
+      {completa && <Brillo />}
     </article>
   );
 }

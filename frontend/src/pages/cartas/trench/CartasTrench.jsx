@@ -16,6 +16,7 @@ import { listarMazos, guardarMazo, borrarMazo } from '../../../lib/cartasService
 import { CATEGORIAS, FACCIONES, GRUPOS_GLOSARIO, PALABRAS_ARMA, formato } from './trenchData';
 import { nuevaBanda, bandaEjemplo, unidadDesde, unidadVacia, nuevaArma, buildBanda, faccionDe, countersDe, keywordsDe, reglasDe, marcaDe, fmtD, varianteDe, catalogoDe, mercenariosDe } from './trenchCalc';
 import EstadoGuardado from '../EstadoGuardado';
+import MisImagenes from '../MisImagenes';
 import '../cartas.css';
 import './trench.css';
 
@@ -104,6 +105,10 @@ export default function CartasTrench() {
   const catalogo = useMemo(() => catalogoDe(banda), [banda.factionId, banda.variante]);
   const mercenarios = useMemo(() => mercenariosDe(banda), [banda.factionId, banda.variante]);
   const artFor = (c) => banda.art?.[c.key] || null;
+  const completaFor = (c) => banda.art?.[`full_${c.key}`] || null; // carta especial: arte en toda la carta
+  const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
+  const usarImagen = (key, src) => { update((b) => ({ art: { ...b.art, [key]: src } })); setMisImg(null); };
+  const quitarArte = (key) => update((b) => { const art = { ...b.art }; delete art[key]; return { art }; });
 
   useEffect(() => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { setNotice('El navegador se quedó sin espacio para guardar imágenes. Usa imágenes más pequeñas.'); }
@@ -180,7 +185,8 @@ export default function CartasTrench() {
     if (!FORMATOS.includes(file.type)) { setNotice('Formato no admitido. Usa JPG, PNG, WebP, GIF o AVIF.'); return; }
     if (file.size > MAX_MB * 1024 * 1024) { setNotice(`La imagen pesa ${(file.size / 1024 / 1024).toFixed(1)} MB; el máximo es ${MAX_MB} MB.`); return; }
     try {
-      setEncuadre({ key, src: await leerParaEditar(file), titulo: key === 'reverso' ? 'Reverso de las cartas' : cards.find((c) => c.key === key)?.name, alto: key === 'reverso' ? 896 : 320 });
+      const vertical = key === 'reverso' || key.startsWith('full_');
+      setEncuadre({ key, src: await leerParaEditar(file), titulo: key === 'reverso' ? 'Reverso de las cartas' : vertical ? 'Carta especial (arte completo)' : cards.find((c) => c.key === key)?.name, alto: vertical ? 896 : 320 });
     } catch { setNotice('No se pudo leer esa imagen.'); }
   };
 
@@ -584,6 +590,8 @@ export default function CartasTrench() {
                         {banda.art?.reverso ? 'Cambiar imagen del reverso' : 'Cargar imagen para el reverso'}
                         <input type="file" hidden accept={FORMATOS.join(',')} onChange={(e) => { subirArte('reverso', e.target.files?.[0]); e.target.value = ''; }} />
                       </label>
+                      <button className="zc-link" style={{ justifySelf: 'start' }} onClick={() => setMisImg(misImg === 'reverso' ? null : 'reverso')}>Usar una de mis imágenes</button>
+                      {misImg === 'reverso' && <MisImagenes clave="reverso" actual={banda.art?.reverso} onElegir={(src) => usarImagen('reverso', src)} onCerrar={() => setMisImg(null)} />}
                       {banda.art?.reverso && (
                         <div className="zc-row-end">
                           <button className="zc-link" onClick={() => setEncuadre({ key: 'reverso', src: banda.art.reverso, titulo: 'Reverso de las cartas', alto: 896 })}>Ajustar</button>
@@ -594,7 +602,7 @@ export default function CartasTrench() {
                     </div>
                   </div>
                 </div>
-                <p className="zc-hint">Cada carta trae un dibujo vectorial. Puedes subir tu propia imagen (se encuadra antes de guardarla), elegir otro dibujo o copiar una descripción para tu generador de imágenes.</p>
+                <p className="zc-hint">Cada carta trae un dibujo vectorial. Puedes subir tu propia imagen (se encuadra antes de guardarla), reusar una de <b>Mis imágenes</b> (las de todos tus mazos de D&amp;D y Trench), elegir otro dibujo o copiar una descripción para tu generador de imágenes. Las unidades pueden ser <b>carta especial</b>: arte en toda la carta, con brillo.</p>
                 <div className="zc-art-list">
                   {cards.map((c) => (
                     <div key={c.key} className="zc-art-row">
@@ -604,11 +612,28 @@ export default function CartasTrench() {
                         <div className="zc-art-actions">
                           <label className="zc-link">Subir imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => subirArte(c.key, e.target.files[0])} /></label>
                           <button className="zc-link" onClick={() => setGaleria(galeria === c.key ? null : c.key)}>{galeria === c.key ? 'Cerrar dibujos' : 'Elegir dibujo'}</button>
+                          <button className="zc-link" onClick={() => setMisImg(misImg === c.key ? null : c.key)}>Mis imágenes</button>
                           <button className="zc-link" onClick={() => copiarPrompt(c)}>Copiar descripción</button>
                           {banda.art?.[c.key] && !esVectorial(banda.art[c.key]) && <button className="zc-link" onClick={() => setEncuadre({ key: c.key, src: banda.art[c.key], titulo: c.name, alto: 320 })}>Ajustar</button>}
                           {banda.art?.[c.key] && <button className="zc-link zc-danger" onClick={() => update((b) => { const art = { ...b.art }; delete art[c.key]; return { art }; })}>Quitar</button>}
                         </div>
+                        {c.kind === 'unidad' && (() => {
+                          const k = `full_${c.key}`;
+                          return (
+                            <div className="zc-especial">
+                              <b>Carta especial · arte en toda la carta{banda.art?.[k] ? ' ✓' : ''}</b>
+                              <div className="zc-art-actions">
+                                <label className="zc-link">{banda.art?.[k] ? 'Cambiar imagen' : 'Subir imagen'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => { subirArte(k, e.target.files[0]); e.target.value = ''; }} /></label>
+                                <button className="zc-link" onClick={() => setMisImg(misImg === k ? null : k)}>Mis imágenes</button>
+                                {banda.art?.[k] && <button className="zc-link" onClick={() => setEncuadre({ key: k, src: banda.art[k], titulo: 'Carta especial (arte completo)', alto: 896 })}>Ajustar</button>}
+                                {banda.art?.[k] && <button className="zc-link zc-danger" onClick={() => quitarArte(k)}>Quitar</button>}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
+                      {misImg === c.key && <MisImagenes clave={c.key} actual={banda.art?.[c.key]} onElegir={(src) => usarImagen(c.key, src)} onCerrar={() => setMisImg(null)} />}
+                      {misImg === `full_${c.key}` && <MisImagenes clave={`full_${c.key}`} actual={banda.art?.[`full_${c.key}`]} onElegir={(src) => usarImagen(`full_${c.key}`, src)} onCerrar={() => setMisImg(null)} />}
                       {galeria === c.key && (
                         <div className="zc-galeria">
                           {CATALOGO.filter((g) => !['Héroe', 'Conjuros', 'Escuelas'].includes(g.grupo)).map((g) => (
@@ -662,7 +687,7 @@ export default function CartasTrench() {
               <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
                 {verReversos
                   ? <DorsoArte card={c} fondo={banda.art?.reverso || null} onClick={() => !c.hidden && openMazo(c.key)} />
-                  : <CartaTrench card={c} art={artFor(c)} onClick={() => !c.hidden && openMazo(c.key)} />}
+                  : <CartaTrench card={c} art={artFor(c)} completa={completaFor(c)} onClick={() => !c.hidden && openMazo(c.key)} />}
                 {c.key !== 'g0' && <button className="zc-edit no-print" onClick={() => editarCarta(c)} title="Ir al editor de esta carta">Editar</button>}
                 <button className="zc-hide no-print" onClick={() => toggleHidden(c.key)} aria-label={c.hidden ? `Mostrar ${c.name}` : `Ocultar ${c.name}`}>{c.hidden ? 'Mostrar' : 'Ocultar'}</button>
               </div>
@@ -679,7 +704,7 @@ export default function CartasTrench() {
               <div className="zc-print-dual" aria-hidden="true">
                 {hojas.map((hoja, h) => (
                   <div key={h}>
-                    <div className="zc-print-page">{llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <CartaTrench card={c} art={artFor(c)} />}</div>)}</div>
+                    <div className="zc-print-page">{llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <CartaTrench card={c} art={artFor(c)} completa={completaFor(c)} />}</div>)}</div>
                     <div className="zc-print-page">{espejo(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <DorsoArte card={c} fondo={banda.art?.reverso || null} />}</div>)}</div>
                   </div>
                 ))}
@@ -691,7 +716,7 @@ export default function CartasTrench() {
               onGuardar={(url) => { update((b) => ({ art: { ...b.art, [encuadre.key]: url } })); setEncuadre(null); }} />
           )}
           {mazoOpen && (
-            <ModoMazoTrench banda={banda} cards={cards} rolls={rolls} artFor={artFor} startKey={mazoStart} onClose={closeMazo}
+            <ModoMazoTrench banda={banda} cards={cards} rolls={rolls} artFor={artFor} completaFor={completaFor} startKey={mazoStart} onClose={closeMazo}
               marcaEnemiga={marcaDe(banda)} faccion={f} reglas={reglasDe(banda)} />
           )}
           <p className="zc-legal no-print">Trench Crusade es un juego de Trench Crusade Ltd. Herramienta no oficial hecha por fans: textos resumidos por el club para las cartas.</p>

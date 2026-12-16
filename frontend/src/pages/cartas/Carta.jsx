@@ -78,12 +78,22 @@ export function Reverso({ card, onClick, fondo = null, modo = 'mixto' }) {
 // Etiquetas del pie: si el texto es largo, letra más compacta en vez de cortarlo con «…»
 const largo = (t, n) => (String(t || '').length > n + 8 ? 'is-muy-largo' : String(t || '').length > n ? 'is-largo' : '');
 
-export default function Carta({ card, art, onClick, reverso = false, fondoReverso = null, modoReverso = 'mixto' }) {
+export default function Carta({ card, art, onClick, reverso = false, fondoReverso = null, modoReverso = 'mixto', completa = null }) {
   if (reverso) return <Reverso card={card} onClick={onClick} fondo={fondoReverso} modo={modoReverso} />;
-  return <CartaFrente card={card} art={art} onClick={onClick} />;
+  return <CartaFrente card={card} art={art} onClick={onClick} completa={completa} />;
 }
 
-function CartaFrente({ card, art, onClick }) {
+// Brillo holográfico y destellos de las cartas especiales (arte en toda la carta)
+export function Brillo() {
+  return (
+    <>
+      <span className="zc-holo" aria-hidden="true" />
+      <span className="zc-destellos" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</span>
+    </>
+  );
+}
+
+function CartaFrente({ card, art, onClick, completa = null }) {
   const bodyRef = useRef(null);
 
   // Ajusta el tamaño del texto para que quepa (búsqueda binaria: pocas mediciones)
@@ -115,7 +125,9 @@ function CartaFrente({ card, art, onClick }) {
   const svg = useMemo(() => (elegido ? dibujo(art.slice(4)) : art ? '' : card.svg || vectorArt(card)), [art, elegido, card.key, card.kind, card.school, card.svg]);
 
   return (
-    <article className={`zc-card zc-theme-${card.theme} ${card.kind === 'hero' ? 'zc-hero' : ''} ${card.layout ? `zc-layout-${card.layout}` : ''}`} onClick={onClick}>
+    <article className={`zc-card zc-theme-${card.theme} ${card.kind === 'hero' ? 'zc-hero' : ''} ${card.layout ? `zc-layout-${card.layout}` : ''} ${completa ? 'zc-full' : ''}`} onClick={onClick}
+      style={completa ? { '--zc-full': `url("${completa}")` } : undefined}>
+      {completa && <span className="zc-full-bg" aria-hidden="true" />}
       <div className="zc-frame">
         <div className="zc-gem">
           <span className="zc-gem-cost">{card.cost}</span>
@@ -145,6 +157,7 @@ function CartaFrente({ card, art, onClick }) {
           </div>
         </div>
       </div>
+      {completa && <Brillo />}
     </article>
   );
 }
