@@ -1,7 +1,8 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\dndCalc.js
-import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELLS_KNOWN, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES, weaponProficient, FIGHTING_STYLES, fightingStyleLevel } from './dndData';
+import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELLS_KNOWN, ARMOR_PROF, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES, weaponProficient, FIGHTING_STYLES, fightingStyleLevel } from './dndData';
 import { CLASS_SKILLS } from './dndClases';
 import { eleccionesDe } from './dndElecciones';
+import { SKILLS_EN } from './dndIngles';
 
 export const mod = (score) => Math.floor((Number(score || 10) - 10) / 2);
 export const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
@@ -350,15 +351,34 @@ export function derive(ch) {
   // Cuántos trucos y conjuros le tocan, y cuántos eligió (sin contar los que dan dotes o la especie)
   const tabla = SPELLS_KNOWN[ch.classId] && cl.caster ? SPELLS_KNOWN[ch.classId](lvl) : sub?.caster === 'third' ? SPELLS_KNOWN.tercio(lvl) : null;
   const propios = (ch.spells || []).filter((id) => !granted.has(id)).map((id) => SPELLS.find((x) => x.id === id)).filter(Boolean);
+  // Clérigo, Druida, Paladín y Mago cambian sus conjuros preparados tras un Descanso Largo:
+  // ch.spells es su lista (el libro, en el mago) y ch.prepared los que lleva preparados hoy
+  const preparaEnDL = ['clerigo', 'druida', 'paladin', 'mago'].includes(ch.classId) && !!tabla;
+  const nivelados = propios.filter((x) => x.lvl > 0);
+  const preparados = new Set(preparaEnDL && Array.isArray(ch.prepared)
+    ? ch.prepared.filter((id) => nivelados.some((x) => x.id === id))
+    : preparaEnDL ? nivelados.slice(0, tabla.preparados).map((x) => x.id) : nivelados.map((x) => x.id)); // sin elegir aún: los primeros que caben
   const conjurosCuenta = tabla ? {
     trucos: tabla.trucos, preparados: tabla.preparados,
     trucosElegidos: propios.filter((x) => x.lvl === 0).length,
-    preparadosElegidos: propios.filter((x) => x.lvl > 0).length,
+    preparadosElegidos: preparados.size,
+    enLista: nivelados.length,
+    libro: ch.classId === 'mago' ? 4 + 2 * lvl : null, // 6 en nivel 1, +2 por nivel
+    preparaEnDL,
   } : null;
   // Características sin tocar: siguen siendo el array estándar por defecto
   const scoresDefault = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((a) => Number(ch.scores?.[a])).join() === '15,14,13,12,10,8';
 
-  return { conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
+  // Competencia con armaduras: clase + dotes + Orden Divina Protector
+  const armorProf = new Set(ARMOR_PROF[ch.classId] || []);
+  if (featIds.includes('acorazado-ligero')) { armorProf.add('Ligera'); armorProf.add('escudo'); }
+  if (featIds.includes('acorazado-moderado')) { armorProf.add('Media'); armorProf.add('escudo'); }
+  if (featIds.includes('acorazado-pesado')) armorProf.add('Pesada');
+  if (elegida('protector')) armorProf.add('Pesada');
+  // Pericia: el Bardo la gana en nivel 2, pero el Pícaro y el Explorador la conocen desde la lista
+  const especieSkills = ch.speciesId === 'elfo' ? ['Perspicacia', 'Percepción', 'Supervivencia'] : ch.speciesId === 'humano' ? null : [];
+
+  return { armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
 }
 
 export function fill(text, d) {
@@ -590,13 +610,16 @@ export function buildDeck(ch) {
   const spellIds = [...new Set([...ch.spells, ...granted.keys()])];
   [...spellIds.map((id) => SPELLS.find((s) => s.id === id)).filter(Boolean).map((s) => (granted.has(s.id) ? { ...s, via: granted.get(s.id) } : s)),
     ...(ch.customSpells || []).map((s) => ({ ...s, lvl: Number(s.lvl) || 0, school: s.school || 'Personalizado' }))]
+    // Sin preparar: no van al mazo (el mago conserva sus rituales: Adepto de Rituales)
+    .filter((s) => s.via || s.lvl === 0 || !SPELLS.some((x) => x.id === s.id) || d.preparados.has(s.id) || (ch.classId === 'mago' && s.ritual))
+    .map((s) => (!s.via && s.lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id) ? { ...s, sinPreparar: true } : s))
     // Primero los de tu clase; los que vienen de dotes van aparte, al final
     .sort((a, b) => (a.via ? 1 : 0) - (b.via ? 1 : 0) || a.lvl - b.lvl)
     .forEach((s) => cards.push({
       key: `spell_${s.id}`, kind: 'spell', theme: s.via ? 'granted' : s.lvl === 0 ? 'cantrip' : 'spell',
       spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual, school: s.school, rango: s.r,
       cost: mergeNotes[s.id] ? mergeNotes[s.id].cost : s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
-      tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.via || s.school}`, name: s.name,
+      tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.sinPreparar ? 'solo ritual' : s.via || s.school}`, name: s.name, en: s.en || '', sinPreparar: !!s.sinPreparar,
       desc: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? s.desc.replace('<b>1d10 de fuerza</b>', `<b>1d10${fmt(d.m.CAR)} de fuerza</b> (Explosión Agónica)`) : s.desc, d) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? `{beams}× 1d10${fmt(d.m.CAR)}` : s.right, d),
       ...(mergeNotes[s.id] ? { right: fill(mergeNotes[s.id].right, d), merged: mergeNotes[s.id].name } : {}),
       prompt: artPrompt(`${ch.name}, ${d.sp.art}, lanzando el conjuro "${s.name}" de la escuela de ${s.school}, efectos mágicos visibles`),
@@ -659,7 +682,7 @@ export function buildDeck(ch) {
     const salv = texto.match(/salvaci[oó]n de (\w+)/i);
     const marca = /^\s*\+/.test(String(c.right || ''));
     // Conjuros que curan: van en su propio grupo, sin tirada de ataque
-    if (/recupera/i.test(texto) && !/da[ñn]o/i.test(texto)) {
+    if (/recuperan?\s*(<b>)?\s*(\d|todos)/i.test(texto) && !/da[ñn]o/i.test(texto)) {
       rolls.push({ grupo: 'Curación', name: c.name, hit: 'sin tirada', dmg: dados[0].replace(/\s+/g, ''), tipo: 'PG', nota: [String(c.left || '').split(' · ')[0], c.via || ''].filter(Boolean).join(' · ') });
       return;
     }
@@ -741,7 +764,7 @@ export function resumenTexto(ch) {
   SKILLS.forEach(([n, ab]) => {
     const marca = d.expertSkills.has(n) ? '**' : d.profSkills.has(n) ? '* ' : '  ';
     const origen = d.bgInfo.skills.includes(n) ? ' (trasfondo)' : '';
-    L.push(`${marca} ${fmt(d.skillBonus(n)).padStart(3)} ${n} (${ab})${origen}`);
+    L.push(`${marca} ${fmt(d.skillBonus(n)).padStart(3)} ${n} / ${SKILLS_EN[n]} (${ab})${origen}`);
   });
   L.push('(* = competente, ** = pericia)');
   L.push(`Pasivas: Percepción ${10 + d.skillBonus('Percepción')} · Perspicacia ${10 + d.skillBonus('Perspicacia')} · Investigación ${10 + d.skillBonus('Investigación')}`);
@@ -755,12 +778,17 @@ export function resumenTexto(ch) {
     L.push(`Característica ${d.castAbility} · CD ${d.spellDC} · Ataque de conjuro ${fmt(d.spellAtk)}`);
     if (d.caster === 'pact') L.push(`Espacios de pacto: ${d.pactSlots}`);
     else if (d.slots.length) L.push(`Espacios: ${d.slots.map((n, i) => `nivel ${i + 1}: ${n}`).join(' · ')}`);
-    if (d.conjurosCuenta) L.push(`Trucos: ${d.conjurosCuenta.trucosElegidos} de ${d.conjurosCuenta.trucos} · Conjuros preparados: ${d.conjurosCuenta.preparadosElegidos} de ${d.conjurosCuenta.preparados} (sin contar los de dotes y especie)`);
+    if (d.conjurosCuenta) {
+      const k = d.conjurosCuenta;
+      L.push(`Trucos: ${k.trucosElegidos} de ${k.trucos} · Conjuros preparados: ${k.preparadosElegidos} de ${k.preparados}${k.libro ? ` · Libro de conjuros: ${k.enLista} de ${k.libro}` : ''} (sin contar los de dotes y especie)`);
+    }
   }
   const conjuros = cards.filter((c) => c.kind === 'spell');
   if (conjuros.length) {
     titulo('Conjuros');
-    conjuros.forEach((c) => L.push(`${c.spellLevel === 0 ? 'Truco' : `Nv ${c.spellLevel}`} · ${c.name}${c.via ? ` (por ${c.via})` : ''}${c.hidden ? ' [oculta]' : ''}`));
+    conjuros.forEach((c) => L.push(`${c.spellLevel === 0 ? 'Truco' : `Nv ${c.spellLevel}`} · ${c.name}${c.en ? ` / ${c.en}` : ''}${c.via ? ` (por ${c.via})` : ''}${c.sinPreparar ? ' [solo ritual]' : ''}${c.hidden ? ' [oculta]' : ''}`));
+    const sinPrep = (ch.spells || []).filter((id) => !d.preparados.has(id)).map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !(ch.classId === 'mago' && x.ritual));
+    if (sinPrep.length) L.push(`En tu lista, sin preparar hoy: ${sinPrep.map((x) => `${x.name} / ${x.en}`).join(', ')}`);
   }
 
   if (d.bgInfo.feat || d.feats.some((x) => x.feat)) {

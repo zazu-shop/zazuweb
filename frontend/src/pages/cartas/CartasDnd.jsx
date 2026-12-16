@@ -4,6 +4,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import Carta from './Carta';
 import ModoMazo from './ModoMazo';
 import EditorArte from './EditorArte';
+import PrepararConjuros from './PrepararConjuros';
+import { SKILLS_EN, ARMORS_EN } from './dnd/dndIngles';
 import { vectorArt, dibujo, esVectorial, valorVectorial, CATALOGO } from './arteVectorial';
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
@@ -55,6 +57,17 @@ function leerParaEditar(file, max = 2000) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+// Selector de puntuación (1 a max): evita teclear y borrar números
+function SelectorPuntos({ valor, max, etiqueta, onCambio, className = '' }) {
+  const v = Number(valor) || 10;
+  const opciones = Array.from({ length: Math.max(max, v) }, (_, i) => i + 1);
+  return (
+    <select className={`zc-score-sel ${className}`} value={v} aria-label={etiqueta} onChange={(e) => onCambio(Number(e.target.value))}>
+      {opciones.map((n) => <option key={n} value={n}>{n}</option>)}
+    </select>
+  );
 }
 
 export default function CartasDnd() {
@@ -119,13 +132,16 @@ export default function CartasDnd() {
           const locales = s.characters.filter((c) => !c.ownerId || c.ownerId === userId);
           const deCuenta = mazos.map((m) => {
             const local = locales.find((c) => c.cloudId === m.id);
-            if (local?.dirty) return local; // conserva cambios aún no guardados
-            return { ...m.datos, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
+            if (local?.dirty) return { ...local, id: m.id }; // conserva cambios aún no guardados
+            // El id del personaje es el de su fila en la cuenta: dos filas nunca comparten id
+            return { ...m.datos, id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
           });
           const borradores = locales.filter((c) => !c.cloudId);
           const characters = [...deCuenta, ...borradores];
           if (!characters.length) characters.push({ ...zazuExample(), isExample: true });
-          return { characters, currentId: characters.some((c) => c.id === s.currentId) ? s.currentId : characters[0].id };
+          const actual = s.characters.find((c) => c.id === s.currentId);
+          const nuevoId = actual?.cloudId && characters.some((c) => c.id === actual.cloudId) ? actual.cloudId : s.currentId;
+          return { characters, currentId: characters.some((c) => c.id === nuevoId) ? nuevoId : characters[0].id };
         });
       })
       .catch((err) => setNotice('No se pudieron cargar tus personajes guardados: ' + err.message));
@@ -137,12 +153,31 @@ export default function CartasDnd() {
     characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...(typeof patch === 'function' ? patch(c) : patch), dirty: true } : c)),
   }));
 
-  const saveToAccount = async () => {
+  // modo: undefined = revisar nombre · 'reemplazar' = sobrescribir al del mismo nombre · 'otro' = guardar aparte
+  const saveToAccount = async (modo) => {
     if (!userId) return;
+    const mismoNombre = store.characters.find((c) => c.cloudId && c.id !== ch.id && c.cloudId !== ch.cloudId
+      && c.name.trim().toLowerCase() === String(ch.name).trim().toLowerCase());
+    if (mismoNombre && !modo) { setDupGuardar(mismoNombre); return; }
+    setDupGuardar(null);
     setGuardando(true);
     try {
-      const guardado = await guardarMazo({ ...ch, isExample: false }, userId);
-      setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? guardado : c)) }));
+      let pj = { ...ch, isExample: false };
+      if (mismoNombre && modo === 'otro') {
+        let n = 2;
+        while (store.characters.some((c) => c.name === `${ch.name} (${n})`)) n++;
+        pj = { ...pj, name: `${ch.name} (${n})` };
+      }
+      const guardado = await guardarMazo(pj, userId);
+      // Reemplazar: este queda guardado y el otro del mismo nombre se borra de la cuenta (con sus imágenes)
+      if (mismoNombre && modo === 'reemplazar') await borrarMazo(mismoNombre.cloudId, userId);
+      const conId = { ...guardado, id: guardado.cloudId };
+      setStore((s) => {
+        const sin = s.characters.filter((c) => c.id !== ch.id && !(modo === 'reemplazar' && c.id === mismoNombre?.id));
+        const i = s.characters.findIndex((c) => c.id === ch.id);
+        sin.splice(Math.min(i, sin.length), 0, conId);
+        return { ...s, characters: sin, currentId: conId.id };
+      });
       setNotice(`${guardado.name} quedó guardado en tu cuenta.`);
     } catch (err) {
       setNotice('No se pudo guardar: ' + err.message);
@@ -176,6 +211,7 @@ export default function CartasDnd() {
 
   const [galeria, setGaleria] = useState(null); // carta con la galería de dibujos abierta
   const [encuadre, setEncuadre] = useState(null); // { key, src, titulo } mientras se ajusta una imagen
+  const [dupGuardar, setDupGuardar] = useState(null); // personaje de la cuenta con el mismo nombre
 
   const uploadArt = async (key, file) => {
     if (!file) return;
@@ -278,39 +314,61 @@ export default function CartasDnd() {
     return s.cls.includes(d.spellList) && (s.lvl === 0 || s.lvl <= d.maxSpellLevel);
   });
   const normalizar = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const filtroConjuro = (s) => !spellQ.trim() || normalizar(`${s.name} ${s.school} ${s.desc}`).includes(normalizar(spellQ.trim()));
+  const filtroConjuro = (s) => !spellQ.trim() || normalizar(`${s.name} ${s.en || ''} ${s.school} ${s.desc}`).includes(normalizar(spellQ.trim()));
   const spellsByLevel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => availableSpells.filter((s) => s.lvl === l && filtroConjuro(s))).filter((g) => g.length);
 
   return (
     <div className="zc-page">
       <header className="zc-header no-print">
-        <div className="zc-brand">
-          <span className="zc-brand-kicker">Taller de Cartas</span>
-          <h1>Mazo de personaje · D&amp;D 2024</h1>
-        </div>
-        <div className="zc-header-actions">
-          <select value={ch.id} onChange={(e) => { setStore((s) => ({ ...s, currentId: e.target.value })); setStep(0); }}>
-            {store.characters.some((c) => c.cloudId) && (
-              <optgroup label="En tu cuenta">
-                {store.characters.filter((c) => c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
+        <span className="zc-brand-kicker">Taller de Cartas · D&amp;D 2024</span>
+        {/* Barra del personaje: elegir o crear, nombre y nivel (a la vista en todos los pasos) y acciones */}
+        <div className="zc-charbar">
+          <div className="zc-char-pick">
+            <select value={ch.id} aria-label="Personaje" onChange={(e) => { setStore((s) => ({ ...s, currentId: e.target.value })); setStep(0); }}>
+              {store.characters.some((c) => c.cloudId) && (
+                <optgroup label="En tu cuenta">
+                  {store.characters.filter((c) => c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
+                </optgroup>
+              )}
+              <optgroup label="Solo en este navegador">
+                {store.characters.filter((c) => !c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
               </optgroup>
-            )}
-            <optgroup label="Solo en este navegador">
-              {store.characters.filter((c) => !c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
-            </optgroup>
-          </select>
-          <button className="zc-btn zc-btn-ghost" onClick={exportarResumen} title="Descarga un .txt con todos los números calculados">Exportar resumen</button>
-          {supabase && (userId ? (
-            <button className="zc-btn zc-btn-gold" onClick={saveToAccount} disabled={guardando || (ch.cloudId && !ch.dirty)}>
-              {guardando ? 'Guardando…' : ch.cloudId && !ch.dirty ? 'Guardado ✓' : 'Guardar personaje'}
-            </button>
-          ) : (
-            <Link className="zc-btn zc-btn-gold" to="/cuenta/login?volver=/bitacora/cartas">Guardar personaje</Link>
-          ))}
-          <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
-          <button className="zc-btn" onClick={createCharacter}>+ Nuevo personaje</button>
-          <button className="zc-btn zc-btn-ghost" onClick={deleteCharacter} onBlur={() => setConfirmDel(false)} disabled={store.characters.length <= 1}>{confirmDel ? `¿Eliminar a ${ch.name}? Clic otra vez` : 'Eliminar'}</button>
-          <button className="zc-btn" onClick={() => window.print()}>Imprimir mazo (3×3)</button>
+            </select>
+            <button className="zc-btn zc-btn-ghost zc-btn-icon" onClick={createCharacter} title="Nuevo personaje" aria-label="Nuevo personaje">+</button>
+          </div>
+          <label className="zc-char-name">
+            <span>Nombre</span>
+            <input value={ch.name} onChange={(e) => update({ name: e.target.value })} />
+          </label>
+          <div className="zc-char-level">
+            <span>Nivel</span>
+            <div className="zc-stepper">
+              <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={d.lvl <= 1} aria-label="Bajar nivel">−</button>
+              <input type="number" min="1" max="20" value={ch.level} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
+              <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={d.lvl >= 20} aria-label="Subir nivel">+</button>
+            </div>
+          </div>
+          <div className="zc-char-actions">
+            <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
+            {supabase && (userId ? (
+              <button className="zc-btn zc-btn-gold" onClick={() => saveToAccount()} disabled={guardando || (ch.cloudId && !ch.dirty)}>
+                {guardando ? 'Guardando…' : ch.cloudId && !ch.dirty ? 'Guardado ✓' : 'Guardar'}
+              </button>
+            ) : (
+              <Link className="zc-btn zc-btn-gold" to="/cuenta/login?volver=/bitacora/cartas">Guardar</Link>
+            ))}
+            <details className="zc-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setConfirmDel(false); } }}>
+              <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
+              <div className="zc-more-menu">
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; window.print(); }}>Imprimir mazo (3×3)</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarResumen(); }}>Exportar resumen (.txt)</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; createCharacter(); }}>Nuevo personaje</button>
+                <button className="zc-more-danger" onClick={deleteCharacter} disabled={store.characters.length <= 1}>
+                  {confirmDel ? `¿Eliminar a ${ch.name}? Toca otra vez` : 'Eliminar personaje'}
+                </button>
+              </div>
+            </details>
+          </div>
         </div>
       </header>
 
@@ -328,6 +386,14 @@ export default function CartasDnd() {
         </div>
       )}
 
+      {dupGuardar && (
+        <div className="zc-dup-banner no-print">
+          <span>Ya tienes en tu cuenta un personaje llamado <b>{dupGuardar.name}</b> ({CLASSES[dupGuardar.classId]?.name || 'sin clase'} {dupGuardar.level}). ¿Qué hago?</span>
+          <button className="zc-btn zc-btn-gold" onClick={() => saveToAccount('reemplazar')}>Reemplazarlo con este (borra el otro)</button>
+          <button className="zc-btn" onClick={() => saveToAccount('otro')}>Guardar como otro</button>
+          <button className="zc-btn zc-btn-ghost" onClick={() => setDupGuardar(null)}>Cancelar</button>
+        </div>
+      )}
       {notice && notice !== '__rep__' && (
         <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
       )}
@@ -344,20 +410,6 @@ export default function CartasDnd() {
           </ol>
 
           <div className="zc-panel">
-            <div className="zc-row zc-name-level">
-              <label className="zc-field">
-                <span>Nombre del personaje</span>
-                <input value={ch.name} onChange={(e) => update({ name: e.target.value })} />
-              </label>
-              <div className="zc-field zc-level">
-                <span>Nivel</span>
-                <div className="zc-stepper">
-                  <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={d.lvl <= 1} aria-label="Bajar nivel">−</button>
-                  <input type="number" min="1" max="20" value={ch.level} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
-                  <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={d.lvl >= 20} aria-label="Subir nivel">+</button>
-                </div>
-              </div>
-            </div>
 
             {step === 0 && (
               <div className="zc-choice-grid">
@@ -687,8 +739,8 @@ export default function CartasDnd() {
                       <div key={a} className="zc-score-row" role="row">
                         <span className="zc-score-name"><b>{a}</b><small>{nombres[a]}</small></span>
                         {scoreMode === 'base' ? (
-                          <input type="number" min="1" max="30" value={ch.scores[a]} aria-label={`${nombres[a]} base`}
-                            onChange={(e) => update((c) => ({ scores: { ...c.scores, [a]: Number(e.target.value) || 10 } }))} />
+                          <SelectorPuntos valor={ch.scores[a]} max={20} etiqueta={`${nombres[a]} base`}
+                            onCambio={(v) => update((c) => ({ scores: { ...c.scores, [a]: v } }))} />
                         ) : (
                           <span className="zc-score-base">{d.baseScores[a]}</span>
                         )}
@@ -698,12 +750,8 @@ export default function CartasDnd() {
                             : <small className="zc-muted">—</small>}
                         </span>
                         {scoreMode === 'total' ? (
-                          <input className="zc-score-total-in" type="number" min="1" max="30" value={ch.scores[a]} aria-label={`${nombres[a]} total`}
-                            onChange={(e) => {
-                              const total = Number(e.target.value);
-                              if (!total) return;
-                              update((c) => ({ scores: { ...c.scores, [a]: total } }));
-                            }} />
+                          <SelectorPuntos className="zc-score-total-in" valor={ch.scores[a]} max={30} etiqueta={`${nombres[a]} total`}
+                            onCambio={(v) => update((c) => ({ scores: { ...c.scores, [a]: v } }))} />
                         ) : (
                           <b className="zc-score-total">{d.scores[a]}</b>
                         )}
@@ -770,7 +818,9 @@ export default function CartasDnd() {
                     d.skillBudget.especie ? `1 de tu especie (${d.sp.name})` : '',
                     d.skillBudget.dotes ? `${d.skillBudget.dotes} de tus dotes` : '',
                   ].filter(Boolean);
-                  const verEstrella = true; // siempre visible: también puede venir de una dote u objeto
+                  // La ★ solo aparece si la clase (o una dote) da Pericia, o si ya hay alguna marcada
+                  const verEstrella = d.expertiseBudget > 0 || (ch.expertise || []).length > 0;
+                  const faltan = d.skillBudget.total - propias.length;
                   const estrellas = [...d.expertSkills].length;
                   return (
                     <>
@@ -785,12 +835,17 @@ export default function CartasDnd() {
                         <p className="zc-hint">
                           <b>★ Pericia</b> duplica tu competencia; solo vale en habilidades marcadas.
                           {d.expertiseBudget > 0
-                            ? <> Tu clase te da <b className={estrellas > d.expertiseBudget ? 'zc-warn' : ''}>{estrellas} de {d.expertiseBudget}</b>.</>
-                            : <> Tu clase no da Pericia; márcala solo si la ganaste por otra vía (una dote como Experto en Habilidades, un objeto o una regla de tu mesa){estrellas ? <>: tienes <b className="zc-warn">{estrellas}</b>.</> : '.'}</>}
+                            ? <> Te corresponden <b className={estrellas > d.expertiseBudget ? 'zc-warn' : ''}>{estrellas} de {d.expertiseBudget}</b>.</>
+                            : <> Tu clase no da Pericia: quita las ★ que marcaste (<b className="zc-warn">{estrellas}</b>).</>}
                         </p>
                       )}
                       {d.jack > 0 && <p className="zc-hint"><b>Aprendiz de Todo:</b> en las habilidades sin marcar sumas +{d.jack} (media competencia).</p>}
-                      <div className="zc-skills">
+                      <div className={`zc-skill-estado ${faltan > 0 ? 'is-pend' : faltan < 0 ? 'is-over' : 'is-ok'}`}>
+                        {faltan > 0
+                          ? <>Te {faltan === 1 ? 'falta marcar 1 habilidad' : `faltan marcar ${faltan} habilidades`}{d.especieSkills?.length && propias.filter((x) => d.especieSkills.includes(x)).length === 0 ? <> · la de {d.sp.name} sale de: <b>{d.especieSkills.join(', ')}</b></> : null}</>
+                          : faltan < 0 ? <>Marcaste {-faltan} de más: revisa tu hoja</> : <>✔ Habilidades completas</>}
+                      </div>
+                      <div className={`zc-skills ${faltan > 0 ? 'is-pend' : ''}`}>
                         {SKILLS.map(([name, ab]) => {
                           const deTrasfondo = bgSk.includes(name);
                           const comp = d.profSkills.has(name);
@@ -799,7 +854,7 @@ export default function CartasDnd() {
                             <div key={name} className={`zc-skill ${deClase ? 'is-class' : ''}`}>
                               <label>
                                 <input type="checkbox" checked={comp} disabled={deTrasfondo} title={deTrasfondo ? 'Por tu trasfondo' : ''} onChange={() => toggleIn('skills', name)} />
-                                {name} <small className="zc-muted">{ab}</small>{deClase && <span className="zc-skill-mark" title={`Opción de ${d.cl.name}`}>◆</span>}
+                                <span className="zc-skill-txt">{name} <small className="zc-muted">{ab}</small>{deClase && <span className="zc-skill-mark" title={`Opción de ${d.cl.name}`}>◆</span>}<small className="zc-en">{SKILLS_EN[name]}</small></span>
                               </label>
                               {verEstrella ? (
                                 <button className={`zc-star ${d.expertSkills.has(name) ? 'is-on' : ''} ${ch.expertise.includes(name) && !comp ? 'is-bad' : ''}`} title={comp ? 'Pericia' : 'Primero marca la habilidad'} disabled={!comp && !ch.expertise.includes(name)} onClick={() => toggleIn('expertise', name)}>★</button>
@@ -816,12 +871,20 @@ export default function CartasDnd() {
                 <div className="zc-row">
                   <label className="zc-field"><span>Armadura</span>
                     <select value={ch.armorId} onChange={(e) => update({ armorId: e.target.value })}>
-                      {Object.entries(ARMORS).map(([id, a]) => <option key={id} value={id}>{a.name}{a.type ? ` (${a.type})` : ''}</option>)}
+                      {Object.entries(ARMORS)
+                        .filter(([id, a]) => verSinComp || !a.type || d.armorProf.has(a.type) || id === ch.armorId)
+                        .map(([id, a]) => <option key={id} value={id}>{a.name}{a.type ? ` (${a.type})` : ''}{a.type && !d.armorProf.has(a.type) ? ' ⚠ sin competencia' : ''} · {ARMORS_EN[id]}</option>)}
                       <option value="custom">Otra armadura (la escribo yo)</option>
                     </select>
                   </label>
-                  <label className="zc-check"><input type="checkbox" checked={ch.shield} onChange={(e) => update({ shield: e.target.checked })} /> Escudo (+2)</label>
+                  {(d.armorProf.has('escudo') || ch.shield || verSinComp) && (
+                    <label className="zc-check"><input type="checkbox" checked={ch.shield} onChange={(e) => update({ shield: e.target.checked })} /> Escudo (+2){!d.armorProf.has('escudo') ? ' ⚠ sin competencia' : ''}</label>
+                  )}
                 </div>
+                <p className="zc-hint">
+                  Armaduras de {d.cl.name}: <b>{[...d.armorProf].filter((x) => x !== 'escudo').map((x) => x.toLowerCase()).join(', ') || 'ninguna'}</b>{d.armorProf.has('escudo') ? ' y escudo' : ', sin escudo'}. Las demás están ocultas.{' '}
+                  <button className="zc-link" onClick={() => setVerSinComp(!verSinComp)}>{verSinComp ? 'Ocultar las que no domina' : 'Mostrar todas'}</button>
+                </p>
                 {ch.armorId === 'custom' && (
                   <div className="zc-row">
                     <label className="zc-field"><span>Nombre</span>
@@ -898,11 +961,14 @@ export default function CartasDnd() {
                     <button className={spellScope === 'mine' ? 'is-on' : ''} onClick={() => setSpellScope('mine')}>Mi lista</button>
                     <button className={spellScope === 'all' ? 'is-on' : ''} onClick={() => setSpellScope('all')}>Todos (dotes, rasgos)</button>
                   </div>
-                  <input className="zc-spell-search" type="search" value={spellQ} onChange={(e) => setSpellQ(e.target.value)} placeholder="Buscar: fuego, curar, Abjuración…" aria-label="Buscar conjuro" />
+                  <input className="zc-spell-search" type="search" value={spellQ} onChange={(e) => setSpellQ(e.target.value)} placeholder="Buscar en español o inglés: fuego, Fire Bolt, curar…" aria-label="Buscar conjuro" />
                   {d.conjurosCuenta && (
                     <p className="zc-hint">
                       {d.conjurosCuenta.trucos > 0 && <>Trucos: <b className={d.conjurosCuenta.trucosElegidos > d.conjurosCuenta.trucos ? 'zc-warn' : ''}>{d.conjurosCuenta.trucosElegidos} de {d.conjurosCuenta.trucos}</b> · </>}
-                      Conjuros preparados: <b className={d.conjurosCuenta.preparadosElegidos > d.conjurosCuenta.preparados ? 'zc-warn' : ''}>{d.conjurosCuenta.preparadosElegidos} de {d.conjurosCuenta.preparados}</b>
+                      {d.conjurosCuenta.libro
+                        ? <>Libro de conjuros: <b className={d.conjurosCuenta.enLista > d.conjurosCuenta.libro ? 'zc-warn' : ''}>{d.conjurosCuenta.enLista} de {d.conjurosCuenta.libro}</b> · </>
+                        : d.preparaEnDL ? <>En tu lista: <b>{d.conjurosCuenta.enLista}</b> · </> : null}
+                      Preparados: <b className={d.conjurosCuenta.preparadosElegidos > d.conjurosCuenta.preparados ? 'zc-warn' : ''}>{d.conjurosCuenta.preparadosElegidos} de {d.conjurosCuenta.preparados}</b>
                       {d.granted.size ? ` · además ${d.granted.size} de dotes o especie (✦, no cuentan)` : ''}
                     </p>
                   )}
@@ -914,10 +980,10 @@ export default function CartasDnd() {
                       <div className="zc-tags">
                         {group.map((s) => (
                           grantedIds.has(s.id) ? (
-                            <span key={s.id} className="zc-tag is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦</span>
+                            <span key={s.id} className="zc-tag zc-tag-spell is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦<small className="zc-en">{s.en}</small></span>
                           ) : (
-                            <button key={s.id} className={`zc-tag ${ch.spells.includes(s.id) ? 'is-on' : ''}`} onClick={() => toggleIn('spells', s.id)} title={s.school}>
-                              {s.name}{s.ritual ? ' ®' : ''}
+                            <button key={s.id} className={`zc-tag zc-tag-spell ${ch.spells.includes(s.id) ? 'is-on' : ''} ${ch.spells.includes(s.id) && s.lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id) ? 'is-unprep' : ''}`} onClick={() => toggleIn('spells', s.id)} title={`${s.school}${s.en ? ' · ' + s.en : ''}`}>
+                              {s.name}{s.ritual ? ' ®' : ''}<small className="zc-en">{s.en}</small>
                             </button>
                           )
                         ))}
@@ -925,6 +991,25 @@ export default function CartasDnd() {
                     </div>
                   ))}
                 </div>
+
+                {d.preparaEnDL && (
+                  <div className="zc-box">
+                    <h4>Preparados hoy</h4>
+                    <p className="zc-hint">
+                      {ch.classId === 'mago'
+                        ? 'Arriba eliges los conjuros de tu libro (6 en nivel 1 y 2 más por nivel). Aquí marcas cuáles llevas preparados: solo esos van al mazo, y los rituales del libro siempre se pueden lanzar como ritual.'
+                        : `Arriba eliges los conjuros de ${d.cl.name} que sueles usar. Aquí marcas cuáles llevas preparados: solo esos van al mazo.`}
+                      {' '}Puedes cambiarlos tras cada Descanso Largo, también desde el modo mazo. Los tachados arriba están en tu lista pero no preparados.
+                    </p>
+                    <PrepararConjuros
+                      pool={ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id))}
+                      preparados={[...d.preparados]}
+                      max={d.conjurosCuenta.preparados}
+                      esMago={ch.classId === 'mago'}
+                      onCambio={(ids) => update({ prepared: ids })}
+                    />
+                  </div>
+                )}
 
                 <div className="zc-box">
                   <h4>Conjuros propios</h4>
@@ -1367,6 +1452,11 @@ export default function CartasDnd() {
               onClose={closeMazo}
               title={ch.name}
               charId={ch.id}
+              preparar={d.preparaEnDL ? {
+                pool: ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id)),
+                preparados: [...d.preparados], max: d.conjurosCuenta.preparados, esMago: ch.classId === 'mago',
+              } : null}
+              onPreparar={(ids) => update({ prepared: ids })}
               stats={{
                 senses: [...d.senses, ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
                 hpMax: d.hp, ac: d.ac, slots: d.slots, pact: d.pact,

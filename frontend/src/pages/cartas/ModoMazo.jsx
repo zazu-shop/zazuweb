@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Carta from './Carta';
 import { alcanceDe } from './dnd/dndAlcance';
+import PrepararConjuros from './PrepararConjuros';
 import Sigil from '../../components/Sigil';
 
 // Modo mazo (pensado para el celular en plena partida):
@@ -48,14 +49,16 @@ function guardarEstado(charId, estado) {
   } catch { /* sin almacenamiento: dura mientras la página esté abierta */ }
 }
 
+const RESERVA_ACCION = 96; // alto de la zona flotante de usos y «Lanzar»
 const CARD_W = 240;
 const CARD_H = 336;
 const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
-export default function ModoMazo({ cards, artFor, startKey, onClose, title, charId, stats }) {
+export default function ModoMazo({ cards, artFor, startKey, onClose, title, charId, stats, preparar, onPreparar }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [drawer, setDrawer] = useState(false);
-  const [girada, setGirada] = useState(null); // carta mostrando el reverso (cuadrícula)
+  const [girada, setGirada] = useState(null);
+  const [verPreparar, setVerPreparar] = useState(false); // panel para cambiar los conjuros preparados // carta mostrando el reverso (cuadrícula)
   const [q, setQ] = useState('');
   const [tipo, setTipo] = useState('all');
   const [accion, setAccion] = useState('all');
@@ -174,7 +177,8 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
     const medir = () => {
       const el = stageRef.current;
       if (!el) return;
-      const s = Math.min((el.clientWidth - 24) / CARD_W, (el.clientHeight - 16) / CARD_H, 2.4);
+      // Se reserva siempre el espacio de los botones flotantes: la carta no cambia de tamaño entre una y otra
+      const s = Math.min((el.clientWidth - 24) / CARD_W, (el.clientHeight - 16 - RESERVA_ACCION) / CARD_H, 2.4);
       setScale(Math.max(0.6, s));
     };
     medir();
@@ -377,11 +381,27 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-1 3 2 4 2 7a2 2 0 1 1-4 0c0-1 .5-2 1-2.5C8 9 6 11.5 6 14a6 6 0 0 0 12 0c0-4.5-3-8-6-11z" /></svg>
           <b>Descanso corto</b><small>Usos de desc. corto{pact ? ' y espacios de pacto' : ''}</small>
         </button>
-        <button onClick={descansoLargo}>
+        <button onClick={() => { descansoLargo(); if (preparar) setVerPreparar(true); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z" /></svg>
-          <b>Descanso largo</b><small>PG, espacios y todos los usos</small>
+          <b>Descanso largo</b><small>PG, espacios y todos los usos{preparar ? '; puedes cambiar tus conjuros' : ''}</small>
         </button>
       </section>
+
+      {preparar && (
+        <section className="zm-panel zm-preparar">
+          <button className="zm-preparar-toggle" onClick={() => setVerPreparar((v) => !v)} aria-expanded={verPreparar}>
+            <span className="eyebrow">Conjuros preparados</span>
+            <b>{preparar.preparados.length} / {preparar.max}</b>
+            <span>{verPreparar ? 'Cerrar' : 'Cambiar'}</span>
+          </button>
+          {verPreparar && (
+            <>
+              <p className="zm-small">Tras un Descanso Largo eliges qué conjuros {preparar.esMago ? 'de tu libro ' : ''}llevas preparados. Solo esos aparecen en tus cartas.</p>
+              <PrepararConjuros compacto pool={preparar.pool} preparados={preparar.preparados} max={preparar.max} esMago={preparar.esMago} onCambio={onPreparar} />
+            </>
+          )}
+        </section>
+      )}
     </div>
   );
 
@@ -439,29 +459,29 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
             <button className="zm-arrow zm-next" onClick={() => irA(index + 1)} disabled={index >= visibles.length - 1} aria-label="Carta siguiente">›</button>
           </>
         )}
+        {(op || u) && (
+          <div className="zm-action">
+            {u && (
+              <div className="zm-uses" aria-label={`Usos de ${actual.name}`}>
+                <span>Usos · {u.rest === 'DC' ? 'desc. corto' : u.short ? `+${u.short} en corto, todos en largo` : 'desc. largo'}</span>
+                {u.n <= 10 ? (
+                  Array.from({ length: u.n }, (_, i) => (
+                    <button key={i} className={`zm-gem ${i < usados(actual) ? 'is-used' : ''}`} onClick={() => tocarUso(actual, i)} aria-label={`Uso ${i + 1}`} />
+                  ))
+                ) : (
+                  <span className="zm-uses-count">
+                    <button className="zm-mini" onClick={() => sumarUso(actual, 1)} aria-label="Gastar uno">−</button>
+                    <b>{quedan(actual)}</b>/{u.n}
+                    <button className="zm-mini" onClick={() => sumarUso(actual, -1)} aria-label="Recuperar uno">+</button>
+                  </span>
+                )}
+              </div>
+            )}
+            {op && <button className="zm-cast" disabled={op.tipo === 'nada'} onClick={() => lanzar(actual)}>{op.label}</button>}
+          </div>
+        )}
       </div>
 
-      {(op || u) && (
-        <div className="zm-action">
-          {u && (
-            <div className="zm-uses" aria-label={`Usos de ${actual.name}`}>
-              <span>Usos · {u.rest === 'DC' ? 'desc. corto' : u.short ? `+${u.short} en corto, todos en largo` : 'desc. largo'}</span>
-              {u.n <= 10 ? (
-                Array.from({ length: u.n }, (_, i) => (
-                  <button key={i} className={`zm-gem ${i < usados(actual) ? 'is-used' : ''}`} onClick={() => tocarUso(actual, i)} aria-label={`Uso ${i + 1}`} />
-                ))
-              ) : (
-                <span className="zm-uses-count">
-                  <button className="zm-mini" onClick={() => sumarUso(actual, 1)} aria-label="Gastar uno">−</button>
-                  <b>{quedan(actual)}</b>/{u.n}
-                  <button className="zm-mini" onClick={() => sumarUso(actual, -1)} aria-label="Recuperar uno">+</button>
-                </span>
-              )}
-            </div>
-          )}
-          {op && <button className="zm-cast" disabled={op.tipo === 'nada'} onClick={() => lanzar(actual)}>{op.label}</button>}
-        </div>
-      )}
     </div>
   );
 

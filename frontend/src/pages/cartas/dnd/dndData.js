@@ -1,5 +1,6 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\dndData.js
 import { MAS_CONJUROS } from './dndConjuros';
+import { SPELLS_EN, WEAPONS_EN } from './dndIngles';
 // Datos de reglas D&D 2024 basados en el SRD 5.2 (CC-BY-4.0, Wizards of the Coast).
 // Textos parafraseados y resumidos para caber en una carta.
 // Valores con {expr} se calculan en dndCalc.js según el personaje.
@@ -226,7 +227,8 @@ const BASE_SPELLS = [
 export const SPELLS = [
   ...BASE_SPELLS,
   ...MAS_CONJUROS.filter((x) => !BASE_SPELLS.some((b) => b.id === x.id)),
-].sort((a, b) => a.lvl - b.lvl || a.name.localeCompare(b.name, 'es'));
+].map((x) => ({ ...x, en: SPELLS_EN[x.id] || '' }))
+  .sort((a, b) => a.lvl - b.lvl || a.name.localeCompare(b.name, 'es'));
 
 // ---------------------------------------------------------------------------
 // ARMAS y ARMADURAS
@@ -236,7 +238,7 @@ export const SPELLS = [
 const arma = (id, name, cat, dmg, type, props, mastery, extra = {}) => ({ id, name, cat, dmg, type, props, mastery, ...extra });
 export const WEAPONS = [
   // Simples cuerpo a cuerpo
-  arma('baston', 'Bastón', 'simple', '1d6', 'contundente', 'Versátil (1d8)', 'Topple', { vers: '1d8' }),
+  arma('baston', 'Bastón largo', 'simple', '1d6', 'contundente', 'Versátil (1d8)', 'Topple', { vers: '1d8' }),
   arma('daga', 'Daga', 'simple', '1d4', 'perforante', 'Sutil, ligera, arrojadiza 20/60', 'Nick', { finesse: true, light: true, thrown: true }),
   arma('garrote', 'Garrote', 'simple', '1d4', 'contundente', 'Ligera', 'Slow', { light: true }),
   arma('gran-garrote', 'Gran Garrote', 'simple', '1d8', 'contundente', 'A dos manos', 'Push', { two: true }),
@@ -279,6 +281,8 @@ export const WEAPONS = [
   arma('pistola', 'Pistola', 'marcial', '1d10', 'perforante', 'Munición 30/90, recarga', 'Vex', { ranged: true }),
 ];
 
+WEAPONS.forEach((w) => { w.en = WEAPONS_EN[w.id] || ''; });
+
 // Competencia con armas por clase (PHB 2024)
 export const WEAPON_PROF = {
   barbaro: 'simples y marciales', guerrero: 'simples y marciales', paladin: 'simples y marciales', explorador: 'simples y marciales',
@@ -293,6 +297,13 @@ export function weaponProficient(classId, w) {
   if (classId === 'monje') return !!w.light;
   return false;
 }
+
+// Competencia con armaduras por clase (PHB 2024): tipos de armadura y escudo
+export const ARMOR_PROF = {
+  barbaro: ['Ligera', 'Media', 'escudo'], bardo: ['Ligera'], clerigo: ['Ligera', 'Media', 'escudo'], druida: ['Ligera', 'Media', 'escudo'],
+  guerrero: ['Ligera', 'Media', 'Pesada', 'escudo'], monje: [], paladin: ['Ligera', 'Media', 'Pesada', 'escudo'], explorador: ['Ligera', 'Media', 'escudo'],
+  picaro: ['Ligera'], hechicero: [], brujo: ['Ligera'], mago: [],
+};
 
 // Estilos de Combate (Guerrero nv 1, Paladín y Explorador nv 2)
 export const FIGHTING_STYLES = {
