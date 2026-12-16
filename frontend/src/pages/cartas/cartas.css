@@ -1190,3 +1190,22 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-mis-grid small { font-size: 11px; color: #b9ae98; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zc-especial { display: grid; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line, rgba(232, 196, 104, .25)); }
 .zc-especial > b { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-2, #E8C468); }
+
+/* Modo mazo: carta especial del personaje junto a los puntos de golpe */
+.zm-hero-hp { display: contents; }
+.zm-hero-especial { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.zm-hero-especial .zm-hp { display: flex; flex-direction: column; justify-content: center; margin: 0; }
+.zm-carta-especial.zc-card { --card-w: clamp(118px, 30vw, 190px); --card-h: calc(var(--card-w) * 1.4); padding: 0; align-self: center; border: 3px solid var(--gold-2, #E8C468);
+  background: #0d0a12; box-shadow: 0 10px 24px rgba(0, 0, 0, .6), 0 0 22px rgba(124, 77, 190, .45); }
+.zm-carta-especial .zc-full-bg::after { background: linear-gradient(180deg, transparent 45%, rgba(8, 5, 12, .55) 68%, rgba(8, 5, 12, .92) 100%); }
+.zm-especial-datos { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 1px; padding: 8px 8px 9px; text-align: center; }
+.zm-especial-datos b { font-family: 'Cinzel', serif; font-weight: 800; font-size: clamp(13px, 3.4vw, 17px); line-height: 1.1; color: #fff4d6; text-shadow: 0 2px 6px #000; }
+.zm-especial-datos span { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: clamp(12px, 3vw, 15px); line-height: 1.1; color: #eadfc6; text-shadow: 0 1px 4px #000; }
+.zm-especial-datos em { justify-self: center; margin-top: 3px; padding: 1px 8px; border-radius: 999px; font-style: normal;
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #1a0f05; background: var(--gold-2, #E8C468); }
+@media (max-width: 560px) {
+  .zm-hero-especial { gap: 10px; }
+  .zm-hero-especial .zm-hp-num b { font-size: 40px; }
+  .zm-hero-especial .zm-hp-ctrl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .zm-hero-especial .zm-hp-ctrl input { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+}

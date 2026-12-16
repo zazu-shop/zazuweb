@@ -1614,6 +1614,8 @@ export default function CartasDnd() {
                 hpMax: d.hp, ac: d.ac, slots: d.slots, pact: d.pact,
                 subtitle: `${d.sp.name} · ${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''} · Nivel ${d.lvl}`,
                 portrait: ch.art?.hero || null,
+                especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
+                especie: d.sp.name, clase: d.cl.name, subclase: d.sub?.name || '', nivel: d.lvl,
                 init: d.initiative, speed: d.speed, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
                 caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls,
               }}

@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\ModoMazo.jsx
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Carta from './Carta';
+import Carta, { Brillo } from './Carta';
 import { alcanceDe } from './dnd/dndAlcance';
 import PrepararConjuros from './PrepararConjuros';
 import Dados, { CaraDado, IconoDado, leerTirada, leerGolpe } from './Dados';
@@ -259,16 +259,32 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   // ======================================================================
   const vistaPersonaje = (
     <div className="zm-home">
-      <section className="zm-hero">
-        <div className="zm-portrait">
-          {stats?.portrait ? <img src={stats.portrait} alt="" /> : <span>{(title || '?').charAt(0)}</span>}
-        </div>
-        <div>
-          <h2>{title}</h2>
-          <p>{stats?.subtitle}</p>
-        </div>
-      </section>
+      {!stats?.especial && (
+        <section className="zm-hero">
+          <div className="zm-portrait">
+            {stats?.portrait ? <img src={stats.portrait} alt="" /> : <span>{(title || '?').charAt(0)}</span>}
+          </div>
+          <div>
+            <h2>{title}</h2>
+            <p>{stats?.subtitle}</p>
+          </div>
+        </section>
+      )}
 
+      <div className={stats?.especial ? 'zm-hero-especial' : 'zm-hero-hp'}>
+      {stats?.especial && (
+        // Carta especial: solo la imagen con su brillo y los datos del personaje (sin texto de reglas)
+        <div className="zc-card zc-full zm-carta-especial" style={{ '--zc-full': `url("${stats.especial}")` }}>
+          <span className="zc-full-bg" aria-hidden="true" />
+          <div className="zm-especial-datos">
+            <b>{title}</b>
+            <span>{stats.especie}</span>
+            <span>{stats.clase}{stats.subclase ? ` · ${stats.subclase}` : ''}</span>
+            <em>Nivel {stats.nivel}</em>
+          </div>
+          <Brillo />
+        </div>
+      )}
       <section className="zm-panel zm-hp">
         <p className="eyebrow">Puntos de golpe</p>
         <div className="zm-hp-num">
@@ -290,6 +306,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
           <button onClick={() => sumarTemp(1)} aria-label="Sumar 1 PG temporal">+</button>
         </div>
       </section>
+      </div>
 
       <div className="zm-pair">
         <section className="zm-panel zm-ac">
