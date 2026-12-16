@@ -1071,154 +1071,33 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zd-opciones-fila button.is-on::before { opacity: .9; }
 .zd-nota-gwf { color: #fde68a; font-style: italic; }
 
-/* =====================================================================
-   Trench Crusade: temas de carta (los del generador inicial v11)
-   ===================================================================== */
-.zc-theme-tc-elite    { background: linear-gradient(155deg, #4d5b22 0%, #283111 52%, #141809 100%); border: 3px solid #a3e635; }
-.zc-theme-tc-monstruo { background: linear-gradient(155deg, #6b1d24 0%, #3a0f14 52%, #1c070a 100%); border: 3px solid #f87171; }
-.zc-theme-tc-volador  { background: linear-gradient(155deg, #1f5c54 0%, #113430 52%, #081a18 100%); border: 3px solid #2dd4bf; }
-.zc-theme-tc-tropa    { background: linear-gradient(155deg, #4b4737 0%, #29261d 52%, #14130e 100%); border: 3px solid #d6d3d1; }
-.zc-theme-tc-regla    { background: linear-gradient(155deg, #292524 0%, #18181b 52%, #09090b 100%); border: 3px solid #a3e635; }
-.zc-theme-tc-glosario { background: linear-gradient(155deg, #1e293b 0%, #0f172a 52%, #020617 100%); border: 3px solid #fbbf24; }
-.zc-theme-tc-counter  { background: linear-gradient(155deg, #450a0a 0%, #270713 52%, #090306 100%); border: 3px solid #f43f5e; }
-[class*="zc-theme-tc-"] .zc-gem { background: radial-gradient(circle at 30% 25%, #84cc16, #3f6212 65%, #1a2e05 100%); border-color: #fef08a; }
-.zc-theme-tc-glosario .zc-gem { background: radial-gradient(circle at 30% 25%, #f59e0b, #92400e 65%, #451a03 100%); }
-.zc-theme-tc-counter .zc-gem { background: radial-gradient(circle at 30% 25%, #f43f5e, #881337 65%, #4c0519 100%); border-color: #fecdd3; }
-[class*="zc-theme-tc-"] .zc-gem-sub { color: #fef08a; }
-[class*="zc-theme-tc-"] .zc-ribbon { background: linear-gradient(90deg, #1a1f0d, #3f4a1a, #1a1f0d); border-color: #bef264; }
-.zc-theme-tc-glosario .zc-ribbon { background: linear-gradient(90deg, #1c1408, #5b3a0a, #1c1408); border-color: #fbbf24; }
-.zc-theme-tc-counter .zc-ribbon { background: linear-gradient(90deg, #1f0610, #6b1024, #1f0610); border-color: #fb7185; }
-[class*="zc-theme-tc-"] .zc-body b { color: #3f4a12; }
-.zc-theme-tc-glosario .zc-body b { color: #7c2d12; }
-.zc-theme-tc-counter .zc-body b { color: #881337; }
-[class*="zc-theme-tc-"] .zc-badge-left { background: linear-gradient(135deg, #3f4a1a, #141809); border-color: #bef264; }
-.zc-layout-glosario .zc-art { height: 42px; margin-top: 12px; border-radius: 8px; }
-.zc-layout-glosario .zc-ribbon { margin-top: -6px; }
-.tc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-bottom: 3px; }
-.tc-stats div { text-align: center; border: 1px solid rgba(63, 74, 18, .45); border-radius: 4px; background: rgba(132, 204, 22, .12); line-height: 1.05; padding: 1px 0; }
-.tc-stats span { display: block; font-family: 'JetBrains Mono', monospace; font-size: 6.5px; font-weight: 700; text-transform: uppercase; color: #3f4a12; }
-.tc-stats b { font-family: 'Cinzel', serif; font-size: 1.02em; color: #1c130c !important; white-space: nowrap; }
-.tc-body { line-height: 1.16; }
-.tc-ref { margin-top: 3px; padding: 2px 4px; border-radius: 4px; background: rgba(132, 204, 22, .1); border: 1px dashed rgba(63, 74, 18, .5); font-size: .86em; line-height: 1.12; }
-.tc-glossary p { margin: 0 0 3px; line-height: 1.13; }
-.tc-glossary p:last-child { margin-bottom: 0; }
+/* ---------- Títulos largos (p. ej. «Glosario [G5]: Injury Roll y Defensas»): la carta nunca se ensancha ---------- */
+.zc-card > .zc-frame, .zc-frame > *, .zc-ribbon, .zc-parchment { min-width: 0; }
+.zc-ribbon.is-largo h3 { font-size: 9.6px; letter-spacing: -.01em; }
+.zc-ribbon.is-muy-largo h3 { font-size: 8.4px; letter-spacing: -.02em; }
 
-/* =====================================================================
-   Trench Crusade: editor y modo mazo (prefijo zt-)
-   ===================================================================== */
+/* ---------- Selector de juego (D&D 2024 | Trench Crusade) en la cabecera del taller ---------- */
 .zt-juegos { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; align-self: flex-start; }
 .zt-juegos a, .zt-juegos span { padding: 5px 12px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #b9ae98; text-decoration: none; }
 .zt-juegos a:hover { color: var(--gold-2); background: rgba(201, 162, 39, .08); }
 .zt-juegos .is-on { background: var(--purple); color: var(--parch); }
-.zt-page .zt-juegos .is-on { background: #3f6212; color: #ecfccb; }
-.zt-ducados { display: flex; flex-direction: column; justify-content: center; min-width: 96px; }
-.zt-ducados span { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
-.zt-ducados b { font-family: 'Cinzel', serif; font-size: 22px; color: #bef264; line-height: 1.1; }
-.zt-ducados b small { font-size: 13px; color: #b9ae98; }
-.zt-ducados.is-over b { color: #fca5a5; }
-.zt-h { margin: 14px 0 8px; font-family: 'Cinzel', serif; font-size: 15px; color: var(--gold-2); }
-.zt-h5 { margin: 12px 0 6px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
-.zt-totales { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 12px; border: 1px dashed rgba(190, 242, 100, .45); border-radius: 6px; background: rgba(132, 204, 22, .06); color: #d9f99d; font-size: 15px; }
-.zt-totales b { font-family: 'Cinzel', serif; font-size: 18px; }
-.zt-totales.is-over { border-color: rgba(252, 165, 165, .55); background: rgba(185, 28, 28, .08); color: #fecaca; }
-.zt-aviso { color: #fca5a5; font-weight: 700; }
-.zt-catalogo { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-.zt-cat-item { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer;
-  background: rgba(18, 11, 24, .7); border: 1px solid var(--line); color: var(--parch); font: inherit; }
-.zt-cat-item:hover { border-color: #bef264; box-shadow: 0 0 12px rgba(190, 242, 100, .2); }
-.zt-cat-item .zt-cat-dot { grid-row: 1 / 3; }
-.zt-cat-item b { font-family: 'Cinzel', serif; font-size: 14px; }
-.zt-cat-item small { grid-column: 2; font-size: 12.5px; color: #b9ae98; }
-.zt-cat-item em { grid-row: 1 / 3; grid-column: 3; font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #bef264; white-space: nowrap; }
-.zt-cat-dot { width: 14px; height: 14px; border-radius: 4px; padding: 0; display: inline-block; flex: none; box-shadow: none !important; }
-.zt-propia { margin-top: 10px; }
-.zt-unidad { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 8px; background: rgba(18, 11, 24, .55); }
-.zt-unidad.is-open { border-color: rgba(190, 242, 100, .55); }
-.zt-unidad-cab { display: flex; align-items: center; gap: 8px; padding: 6px 8px; flex-wrap: wrap; }
-.zt-unidad-nombre { flex: 1 1 180px; display: flex; align-items: center; gap: 8px; min-width: 0; background: none; border: 0; padding: 4px 0; color: var(--parch); font: inherit; text-align: left; cursor: pointer; }
-.zt-unidad-nombre b { font-family: 'Cinzel', serif; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zt-unidad-nombre small { color: #bef264; font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap; }
-.zt-count-ed { flex: none; }
-.zt-count-ed input { width: 44px; }
-.zt-unidad-ed { padding: 4px 10px 12px; border-top: 1px dashed var(--line); display: grid; gap: 6px; }
-.zt-stats-ed select, .zt-arma-ed select { width: 100%; }
-.zt-kws { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
-.zt-kws button { padding: 4px 8px; border-radius: 3px; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #b9ae98; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); }
-.zt-kws button.is-on { color: #ecfccb; background: rgba(63, 98, 18, .55); border-color: #bef264; }
-.zt-arma-ed { padding: 8px; border: 1px solid rgba(201, 162, 39, .2); border-radius: 5px; background: rgba(0, 0, 0, .18); display: grid; gap: 4px; }
-.zt-arma-ed .zc-check { align-self: end; padding-bottom: 8px; white-space: nowrap; }
-.zt-hab-ed { align-items: end; }
-.zt-iconos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.zt-iconos button { width: 64px; height: 48px; padding: 0; border-radius: 5px; overflow: hidden; cursor: pointer; border: 2px solid var(--line); background: #000; }
-.zt-iconos button span, .zt-iconos button svg { display: block; width: 100%; height: 100%; }
-.zt-iconos button.is-on { border-color: #bef264; box-shadow: 0 0 10px rgba(190, 242, 100, .45); }
-.zt-glosario-res { display: grid; gap: 4px; padding: 8px 10px; border: 1px dashed rgba(251, 191, 36, .45); border-radius: 6px; font-size: 14px; color: #fde68a; margin-bottom: 10px; }
-.zt-kw-propia { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); }
-.zt-kw-propia span { grid-column: 1 / 3; font-size: 14px; color: #cfc4ad; }
-.zt-kw-propia button { grid-row: 1 / 3; grid-column: 3; }
-.zt-counter-ed { padding: 8px 0; border-bottom: 1px dashed var(--line); display: grid; gap: 4px; }
 
-/* ---------- Modo mazo Trench ---------- */
-.zt-ronda { display: flex; align-items: center; gap: 16px; }
-.zt-ronda .zm-big { display: block; font-size: 44px; }
-.zt-ronda-acc { flex: 1; display: grid; gap: 4px; }
-.zt-moral.is-alerta { border-color: rgba(252, 165, 165, .55); background: rgba(127, 29, 29, .2); }
-.zt-moral-txt { margin: 2px 0; font-size: 17px; }
-.zt-moral-txt b { font-family: 'Cinzel', serif; font-size: 22px; color: #bef264; }
-.zt-btn-alerta { border-color: #fca5a5 !important; color: #fecaca !important; }
-.zt-modelo { padding: 10px 0; border-top: 1px dashed var(--zz-line-soft, rgba(236, 227, 206, .12)); display: grid; gap: 8px; }
-.zt-modelo.is-down { background: linear-gradient(90deg, rgba(234, 179, 8, .08), transparent); }
-.zt-modelo.is-fuera { opacity: .5; }
-.zt-modelo.is-fuera .zm-roll-name b { text-decoration: line-through; }
-.zt-modelo-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.zt-modelo-cab .zm-roll-name { flex: 1 1 160px; }
-.zt-seg { display: inline-flex; border-radius: 3px; overflow: hidden; border: 1px solid var(--line, rgba(201,162,39,.35)); }
-.zt-seg button { padding: 6px 9px; border: 0; background: transparent; color: #b9ae98; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
-.zt-seg button + button { border-left: 1px solid var(--line, rgba(201,162,39,.35)); }
-.zt-seg button.is-on { background: rgba(132, 204, 22, .2); color: #ecfccb; }
-.zt-modelo.is-down .zt-seg button.is-on { background: rgba(234, 179, 8, .25); color: #fef08a; }
-.zt-modelo.is-fuera .zt-seg button.is-on { background: rgba(185, 28, 28, .35); color: #fecaca; }
-.zt-modelo-fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.zt-lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold, #C9A227); }
-.zt-count { display: inline-flex; align-items: center; gap: 6px; }
-.zt-count button { position: relative; width: 34px; height: 34px; border: 0; border-radius: 2px; cursor: pointer; font-size: 18px; color: var(--zz-gold-bright, #e8c468); background: rgba(201, 162, 39, .07); }
-.zt-count button::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .5; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
-.zt-count b { min-width: 22px; text-align: center; font-family: 'Cinzel', serif; font-size: 20px; }
-.zt-count.is-sangre b { color: #fca5a5; }
-.zt-count.is-infeccion b { color: #bef264; }
-.zt-tough { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #cfc4ad; margin-left: auto; }
-.zt-armas, .zt-sueltas-fila { display: flex; flex-wrap: wrap; gap: 8px; }
-.zt-armas .zm-die, .zt-sueltas-fila .zm-die { min-width: 104px; }
-.zm-die em { font-style: normal; font-family: 'EB Garamond', serif; font-size: 12px; opacity: .85; max-width: 140px; text-align: center; line-height: 1.1; }
-.zt-enemigo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 0; border-top: 1px dashed var(--zz-line-soft, rgba(236, 227, 206, .12)); }
-.zt-enemigo input { flex: 1 1 140px; min-width: 0; padding: 7px 9px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line, rgba(201,162,39,.35)); color: var(--zz-parchment, #ECE3CE); font: inherit; border-radius: 3px; }
-.zt-quitar { width: 32px; height: 32px; border: 0; background: none; color: #fca5a5; font-size: 22px; cursor: pointer; }
-.zt-enemigo-nuevo { display: flex; gap: 8px; margin-top: 8px; }
-.zt-enemigo-nuevo input { flex: 1; min-width: 0; padding: 8px 10px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line, rgba(201,162,39,.35)); color: var(--zz-parchment, #ECE3CE); font: inherit; border-radius: 3px; }
-.zt-reset { text-align: center; }
-.zt-grupos { display: flex; align-items: center; gap: 6px; padding: 8px 12px 4px; overflow-x: auto; scrollbar-width: none; }
-.zt-grupos button { flex: none; padding: 6px 10px; border-radius: 2px; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #b9ae98; background: rgba(18, 11, 24, .85); border: 1px solid var(--line, rgba(201,162,39,.35)); }
-.zt-grupos button small { opacity: .7; margin-left: 2px; }
-.zt-grupos button.is-on { color: #ecfccb; border-color: #bef264; background: rgba(63, 98, 18, .45); }
-.zt-pos { margin-left: auto; flex: none; font-family: 'EB Garamond', serif; font-style: italic; color: var(--gold-2, #E8C468); }
-
-/* ---------- Dados Trench ---------- */
-.zt-mods .zt-ops { display: flex; flex-wrap: wrap; gap: 6px; }
-.zt-op { justify-self: auto; }
-.zt-op:disabled { opacity: .45; cursor: default; }
-.zt-cont span small { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--gold, #C9A227); margin-left: 4px; }
-.zt-receta { color: #d9f99d; background: rgba(63, 98, 18, .12); }
-.zt-receta .zt-total-prep { border-top: 1px solid rgba(190, 242, 100, .35) !important; padding-top: 6px; }
-.zt-receta .zt-total-prep b { color: #fde68a; }
-.zt-panel .zd-bandeja .zd-dado.is-descartado { opacity: .3; transform: scale(.85); filter: grayscale(.8); }
-.zt-panel .zd-bandeja .zd-dado.is-elegido { filter: drop-shadow(0 0 8px rgba(232, 196, 104, .75)); }
-.zt-herida.is-sangre b { color: #fca5a5; }
-.zt-herida.is-down b { color: #fde047; }
-.zt-herida.is-fuera b { color: #f87171; text-shadow: 0 0 14px rgba(248, 113, 113, .6); }
-.zt-marcas { grid-column: 1 / -1; padding: 10px; text-align: center; border: 1px dashed rgba(190, 242, 100, .5); color: #d9f99d; font-size: 16px; }
-.zt-marcas b { font-family: 'Cinzel', serif; font-size: 24px; color: #bef264; margin-right: 4px; }
-.zt-receta p b { white-space: normal; text-align: right; font-size: 16px; }
-.zt-receta p span { flex: 1 1 auto; min-width: 0; }
-.zt-panel { overflow-x: hidden; }
-.zt-panel .zt-cont { flex-wrap: wrap; }
-.zt-panel .zt-cont > span { flex: 1 1 150px; }
+/* ---------- Elegir el tipo de daño (Orbe Cromático, Estallido Hechicero, Arma Elemental…) ---------- */
+.zd-tipos { display: flex; flex-wrap: wrap; gap: 6px; }
+.zd-tipo-btn { position: relative; padding: 6px 10px; border: 0; border-radius: 2px; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--dc-line, #E8C468); background: rgba(0, 0, 0, .3); }
+.zd-tipo-btn::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .5; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zd-tipo-btn.is-on { background: var(--dc-fill, #4B2170); color: #fff; box-shadow: 0 0 10px var(--dc-line, #E8C468); }
+.zd-tipo-btn.is-on::before { opacity: .95; border-color: var(--dc-line, #E8C468); }
+.zd-tipo-btn.tono-fuego { --dc-fill: #7c2d12; --dc-line: #fb923c; }
+.zd-tipo-btn.tono-frio { --dc-fill: #0c4a6e; --dc-line: #7dd3fc; }
+.zd-tipo-btn.tono-necro { --dc-fill: #1f3d2b; --dc-line: #4ade80; }
+.zd-tipo-btn.tono-radiante { --dc-fill: #854d0e; --dc-line: #fde68a; }
+.zd-tipo-btn.tono-psiquico { --dc-fill: #701a75; --dc-line: #f0abfc; }
+.zd-tipo-btn.tono-fuerza { --dc-fill: #3b0764; --dc-line: #c4b5fd; }
+.zd-tipo-btn.tono-rayo { --dc-fill: #1e3a8a; --dc-line: #93c5fd; }
+.zd-tipo-btn.tono-trueno { --dc-fill: #134e4a; --dc-line: #5eead4; }
+.zd-tipo-btn.tono-veneno { --dc-fill: #14532d; --dc-line: #bef264; }
+.zd-tipo-btn.tono-acido { --dc-fill: #365314; --dc-line: #d9f99d; }
+.zd-tipo-falta { color: #fca5a5 !important; border-color: rgba(252, 165, 165, .5) !important; }
+.zd-azar { font-family: 'EB Garamond', serif; font-style: italic; color: #fde68a; }

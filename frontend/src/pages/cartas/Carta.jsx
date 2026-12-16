@@ -111,7 +111,7 @@ function CartaFrente({ card, art, onClick }) {
           )}
         </div>
 
-        <div className="zc-ribbon"><h3>{card.name}</h3>{card.en ? <small className="zc-ribbon-en">{card.en}</small> : null}</div>
+        <div className={`zc-ribbon ${largo(card.name, 24)}`}><h3>{card.name}</h3>{card.en ? <small className="zc-ribbon-en">{card.en}</small> : null}</div>
 
         <div className="zc-parchment">
           <div

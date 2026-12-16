@@ -1,15 +1,17 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\trench\ModoMazoTrench.jsx
 // Modo mazo de Trench Crusade (para el celular en plena partida):
-//  · "Banda": ronda, prueba de moral, cada miniatura con su estado y marcas de sangre, sus armas para tirar,
-//    y los enemigos con las marcas que les pone tu facción (p. ej. infección).
+//  · "Banda": tu facción (descripción y reglas), ronda y moral, cada miniatura con su estado, marcas de sangre,
+//    ficha de TOUGH y sus armas para tirar, y los enemigos con las marcas que les pone tu facción.
 //  · "Cartas": una carta por pantalla, con atajos por tipo.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Carta from '../Carta';
+import CartaTrench from './CartaTrench';
 import { IconoDado } from '../Dados';
 import Sigil from '../../../components/Sigil';
 import DadosTrench from './DadosTrench';
 import { fmtD } from './trenchCalc';
+import { arteTC } from './trenchArte';
+import { formato } from './trenchData';
 
 const ESTADO_KEY = 'zazu_cartas_tc_estado_v1';
 const estadoVacio = () => ({ ronda: 1, modelos: {}, enemigos: [] });
@@ -35,7 +37,12 @@ const GRUPOS = [
 ];
 const ESTADOS = [['ok', 'En pie'], ['down', 'Down'], ['fuera', 'Fuera']];
 
-export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, onClose, marcaEnemiga }) {
+// Iconos pequeños de línea (mismo trazo que el resto del taller)
+const IcoEscudo = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>;
+const IcoCalavera = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a7 7 0 0 0-7 7v3l2 2v3h3v-2h4v2h3v-3l2-2v-3a7 7 0 0 0-7-7z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><circle cx="9" cy="11" r="1.6" fill="currentColor" /><circle cx="15" cy="11" r="1.6" fill="currentColor" /></svg>;
+const IcoGota = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z" fill="currentColor" opacity=".85" /></svg>;
+
+export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, onClose, marcaEnemiga, faccion, reglas = [] }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [grupo, setGrupo] = useState('all');
   const [index, setIndex] = useState(0);
@@ -44,11 +51,13 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
   const [tirada, setTirada] = useState(null);
   const [nuevoEnemigo, setNuevoEnemigo] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [aviso, setAviso] = useState(null); // { id, texto } aviso breve sobre una miniatura
   const trackRef = useRef(null);
   const stageRef = useRef(null);
   const pendingKey = useRef(startKey || null);
 
   useEffect(() => { guardarEstado(banda.id, estado); }, [banda.id, estado]);
+  useEffect(() => { if (!aviso) return undefined; const t = setTimeout(() => setAviso(null), 3500); return () => clearTimeout(t); }, [aviso]);
   const set = (patch) => setEstado((e) => ({ ...e, ...(typeof patch === 'function' ? patch(e) : patch) }));
 
   // Miniaturas: una por cada copia de cada unidad
@@ -59,6 +68,18 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
   const setMod = (id, patch) => set((e) => ({ modelos: { ...e.modelos, [id]: { ...mod(id), ...(e.modelos[id] || {}), ...patch } } }));
   const fuera = modelos.filter((m) => mod(m.id).estado === 'fuera').length;
   const mitad = modelos.length > 0 && fuera * 2 >= modelos.length;
+
+  // Cambiar el estado: Down suma 2 marcas; si un modelo TOUGH queda fuera por primera vez, queda Down
+  const cambiarEstado = (m, k) => {
+    const st = mod(m.id);
+    const tough = (m.u.keywords || []).includes('TOUGH');
+    if (k === 'fuera' && tough && !st.tough && st.estado !== 'fuera') {
+      setMod(m.id, { estado: 'down', tough: true, sangre: st.estado === 'ok' ? st.sangre + 2 : st.sangre });
+      setAviso({ id: m.id, texto: 'TOUGH: en vez de morir queda Down (ficha gastada). Toca Fuera otra vez si de verdad cae.' });
+      return;
+    }
+    setMod(m.id, { estado: k, ...(k === 'down' && st.estado === 'ok' ? { sangre: st.sangre + 2 } : {}) });
+  };
 
   // Bloquea el scroll de la página de atrás
   useEffect(() => {
@@ -128,102 +149,129 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
   }));
   const agregarEnemigo = () => {
     const nombre = nuevoEnemigo.trim() || `Enemigo ${estado.enemigos.length + 1}`;
-    set((e) => ({ enemigos: [...e.enemigos, { id: Date.now().toString(36), name: nombre, marcas: 0, sangre: 0, fuera: false }] }));
+    set((e) => ({ enemigos: [...e.enemigos, { id: Date.now().toString(36), name: nombre, marcas: 0, sangre: 0 }] }));
     setNuevoEnemigo('');
   };
   const setEnemigo = (id, patch) => set((e) => ({ enemigos: e.enemigos.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
   const reiniciar = () => { if (!confirmReset) { setConfirmReset(true); return; } setEstado(estadoVacio()); setConfirmReset(false); };
 
-  const contador = (valor, onMenos, onMas, etiqueta, clase = '') => (
+  // Contador desgastado − n +
+  const contador = (valor, onMenos, onMas, etiqueta, clase = '', icono = null) => (
     <span className={`zt-count ${clase}`}>
+      <span className="zt-count-lbl">{icono}{etiqueta}</span>
       <button onClick={onMenos} aria-label={`Quitar ${etiqueta}`}>−</button>
       <b>{valor}</b>
       <button onClick={onMas} aria-label={`Sumar ${etiqueta}`}>+</button>
     </span>
   );
 
+  const vivos = modelos.length - fuera;
   // ======================================================================
   const vistaBanda = (
-    <div className="zm-home">
-      <section className="zm-panel zt-ronda">
+    <div className="zm-home zt-home">
+      <section className="zt-hero">
+        <span className="zt-hero-ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: arteTC(faccion?.arte) }} />
         <div>
+          <h2>{banda.name}</h2>
+          <p>{[faccion?.es !== 'Personalizada' && faccion?.es !== banda.name ? faccion?.es : '', faccion?.bando, banda.variante].filter(Boolean).join(' · ')}</p>
+        </div>
+      </section>
+
+      {(faccion?.descripcion || reglas.length > 0) && banda.factionId !== 'personalizada' && (
+        <details className="zm-panel zt-faccion-panel" open>
+          <summary><span className="eyebrow">Tu facción</span><span className="zt-ver">reglas</span></summary>
+          {faccion?.descripcion && <p className="zt-faccion-desc">{faccion.descripcion}</p>}
+          {reglas.filter((r) => r.name || r.desc).map((r, i) => (
+            <p key={i} className="zt-regla"><b>{r.name}</b> <span dangerouslySetInnerHTML={{ __html: formato(r.desc) }} /></p>
+          ))}
+        </details>
+      )}
+
+      <div className="zt-dos">
+        <section className="zm-panel zt-ronda">
           <p className="eyebrow">Ronda</p>
-          <b className="zm-big">{estado.ronda || 1}</b>
-        </div>
-        <div className="zt-ronda-acc">
-          <button className="zm-btn" onClick={finRonda}>Fin de ronda</button>
-          <p className="zm-small">{marcaEnemiga ? `Suma +1 marca de ${marcaEnemiga.toLowerCase()} a cada enemigo que ya tenga alguna (máx. 6).` : 'Pasa a la siguiente ronda.'}</p>
-        </div>
-      </section>
+          <b className="zt-ronda-n">{estado.ronda || 1}</b>
+          <button className="zt-chip zt-chip-oro" onClick={finRonda}><span>siguiente</span><b>Fin de ronda</b></button>
+          {marcaEnemiga && <p className="zm-small">+1 marca de {marcaEnemiga.toLowerCase()} a cada enemigo que ya tenga alguna (máx. 6).</p>}
+        </section>
+        <section className={`zm-panel zt-moral ${mitad ? 'is-alerta' : ''}`}>
+          <p className="eyebrow">Moral</p>
+          <b className="zt-ronda-n">{vivos}<small>/{modelos.length}</small></b>
+          <button className={`zt-chip ${mitad ? 'zt-chip-rojo' : ''}`} onClick={() => setTirada({ titulo: 'Break Test', modo: 'moral' })}><span>2d6 · 7+</span><b>Prueba de moral</b></button>
+          <p className="zm-small">{mitad ? 'Perdiste la mitad: prueba al inicio de cada ronda.' : 'Al perder la mitad empiezan las pruebas.'}</p>
+        </section>
+      </div>
 
-      <section className={`zm-panel zt-moral ${mitad ? 'is-alerta' : ''}`}>
-        <p className="eyebrow">Moral</p>
-        <p className="zt-moral-txt"><b>{modelos.length - fuera}</b> de {modelos.length} miniaturas en juego{fuera ? ` · ${fuera} fuera` : ''}</p>
-        {mitad
-          ? <p className="zm-small">Perdiste la mitad o más: al inicio de cada ronda haz la prueba de moral (2d6, 7+).</p>
-          : <p className="zm-small">Al perder la mitad de la banda empiezas a hacer pruebas de moral.</p>}
-        <button className={`zm-btn ${mitad ? 'zt-btn-alerta' : ''}`} onClick={() => setTirada({ titulo: 'Break Test', modo: 'moral' })}>Prueba de moral</button>
-      </section>
-
-      <section className="zm-panel zt-modelos">
+      <section className="zt-banda">
         <p className="eyebrow">Tu banda</p>
-        <p className="zm-small">Toca un arma para preparar la tirada. Toca el nombre para ver su carta.</p>
-        {modelos.map((m) => {
-          const st = mod(m.id);
-          const tough = (m.u.keywords || []).includes('TOUGH');
-          return (
-            <div key={m.id} className={`zt-modelo is-${st.estado}`}>
-              <div className="zt-modelo-cab">
-                <button className="zm-roll-name" onClick={() => abrirCarta(`u_${m.uid}`)}>
-                  <b>{m.u.name}{m.n ? ` #${m.n}` : ''}<span className="zm-ir" aria-hidden="true"> ›</span></b>
-                  <small>{m.u.mov} · Rango {fmtD(Number(m.u.rango) || 0)} · Melé {fmtD(Number(m.u.mele) || 0)} · Arm {Number(m.u.armadura) || 0}</small>
-                </button>
-                <div className="zt-seg" role="group" aria-label="Estado">
+        <p className="zm-small">Toca un arma para preparar la tirada · el nombre abre su carta.</p>
+        <div className="zt-modelos">
+          {modelos.map((m) => {
+            const st = mod(m.id);
+            const tough = (m.u.keywords || []).includes('TOUGH');
+            return (
+              <article key={m.id} className={`zt-modelo is-${st.estado}`}>
+                <header className="zt-modelo-cab">
+                  <button className="zt-modelo-nombre" onClick={() => abrirCarta(`u_${m.uid}`)}>
+                    <b>{m.u.name}{m.n ? ` #${m.n}` : ''}</b><span aria-hidden="true">›</span>
+                  </button>
+                  <div className="zt-stats-mini">
+                    <span><small>Mov</small>{m.u.mov}</span>
+                    <span><small>Rango</small>{m.u.sinRango ? 'N/A' : fmtD(Number(m.u.rango) || 0)}</span>
+                    <span><small>Melé</small>{fmtD(Number(m.u.mele) || 0)}</span>
+                    <span><small>Arm</small>{Number(m.u.armadura) || 0}</span>
+                  </div>
+                </header>
+                <div className="zt-estados" role="group" aria-label="Estado">
                   {ESTADOS.map(([k, l]) => (
-                    <button key={k} className={st.estado === k ? 'is-on' : ''} onClick={() => setMod(m.id, { estado: k, ...(k === 'down' && st.estado === 'ok' ? { sangre: st.sangre + 2 } : {}) })}>{l}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="zt-modelo-fila">
-                <span className="zt-lbl">Sangre</span>
-                {contador(st.sangre, () => setMod(m.id, { sangre: Math.max(0, st.sangre - 1) }), () => setMod(m.id, { sangre: st.sangre + 1 }), 'marca de sangre', 'is-sangre')}
-                {tough && (
-                  <label className="zt-tough"><input type="checkbox" checked={st.tough} onChange={(e) => setMod(m.id, { tough: e.target.checked })} /> Tough gastado</label>
-                )}
-              </div>
-              {st.estado !== 'fuera' && (
-                <div className="zt-armas">
-                  {(m.tiradas?.armas || []).map((a) => (
-                    <button key={a.id} className={`zm-die ${a.tipo === 'dist' ? 'zm-die-hit' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: `${a.name} · ${m.u.name}${m.n ? ` #${m.n}` : ''}`, modo: 'ataque', arma: a })}>
-                      <span>{a.tipo === 'dist' ? `disparo ${a.alcance}` : 'melé'} <IconoDado /></span>
-                      <b>{a.auto ? 'auto' : fmtD(a.impacto)}</b>
-                      <em>{a.name}</em>
+                    <button key={k} className={`zt-chip zt-estado-${k} ${st.estado === k ? 'is-on' : ''}`} onClick={() => cambiarEstado(m, k)} aria-pressed={st.estado === k}>
+                      {k === 'fuera' ? <IcoCalavera /> : null}<b>{l}</b>
                     </button>
                   ))}
                 </div>
-              )}
-            </div>
-          );
-        })}
+                <div className="zt-marcas-fila">
+                  {contador(st.sangre, () => setMod(m.id, { sangre: Math.max(0, st.sangre - 1) }), () => setMod(m.id, { sangre: st.sangre + 1 }), 'Sangre', 'is-sangre', <IcoGota />)}
+                  {tough && (
+                    <button className={`zt-tough ${st.tough ? 'is-gastado' : ''}`} onClick={() => setMod(m.id, { tough: !st.tough })} aria-pressed={st.tough}
+                      title={st.tough ? 'Tough gastado: toca para recuperarlo' : 'Tough disponible: la 1ª vez que debería morir queda Down'}>
+                      {st.tough ? <IcoCalavera /> : <IcoEscudo />}
+                      <span><small>Tough</small><b>{st.tough ? 'Gastado' : 'Listo'}</b></span>
+                    </button>
+                  )}
+                </div>
+                {aviso?.id === m.id && <p className="zt-aviso-mod">{aviso.texto}</p>}
+                {st.estado !== 'fuera' && (
+                  <div className="zt-armas">
+                    {(m.tiradas?.armas || []).map((a) => (
+                      <button key={a.id} className={`zm-die ${a.tipo === 'dist' ? 'zm-die-hit' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: `${a.name} · ${m.u.name}${m.n ? ` #${m.n}` : ''}`, modo: 'ataque', arma: a })}>
+                        <span>{a.tipo === 'dist' ? a.alcance : 'melé'} <IconoDado /></span>
+                        <b>{a.auto ? 'auto' : fmtD(a.impacto)}</b>
+                        <em>{a.name}</em>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
       </section>
 
       {marcaEnemiga && (
         <section className="zm-panel zt-enemigos">
           <p className="eyebrow">Enemigos marcados</p>
-          <p className="zm-small">Lleva aquí las marcas de {marcaEnemiga.toLowerCase()} y de sangre de cada rival. Al herirlo puedes gastarlas: +1D cada una.</p>
+          <p className="zm-small">Las marcas de {marcaEnemiga.toLowerCase()} y de sangre de cada rival. Al herirlo puedes gastarlas: +1D cada una.</p>
           {estado.enemigos.map((x) => (
-            <div key={x.id} className={`zt-enemigo ${x.fuera ? 'is-fuera' : ''}`}>
+            <div key={x.id} className="zt-enemigo">
               <input value={x.name} onChange={(e) => setEnemigo(x.id, { name: e.target.value })} aria-label="Nombre del enemigo" />
-              <span className="zt-lbl">{marcaEnemiga}</span>
-              {contador(x.marcas, () => setEnemigo(x.id, { marcas: Math.max(0, x.marcas - 1) }), () => setEnemigo(x.id, { marcas: Math.min(6, x.marcas + 1) }), 'marca', 'is-infeccion')}
-              <span className="zt-lbl">Sangre</span>
-              {contador(x.sangre, () => setEnemigo(x.id, { sangre: Math.max(0, x.sangre - 1) }), () => setEnemigo(x.id, { sangre: x.sangre + 1 }), 'sangre', 'is-sangre')}
+              {contador(x.marcas, () => setEnemigo(x.id, { marcas: Math.max(0, x.marcas - 1) }), () => setEnemigo(x.id, { marcas: Math.min(6, x.marcas + 1) }), marcaEnemiga, 'is-infeccion')}
+              {contador(x.sangre, () => setEnemigo(x.id, { sangre: Math.max(0, x.sangre - 1) }), () => setEnemigo(x.id, { sangre: x.sangre + 1 }), 'Sangre', 'is-sangre', <IcoGota />)}
               <button className="zt-quitar" onClick={() => set((e) => ({ enemigos: e.enemigos.filter((y) => y.id !== x.id) }))} aria-label={`Quitar ${x.name}`}>×</button>
             </div>
           ))}
           <div className="zt-enemigo-nuevo">
             <input value={nuevoEnemigo} onChange={(e) => setNuevoEnemigo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && agregarEnemigo()} placeholder="Trench Cleric, Communicant…" aria-label="Nuevo enemigo" />
-            <button className="zm-btn" onClick={agregarEnemigo}>Agregar</button>
+            <button className="zt-chip" onClick={agregarEnemigo}><b>Agregar</b></button>
           </div>
         </section>
       )}
@@ -236,8 +284,10 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
         </div>
       </section>
 
-      <section className="zm-panel zt-reset">
-        <button className="zm-link" onClick={reiniciar} onBlur={() => setConfirmReset(false)}>{confirmReset ? 'Toca otra vez para empezar una partida nueva' : 'Nueva partida (borra marcas, estados y ronda)'}</button>
+      <section className="zt-reset">
+        <button className="zt-chip zt-chip-tenue" onClick={reiniciar} onBlur={() => setConfirmReset(false)}>
+          <span>partida</span><b>{confirmReset ? 'Toca otra vez para borrar todo' : 'Nueva partida'}</b>
+        </button>
       </section>
     </div>
   );
@@ -248,7 +298,7 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
         {GRUPOS.map((g) => {
           const n = g.key === 'all' ? cards.filter((c) => !c.hidden).length : cards.filter((c) => !c.hidden && c.kind === g.key).length;
           if (!n) return null;
-          return <button key={g.key} role="tab" aria-selected={grupo === g.key} className={grupo === g.key ? 'is-on' : ''} onClick={() => setGrupo(g.key)}>{g.label} <small>{n}</small></button>;
+          return <button key={g.key} role="tab" aria-selected={grupo === g.key} className={`zt-chip ${grupo === g.key ? 'is-on' : ''}`} onClick={() => setGrupo(g.key)}><b>{g.label}</b><small>{n}</small></button>;
         })}
         <span className="zt-pos">{visibles.length ? index + 1 : 0} / {visibles.length}</span>
       </div>
@@ -259,7 +309,7 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, startKey, 
               <div className="zm-scale" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
                 {Math.abs(i - index) <= 1 ? (
                   <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
-                    <Carta card={c} art={artFor(c)} />
+                    <CartaTrench card={c} art={artFor(c)} />
                   </div>
                 ) : null}
               </div>

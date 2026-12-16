@@ -543,6 +543,46 @@ function opcionesArma(a, d) {
   return op;
 }
 
+// ---------- Tipos de daño de un conjuro
+// Devuelve { tipo } fijo, { tipos } para elegir (Orbe Cromático, Estallido Hechicero…), { partes } cuando hace
+// dos daños distintos (Tormenta de Hielo: contundente + frío) o { azar } si el tipo sale de un dado (Descarga Caótica).
+const TD = '(?:ácido|acido|frío|frio|fuego|relámpago|rayo|trueno|veneno|necrótico|necrotico|radiante|psíquico|psiquico|fuerza|contundente|cortante|perforante)';
+const normTipo = (t) => ({ acido: 'ácido', frio: 'frío', rayo: 'relámpago', necrotico: 'necrótico', psiquico: 'psíquico' })[t] || t;
+const ELEMENTALES = ['ácido', 'frío', 'fuego', 'relámpago', 'trueno', 'veneno'];
+const TIPOS_CONJURO = {
+  'aliento-dragon': { tipos: ['ácido', 'frío', 'fuego', 'relámpago', 'veneno'] },
+  'conjurar-elemental': { tipos: ['relámpago', 'trueno', 'contundente', 'fuego', 'frío'] },
+  'escudo-fuego': { tipos: ['fuego', 'frío'] },
+  'descarga-caotica': { tipos: ['ácido', 'frío', 'fuego', 'fuerza', 'relámpago', 'veneno', 'psíquico', 'trueno'], azar: 'd8', dmg: '2d8+1d6' },
+  'cuchillo-hielo': { partes: [{ dmg: '1d10', tipo: 'perforante' }, { dmg: '2d6', tipo: 'frío' }] },
+  'tormenta-radiante': { partes: [{ dmg: '2d10', tipo: 'radiante' }, { dmg: '2d10', tipo: 'trueno' }] },
+  'golpe-flamigero': { tipo: 'fuego y radiante' },
+};
+function listaTipos(trozo) {
+  return [...new Set((String(trozo).match(new RegExp(TD, 'g')) || []).map(normTipo))];
+}
+function analizarDano(id, textoHtml) {
+  if (TIPOS_CONJURO[id]) return TIPOS_CONJURO[id];
+  const t = String(textoHtml || '').toLowerCase().replace(/\s+/g, ' ');
+  const lista = `${TD}(?:\\s*,\\s*(?:de\\s+)?${TD})*(?:\\s+(?:o|y)\\s+(?:de\\s+)?${TD})?`;
+  // "N dX de A, B o C" · "N dX radiante o necrótico" · "N dX + M dY de A"
+  const pares = [...t.matchAll(new RegExp(`(\\d+d\\d+)(?:\\s*\\+\\s*\\d+(?!\\s*d))?\\s*(?:de\\s+)?(?:daño\\s+)?(?:de\\s+)?(${lista})`, 'g'))]
+    .map((m) => ({ dmg: m[1], tipos: listaTipos(m[2]), y: /\sy\s/.test(m[2]) }));
+  // Dos daños sumados con tipos distintos → partes
+  if (pares.length >= 2 && /\d+d\d+[^.;:]*?\+\s*\d+d\d+/.test(t)) {
+    const partes = pares.slice(0, 3).map((x) => (x.tipos.length > 1 && !x.y ? { dmg: x.dmg, tipo: '', tipos: x.tipos } : { dmg: x.dmg, tipo: x.tipos.join(' y ') }));
+    if (new Set(partes.map((x) => x.tipo || x.tipos.join())).size > 1) return { partes };
+  }
+  // "del tipo que elijas (A, B o C)"
+  const elige = t.match(/tipo que elijas\s*\(([^)]+)\)/);
+  if (elige) return { tipos: listaTipos(elige[1]) };
+  const p = pares[0];
+  if (!p) return {};
+  if (p.tipos.length > 1) return p.y ? { tipo: p.tipos.join(' y ') } : { tipos: p.tipos };
+  return { tipo: p.tipos[0] || '' };
+}
+export { ELEMENTALES };
+
 export function buildDeck(ch) {
   const d = derive(ch);
   const cards = [];
@@ -724,7 +764,7 @@ export function buildDeck(ch) {
   if (ch.classId === 'picaro') rolls.push({ key: 'cl_ataque-furtivo', grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.vals.sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
   cards.filter((c) => c.kind === 'spell' && !(ch.hidden || []).includes(c.key)).forEach((c) => {
     const texto = String(c.desc || '').replace(/<[^>]+>/g, ' ');
-    const dados = String(c.right || '').match(/\d*d\d+(?:\s*[+−-]\s*\d+)?/);
+    const dados = String(c.right || '').match(/\d*d\d+(?:\s*[+−-]\s*\d+(?![\d\s]*d))?/);
     if (c.spellId === 'impacto-certero') {
       rolls.push({ key: c.key, grupo: 'Trucos', name: c.name, hit: fmt(d.prof + d.castMod), dmg: `dado del arma ${fmt(d.castMod)}`, tipo: 'radiante o del arma', nota: 'ataque con arma usando INT' });
       return;
@@ -744,14 +784,15 @@ export function buildDeck(ch) {
     const nota = c.via || '';
     // Sin dados de daño: conjuros de control o apoyo (Risa de Tasha, Perdición, Fuego Feérico, Bendición…)
     const esPenal = /^[−-]/.test(right);
-    const extraDano = /^\+/.test(right) && !!dados && !/PG|CA\b/.test(right) && (!!tipoDano(right.replace(dados[0], ''), '') || /impact|golpe|daño/i.test(texto));
+    const an = analizarDano(c.spellId, texto);
+    const extraDano = /^\+/.test(right) && !!dados && !/PG|CA\b/.test(right) && (!!tipoDano(right.replace(dados[0], ''), '') || /impact|golpe|daño/i.test(texto) || !!an.tipos || (!!an.tipo && an.tipo !== 'PG'));
     if (!dados || esPenal || (/^\+/.test(right) && !extraDano)) {
       if (!hit && !/^[+−-]/.test(right)) return; // utilidad pura (Detectar Magia, Luz…): solo en su carta
       rolls.push({ key: c.key, nivel: c.spellLevel, coste, grupo: c.spellLevel === 0 ? 'Trucos' : 'Conjuros', name: c.name,
         hit: hit || 'sin tirada', dmg: '', efecto: /^CD\b/.test(right) || !right ? ((String(c.desc || '').match(/<b>(?!CD)([A-ZÁÉÍÓÚÑ][^<]{2,18})<\/b>/) || [])[1] || 'ver carta') : right, tipo: '', nota });
       return;
     }
-    const tipo = tipoDano(right.replace(dados[0], ''), texto);
+    const tipo = an.tipos?.length > 1 ? '' : an.tipo || tipoDano(right.replace(dados[0], ''), texto);
     // Conjuros que curan: van en su propio grupo, sin tirada de ataque
     const temp = /PG temporales/i.test(texto) && !/da[ñn]o/i.test(texto);
     if (temp || (/recuperan?\s*(<b>)?\s*(\d|todos)/i.test(texto) && !/da[ñn]o/i.test(texto))) {
@@ -772,7 +813,8 @@ export function buildDeck(ch) {
       key: c.key, nivel: c.spellLevel, coste,
       grupo: extraDano ? 'Extras al impactar' : c.spellLevel === 0 ? 'Trucos' : 'Conjuros', name: c.name,
       hit: hit || (extraDano ? 'al impactar' : 'automático'),
-      dmg: (extraDano ? '+' : '') + dados[0].replace(/\s+/g, ''), tipo, nota,
+      dmg: an.partes ? an.partes.map((x) => x.dmg).join('+') : (extraDano ? '+' : '') + (an.dmg || dados[0].replace(/\s+/g, '')), tipo: an.partes ? an.partes.map((x) => x.tipo || 'a elegir').join(' + ') : tipo, nota,
+      tipos: an.tipos?.length > 1 ? an.tipos : undefined, partes: an.partes, tipoAzar: an.azar,
       veces: veces > 1 ? veces : undefined, nombreVez: veces > 1 ? nombreVez : undefined, opciones: opcionesConjuro,
     });
   });

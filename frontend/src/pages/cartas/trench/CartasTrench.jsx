@@ -4,7 +4,7 @@
 // y el modo mazo lleva la partida (ronda, moral, marcas) con tiradas de d6.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import Carta from '../Carta';
+import CartaTrench from './CartaTrench';
 import EditorArte from '../EditorArte';
 import ModoMazoTrench from './ModoMazoTrench';
 import { dibujo, esVectorial, valorVectorial, CATALOGO } from '../arteVectorial';
@@ -12,9 +12,10 @@ import { ARTE_TC, arteTC } from './trenchArte';
 import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../../lib/cartasService';
-import { CATEGORIAS, KEYWORDS, FACCIONES, GRUPOS_GLOSARIO } from './trenchData';
-import { nuevaBanda, bandaEjemplo, unidadDesde, unidadVacia, nuevaArma, buildBanda, faccionDe, countersDe, keywordsDe, fmtD } from './trenchCalc';
+import { CATEGORIAS, FACCIONES, GRUPOS_GLOSARIO, PALABRAS_ARMA } from './trenchData';
+import { nuevaBanda, bandaEjemplo, unidadDesde, unidadVacia, nuevaArma, buildBanda, faccionDe, countersDe, keywordsDe, reglasDe, marcaDe, fmtD } from './trenchCalc';
 import '../cartas.css';
+import './trench.css';
 
 const STORE_KEY = 'zazu_cartas_tc_v1';
 const STEPS = ['Banda', 'Unidades', 'Glosario y counters', 'Arte y revisión'];
@@ -56,7 +57,7 @@ function leerParaEditar(file, max = 2000) {
 // Valores de dados para los selectores
 const DADOS = [-3, -2, -1, 0, 1, 2, 3];
 const ARMADURAS = [0, -1, -2, -3, -4];
-const ICONOS = Object.keys(ARTE_TC).filter((k) => !['tcGlossary', 'tcCounter'].includes(k));
+const ICONOS = [...Object.keys(ARTE_TC).filter((k) => !['tcGlossary', 'tcCounter'].includes(k)), 'espada', 'granhacha', 'martillo', 'daga', 'arco', 'ballesta', 'latigo', 'escudo', 'fortaleza', 'calavera', 'alas', 'garra', 'fuego', 'corona', 'cadena', 'antorcha', 'gigante', 'dragon', 'espiral', 'mascara', 'musica', 'simbolo', 'diana', 'llave', 'corazon', 'pocion', 'libro', 'luna', 'furia'];
 const NOMBRE_ICONO = { tcLordTumors: 'Comandante', tcPlagueKnight: 'Caballero', tcAmalgam: 'Monstruo', tcHerald: 'Heraldo', tcThrall: 'Tropa', tcFlyThrall: 'Tropa voladora', tcBlackGrail: 'Grial' };
 
 // Selector de +D / -D
@@ -182,7 +183,13 @@ export default function CartasTrench() {
     setKwNueva({ nombre: '', grupo: kwNueva.grupo, cuando: '', desc: '' });
   };
   const counters = countersDe(banda);
-  const setCounters = (fn) => update((b) => ({ counters: fn(countersDe(b).map((c) => ({ ...c }))) }));
+  const setCounters = (fn) => update((b) => ({
+    counters: fn(countersDe(b).map((c) => ({
+      ...c,
+      // Los counters viejos traían HTML: se pasan a una amenaza con el texto limpio
+      amenazas: c.amenazas ? c.amenazas.map((a) => ({ ...a })) : [{ nombre: '', quien: '', contra: '', efecto: String(c.desc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), solucion: '' }],
+    }))),
+  }));
 
   // ======================================================================
   return (
@@ -258,32 +265,49 @@ export default function CartasTrench() {
             {step === 0 && (
               <>
                 <h4 className="zt-h">Facción</h4>
-                <div className="zc-choice-grid">
+                <div className="zt-facciones">
                   {Object.entries(FACCIONES).map(([id, x]) => (
-                    <button key={id} className={`zc-choice ${banda.factionId === id ? 'is-on' : ''}`} onClick={() => update({ factionId: id, reglas: null, counters: null })}>
-                      <b>{x.es}</b>
-                      <small>{x.unidades.length ? `${x.name} · ${x.unidades.length} unidades de catálogo` : 'Armas tus unidades desde cero'}</small>
+                    <button key={id} className={`zt-faccion ${banda.factionId === id ? 'is-on' : ''}`} onClick={() => update({ factionId: id, reglas: null, counters: null, variante: '', marcaEnemiga: undefined })}>
+                      <span className="zt-faccion-ico" dangerouslySetInnerHTML={{ __html: arteTC(x.arte) }} />
+                      <span className="zt-faccion-txt">
+                        <b>{x.es}</b>
+                        <small>{x.bando ? `${x.bando} · ` : ''}{x.unidades.length ? `${x.unidades.length} unidades` : 'Armas tus unidades desde cero'}</small>
+                      </span>
                     </button>
                   ))}
                 </div>
+                {f.descripcion && banda.factionId !== 'personalizada' && <p className="zt-faccion-desc">{f.descripcion}</p>}
                 <div className="zc-row">
+                  {f.variantes.length > 0 && (
+                    <label className="zc-field"><span>{banda.factionId === 'court' ? 'Pecado capital' : 'Variante'}</span>
+                      <select value={banda.variante || ''} onChange={(e) => update({ variante: e.target.value })}>
+                        <option value="">{banda.factionId === 'court' ? 'Elige un pecado…' : 'Banda estándar'}</option>
+                        {f.variantes.map((v) => <option key={v} value={v}>{v}</option>)}
+                      </select>
+                    </label>
+                  )}
                   <label className="zc-field zc-narrow"><span>Límite de ducados</span>
                     <input type="number" min="0" step="25" value={banda.ducadosMax} onChange={(e) => update({ ducadosMax: Number(e.target.value) || 0 })} />
                   </label>
-                  <label className="zc-field"><span>Marca que pones a los enemigos</span>
-                    <input value={banda.marcaEnemiga ?? f.marcaEnemiga ?? ''} placeholder="Infección, Fuego, Sangre santa… (vacío = ninguna)" onChange={(e) => update({ marcaEnemiga: e.target.value })} />
-                  </label>
                 </div>
-                <p className="zc-hint">La marca aparece en el modo mazo para llevar la cuenta de cada rival y gastarla al herirlo (+1D cada una).</p>
+                <label className="zc-field"><span>Marca que pones a los enemigos (opcional)</span>
+                  <input value={marcaDe(banda)} placeholder="Infección, Fuego… (vacío = ninguna)" onChange={(e) => update({ marcaEnemiga: e.target.value })} />
+                </label>
+                <p className="zc-hint">Si tu facción marca a los rivales, el modo mazo te deja llevar la cuenta de cada uno y gastarlas al herir (+1D cada una).</p>
                 <div className="zc-box">
-                  <h4>Reglas de facción [G0]</h4>
-                  <label className="zc-field"><span>Nombre de la carta</span>
-                    <input value={(banda.reglas || f.reglas)?.name || ''} placeholder="Reglas de mi facción" onChange={(e) => update((b) => ({ reglas: { ...(b.reglas || faccionDe(b).reglas || { tag: 'Reglas Base', left: '', right: '' }), name: e.target.value } }))} />
-                  </label>
-                  <label className="zc-field"><span>Texto (admite &lt;b&gt;negrita&lt;/b&gt; y &lt;br&gt;)</span>
-                    <textarea rows="7" value={(banda.reglas || f.reglas)?.desc || ''} onChange={(e) => update((b) => ({ reglas: { ...(b.reglas || faccionDe(b).reglas || { name: 'Reglas de facción', tag: 'Reglas Base', left: '', right: '' }), desc: e.target.value } }))} />
-                  </label>
-                  {banda.reglas && f.reglas && <button className="zc-link" onClick={() => update({ reglas: null })}>Restaurar el texto de la facción</button>}
+                  <h4>Reglas de la facción</h4>
+                  <p className="zc-hint">Salen en la carta de facción y en el modo mazo. Escribe normal: <b>**así**</b> queda en negrita y <i>_así_</i> en cursiva.</p>
+                  {reglasDe(banda).map((r, i) => (
+                    <div key={i} className="zt-regla-ed">
+                      <label className="zc-field"><span>Regla</span><input value={r.name} onChange={(e) => update((b) => ({ reglas: reglasDe(b).map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} /></label>
+                      <label className="zc-field"><span>Qué hace</span><textarea rows="2" value={r.desc} onChange={(e) => update((b) => ({ reglas: reglasDe(b).map((x, j) => (j === i ? { ...x, desc: e.target.value } : x)) }))} /></label>
+                      <button className="zc-link zc-danger" onClick={() => update((b) => ({ reglas: reglasDe(b).filter((_, j) => j !== i) }))}>Quitar regla</button>
+                    </div>
+                  ))}
+                  <div className="zc-row-end">
+                    <button className="zc-link" onClick={() => update((b) => ({ reglas: [...reglasDe(b), { name: 'Nueva regla', desc: '' }] }))}>+ Agregar regla</button>
+                    {Array.isArray(banda.reglas) && f.reglas.length > 0 && <button className="zc-link" onClick={() => update({ reglas: null })}>Restaurar las de la facción</button>}
+                  </div>
                 </div>
               </>
             )}
@@ -304,7 +328,7 @@ export default function CartasTrench() {
                         <button key={u.id} className="zt-cat-item" onClick={() => { const nu = unidadDesde(u); update((b) => ({ units: [...b.units, nu] })); setAbierta(null); }}>
                           <span className={`zt-cat-dot zc-theme-${CATEGORIAS[u.cat].theme}`} aria-hidden="true" />
                           <b>{u.name}</b>
-                          <small>{u.cost}d · {CATEGORIAS[u.cat].name} · Rango {fmtD(u.rango)} · Melé {fmtD(u.mele)} · Arm {u.armadura}</small>
+                          <small>{u.cost}d · {CATEGORIAS[u.cat].name}{u.limite ? ` · ${u.limite}` : ''} · Rango {u.sinRango ? 'N/A' : fmtD(u.rango)} · Melé {fmtD(u.mele)} · Arm {u.armadura}</small>
                           <em>+ Agregar</em>
                         </button>
                       ))}
@@ -345,7 +369,9 @@ export default function CartasTrench() {
                         </div>
                         <div className="zc-row zt-stats-ed">
                           <label className="zc-field"><span>Movimiento</span><input value={u.mov} onChange={(e) => updUnidad(u.uid, { mov: e.target.value })} /></label>
-                          <label className="zc-field"><span>Rango</span><SelectD valor={u.rango} etiqueta="Rango" onCambio={(v) => updUnidad(u.uid, { rango: v })} /></label>
+                          <label className="zc-field"><span>Rango</span>
+                            {u.sinRango ? <button className="zt-na" onClick={() => updUnidad(u.uid, { sinRango: false })} title="Toca para que pueda disparar">N/A</button> : <SelectD valor={u.rango} etiqueta="Rango" onCambio={(v) => updUnidad(u.uid, { rango: v })} />}
+                          </label>
                           <label className="zc-field"><span>Melé</span><SelectD valor={u.mele} etiqueta="Melé" onCambio={(v) => updUnidad(u.uid, { mele: v })} /></label>
                           <label className="zc-field"><span>Armadura</span>
                             <select value={Number(u.armadura) || 0} onChange={(e) => updUnidad(u.uid, { armadura: Number(e.target.value) })}>{ARMADURAS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
@@ -408,7 +434,7 @@ export default function CartasTrench() {
                     )}
                   </div>
                 ))}
-                <datalist id="zt-kw-armas">{Object.keys(kw).filter((p) => kw[p].grupo === 'arma').map((p) => <option key={p} value={p} />)}</datalist>
+                <datalist id="zt-kw-armas">{[...new Set([...PALABRAS_ARMA, ...Object.keys(kw).filter((p) => kw[p].grupo === 'arma')])].map((p) => <option key={p} value={p} />)}</datalist>
               </>
             )}
 
@@ -443,19 +469,39 @@ export default function CartasTrench() {
                 </div>
                 <div className="zc-box">
                   <h4>Counters (lo que el rival usa contra ti)</h4>
+                  <p className="zc-hint">Cada carta junta varias amenazas. Llena los campos y la carta se arma sola. <b>**negrita**</b> y <i>_cursiva_</i> funcionan en los textos.</p>
+                  {!counters.length && <p className="zc-hint">Tu facción todavía no tiene counters. Agrega uno con lo que más te cuesta enfrentar.</p>}
                   {counters.map((c, i) => (
-                    <div key={c.id + i} className="zt-counter-ed">
+                    <details key={i} className="zt-counter-ed" open={counters.length <= 1}>
+                      <summary><b>[{c.id}]</b> {c.name} <small>{(c.amenazas || []).length} amenazas</small></summary>
                       <div className="zc-row">
                         <label className="zc-field zc-narrow"><span>Código</span><input value={c.id} onChange={(e) => setCounters((l) => { l[i].id = e.target.value; return l; })} /></label>
-                        <label className="zc-field"><span>Título</span><input value={c.name} onChange={(e) => setCounters((l) => { l[i].name = e.target.value; return l; })} /></label>
+                        <label className="zc-field"><span>Título de la carta</span><input value={c.name} onChange={(e) => setCounters((l) => { l[i].name = e.target.value; return l; })} /></label>
                       </div>
-                      <label className="zc-field"><span>Texto (cada amenaza en un &lt;p&gt;)</span><textarea rows="5" value={c.desc} onChange={(e) => setCounters((l) => { l[i].desc = e.target.value; return l; })} /></label>
-                      <button className="zc-link zc-danger" onClick={() => setCounters((l) => l.filter((_, j) => j !== i))}>Quitar counter</button>
-                    </div>
+                      {(c.amenazas || []).map((a, j) => {
+                        const setA = (campo, v) => setCounters((l) => { l[i].amenazas = l[i].amenazas.map((x, k) => (k === j ? { ...x, [campo]: v } : x)); return l; });
+                        return (
+                          <div key={j} className="zt-amenaza-ed">
+                            <div className="zc-row">
+                              <label className="zc-field"><span>Amenaza</span><input value={a.nombre} placeholder="FIRE (Lanzallamas)" onChange={(e) => setA('nombre', e.target.value)} /></label>
+                              <label className="zc-field"><span>Quién la usa</span><input value={a.quien} placeholder="Sniper, Ejecutores…" onChange={(e) => setA('quien', e.target.value)} /></label>
+                            </div>
+                            <label className="zc-field"><span>Contra qué de tu banda</span><input value={a.contra} placeholder="tus Thralls" onChange={(e) => setA('contra', e.target.value)} /></label>
+                            <label className="zc-field"><span>Qué te hace</span><textarea rows="2" value={a.efecto} onChange={(e) => setA('efecto', e.target.value)} /></label>
+                            <label className="zc-field"><span>Cómo responder (opcional)</span><input value={a.solucion} onChange={(e) => setA('solucion', e.target.value)} /></label>
+                            <button className="zc-link zc-danger" onClick={() => setCounters((l) => { l[i].amenazas = l[i].amenazas.filter((_, k) => k !== j); return l; })}>Quitar amenaza</button>
+                          </div>
+                        );
+                      })}
+                      <div className="zc-row-end">
+                        <button className="zc-link" onClick={() => setCounters((l) => { l[i].amenazas = [...(l[i].amenazas || []), { nombre: '', quien: '', contra: '', efecto: '', solucion: '' }]; return l; })}>+ Agregar amenaza</button>
+                        <button className="zc-link zc-danger" onClick={() => setCounters((l) => l.filter((_, j) => j !== i))}>Quitar esta carta</button>
+                      </div>
+                    </details>
                   ))}
                   <div className="zc-row-end">
-                    <button className="zc-link" onClick={() => setCounters((l) => [...l, { id: `C${l.length + 1}`, name: 'Nuevo counter', tag: 'Amenazas', left: 'Peligro', desc: '<p><b>AMENAZA</b> · <b>Counter a …:</b> qué hace. <b>Solución:</b> cómo responder.</p>' }])}>+ Agregar counter</button>
-                    {banda.counters && f.counters.length > 0 && <button className="zc-link" onClick={() => update({ counters: null })}>Restaurar los de la facción</button>}
+                    <button className="zc-link" onClick={() => setCounters((l) => [...l, { id: `C${l.length + 1}`, name: 'Nuevo counter', tag: 'Amenazas', left: 'Peligro', amenazas: [{ nombre: '', quien: '', contra: '', efecto: '', solucion: '' }] }])}>+ Agregar carta de counter</button>
+                    {banda.counters && <button className="zc-link" onClick={() => update({ counters: null })}>Restaurar los de la facción</button>}
                   </div>
                 </div>
               </>
@@ -519,7 +565,7 @@ export default function CartasTrench() {
           <div className="zc-deck">
             {shownCards.map((c) => (
               <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
-                <Carta card={c} art={artFor(c)} onClick={() => !c.hidden && openMazo(c.key)} />
+                <CartaTrench card={c} art={artFor(c)} onClick={() => !c.hidden && openMazo(c.key)} />
                 <button className="zc-hide no-print" onClick={() => toggleHidden(c.key)} aria-label={c.hidden ? `Mostrar ${c.name}` : `Ocultar ${c.name}`}>{c.hidden ? 'Mostrar' : 'Ocultar'}</button>
               </div>
             ))}
@@ -530,7 +576,7 @@ export default function CartasTrench() {
           )}
           {mazoOpen && (
             <ModoMazoTrench banda={banda} cards={cards} rolls={rolls} artFor={artFor} startKey={mazoStart} onClose={closeMazo}
-              marcaEnemiga={banda.marcaEnemiga ?? f.marcaEnemiga ?? ''} />
+              marcaEnemiga={marcaDe(banda)} faccion={f} reglas={reglasDe(banda)} />
           )}
           <p className="zc-legal no-print">Trench Crusade es un juego de Trench Crusade Ltd. Herramienta no oficial hecha por fans: textos resumidos por el club para las cartas.</p>
         </main>

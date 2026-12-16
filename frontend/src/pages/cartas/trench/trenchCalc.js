@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\trench\trenchCalc.js
 // Lógica de Trench Crusade: banda → cartas (unidades, reglas, glosario, counters) y tiradas de dados.
 // En Trench Crusade solo se usan d6: se tiran 2d6 y cada +D/-D agrega un dado (se suman los 2 más altos o los 2 más bajos).
-import { CATEGORIAS, GRUPOS_GLOSARIO, KEYWORDS, FACCIONES, INJURY } from './trenchData';
+import { CATEGORIAS, GRUPOS_GLOSARIO, KEYWORDS, FACCIONES, COUNTERS, REGLAS_BASE, EJEMPLO_GRIAL, INJURY, formato } from './trenchData';
 import { arteTC } from './trenchArte';
 
 export const fmtD = (n) => (n > 0 ? `+${n}D` : n < 0 ? `${n}D` : '0D');
@@ -18,8 +18,9 @@ export function nuevaBanda() {
     ducadosMax: 700,
     units: [],
     keywordsExtra: {}, // palabras propias: { NOMBRE: { grupo, cuando, desc } }
-    counters: null, // null = los de la facción; si se editan se guardan aquí
-    reglas: null, // texto propio de la carta de reglas (null = el de la facción)
+    counters: null, // null = los de la facción; si se editan se guardan aquí ({ id, name, amenazas: [...] })
+    reglas: null, // reglas de facción propias: [{ name, desc }] (null = las de la facción)
+    variante: '',
     hidden: [],
     art: {},
   };
@@ -30,8 +31,7 @@ export function bandaEjemplo() {
   const b = nuevaBanda();
   b.name = 'Culto del Grial Negro';
   b.id = 'tc_ejemplo';
-  const f = FACCIONES['grial-negro'];
-  b.units = f.unidades.map((u) => unidadDesde(u));
+  b.units = EJEMPLO_GRIAL.map((u) => unidadDesde(u));
   return b;
 }
 
@@ -52,7 +52,16 @@ export function nuevaArma() {
 
 export const faccionDe = (banda) => FACCIONES[banda.factionId] || FACCIONES.personalizada;
 export const keywordsDe = (banda) => ({ ...KEYWORDS, ...(banda.keywordsExtra || {}) });
-export const countersDe = (banda) => banda.counters || faccionDe(banda).counters;
+export const countersDe = (banda) => banda.counters || COUNTERS[banda.factionId] || [];
+// Reglas de la facción como lista { name, desc } (las bandas viejas guardaban HTML: se ignora)
+export const reglasDe = (banda) => (Array.isArray(banda.reglas) ? banda.reglas : faccionDe(banda).reglas || []);
+export const marcaDe = (banda) => banda.marcaEnemiga ?? faccionDe(banda).marcaEnemiga ?? '';
+
+// Counter → HTML de la carta (los viejos traían HTML en `desc`)
+export function counterHtml(c) {
+  if (!c.amenazas) return c.desc || '';
+  return c.amenazas.filter((a) => a.nombre || a.efecto).map((a) => `<p><b>${formato(a.nombre)}</b>${a.quien ? ` (<i>${formato(a.quien)}</i>)` : ''} · ${a.contra ? `<b>Counter a ${formato(a.contra)}:</b> ` : ''}${formato(a.efecto)}${a.solucion ? ` <b>Solución:</b> ${formato(a.solucion)}` : ''}</p>`).join('');
+}
 
 // Palabras que usa una unidad (propias + de sus armas)
 const palabrasUnidad = (u) => [...new Set([...(u.keywords || []), ...(u.armas || []).flatMap((a) => a.keywords || [])])];
@@ -104,7 +113,7 @@ export function buildBanda(banda) {
       return `<b>${a.name} (${det}):</b>${a.auto && !/auto/i.test(a.nota || '') ? ' Impacto auto.' : ''}${kws}${a.nota ? ` ${a.nota}.` : ''}`;
     });
     const habs = (u.habilidades || []).map((h) => `<b>${h.name}:</b> ${h.desc}`);
-    const stats = `<div class="tc-stats"><div><span>Mov</span><b>${u.mov}</b></div><div><span>Rango</span><b>${fmtD(Number(u.rango) || 0)}</b></div><div><span>Melé</span><b>${fmtD(Number(u.mele) || 0)}</b></div><div><span>Arm</span><b>${Number(u.armadura) || 0}</b></div></div>`;
+    const stats = `<div class="tc-stats"><div><span>Mov</span><b>${u.mov}</b></div><div><span>Rango</span><b>${u.sinRango ? 'N/A' : fmtD(Number(u.rango) || 0)}</b></div><div><span>Melé</span><b>${fmtD(Number(u.mele) || 0)}</b></div><div><span>Arm</span><b>${Number(u.armadura) || 0}</b></div></div>`;
     const ref = refs.length ? `<div class="tc-ref"><b>Ver Glosario:</b> ${refs.map((r) => `<b>[${r.id}]</b> <i>${r.ps.map(titulo).join(', ')}</i>`).join(' · ')}</div>` : '';
     const n = Number(u.count) || 1;
     cards.push({
@@ -118,16 +127,37 @@ export function buildBanda(banda) {
     });
   });
 
-  // Reglas de facción [G0]
-  const reglas = banda.reglas || f.reglas;
-  if (reglas) {
-    cards.push({ key: 'g0', kind: 'regla', theme: 'tc-regla', cost: 'G0', costSub: 'Facción', tag: reglas.tag, name: reglas.name, svg: arteTC(f.arte), desc: `<div class="tc-body">${reglas.desc}</div>`, left: reglas.left, right: reglas.right });
-  }
-  // Glosario [G1]…[G4] según las palabras que usa la banda, y [G5] heridas (siempre)
-  const totalG = grupos.length + 1;
-  grupos.forEach((g, i) => {
+  // Facción: descripción y reglas propias (carta F) + reglas de dados comunes [G0]
+  const reglas = reglasDe(banda).filter((r) => r.name || r.desc);
+  cards.push({
+    key: 'faccion', kind: 'regla', theme: 'tc-regla', cost: 'F', costSub: 'Facción', tag: [f.bando, banda.variante].filter(Boolean).join(' · ') || 'Facción',
+    name: f.es === 'Personalizada' ? banda.name : f.es, svg: arteTC(f.arte),
+    desc: `<div class="tc-body">${f.descripcion && banda.factionId !== 'personalizada' ? `<i>${f.descripcion}</i>` : ''}${reglas.map((r) => `<br><b>${formato(r.name)}:</b> ${formato(r.desc)}`).join('')}</div>`.replace('<div class="tc-body"><br>', '<div class="tc-body">'),
+    left: f.name.length > 26 ? f.es : f.name, right: marcaDe(banda) ? `Marca: ${marcaDe(banda)}` : `${reglas.length} reglas`,
+  });
+  cards.push({
+    key: 'g0', kind: 'regla', theme: 'tc-regla', cost: 'G0', costSub: 'Dados', tag: 'Reglas Base · d6', name: 'Dados, impacto y heridas', svg: arteTC('dado'),
+    desc: `<div class="tc-body">${REGLAS_BASE.map((r, i) => `<b>${i + 1}. ${r.name}:</b> ${formato(r.desc)}`).join('<br>')}</div>`,
+    left: '7+ Impacto · Ver [G5]', right: '2d6 ± D',
+  });
+  // Glosario [G1]…[G4] según las palabras que usa la banda. Si un grupo tiene mucho texto se reparte
+  // en varias cartas (G1, G1 2/2…) para que la letra no quede diminuta.
+  const MAX_TEXTO = 620;
+  const partes = grupos.flatMap((g) => {
+    const trozos = [[]];
+    let largo = 0;
+    g.entradas.forEach((e) => {
+      const n = e.p.length + e.cuando.length + e.desc.replace(/<[^>]+>/g, '').length + e.quien.join(', ').length;
+      if (largo + n > MAX_TEXTO && trozos[trozos.length - 1].length) { trozos.push([]); largo = 0; }
+      trozos[trozos.length - 1].push(e);
+      largo += n;
+    });
+    return trozos.map((entradas, i) => ({ ...g, entradas, parte: trozos.length > 1 ? `${i + 1}/${trozos.length}` : '' }));
+  });
+  const totalG = partes.length + 1;
+  partes.forEach((g, i) => {
     cards.push({
-      key: `g_${g.id}`, kind: 'glosario', layout: 'glosario', theme: 'tc-glosario', cost: g.id, costSub: 'Glosario', tag: g.tag,
+      key: `g_${g.id}${g.parte ? '_' + g.parte.split('/')[0] : ''}`, kind: 'glosario', layout: 'glosario', theme: 'tc-glosario', cost: g.id, costSub: g.parte || 'Glosario', tag: g.tag,
       name: `Glosario [${g.id}]: ${g.name}`, svg: arteTC('tcGlossary'),
       desc: `<div class="tc-glossary">${g.entradas.map((e) => `<p><b>${e.p}</b>${e.quien.length && e.quien.length < banda.units.length ? ` (<i>${e.quien.join(', ')}</i>)` : e.quien.length > 1 ? ' (<i>Toda la banda</i>)' : ''} · <b>${e.cuando}:</b> ${e.desc}</p>`).join('')}</div>`,
       left: g.left, right: `Glosario ${i + 1}/${totalG}`,
@@ -138,7 +168,7 @@ export function buildBanda(banda) {
   // Counters [C1]…
   const cs = countersDe(banda);
   cs.forEach((c, i) => {
-    cards.push({ key: `c_${c.id}`, kind: 'counter', layout: 'glosario', theme: 'tc-counter', cost: c.id, costSub: 'Counter', tag: c.tag, name: `Counter [${c.id}]: ${c.name}`, svg: arteTC('tcCounter'), desc: `<div class="tc-glossary">${c.desc}</div>`, left: c.left, right: `Counter ${i + 1}/${cs.length}` });
+    cards.push({ key: `c_${c.id}`, kind: 'counter', layout: 'glosario', theme: 'tc-counter', cost: c.id, costSub: 'Counter', tag: c.tag || 'Amenazas', name: `Counter [${c.id}]: ${c.name}`, svg: arteTC('tcCounter'), desc: `<div class="tc-glossary">${counterHtml(c)}</div>`, left: c.left || 'Peligro', right: `Counter ${i + 1}/${cs.length}` });
   });
 
   const hidden = banda.hidden || [];

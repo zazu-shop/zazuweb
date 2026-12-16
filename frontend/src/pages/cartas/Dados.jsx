@@ -64,7 +64,7 @@ const TONOS = { fuego: 'fuego', frío: 'frio', necrótico: 'necro', radiante: 'r
 const ADJETIVOS = ['perforante', 'cortante', 'contundente', 'necrótico', 'radiante', 'psíquico'];
 export const nombreTipo = (tipo) => {
   const t = String(tipo || '').trim();
-  if (!t || /^PG/i.test(t) || /\bo\b|del arma/.test(t)) return t;
+  if (!t || /^PG/i.test(t) || /\s(o|y)\s|del arma/.test(t)) return t; // \b falla con tildes (frío)
   return ADJETIVOS.includes(t.toLowerCase()) ? `daño ${t}` : `daño de ${t}`;
 };
 const tonoDe = (tipo, cura) => (cura ? 'cura' : TONOS[String(tipo || '').toLowerCase()] || '');
@@ -79,6 +79,9 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
   const [modo, setModo] = useState(inicial);
   const [critico, setCritico] = useState(false);
   const [impactan, setImpactan] = useState(veces);
+  // Tipo de daño elegido cuando el conjuro deja escoger (Orbe Cromático, Estallido Hechicero, Arma Elemental…)
+  const [tipoSel, setTipoSel] = useState({}); // { base | p0 | p1 | idExtra: 'fuego' }
+  const elegirTipo = (id, t) => setTipoSel((x) => ({ ...x, [id]: x[id] === t ? '' : t }));
   // Formas de usar el arma o el conjuro (una mano / dos manos, ataque extra Ligera, ileso / herido…)
   const opciones = tirada.opciones || null;
   const [opIdx, setOpIdx] = useState(0);
@@ -131,12 +134,18 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
       r = { tipo, dados: [v], total: v, caras: tirada.caras };
     } else {
       // Daño base (una vez por proyectil que impacta) + extras elegidos; en crítico se duplican los dados, no los fijos
-      const base = { name: opcion ? `${tirada.titulo} · ${opcion.label.toLowerCase()}` : tirada.titulo, dmg: danoBase, tipo: tirada.tipoDano };
       const n = veces > 1 ? impactan : 1;
-      const partes = [
-        ...Array.from({ length: n }, (_, i) => ({ ...tirarFuente(base, comoCritico, armasGrandes), name: n > 1 ? `${nombreVez} ${i + 1}` : base.name })),
-        ...sumar.map((fu) => tirarFuente(fu, comoCritico)),
+      const bases = fuentesBase();
+      let partes = [
+        ...(tirada.partes ? bases.map((fu) => ({ ...tirarFuente(fu, comoCritico), name: tirada.titulo }))
+          : Array.from({ length: n }, (_, i) => ({ ...tirarFuente(bases[0], comoCritico, armasGrandes), name: n > 1 ? `${nombreVez} ${i + 1}` : bases[0].name }))),
+        ...sumar.map((fu) => tirarFuente({ ...fu, tipo: fu.tipo || tipoSel[fu.id] || '' }, comoCritico)),
       ];
+      // Descarga Caótica: el tipo lo decide el primer d8
+      if (tirada.tipoAzar && tirada.tipos && partes[0]?.tiros.length) {
+        const t = tirada.tipos[(Math.abs(partes[0].tiros[0]) - 1) % tirada.tipos.length];
+        partes = partes.map((x, i) => (i === 0 ? { ...x, tipo: t, azarTipo: `el primer d8 sacó ${Math.abs(partes[0].tiros[0])}` } : x));
+      }
       const dados = partes.reduce((t, x) => t + x.dados, 0);
       const fijos = partes.reduce((t, x) => t + x.mod, 0);
       r = { tipo, partes, dados, fijos, total: Math.max(0, dados + fijos), critico: comoCritico, armasGrandes };
@@ -177,7 +186,13 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
     const dados = f.grupos.map((g) => `${Math.abs(g.n) * (x2 ? 2 : 1)}d${g.caras}`).join(' + ');
     return `${dados}${f.suma ? ` ${signo(f.suma)}` : ''}` || String(f.suma);
   };
-  const fuentesDano = [{ id: 'base', name: tirada.titulo, dmg: danoBase, tipo: tirada.tipoDano }, ...sumar];
+  function fuentesBase() {
+    if (tirada.partes) return tirada.partes.map((pt, i) => ({ id: `p${i}`, name: tirada.titulo, dmg: pt.dmg, tipo: pt.tipo || tipoSel[`p${i}`] || '', tipos: pt.tipos }));
+    return [{ id: 'base', name: opcion ? `${tirada.titulo} · ${opcion.label.toLowerCase()}` : tirada.titulo, dmg: danoBase, tipo: tirada.tipoDano || (tirada.tipoAzar ? '' : tipoSel.base) || '', tipos: tirada.tipos }];
+  }
+  const fuentesDano = [...fuentesBase(), ...sumar.map((x) => ({ ...x, tipo: x.tipo || tipoSel[x.id] || '' }))];
+  // Fuentes que dejan elegir el tipo de daño (y aún no lo tienen fijo)
+  const porElegir = fuentesDano.filter((fu) => fu.tipos?.length > 1 && !(fu.id === 'base' && tirada.tipoAzar) && !(fu.id.startsWith('p') && tirada.partes?.[Number(fu.id.slice(1))]?.tipo));
   const prepararDano = (x2) => { clearInterval(timer.current); setGirando(false); setCritico(!!x2); setRes(null); setModo('preparar'); };
   const titulo = modo === 'golpe' ? 'Tirada de ataque' : modo === 'libre' ? `d${tirada.caras}` : modo === 'preparar' ? (critico ? 'Preparar daño crítico' : 'Preparar daño')
     : esCura ? (tirada.tipoDano === 'PG temporales' ? 'PG temporales' : 'Curación') : res?.critico ? 'Daño crítico' : 'Daño';
@@ -191,12 +206,13 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
           <div className="zd-receta" aria-live="polite">
             {fuentesDano.map((fu) => (
               <p key={fu.id}>
-                <span>{fu.id === 'base' ? (veces > 1 ? `${impactan} × ${nombreVez.toLowerCase()}` : opcion ? opcion.label : 'Base') : fu.name}{fu.tipo ? <em className="zd-tipo">{nombreTipo(fu.tipo)}</em> : null}</span>
+                <span>{fu.id === 'base' ? (veces > 1 ? `${impactan} × ${nombreVez.toLowerCase()}` : opcion ? opcion.label : 'Base') : fu.id.startsWith('p') ? `Parte ${Number(fu.id.slice(1)) + 1}` : fu.name}{fu.tipo ? <em className="zd-tipo">{nombreTipo(fu.tipo)}</em> : fu.tipos?.length > 1 ? <em className="zd-tipo zd-tipo-falta">{fu.id === 'base' && tirada.tipoAzar ? 'tipo al azar' : 'elige el tipo'}</em> : null}</span>
                 <b>{fu.id === 'base' && veces > 1 ? `${impactan} × (${formula(fu.dmg, critico)})` : formula(fu.dmg, critico)}</b>
               </p>
             ))}
             {armasGrandes && <p className="zd-receta-nota">Armas Grandes: los 1 y 2 de los dados del arma cuentan como 3.</p>}
             {opcion?.nota && <p className="zd-receta-nota">{opcion.label}: {opcion.nota}.</p>}
+            {tirada.tipoAzar && <p className="zd-receta-nota">El tipo de daño lo decide el primer d8: {tirada.tipos.map((t, i) => `${i + 1} ${t}`).join(' · ')}.</p>}
             {critico && <p className="zd-receta-nota">Crítico: se duplican todos los dados del ataque, también los extras; los números fijos se suman una sola vez.</p>}
           </div>
         ) : (
@@ -252,12 +268,12 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
             )}
             {res.tipo === 'dano' && (
               <>
-                <p className="zd-total"><b>{res.total}</b> {esCura ? tirada.tipoDano : res.partes.length > 1 ? 'de daño en total' : tirada.tipoDano ? `de ${nombreTipo(tirada.tipoDano)}` : 'de daño'}</p>
+                <p className="zd-total"><b>{res.total}</b> {esCura ? tirada.tipoDano : res.partes.length > 1 ? 'de daño en total' : res.partes[0]?.tipo ? `de ${nombreTipo(res.partes[0].tipo)}` : 'de daño'}</p>
                 {res.armasGrandes && <p className="zd-cuenta zd-nota-gwf">Armas Grandes: los 1 y 2 del arma ya cuentan como 3.</p>}
                 {res.fijos !== 0 && <p className="zd-suma"><span>dados <b>{res.dados}</b></span><span>{res.fijos > 0 ? '+' : '−'} fijo <b>{Math.abs(res.fijos)}</b></span><span>= <b>{res.total}</b></span></p>}
                 {res.partes.map((pt, i) => (
                   <p key={i} className="zd-cuenta">
-                    <span className="zd-parte">{pt.name}{pt.tipo && !esCura ? ` (${nombreTipo(pt.tipo)})` : ''}:</span> <b>{pt.total}</b>
+                    <span className="zd-parte">{pt.name}{pt.tipo && !esCura ? ` (${nombreTipo(pt.tipo)})` : ''}:</span> <b>{pt.total}</b>{pt.azarTipo ? <small className="zd-azar"> · {pt.azarTipo}: {pt.tipo}</small> : null}
                     {pt.tiros.length ? <> = <span className="zd-tiros">{pt.tiros.length > 1 ? `[${pt.tiros.join('+')}] ${pt.dados}` : pt.dados}</span>{pt.mod ? <span className="zd-fijo"> {signo(pt.mod)}</span> : ''}</> : ''}
                   </p>
                 ))}
@@ -296,6 +312,16 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
                   <button onClick={() => setImpactan((n) => Math.min(veces + 9, n + 1))} aria-label="Uno más">+</button>
                 </div>
               )}
+              {porElegir.map((fu) => (
+                <div key={fu.id} className="zd-opciones">
+                  <p>Tipo de daño{fu.id === 'base' ? '' : fu.id.startsWith('p') ? ` · parte ${Number(fu.id.slice(1)) + 1}` : ` · ${fu.name}`}</p>
+                  <div className="zd-tipos">
+                    {fu.tipos.map((t) => (
+                      <button key={t} className={`zd-tipo-btn tono-${({ 'frío': 'frio', 'necrótico': 'necro', 'psíquico': 'psiquico', 'relámpago': 'rayo', 'ácido': 'acido' })[t] || t} ${(tipoSel[fu.id] || '') === t ? 'is-on' : ''}`} onClick={() => elegirTipo(fu.id, t)}>{t}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
               <button className={`zd-critico ${critico ? 'is-on' : ''}`} onClick={() => setCritico((v) => !v)}>
                 <span>{critico ? '✓' : ''}</span> Impacto crítico <small>(dados ×2)</small>
               </button>
