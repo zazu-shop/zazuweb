@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Carta from './Carta';
 import ModoMazo from './ModoMazo';
+import EditorArte from './EditorArte';
 import { vectorArt, dibujo, esVectorial, valorVectorial, CATALOGO } from './arteVectorial';
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../lib/cartasService';
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './dnd/dndData';
-import { buildDeck, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
+import { buildDeck, resumenTexto, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
 import './cartas.css';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -33,8 +34,8 @@ const FORMATOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/a
 const MAX_MB = 10;
 const pesoKB = (dataUrl) => Math.round(((dataUrl || '').length * 3) / 4 / 1024);
 
-// Reduce la imagen subida a 640×320 (lo que ocupa en la carta) para que pese poco
-function resizeImage(file) {
+// Abre la imagen original reducida a un tamaño cómodo para el editor de encuadre (sin guardarla)
+function leerParaEditar(file, max = 2000) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -42,17 +43,12 @@ function resizeImage(file) {
       const img = new Image();
       img.onerror = reject;
       img.onload = () => {
-        const W = 640, H = 320;
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        if (k === 1) return resolve(reader.result);
         const canvas = document.createElement('canvas');
-        canvas.width = W; canvas.height = H;
-        const ctx = canvas.getContext('2d');
-        const scale = Math.max(W / img.width, H / img.height);
-        const w = img.width * scale, h = img.height * scale;
-        ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
-        // WebP pesa ~30% menos; si el navegador no lo genera, se usa JPEG
-        let url = canvas.toDataURL('image/webp', 0.8);
-        if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', 0.8);
-        resolve(url);
+        canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.92));
       };
       img.src = reader.result;
     };
@@ -174,6 +170,7 @@ export default function CartasDnd() {
   };
 
   const [galeria, setGaleria] = useState(null); // carta con la galería de dibujos abierta
+  const [encuadre, setEncuadre] = useState(null); // { key, src, titulo } mientras se ajusta una imagen
 
   const uploadArt = async (key, file) => {
     if (!file) return;
@@ -186,11 +183,23 @@ export default function CartasDnd() {
       return;
     }
     try {
-      const url = await resizeImage(file);
-      update((c) => ({ art: { ...c.art, [key]: url } }));
+      // Primero se abre el editor de encuadre; se guarda solo el recorte final
+      const src = await leerParaEditar(file);
+      const card = cards.find((x) => x.key === key);
+      setEncuadre({ key, src, titulo: card?.kind === 'hero' ? 'Retrato' : card?.name });
     } catch {
       setNotice('No se pudo leer esa imagen.');
     }
+  };
+
+  // Descarga un .txt con todo lo calculado, para comparar con otra hoja
+  const exportarResumen = () => {
+    const blob = new Blob([resumenTexto(ch)], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(ch.name || 'personaje').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').trim() || 'personaje'} - resumen.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
   const copyPrompt = async (text) => {
@@ -283,6 +292,7 @@ export default function CartasDnd() {
               {store.characters.filter((c) => !c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
             </optgroup>
           </select>
+          <button className="zc-btn zc-btn-ghost" onClick={exportarResumen} title="Descarga un .txt con todos los números calculados">Exportar resumen</button>
           {supabase && (userId ? (
             <button className="zc-btn zc-btn-gold" onClick={saveToAccount} disabled={guardando || (ch.cloudId && !ch.dirty)}>
               {guardando ? 'Guardando…' : ch.cloudId && !ch.dirty ? 'Guardado ✓' : 'Guardar personaje'}
@@ -663,20 +673,23 @@ export default function CartasDnd() {
                     d.skillBudget.especie ? `1 de tu especie (${d.sp.name})` : '',
                     d.skillBudget.dotes ? `${d.skillBudget.dotes} de tus dotes` : '',
                   ].filter(Boolean);
-                  const verEstrella = d.expertiseBudget > 0 || ch.expertise.length > 0;
+                  const verEstrella = true; // siempre visible: también puede venir de una dote u objeto
                   const estrellas = [...d.expertSkills].length;
                   return (
                     <>
                       <h4>Habilidades</h4>
                       <p className="zc-hint">
-                        {bgSk.length ? `Las de tu trasfondo (${bgSk.join(' y ')}) ya vienen marcadas.` : 'Las de tu trasfondo se marcan solas al elegirlo en el paso 1.'} Además eliges {piden.join(', ') || 'las que indique tu hoja'}:
-                        {' '}<b className={propias.length > d.skillBudget.total ? 'zc-warn' : ''}>{propias.length} de {d.skillBudget.total}</b>.
-                        {' '}Las que ofrece tu clase llevan <span className="zc-skill-mark">◆</span>.
+                        {bgSk.length ? `Las de tu trasfondo (${bgSk.join(' y ')}) ya vienen marcadas en gris.` : 'Las de tu trasfondo se marcan solas al elegirlo en el paso 1.'} Además eliges {piden.join(', ') || 'las que indique tu hoja'}.
+                        {' '}Tienes <b>{d.profSkills.size}</b> en total: {bgSk.length ? `${bgSk.length} del trasfondo + ` : ''}<b className={propias.length > d.skillBudget.total ? 'zc-warn' : ''}>{propias.length} de {d.skillBudget.total}</b> elegidas por ti
+                        {propias.length < d.skillBudget.total ? ` (te ${d.skillBudget.total - propias.length === 1 ? 'queda 1' : `quedan ${d.skillBudget.total - propias.length}`})` : ''}.
+                        {' '}Las que ofrece tu clase llevan <span className="zc-skill-mark">◆</span>; si una ya te la dio el trasfondo, elige otra.
                       </p>
                       {verEstrella && (
                         <p className="zc-hint">
                           <b>★ Pericia</b> duplica tu competencia; solo vale en habilidades marcadas.
-                          {d.expertiseBudget > 0 ? <> Te corresponden <b className={estrellas > d.expertiseBudget ? 'zc-warn' : ''}>{estrellas} de {d.expertiseBudget}</b>.</> : ' Tu clase no da Pericia: quita las ★.'}
+                          {d.expertiseBudget > 0
+                            ? <> Tu clase te da <b className={estrellas > d.expertiseBudget ? 'zc-warn' : ''}>{estrellas} de {d.expertiseBudget}</b>.</>
+                            : <> Tu clase no da Pericia; márcala solo si la ganaste por otra vía (una dote como Experto en Habilidades, un objeto o una regla de tu mesa){estrellas ? <>: tienes <b className="zc-warn">{estrellas}</b>.</> : '.'}</>}
                         </p>
                       )}
                       {d.jack > 0 && <p className="zc-hint"><b>Aprendiz de Todo:</b> en las habilidades sin marcar sumas +{d.jack} (media competencia).</p>}
@@ -1029,6 +1042,9 @@ export default function CartasDnd() {
                           </label>
                           <button className="zc-link" onClick={() => setGaleria(galeria === c.key ? null : c.key)}>{galeria === c.key ? 'Cerrar dibujos' : 'Elegir dibujo'}</button>
                           <button className="zc-link" onClick={() => copyPrompt(c.prompt)}>Copiar descripción</button>
+                          {ch.art[c.key] && !esVectorial(ch.art[c.key]) && (
+                            <button className="zc-link" onClick={() => setEncuadre({ key: c.key, src: ch.art[c.key], titulo: c.kind === 'hero' ? 'Retrato' : c.name })}>Ajustar</button>
+                          )}
                           {ch.art[c.key] && (
                             <button className="zc-link zc-danger" onClick={() => update((x) => { const art = { ...x.art }; delete art[c.key]; return { art }; })}>Quitar</button>
                           )}
@@ -1106,6 +1122,14 @@ export default function CartasDnd() {
               </div>
             ))}
           </div>
+          {encuadre && (
+            <EditorArte
+              src={encuadre.src}
+              titulo={encuadre.titulo}
+              onCancelar={() => setEncuadre(null)}
+              onGuardar={(url) => { update((c) => ({ art: { ...c.art, [encuadre.key]: url } })); setEncuadre(null); }}
+            />
+          )}
           {editing && (
             <div className="zc-modal no-print" role="dialog" aria-modal="true" aria-label="Editar carta" onClick={(e) => e.target === e.currentTarget && setEditing(null)}>
               <div className="zc-modal-box">

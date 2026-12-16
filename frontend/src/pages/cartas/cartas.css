@@ -597,3 +597,21 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-warn { color: #f87171; }
 .zc-star:disabled { opacity: .25; cursor: not-allowed; }
 .zc-star.is-bad { color: #f87171; opacity: 1; }
+
+/* Editor de encuadre del arte */
+.zc-editor-arte { width: min(620px, 100%); }
+.zc-editor-marco {
+  position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
+  background: radial-gradient(circle at 50% 50%, #3a2156, #0d0a12 70%); border-radius: 8px; outline: none;
+}
+.zc-editor-marco:active { cursor: grabbing; }
+.zc-editor-marco:focus-visible { box-shadow: 0 0 0 2px var(--gold-2, #E8C468); }
+.zc-editor-marco img { position: absolute; max-width: none; pointer-events: none; }
+/* Arco de la carta: fuera de él la imagen queda oscurecida */
+.zc-editor-arco {
+  position: absolute; inset: 0; pointer-events: none;
+  border-radius: 50% 50% 12px 12px / 42% 42% 10px 10px;
+  border: 2.5px solid #b8860b; box-shadow: 0 0 0 999px rgba(5, 3, 8, .55);
+}
+.zc-editor-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.zc-editor-ctrl input[type=range] { flex: 1; min-width: 160px; accent-color: #E8C468; }

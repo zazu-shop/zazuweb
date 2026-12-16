@@ -599,3 +599,75 @@ export function duplicatedCustoms(ch, cards) {
   });
   return res;
 }
+
+// Resumen en texto plano de todo lo calculado (para comparar con la hoja de Shard, D&D Beyond, etc.)
+export function resumenTexto(ch) {
+  const { d, cards, rolls } = buildDeck(ch);
+  const limpio = (t) => String(t || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&rarr;/g, '→').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  const L = [];
+  const titulo = (t) => { L.push(''); L.push(`== ${t.toUpperCase()} ==`); };
+  const sub = d.lvl >= 3 ? (ch.useCustomSubclass ? ch.customSubclass?.name : d.sub?.name) : '';
+  const nombres = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
+
+  L.push(`${ch.name}`);
+  L.push(`${d.sp.name} · ${d.cl.name} nivel ${d.lvl}${sub ? ` (${sub})` : ''} · Trasfondo: ${d.bgInfo.name || '—'}`);
+  L.push(`Exportado desde Zazu · Taller de cartas · ${new Date().toLocaleString('es')}`);
+
+  titulo('Combate');
+  L.push(`CA ${d.ac} (${d.armor.name}${ch.shield ? ' + escudo' : ''}${d.fightingStyle === 'defensa' ? ' + Defensa' : ''}${ch.acOverride !== '' && ch.acOverride != null ? ', escrita a mano' : ''})`);
+  L.push(`Puntos de Golpe ${d.hp}${ch.hpOverride ? ' (escritos a mano)' : ' (calculados)'} · Dados de golpe ${d.lvl}d${d.cl.hitDie}`);
+  L.push(`Iniciativa ${fmt(d.initiative)} · Velocidad ${d.speed} pies · Tamaño ${d.sp.size} · Competencia +${d.prof}`);
+  if (d.senses.length) L.push(`Sentidos: ${d.senses.join(', ')}`);
+  if (d.resist.length) L.push(`Resistencias: ${d.resist.join(', ')}`);
+
+  titulo('Características');
+  ABILITIES_ORDEN.forEach((a) => {
+    const fuentes = (d.scoreSources[a] || []).map((x) => `+${x.n} ${x.label}`).join(', ');
+    L.push(`${a} ${String(d.scores[a]).padStart(2)} (${fmt(d.m[a])})  base ${d.baseScores[a]}${fuentes ? ` · ${fuentes}` : ''}  — ${nombres[a]}`);
+  });
+  L.push(`(Los números ${ch.scoresAre === 'total' ? 'se copiaron como totales de la hoja' : 'se escribieron como base sin bonos'}.)`);
+
+  titulo('Salvaciones');
+  L.push(ABILITIES_ORDEN.map((a) => `${a} ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0))}${d.saves.has(a) ? '*' : ''}`).join('  '));
+  L.push('(* = competente)');
+
+  titulo('Habilidades');
+  SKILLS.forEach(([n, ab]) => {
+    const marca = d.expertSkills.has(n) ? '**' : d.profSkills.has(n) ? '* ' : '  ';
+    const origen = d.bgInfo.skills.includes(n) ? ' (trasfondo)' : '';
+    L.push(`${marca} ${fmt(d.skillBonus(n)).padStart(3)} ${n} (${ab})${origen}`);
+  });
+  L.push('(* = competente, ** = pericia)');
+  L.push(`Pasivas: Percepción ${10 + d.skillBonus('Percepción')} · Perspicacia ${10 + d.skillBonus('Perspicacia')} · Investigación ${10 + d.skillBonus('Investigación')}`);
+
+  titulo('Tiradas');
+  rolls.forEach((r) => L.push(`${r.grupo}: ${r.name} · golpe ${r.hit} · daño ${r.dmg}${r.tipo ? ` ${r.tipo}` : ''}${r.nota ? ` · ${r.nota}` : ''}`));
+
+  if (d.caster) {
+    titulo('Magia');
+    L.push(`Característica ${d.castAbility} · CD ${d.spellDC} · Ataque de conjuro ${fmt(d.spellAtk)}`);
+    if (d.caster === 'pact') L.push(`Espacios de pacto: ${d.pactSlots}`);
+    else if (d.slots.length) L.push(`Espacios: ${d.slots.map((n, i) => `nivel ${i + 1}: ${n}`).join(' · ')}`);
+  }
+  const conjuros = cards.filter((c) => c.kind === 'spell');
+  if (conjuros.length) {
+    titulo('Conjuros');
+    conjuros.forEach((c) => L.push(`${c.spellLevel === 0 ? 'Truco' : `Nv ${c.spellLevel}`} · ${c.name}${c.via ? ` (por ${c.via})` : ''}${c.hidden ? ' [oculta]' : ''}`));
+  }
+
+  if (d.bgInfo.feat || d.feats.some((x) => x.feat)) {
+    titulo('Dotes');
+    if (d.bgInfo.feat) L.push(`${d.bgInfo.feat.name} (dote de origen, trasfondo)`);
+    d.feats.forEach(({ level, feat, entry }) => { if (feat) L.push(`Nivel ${level}: ${feat.name}${entry?.abilities?.filter(Boolean).length ? ` (+1 ${entry.abilities.filter(Boolean).join(', +1 ')})` : ''}${entry?.spell ? ` · conjuro ${entry.spell}` : ''}`); });
+  }
+
+  titulo('Rasgos y cartas');
+  cards.filter((c) => c.kind !== 'hero' && c.kind !== 'spell').forEach((c) => {
+    const usos = c.uses ? ` · usos ${c.uses.n} por ${c.uses.rest === 'DC' ? 'descanso corto' : 'descanso largo'}${c.uses.short ? ` (recupera ${c.uses.short} en corto)` : ''}` : '';
+    L.push(`- ${c.name} [${c.tag || c.kind}] · ${c.cost}${usos}${c.hidden ? ' [oculta]' : ''}`);
+    L.push(`    ${limpio(c.desc)}`);
+  });
+
+  return L.join('\n') + '\n';
+}
+const ABILITIES_ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
