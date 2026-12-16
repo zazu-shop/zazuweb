@@ -1,6 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\Carta.jsx
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { vectorArt, dibujo, esVectorial } from './arteVectorial';
+import { alcanceDe, dibujoArea, dibujoAlcance, textosReverso, PIES_CASILLA } from './dnd/dndAlcance';
 
 // Casillas de usos para marcar a lápiz en la carta impresa
 function usosHtml(u) {
@@ -11,7 +12,55 @@ function usosHtml(u) {
 }
 
 // Carta de juego (63.5 × 88.9 mm). El texto se reduce solo si no cabe.
-export default function Carta({ card, art, onClick }) {
+// Reverso: alcance y área en cuadrícula (1 casilla = 5 pies)
+export function Reverso({ card, onClick }) {
+  const info = useMemo(() => alcanceDe(card), [card.key, card.desc, card.rango]);
+  const figura = useMemo(() => {
+    if (!info) return '';
+    if (info.area) return dibujoArea(info.area);
+    if (info.alcance && (info.alcance.tipo === 'toque' || info.alcance.tipo === 'cuerpo')) return dibujoAlcance(info.alcance);
+    if (info.alcance?.tipo === 'distancia') return dibujoAlcance(info.alcance);
+    return '';
+  }, [info]);
+  const lineas = info ? textosReverso(info) : [];
+  return (
+    <article className={`zc-card zc-back zc-theme-${card.theme}`} onClick={onClick}>
+      <div className="zc-frame">
+        <div className="zc-back-head">
+          <h3>{card.name}</h3>
+          <small>Cuadrícula · 1 casilla = {PIES_CASILLA} pies</small>
+        </div>
+        {info ? (
+          <>
+            <dl className="zc-back-datos">
+              {lineas.map((l) => (
+                <div key={l.k}><dt>{l.k}</dt><dd><b>{l.v}</b>{l.s ? <small>{l.s}</small> : null}</dd></div>
+              ))}
+            </dl>
+            {figura && <div className="zc-back-grid" dangerouslySetInnerHTML={{ __html: figura }} />}
+            <p className="zc-back-ley">
+              <span className="zc-ley-yo" /> tú
+              {info.area ? <><span className="zc-ley-area" /> área{info.area.forma === 'esfera' || info.area.forma === 'cilindro' ? <> · <span className="zc-ley-punto" /> centro</> : null}</> : <><span className="zc-ley-area" /> casillas que alcanzas</>}
+              {info.area && info.alcance?.tipo === 'distancia' ? <> · lo colocas hasta a {info.alcance.casillas} casillas</> : null}
+            </p>
+          </>
+        ) : (
+          <div className="zc-back-vacio">
+            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="#E8C468" strokeWidth="1.5" strokeDasharray="3 4" /><polygon points="50,18 58,42 82,42 62,56 70,80 50,66 30,80 38,56 18,42 42,42" fill="rgba(232,196,104,.25)" stroke="#E8C468" strokeWidth="1.5" /></svg>
+            <p>Sin distancias que medir</p>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export default function Carta({ card, art, onClick, reverso = false }) {
+  if (reverso) return <Reverso card={card} onClick={onClick} />;
+  return <CartaFrente card={card} art={art} onClick={onClick} />;
+}
+
+function CartaFrente({ card, art, onClick }) {
   const bodyRef = useRef(null);
 
   // Ajusta el tamaño del texto para que quepa (búsqueda binaria: pocas mediciones)

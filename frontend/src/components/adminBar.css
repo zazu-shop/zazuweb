@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\components\adminBar.css */
 .zz-adminbar {
   background: var(--zz-void-2);
   border-bottom: 1px solid var(--zz-line-soft);
@@ -38,3 +39,13 @@
 .zz-admin__header-acciones {
   display: none;
 }
+/* En pantallas angostas los botones no caben: la barra se desliza de lado
+   dentro de sí misma, sin ensanchar la página (antes empujaba todo el sitio). */
+.zz-adminbar { max-width: 100vw; overflow: hidden; }
+.zz-adminbar__inner {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.zz-adminbar__inner::-webkit-scrollbar { display: none; }
+.zz-adminbar__link, .zz-adminbar__salir { flex: none; white-space: nowrap; }

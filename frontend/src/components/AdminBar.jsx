@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\components\AdminBar.jsx
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import "./adminBar.css";
@@ -18,7 +19,8 @@ export default function AdminBar() {
 
   // Ampliamos la condición para que incluya las rutas de bitácora
   const enAreaPrivada = (pathname.startsWith("/admin") || pathname.startsWith("/bitacora")) 
-                        && !pathname.startsWith("/admin/login");
+                        && !pathname.startsWith("/admin/login")
+                        && !pathname.startsWith("/bitacora/cartas"); // el taller de cartas es público
 
   // Si no es admin, o no está en el área privada, no renderiza nada
   if (!esAdmin || !enAreaPrivada) return null;

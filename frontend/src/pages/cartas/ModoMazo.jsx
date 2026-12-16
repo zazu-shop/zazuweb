@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Carta from './Carta';
+import { alcanceDe } from './dnd/dndAlcance';
 import Sigil from '../../components/Sigil';
 
 // Modo mazo (pensado para el celular en plena partida):
@@ -54,6 +55,7 @@ const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 export default function ModoMazo({ cards, artFor, startKey, onClose, title, charId, stats }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [drawer, setDrawer] = useState(false);
+  const [girada, setGirada] = useState(null); // carta mostrando el reverso (cuadrícula)
   const [q, setQ] = useState('');
   const [tipo, setTipo] = useState('all');
   const [accion, setAccion] = useState('all');
@@ -66,6 +68,15 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
   const pendingKey = useRef(startKey || null);
 
   useEffect(() => { guardarEstado(charId, estado); }, [charId, estado]);
+
+  // Bloquea el desplazamiento de la página de atrás mientras el modo mazo está abierto
+  useEffect(() => {
+    const html = document.documentElement;
+    const antes = [html.style.overflow, document.body.style.overflow];
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => { html.style.overflow = antes[0]; document.body.style.overflow = antes[1]; };
+  }, []);
 
   const hpMax = stats?.hpMax || 0;
   const hp = Math.min(hpMax, estado.hp == null ? hpMax : estado.hp);
@@ -289,8 +300,8 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
       {stats?.rolls?.length > 0 && (
         <section className="zm-panel zm-rolls">
           <p className="eyebrow">Tus tiradas</p>
-          <p className="zm-small">Primero tira <b>d20 + golpe</b>; si impactas, tira el <b>daño</b>.</p>
-          {['Armas', 'Magia', 'Extras al impactar'].map((g) => {
+          <p className="zm-small">Primero tira <b>d20 + golpe</b>; si impactas, tira el <b>daño</b>. Las curaciones no necesitan tirada de ataque.</p>
+          {['Armas', 'Magia', 'Curación', 'Extras al impactar'].map((g) => {
             const lista = stats.rolls.filter((r) => r.grupo === g);
             if (!lista.length) return null;
             return (
@@ -302,8 +313,10 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
                       <b>{r.name}</b>
                       {(r.tipo || r.nota) && <small>{[r.tipo, r.nota].filter(Boolean).join(' · ')}</small>}
                     </div>
-                    <div className="zm-die zm-die-hit"><span>golpe</span><b>{/^[+−-]\d/.test(r.hit) ? `d20 ${r.hit}` : r.hit}</b></div>
-                    <div className="zm-die zm-die-dmg"><span>daño</span><b>{r.dmg}</b></div>
+                    {g === 'Curación'
+                      ? <div className="zm-die zm-die-hit"><span>tirada</span><b>no</b></div>
+                      : <div className="zm-die zm-die-hit"><span>golpe</span><b>{/^[+−-]\d/.test(r.hit) ? `d20 ${r.hit}` : r.hit}</b></div>}
+                    <div className={`zm-die ${g === 'Curación' ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{g === 'Curación' ? 'cura' : 'daño'}</span><b>{r.dmg}</b></div>
                   </div>
                 ))}
               </div>
@@ -374,6 +387,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
 
   // ======================================================================
   const actual = visibles[index];
+  const tieneReverso = actual ? !!alcanceDe(actual) : false;
   const op = opcionLanzar(actual);
   const u = actual?.uses && !actual.via ? actual.uses : null;
 
@@ -394,6 +408,11 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
       </button>
 
       <div className="zm-stage" ref={stageRef}>
+        {tieneReverso && (
+          <button className={`zm-flip ${girada === actual.key ? 'is-on' : ''}`} onClick={() => setGirada(girada === actual.key ? null : actual.key)}>
+            {girada === actual.key ? '↺ Frente' : '▦ Casillas'}
+          </button>
+        )}
         {visibles.length === 0 ? (
           <div className="zm-empty">
             <p>Ninguna carta coincide{q ? <> con «{q}»</> : null}.</p>
@@ -406,7 +425,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
                 <div className="zm-scale" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
                   {Math.abs(i - index) <= 1 ? (
                     <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
-                      <Carta card={c} art={artFor(c)} />
+                      <Carta card={c} art={artFor(c)} reverso={girada === c.key} onClick={() => alcanceDe(c) && setGirada(girada === c.key ? null : c.key)} />
                     </div>
                   ) : null}
                 </div>

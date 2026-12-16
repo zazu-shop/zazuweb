@@ -24,7 +24,7 @@ export const SPECIES = {
     name: 'Humano', size: 'Mediano', speed: 30, darkvision: 0,
     art: 'aventurero humano curtido, mirada decidida',
     traits: [
-      { name: 'Ingenioso', cost: 'Pasiva', desc: 'Ganas <b>Inspiración Heroica</b> cada vez que terminas un Descanso Largo.', left: 'Descanso largo', right: 'Inspiración' },
+      { name: 'Ingenioso', cost: 'Pasiva', desc: 'Ganas <b>Inspiración Heroica</b> cada vez que terminas un Descanso Largo. <b>Inspiración Heroica:</b> la gastas para <b>repetir una tirada de d20</b> (ataque, prueba o salvación) justo después de tirarla, y usas el nuevo resultado. Solo puedes tener una a la vez.', left: 'Descanso largo', right: 'Repetir un d20' },
       { name: 'Hábil', cost: 'Pasiva', desc: 'Ganas competencia en <b>una habilidad</b> de tu elección.', left: 'Origen', right: '+1 habilidad' },
       { name: 'Versátil', cost: 'Pasiva', desc: 'Ganas una <b>dote de Origen</b> de tu elección (por ejemplo, Hábil o Alerta).', left: 'Origen', right: '+1 dote' },
     ],

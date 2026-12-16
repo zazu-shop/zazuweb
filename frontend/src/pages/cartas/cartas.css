@@ -627,3 +627,53 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-eleccion-lista .zc-mastery-row { justify-content: flex-start; }
 .zc-eleccion-lista .zc-mastery-row > span { flex: 1; }
 .zc-eleccion-lista small i { font-family: inherit; font-size: inherit; font-style: italic; color: inherit; }
+
+/* Habilidades: nunca más ancho que el panel; una columna en el celular */
+.zc-skills { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.zc-skill, .zc-skill label { min-width: 0; }
+.zc-skill label { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .zc-skills { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .zc-skill { padding: 4px 0; border-bottom: 1px solid rgba(201, 162, 39, .12); }
+  .zc-star { font-size: 18px; padding: 0 6px; }
+}
+
+.zm-die-heal b { color: #86efac; }
+.zm-die-heal { border-color: rgba(134, 239, 172, .45) !important; }
+
+/* ---------- Reverso: alcance y área en cuadrícula ---------- */
+.zc-back .zc-frame { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px 10px; }
+.zc-back-head { text-align: center; }
+.zc-back-head h3 { margin: 0; font-family: 'Cinzel', serif; font-size: 13px; color: var(--gold-2, #E8C468); line-height: 1.15; }
+.zc-back-head small { font-family: 'JetBrains Mono', monospace; font-size: 7.5px; letter-spacing: .06em; text-transform: uppercase; color: #cfc4ad; }
+.zc-back-datos { margin: 0; display: grid; gap: 3px; }
+.zc-back-datos > div { display: grid; grid-template-columns: 34% 1fr; gap: 6px; align-items: baseline; background: rgba(0, 0, 0, .35); border: 1px solid rgba(232, 196, 104, .3); border-radius: 6px; padding: 3px 6px; }
+.zc-back-datos dt { font-family: 'JetBrains Mono', monospace; font-size: 7px; text-transform: uppercase; letter-spacing: .05em; color: #cfc4ad; }
+.zc-back-datos dd { margin: 0; color: #fff4d6; font-size: 11px; line-height: 1.15; }
+.zc-back-datos dd small { display: block; font-size: 8px; color: #b8ad97; }
+.zc-back-grid { flex: 1; min-height: 0; display: grid; place-items: center; padding: 4px; background: rgba(0, 0, 0, .3); border-radius: 6px; border: 1px solid rgba(232, 196, 104, .25); }
+.zc-back-grid svg { display: block; max-width: 100%; max-height: 100%; }
+.zc-back-ley { margin: 0; font-size: 8.5px; color: #cfc4ad; text-align: center; line-height: 1.3; }
+.zc-ley-yo, .zc-ley-area, .zc-ley-punto { display: inline-block; width: 8px; height: 8px; vertical-align: middle; margin: 0 2px 0 4px; }
+.zc-ley-yo { border-radius: 50%; background: #7c4dbe; border: 1px solid #fff; }
+.zc-ley-area { background: rgba(232, 196, 104, .55); }
+.zc-ley-punto { border-radius: 50%; background: #fff; width: 5px; height: 5px; }
+.zc-back-vacio { flex: 1; display: grid; place-items: center; align-content: center; gap: 6px; color: #b8ad97; font-size: 10px; text-align: center; }
+.zc-back-vacio svg { width: 60%; }
+.zc-flip-toggle.is-on { background: var(--gold, #C9A227); color: #1a0f05; }
+
+/* Impresión a doble cara: una hoja de frentes y otra de reversos espejados */
+.zc-print-dual { display: none; }
+@media print {
+  .zc-print-on .zc-deck { display: none !important; }
+  .zc-print-on .zc-print-dual { display: block; }
+  .zc-print-page { display: grid; grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 88.9mm; gap: 1mm; justify-content: center; break-after: page; page-break-after: always; }
+  .zc-print-page:last-child { break-after: auto; page-break-after: auto; }
+  .zc-print-page .zc-cut { border: 1px dashed #888; }
+  .zc-print-vacia { visibility: hidden; }
+}
+
+.zm-stage { position: relative; }
+.zm-flip { position: absolute; top: 6px; right: 10px; z-index: 3; min-height: 34px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--zz-parchment, #ECE3CE); background: rgba(18, 11, 24, .9); border: 1px solid var(--gold, #C9A227); }
+.zm-flip.is-on { background: var(--gold, #C9A227); color: #1a0f05; }

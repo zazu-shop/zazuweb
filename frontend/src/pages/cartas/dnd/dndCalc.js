@@ -364,6 +364,9 @@ export function derive(ch) {
 export function fill(text, d) {
   if (!text) return '';
   return String(text)
+    // Los valores con signo ya traen su "+": evita mostrar "++5" o "+ -1"
+    .replace(/\+\s*\{spellAtk\}/g, '{spellAtk}')
+    .replace(/\s*\+\s*\{castMod\}/g, () => fmt(d.castMod))
     .replace(/\{cantrip:(d\d+)\}/g, (_, die) => `${d.cantripDice}${die}`)
     .replace(/\{(\w+)\}/g, (all, k) => (d.vals[k] !== undefined ? d.vals[k] : all));
 }
@@ -591,7 +594,7 @@ export function buildDeck(ch) {
     .sort((a, b) => (a.via ? 1 : 0) - (b.via ? 1 : 0) || a.lvl - b.lvl)
     .forEach((s) => cards.push({
       key: `spell_${s.id}`, kind: 'spell', theme: s.via ? 'granted' : s.lvl === 0 ? 'cantrip' : 'spell',
-      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual, school: s.school,
+      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual, school: s.school, rango: s.r,
       cost: mergeNotes[s.id] ? mergeNotes[s.id].cost : s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
       tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.via || s.school}`, name: s.name,
       desc: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? s.desc.replace('<b>1d10 de fuerza</b>', `<b>1d10${fmt(d.m.CAR)} de fuerza</b> (Explosión Agónica)`) : s.desc, d) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? `{beams}× 1d10${fmt(d.m.CAR)}` : s.right, d),
@@ -612,7 +615,7 @@ export function buildDeck(ch) {
     const notas = a.notas.length ? `<br>${a.notas.join('<br>')}` : '';
     const extra = w.notes ? `<br>${w.notes}` : '';
     cards.push({
-      key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon',
+      key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon', rango: `${w.props || ''}${/alcance/i.test(w.props || '') ? '' : ''}`, aDistancia: !!(w.ranged && !w.thrown),
       cost: '1A', costSub: 'Ataque', tag: `Arma${a.magic ? ` +${a.magic}` : ''}${w.cat ? ` ${w.cat}` : w.custom ? ' propia' : ''}${w.type ? ` · ${w.type}` : ''}`, name: w.name,
       desc: `Ataque <b>${a.hit}</b> (${a.ab}${a.prof ? '' : ', sin competencia'}) · Daño <b>${a.dmg}</b>${w.type ? ` ${w.type}` : ''}${a.vers ? ` (<b>${a.vers}</b> a dos manos)` : ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${notas}${extra}`,
       req: a.mastery ? `Para usar ${w.mastery} debes atacar con esta arma.` : '',
@@ -655,6 +658,11 @@ export function buildDeck(ch) {
     const ataque = /ataque de conjuro|ataque cuerpo a cuerpo de conjuro/i.test(texto);
     const salv = texto.match(/salvaci[oó]n de (\w+)/i);
     const marca = /^\s*\+/.test(String(c.right || ''));
+    // Conjuros que curan: van en su propio grupo, sin tirada de ataque
+    if (/recupera/i.test(texto) && !/da[ñn]o/i.test(texto)) {
+      rolls.push({ grupo: 'Curación', name: c.name, hit: 'sin tirada', dmg: dados[0].replace(/\s+/g, ''), tipo: 'PG', nota: [String(c.left || '').split(' · ')[0], c.via || ''].filter(Boolean).join(' · ') });
+      return;
+    }
     rolls.push({
       grupo: marca ? 'Extras al impactar' : 'Magia', name: c.name,
       hit: ataque ? fmt(d.spellAtk) : salv ? `salv. ${salv[1].toUpperCase().slice(0, 3)} CD ${d.spellDC}` : marca ? 'al impactar' : 'automático',

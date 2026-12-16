@@ -69,7 +69,7 @@ export const CLASSES = {
     name: 'Bardo', hitDie: 8, saves: ['DES', 'CAR'], caster: 'full', castAbility: 'CAR', list: 'bardo',
     armor: 'Ligera', art: 'bardo con laúd y sombrero emplumado, taberna animada',
     features: [
-      f(1, 'Inspiración Bárdica', 'BA', 'Das a un aliado a 60 pies un <b>{bardicDie}</b> que puede sumar a una prueba, ataque o salvación en la próxima hora. Usos: <b>{chaUses}</b>.', '{chaUses} usos', '{bardicDie}'),
+      f(1, 'Inspiración Bárdica', 'BA', 'En <b>tu turno</b>, como Acción Adicional, das un <b>{bardicDie}</b> a un aliado a 60 pies que te vea u oiga. Durante la próxima hora, cuando <b>falle</b> una tirada de d20 (ataque, prueba o salvación), él decide tirar el dado y sumarlo, en su turno o fuera de él. Usos: <b>{chaUses}</b>.', '{chaUses} usos', '{bardicDie}'),
       f(2, 'Pericia', 'Pasiva', 'Elige 2 habilidades competentes: duplicas tu competencia en ellas (<b>+{prof2}</b>).', 'Habilidades', 'x2'),
       f(2, 'Aprendiz de Todo', 'Pasiva', 'Sumas <b>la mitad de tu competencia</b> a las pruebas en las que no eres competente.', 'Pruebas', '+½ comp.'),
       f(5, 'Fuente de Inspiración', 'Pasiva', 'Recuperas Inspiración Bárdica en <b>Descanso Corto</b>; también puedes gastar un espacio de conjuro para recuperar un uso.', 'Descanso corto', 'Recarga'),

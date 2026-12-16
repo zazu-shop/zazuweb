@@ -62,6 +62,9 @@ export default function CartasDnd() {
   const [step, setStep] = useState(0);
   const [spellScope, setSpellScope] = useState('mine');
   const [spellQ, setSpellQ] = useState(''); // búsqueda de conjuros
+  const [verSinComp, setVerSinComp] = useState(false); // mostrar armas sin competencia
+  const [verReversos, setVerReversos] = useState(false); // mostrar el reverso (cuadrícula) en el mazo
+  const [imprimirDual, setImprimirDual] = useState(false); // imprimir frentes y reversos a doble cara
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState(null);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -972,19 +975,33 @@ export default function CartasDnd() {
 
                 <div className="zc-box">
                   <h4>Armas</h4>
-                  <p className="zc-hint">{d.cl.name}: competente con armas <b>{WEAPON_PROF[ch.classId] || 'simples'}</b>. Las que no domina llevan ⚠ y no suman competencia al ataque.</p>
-                  {[['simple', 'Simples'], ['marcial', 'Marciales']].map(([cat, titulo]) => (
+                  <p className="zc-hint">{d.cl.name}: competente con armas <b>{WEAPON_PROF[ch.classId] || 'simples'}</b>. Las que no domina están ocultas; si las muestras, llevan ⚠ y no suman competencia al ataque.</p>
+                  {(() => {
+                    // Las armas sin competencia se ocultan (salvo las que ya llevas)
+                    const competente = (w) => weaponProficient(ch.classId, w) || d.armasMarciales;
+                    const ocultas = WEAPONS.filter((w) => !competente(w) && !ch.weapons.includes(w.id)).length;
+                    return ocultas > 0 ? (
+                      <button className="zc-link" onClick={() => setVerSinComp(!verSinComp)}>
+                        {verSinComp ? 'Ocultar armas sin competencia' : `Mostrar ${ocultas} armas sin competencia`}
+                      </button>
+                    ) : null;
+                  })()}
+                  {[['simple', 'Simples'], ['marcial', 'Marciales']].map(([cat, titulo]) => {
+                    const lista = WEAPONS.filter((w) => w.cat === cat && (verSinComp || weaponProficient(ch.classId, w) || d.armasMarciales || ch.weapons.includes(w.id)));
+                    if (!lista.length) return null;
+                    return (
                     <div key={cat}>
                       <small className="eyebrow">{titulo}</small>
                       <div className="zc-tags">
-                        {WEAPONS.filter((w) => w.cat === cat).map((w) => (
+                        {lista.map((w) => (
                           <button key={w.id} className={`zc-tag ${ch.weapons.includes(w.id) ? 'is-on' : ''}`} onClick={() => toggleIn('weapons', w.id)} title={w.props}>
                             {weaponProficient(ch.classId, w) || d.armasMarciales ? '' : '⚠ '}{w.name} <small>{w.dmg}{w.vers ? `/${w.vers.replace('1', '')}` : ''}</small>
                           </button>
                         ))}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                   {fightingStyleLevel(ch.classId) > 0 && (
                     <label className="zc-field">
                       <span>Estilo de combate {d.lvl < fightingStyleLevel(ch.classId) ? `(desde nivel ${fightingStyleLevel(ch.classId)})` : ''}</span>
@@ -1224,13 +1241,19 @@ export default function CartasDnd() {
         </aside>
 
         {/* ---------------- Mazo en vivo ---------------- */}
-        <main className="zc-deck-wrap">
+        <main className={`zc-deck-wrap ${imprimirDual ? 'zc-print-on' : ''}`}>
           <div className="zc-deck-head no-print">
             <h2>{ch.name}</h2>
             <span>{d.sp.name} · {d.cl.name} {d.lvl} · {cards.length - hiddenCount} cartas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}{d.scoresDefault ? <b className="zc-warn"> · características por defecto: cópialas en el paso 3</b> : null}</span>
             {hiddenCount > 0 && (
               <button className="zc-link" onClick={() => setShowHidden((v) => !v)}>{showHidden ? 'Esconder ocultas' : 'Ver ocultas'}</button>
             )}
+            <button className={`zc-btn zc-btn-ghost zc-flip-toggle ${verReversos ? 'is-on' : ''}`} onClick={() => setVerReversos((v) => !v)}>
+              {verReversos ? 'Ver frentes' : 'Ver reversos (cuadrícula)'}
+            </button>
+            <label className="zc-check" title="Imprime una hoja de frentes y otra de reversos, en espejo, para imprimir a doble cara (volteo por el borde largo)">
+              <input type="checkbox" checked={imprimirDual} onChange={(e) => setImprimirDual(e.target.checked)} /> Imprimir con reverso
+            </label>
           </div>
           {nRepetidas > 0 && (
             <div className="zc-dup-banner no-print">
@@ -1247,7 +1270,7 @@ export default function CartasDnd() {
           <div className="zc-deck">
             {shownCards.map((c) => (
               <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
-                <Carta card={c} art={artFor(c)} onClick={() => !c.hidden && openMazo(c.key)} />
+                <Carta card={c} art={artFor(c)} reverso={verReversos} onClick={() => !c.hidden && openMazo(c.key)} />
                 <button className="zc-edit no-print" onClick={() => openEdit(c)} aria-label={`Editar ${c.name}`} title="Editar texto de la carta">{c.edited ? 'Editada' : 'Editar'}</button>
                 <button
                   className="zc-hide no-print"
@@ -1258,6 +1281,28 @@ export default function CartasDnd() {
               </div>
             ))}
           </div>
+          {imprimirDual && (() => {
+            // Hojas de 9: frentes y luego reversos con las columnas invertidas (así coinciden al voltear la hoja)
+            const visibles = cards.filter((c) => !c.hidden);
+            const hojas = [];
+            for (let i = 0; i < visibles.length; i += 9) hojas.push(visibles.slice(i, i + 9));
+            const espejo = (hoja) => [0, 1, 2].flatMap((f) => [2, 1, 0].map((col) => hoja[f * 3 + col] || null));
+            const llenar = (hoja) => Array.from({ length: 9 }, (_, i) => hoja[i] || null);
+            return (
+              <div className="zc-print-dual" aria-hidden="true">
+                {hojas.map((hoja, h) => (
+                  <div key={h}>
+                    <div className="zc-print-page">
+                      {llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} art={artFor(c)} />}</div>)}
+                    </div>
+                    <div className="zc-print-page">
+                      {espejo(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} reverso />}</div>)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
           {encuadre && (
             <EditorArte
               src={encuadre.src}

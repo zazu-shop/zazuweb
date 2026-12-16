@@ -156,7 +156,7 @@ export const ORIGIN_FEATS = [
   { id: 'iniciado-mago', name: 'Iniciado en la Magia (Mago)', magicInitiate: 'mago',
     card: { cost: 'Dote', desc: 'Aprendes <b>2 trucos</b> y <b>1 conjuro de nivel 1</b> de Mago (ya agregados). El de nivel 1 lo lanzas <b>1 vez gratis</b> por DL o con espacios.', left: 'Dote de origen', right: '1 gratis/DL' } },
   { id: 'musico', name: 'Músico',
-    card: { cost: 'Gratis', desc: 'Competencia con <b>3 instrumentos</b>. Tras un descanso, tocas para dar <b>Inspiración Heroica</b> a {prof} aliados.', left: 'Dote de origen', right: 'Inspiración' } },
+    card: { cost: 'Gratis', desc: 'Competencia con <b>3 instrumentos</b>. Al terminar un descanso, tocas para dar <b>Inspiración Heroica</b> (repetir una tirada de d20) a <b>{prof}</b> aliados.', left: 'Dote de origen', right: 'Inspiración' } },
   { id: 'atacante-salvaje', name: 'Atacante Salvaje',
     card: { cost: '1/Turno', desc: 'Una vez por turno, al impactar con un arma, puedes <b>tirar dos veces</b> los dados de daño del arma y usar el resultado que prefieras.', left: 'Dote de origen', right: 'Mejor de 2' } },
   { id: 'habil', name: 'Hábil',
