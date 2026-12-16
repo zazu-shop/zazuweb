@@ -499,6 +499,21 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
 }
 
 // Construye el mazo completo a partir del personaje
+const TIPOS_DANO = [['necr', 'necrótico'], ['radiante', 'radiante'], ['rad.', 'radiante'], ['psíq', 'psíquico'], ['ácido', 'ácido'], ['acido', 'ácido'], ['contundente', 'contundente'], ['cortante', 'cortante'], ['perforante', 'perforante'], ['frío', 'frío'], ['frio', 'frío'], ['fuego', 'fuego'], ['fuerza', 'fuerza'], ['relámpago', 'relámpago'], ['trueno', 'trueno'], ['veneno', 'veneno'], ['rayo', 'relámpago']];
+/** Tipo de daño de una tirada: primero lo que dice la etiqueta de la carta, si no el texto («1d4+1 de fuerza»). */
+function tipoDano(etiqueta, texto) {
+  const buscar = (t) => { for (const [k, v] of TIPOS_DANO) if (t.startsWith(k)) return v; return ''; };
+  const e = String(etiqueta || '').toLowerCase().replace(/^[\s+×\d]+/, '');
+  for (const [k, v] of TIPOS_DANO) if (e.includes(k)) return v;
+  const t = String(texto || '').toLowerCase();
+  const m = t.match(/\d*d\d+(?:\s*[+−-]\s*\d+)?\s+(?:de\s+)?(?:daño\s+)?(?:de\s+)?([a-záéíóúñ.]+)/);
+  if (m && buscar(m[1])) return buscar(m[1]);
+  const m2 = t.match(/daño (?:de )?([a-záéíóúñ]+)/);
+  if (m2 && buscar(m2[1])) return buscar(m2[1]);
+  if (/\brayo\b|relámpago/.test(t) && /daño/.test(t)) return '';
+  return '';
+}
+
 export function buildDeck(ch) {
   const d = derive(ch);
   const cards = [];
@@ -682,25 +697,45 @@ export function buildDeck(ch) {
       rolls.push({ key: c.key, grupo: 'Trucos', name: c.name, hit: fmt(d.prof + d.castMod), dmg: `dado del arma ${fmt(d.castMod)}`, tipo: 'radiante o del arma', nota: 'ataque con arma usando INT' });
       return;
     }
-    if (!dados) return;
-    if (/^\s*[−-]/.test(String(c.right || ''))) return; // penalizadores (Perdición, Guarda contra Cuchillas): no son tiradas de daño
-    const ataque = /ataque de conjuro|ataque cuerpo a cuerpo de conjuro/i.test(texto);
-    const salv = texto.match(/salvaci[oó]n de (\w+)/i);
-    const marca = /^\s*\+/.test(String(c.right || ''));
-    // Coste: los trucos son a voluntad; los demás gastan un espacio (o su uso gratis si vienen de una dote o la especie)
+    const ataque = /ataque (?:cuerpo a cuerpo |a distancia )?de conjuro/i.test(texto) || /con ataque\s*\+/i.test(texto);
+    const salvM = texto.match(/salvaci[oó]n de (FUE|DES|CON|INT|SAB|CAR|fuerza|destreza|constituci[oó]n|inteligencia|sabidur[ií]a|carisma)\b/i);
+    const salv = salvM && [salvM[0], ({ fuerza: 'FUE', destreza: 'DES', constitución: 'CON', constitucion: 'CON', inteligencia: 'INT', sabiduría: 'SAB', sabiduria: 'SAB', carisma: 'CAR' })[salvM[1].toLowerCase()] || salvM[1]];
+    const right = String(c.right || '').trim();
+    // Coste corto: el grupo ya dice si es a voluntad o gasta espacio; solo se avisa lo que cambia
     const sp = SPELLS.find((x) => x.id === c.spellId);
     const accion = sp ? ({ '1A': 'Acción', BA: 'Acción Adicional', '1R': 'Reacción' }[sp.t] || sp.t) : '';
-    const coste = [c.spellLevel === 0 ? 'a voluntad' : c.via ? `1 gratis/DL o espacio Nv ${c.spellLevel}` : `espacio Nv ${c.spellLevel}+`, accion].filter(Boolean).join(' · ');
-    // Conjuros que curan: van en su propio grupo, sin tirada de ataque
-    if (/recuperan?\s*(<b>)?\s*(\d|todos)/i.test(texto) && !/da[ñn]o/i.test(texto)) {
-      rolls.push({ key: c.key, nivel: c.spellLevel, coste, grupo: 'Curación', name: c.name, hit: 'sin tirada', dmg: dados[0].replace(/\s+/g, ''), tipo: 'PG', nota: [String(c.left || '').split(' · ')[0], c.via || ''].filter(Boolean).join(' · ') });
+    const accionCorta = accion === 'Acción' ? '' : accion;
+    const coste = c.spellLevel === 0
+      ? accionCorta
+      : [c.via ? `gratis 1/DL o Nv ${c.spellLevel}` : `Nv ${c.spellLevel}+`, accionCorta].filter(Boolean).join(' · ');
+    const hit = ataque ? fmt(d.spellAtk) : salv ? `salv. ${salv[1].toUpperCase().slice(0, 3)} CD ${d.spellDC}` : '';
+    const nota = c.via || '';
+    // Sin dados de daño: conjuros de control o apoyo (Risa de Tasha, Perdición, Fuego Feérico, Bendición…)
+    const esPenal = /^[−-]/.test(right);
+    const extraDano = /^\+/.test(right) && !!dados && !/PG|CA\b/.test(right) && (!!tipoDano(right.replace(dados[0], ''), '') || /impact|golpe|daño/i.test(texto));
+    if (!dados || esPenal || (/^\+/.test(right) && !extraDano)) {
+      if (!hit && !/^[+−-]/.test(right)) return; // utilidad pura (Detectar Magia, Luz…): solo en su carta
+      rolls.push({ key: c.key, nivel: c.spellLevel, coste, grupo: c.spellLevel === 0 ? 'Trucos' : 'Conjuros', name: c.name,
+        hit: hit || 'sin tirada', dmg: '', efecto: /^CD\b/.test(right) || !right ? ((String(c.desc || '').match(/<b>(?!CD)([A-ZÁÉÍÓÚÑ][^<]{2,18})<\/b>/) || [])[1] || 'ver carta') : right, tipo: '', nota });
       return;
     }
+    const tipo = tipoDano(right.replace(dados[0], ''), texto);
+    // Conjuros que curan: van en su propio grupo, sin tirada de ataque
+    const temp = /PG temporales/i.test(texto) && !/da[ñn]o/i.test(texto);
+    if (temp || (/recuperan?\s*(<b>)?\s*(\d|todos)/i.test(texto) && !/da[ñn]o/i.test(texto))) {
+      rolls.push({ key: c.key, nivel: c.spellLevel, coste, grupo: 'Curación', name: c.name, hit: 'sin tirada', dmg: dados[0].replace(/\s+/g, ''), tipo: temp ? 'PG temporales' : 'PG', nota: [String(c.left || '').split(' · ')[0], c.via || ''].filter(Boolean).join(' · ') });
+      return;
+    }
+    // Varios proyectiles o rayos (Proyectil Mágico, Rayo Abrasador, Estallido Sobrenatural): cada uno tira su propio dado
+    const multi = right.match(/^(\d+)\s*×/);
+    const veces = multi ? Number(multi[1]) : 1;
+    const nombreVez = /dardo/i.test(texto) ? 'Dardo' : /rayo/i.test(texto) ? 'Rayo' : 'Proyectil';
     rolls.push({
       key: c.key, nivel: c.spellLevel, coste,
-      grupo: marca ? 'Extras al impactar' : c.spellLevel === 0 ? 'Trucos' : 'Conjuros', name: c.name,
-      hit: ataque ? fmt(d.spellAtk) : salv ? `salv. ${salv[1].toUpperCase().slice(0, 3)} CD ${d.spellDC}` : marca ? 'al impactar' : 'automático',
-      dmg: (marca ? '+' : '') + dados[0].replace(/\s+/g, ''), tipo: String(c.right).replace(dados[0], '').replace(/^[\s+]+/, '').replace(/^necro$/, 'necrótico').replace(/^rad\.?$/, 'radiante').replace(/^psíq\.?$/, 'psíquico').trim(), nota: c.via ? c.via : '',
+      grupo: extraDano ? 'Extras al impactar' : c.spellLevel === 0 ? 'Trucos' : 'Conjuros', name: c.name,
+      hit: hit || (extraDano ? 'al impactar' : 'automático'),
+      dmg: (extraDano ? '+' : '') + dados[0].replace(/\s+/g, ''), tipo, nota,
+      veces: veces > 1 ? veces : undefined, nombreVez: veces > 1 ? nombreVez : undefined,
     });
   });
 

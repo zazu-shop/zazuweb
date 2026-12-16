@@ -337,16 +337,20 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
                       <button className="zm-roll-name" onClick={() => r.key && abrirCarta(r.key)} disabled={!r.key} title={r.key ? 'Ver la carta' : ''}>
                         <b>{r.name}{r.key ? <span className="zm-ir" aria-hidden="true"> ›</span> : null}</b>
                         {r.coste && <em className={`zm-coste ${r.nivel === 0 ? 'is-libre' : 'is-espacio'}`}>{r.coste}</em>}
-                        {(r.tipo || r.nota) && <small>{[r.tipo, r.nota].filter(Boolean).join(' · ')}</small>}
+                        {r.nota && <small>{r.nota}</small>}
                       </button>
-                      {cura
+                      {cura || r.hit === 'sin tirada'
                         ? <div className="zm-die zm-die-hit"><span>tirada</span><b>no</b></div>
                         : golpe != null
-                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, dano, tipoDano: r.tipo })}><span>golpe <IconoDado /></span><b>d20 {r.hit}</b></button>
-                          : <div className="zm-die zm-die-hit"><span>golpe</span><b>{r.hit}</b></div>}
-                      {dano
-                        ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? 'PG recuperados' : r.tipo })}><span>{cura ? 'cura' : 'daño'} <IconoDado /></span><b>{r.dmg}</b></button>
-                        : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : 'daño'}</span><b>{r.dmg}</b></div>}
+                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, dano, tipoDano: r.tipo, veces: r.veces, nombreVez: r.nombreVez })}><span>{r.veces ? `${r.veces} golpes` : 'golpe'} <IconoDado /></span><b>d20 {r.hit}</b></button>
+                          : /^salv\. /.test(r.hit)
+                            ? <div className="zm-die zm-die-hit zm-die-salv"><span>salvación</span><b>{r.hit.replace(/^salv\. /, '')}</b></div>
+                            : <div className="zm-die zm-die-hit"><span>golpe</span><b>{r.hit}</b></div>}
+                      {r.efecto
+                        ? <div className="zm-die zm-die-efecto"><span>efecto</span><b>{r.efecto}</b></div>
+                        : dano
+                          ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? (r.tipo === 'PG temporales' ? 'PG temporales' : 'PG recuperados') : r.tipo, veces: r.veces, nombreVez: r.nombreVez })}><span>{cura ? (r.tipo === 'PG temporales' ? 'PG temp.' : 'cura') : (r.tipo || 'daño')} <IconoDado /></span><b>{r.veces ? `${r.veces}× ${r.dmg}` : r.dmg}</b></button>
+                          : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : (r.tipo || 'daño')}</span><b>{r.dmg}</b></div>}
                     </div>
                   );
                 })}

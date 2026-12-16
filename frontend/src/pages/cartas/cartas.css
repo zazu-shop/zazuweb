@@ -928,3 +928,40 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zd-critico span { width: 16px; height: 16px; display: grid; place-items: center; border: 1px solid currentColor; font-size: 12px; }
 .zd-critico small { font-family: 'JetBrains Mono', monospace; font-size: 10px; opacity: .8; }
 .zd-critico.is-on { background: rgba(201, 162, 39, .2); box-shadow: 0 0 12px rgba(232, 196, 104, .35); }
+
+/* ---------- Tipos de daño, dados vs. bono, proyectiles y curación ---------- */
+.zd-tipo { display: inline-block; margin-left: 6px; padding: 0 6px; font-style: normal; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+  color: #fde68a; border: 1px solid rgba(253, 230, 138, .45); border-radius: 2px; vertical-align: 2px; }
+.zd-suma { margin: 2px 0 6px; display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--zz-parchment-dim, #b9ae95); }
+.zd-suma b { font-family: 'Cinzel', serif; font-size: 18px; color: var(--zz-parchment, #ECE3CE); letter-spacing: 0; }
+.zd-tiros { color: var(--zz-parchment, #ECE3CE); }
+.zd-fijo { color: #fde68a; font-weight: 700; }
+.zd-golpe-n.is-crit b { color: #fde68a; }
+.zd-golpe-n.is-fail { opacity: .6; }
+.zd-impactan { display: flex; align-items: center; gap: 10px; color: var(--zz-parchment, #ECE3CE); font-family: 'EB Garamond', serif; font-size: 16px; }
+.zd-impactan span { flex: 1; }
+.zd-impactan b { font-family: 'Cinzel', serif; font-size: 20px; min-width: 22px; text-align: center; color: var(--zz-gold-bright, #e8c468); }
+.zd-impactan button { position: relative; width: 38px; height: 38px; border: 0; border-radius: 2px; cursor: pointer; font-size: 18px; color: var(--zz-gold-bright, #e8c468); background: rgba(201, 162, 39, .07); }
+.zd-impactan button::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .55; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zm-die-salv { color: #c4b5fd; background: rgba(75, 33, 112, .16); }
+.zm-die-salv b { font-size: 14px; }
+.zm-die-efecto { color: #fde68a; background: rgba(253, 230, 138, .06); }
+.zm-die-efecto b { font-family: 'EB Garamond', serif; font-size: 15px; white-space: normal; text-align: center; line-height: 1.1; max-width: 96px; }
+
+/* Curación: verde oscuro legible, sin amarillo encima */
+.zd-panel.is-cura .eyebrow { color: #86efac; }
+.zd-panel.is-cura h2 { color: #d1fae5; }
+.zd-panel.is-cura .zd-dado-num { background: linear-gradient(160deg, #14532d, #052e16); border-color: #4ade80; color: #f0fdf4; box-shadow: 0 0 24px rgba(74, 222, 128, .3); }
+.zd-panel.is-cura .zd-dado-num span { color: #f0fdf4; }
+.zd-panel.is-cura .zd-total b { color: #86efac; }
+.zd-panel.is-cura .zd-total, .zd-panel.is-cura .zd-cuenta, .zd-panel.is-cura .zd-suma { color: #d1fae5; }
+.zd-panel.is-cura .zd-cuenta b, .zd-panel.is-cura .zd-suma b { color: #f0fdf4; }
+.zd-panel.is-cura .zd-fijo { color: #86efac; }
+.zd-panel.is-cura .zd-btn-main { color: #86efac; background: rgba(22, 101, 52, .22); }
+.zd-panel.is-cura .zd-btn-main:hover { box-shadow: 0 0 0 1px #86efac, 0 0 18px rgba(134, 239, 172, .3); }
+/* Botón «cura» del panel: fondo verde oscuro (antes heredaba el gris claro del navegador) */
+.zm-die.zm-die-heal, .zm-die.zm-die-heal.is-roll { color: #86efac; background: rgba(22, 101, 52, .22); }
+.zm-die.zm-die-heal span { color: #bbf7d0; }
+.zm-die.zm-die-heal b { color: #dcfce7; }
+.zm-die.zm-die-heal.is-roll:hover { box-shadow: 0 0 0 1px #86efac, 0 0 14px rgba(134, 239, 172, .35); }
+.zm-die-dmg span, .zm-die-hit span { white-space: nowrap; }
