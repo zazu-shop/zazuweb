@@ -35,7 +35,7 @@ export const CLASSES = {
     name: 'Bárbaro', hitDie: 12, saves: ['FUE', 'CON'], caster: null, list: null,
     armor: 'Ligera, media + escudo', art: 'bárbaro tatuado con hacha a dos manos, furia salvaje',
     features: [
-      f(1, 'Furia', 'BA', 'Durante 10 min: <b>Resistencia</b> a daño contundente, cortante y perforante; <b>+{rageDmg}</b> al daño con Fuerza; Ventaja en pruebas y salvaciones de FUE. Sin conjuros ni Concentración.', '{rages} usos/DL', '+{rageDmg} daño'),
+      f(1, 'Furia', 'BA', '<b>Resistencia</b> a daño contundente, cortante y perforante; <b>+{rageDmg}</b> al daño de ataques con Fuerza; Ventaja en pruebas y salvaciones de FUE. Sin conjuros ni Concentración. Dura hasta el final de tu próximo turno y se alarga si atacas, fuerzas una salvación o usas una BA (máx. 10 min).', '{rages} usos', '+{rageDmg} daño'),
       f(1, 'Defensa sin Armadura', 'Pasiva', 'Sin armadura, tu CA es <b>10 + DES + CON = {unarmoredBarb}</b>. Puedes usar escudo.', 'Sin armadura', 'CA {unarmoredBarb}'),
       f(2, 'Ataque Temerario', 'Gratis', 'En tu primer ataque del turno ganas <b>Ventaja</b> en ataques con Fuerza; a cambio, los ataques contra ti tienen Ventaja hasta tu próximo turno.', 'Primer ataque', 'Ventaja'),
       f(2, 'Sentido del Peligro', 'Pasiva', 'Tienes <b>Ventaja</b> en las salvaciones de <b>Destreza</b> si no estás incapacitado.', 'Siempre activo', 'Ventaja DES'),
@@ -377,3 +377,20 @@ export const CLASSES = {
 
 // Subclases del Manual del Jugador 2024 (además de la del SRD)
 Object.entries(EXTRA_SUBCLASSES).forEach(([id, list]) => { CLASSES[id].subclasses.push(...list); });
+
+// Habilidades que cada clase puede elegir en nivel 1 (PHB 2024): n = cuántas
+const TODAS = ['Acrobacias', 'Atletismo', 'Arcanos', 'Engaño', 'Historia', 'Perspicacia', 'Intimidación', 'Investigación', 'Medicina', 'Naturaleza', 'Percepción', 'Interpretación', 'Persuasión', 'Religión', 'Juego de Manos', 'Sigilo', 'Supervivencia', 'Trato con Animales'];
+export const CLASS_SKILLS = {
+  barbaro: { n: 2, list: ['Trato con Animales', 'Atletismo', 'Intimidación', 'Naturaleza', 'Percepción', 'Supervivencia'] },
+  bardo: { n: 3, list: TODAS },
+  clerigo: { n: 2, list: ['Historia', 'Perspicacia', 'Medicina', 'Persuasión', 'Religión'] },
+  druida: { n: 2, list: ['Arcanos', 'Trato con Animales', 'Perspicacia', 'Medicina', 'Naturaleza', 'Percepción', 'Religión', 'Supervivencia'] },
+  guerrero: { n: 2, list: ['Acrobacias', 'Trato con Animales', 'Atletismo', 'Historia', 'Perspicacia', 'Intimidación', 'Persuasión', 'Percepción', 'Supervivencia'] },
+  monje: { n: 2, list: ['Acrobacias', 'Atletismo', 'Historia', 'Perspicacia', 'Religión', 'Sigilo'] },
+  paladin: { n: 2, list: ['Atletismo', 'Perspicacia', 'Intimidación', 'Medicina', 'Persuasión', 'Religión'] },
+  explorador: { n: 3, list: ['Trato con Animales', 'Atletismo', 'Perspicacia', 'Investigación', 'Naturaleza', 'Percepción', 'Sigilo', 'Supervivencia'] },
+  picaro: { n: 4, list: ['Acrobacias', 'Atletismo', 'Engaño', 'Perspicacia', 'Intimidación', 'Investigación', 'Percepción', 'Interpretación', 'Persuasión', 'Juego de Manos', 'Sigilo'] },
+  hechicero: { n: 2, list: ['Arcanos', 'Engaño', 'Perspicacia', 'Intimidación', 'Persuasión', 'Religión'] },
+  brujo: { n: 2, list: ['Arcanos', 'Engaño', 'Historia', 'Intimidación', 'Investigación', 'Naturaleza', 'Religión'] },
+  mago: { n: 2, list: ['Arcanos', 'Historia', 'Perspicacia', 'Investigación', 'Medicina', 'Naturaleza', 'Religión'] },
+};

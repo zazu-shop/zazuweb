@@ -46,8 +46,8 @@ function guardarEstado(charId, estado) {
   } catch { /* sin almacenamiento: dura mientras la página esté abierta */ }
 }
 
-const CARD_W = 252;
-const CARD_H = 353;
+const CARD_W = 240;
+const CARD_H = 336;
 const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
 export default function ModoMazo({ cards, artFor, startKey, onClose, title, charId, stats }) {
@@ -104,7 +104,10 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
   const descansoLargo = () => set({ hp: null, temp: 0, acMod: 0, used: {}, pactUsed: 0, uses: {} });
   const descansoCorto = () => set((e) => {
     const uses = { ...e.uses };
-    cards.forEach((c) => { if (c.uses?.rest === 'DC') delete uses[c.key]; });
+    cards.forEach((c) => {
+      if (c.uses?.rest === 'DC') delete uses[c.key];
+      else if (c.uses?.short && uses[c.key]) uses[c.key] = Math.max(0, uses[c.key] - c.uses.short); // p. ej. Furia: recupera 1
+    });
     return { pactUsed: 0, uses };
   });
 
@@ -275,6 +278,13 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
         </section>
       </div>
 
+      {stats?.senses?.length > 0 && (
+        <section className="zm-panel zm-senses">
+          <p className="eyebrow">Siempre activo</p>
+          {stats.senses.map((x) => <p key={x} className="zm-small">{x}</p>)}
+        </section>
+      )}
+
       {stats?.rolls?.length > 0 && (
         <section className="zm-panel zm-rolls">
           <p className="eyebrow">Tus tiradas</p>
@@ -330,7 +340,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
           {conUsos.map((c) => (
             <div key={c.key} className="zm-use-line">
               <button className="zm-use-name" onClick={() => abrirCarta(c.key)}>
-                {c.name}<small>{c.uses.label === 'gratis' ? 'gratis · ' : ''}{c.uses.rest === 'DC' ? 'desc. corto' : 'desc. largo'}</small>
+                {c.name}<small>{c.uses.label === 'gratis' ? 'gratis · ' : ''}{c.uses.rest === 'DC' ? 'desc. corto' : c.uses.short ? `+${c.uses.short} en corto · todos en largo` : 'desc. largo'}</small>
               </button>
               {c.uses.n <= 10 ? (
                 <div>{Array.from({ length: c.uses.n }, (_, i) => (
@@ -415,7 +425,7 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
         <div className="zm-action">
           {u && (
             <div className="zm-uses" aria-label={`Usos de ${actual.name}`}>
-              <span>Usos · {u.rest === 'DC' ? 'desc. corto' : 'desc. largo'}</span>
+              <span>Usos · {u.rest === 'DC' ? 'desc. corto' : u.short ? `+${u.short} en corto, todos en largo` : 'desc. largo'}</span>
               {u.n <= 10 ? (
                 Array.from({ length: u.n }, (_, i) => (
                   <button key={i} className={`zm-gem ${i < usados(actual) ? 'is-used' : ''}`} onClick={() => tocarUso(actual, i)} aria-label={`Uso ${i + 1}`} />

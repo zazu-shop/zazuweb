@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { vectorArt, dibujo, esVectorial } from './arteVectorial';
 
 // Casillas de usos para marcar a lápiz en la carta impresa
 function usosHtml(u) {
   if (!u || !u.n) return '';
-  const descanso = u.rest === 'DC' ? 'Descanso corto' : 'Descanso largo';
+  const descanso = u.rest === 'DC' ? 'Descanso corto' : u.short ? `${u.short === 1 ? 'uno' : u.short} en Descanso corto y todos en Descanso largo` : 'Descanso largo';
   const marcas = u.n <= 10 ? '<span class="zc-uses-boxes">' + '○'.repeat(u.n).split('').join(' ') + '</span>' : `____ / ${u.n}`;
   return `<div class="zc-uses"><b>${u.label === 'gratis' ? 'Uso gratis' : 'Usos'}:</b> ${marcas} <i>· se recupera en ${descanso}</i></div>`;
 }
@@ -35,7 +36,10 @@ export default function Carta({ card, art, onClick }) {
     return () => { vivo = false; };
   }, [card.desc, card.req, card.uses, card.kind]);
 
-  const initial = (card.name || '?').trim().charAt(0).toUpperCase();
+  // Sin imagen subida: dibujo vectorial (no ocupa espacio y se imprime nítido)
+  // o el dibujo elegido a mano ("vec:<id>")
+  const elegido = esVectorial(art);
+  const svg = useMemo(() => (elegido ? dibujo(art.slice(4)) : art ? '' : vectorArt(card)), [art, elegido, card.key, card.kind, card.school]);
 
   return (
     <article className={`zc-card zc-theme-${card.theme} ${card.kind === 'hero' ? 'zc-hero' : ''}`} onClick={onClick}>
@@ -47,16 +51,10 @@ export default function Carta({ card, art, onClick }) {
         <div className="zc-pill">{card.tag}</div>
 
         <div className="zc-art">
-          {art ? (
+          {art && !elegido ? (
             <img src={art} alt="" />
           ) : (
-            <div className="zc-art-empty">
-              <svg viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 3" />
-                <circle cx="50" cy="50" r="26" fill="none" stroke="currentColor" strokeWidth="0.8" />
-                <text x="50" y="60" textAnchor="middle" fontFamily="Cinzel, serif" fontSize="28" fill="currentColor">{initial}</text>
-              </svg>
-            </div>
+            <div className="zc-art-svg" dangerouslySetInnerHTML={{ __html: svg }} />
           )}
         </div>
 

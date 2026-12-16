@@ -1,4 +1,5 @@
-import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES } from './dndData';
+import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES, weaponProficient, FIGHTING_STYLES, fightingStyleLevel } from './dndData';
+import { CLASS_SKILLS } from './dndClases';
 
 export const mod = (score) => Math.floor((Number(score || 10) - 10) / 2);
 export const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
@@ -18,6 +19,9 @@ export function newCharacter() {
     useCustomSubclass: false,
     customSubclass: { name: '', castAbility: '', caster: '' },
     feats: {}, // { [nivel]: { id, abilities: ['INT'], spell: 'maleficio' } }
+    // 'total' = scores son los números finales de la hoja · 'base' = sin bonos (se suman trasfondo y dotes)
+    scoresAre: 'total',
+    fightingStyle: '',
     scores: { FUE: 15, DES: 14, CON: 13, INT: 12, SAB: 10, CAR: 8 },
     hpOverride: '',
     skills: [],
@@ -58,6 +62,7 @@ export function zazuExample() {
     // Trasfondo Criminal: Juego de Manos, Sigilo, herramientas de ladrón y la dote Alerta (+2 a la iniciativa)
     backgroundId: 'criminal',
     bgBonus: { mode: 'included', plus2: '', plus1: '' }, // sus puntuaciones ya traen el trasfondo
+    scoresAre: 'base',
     useCustomSubclass: false,
     // INT 13 + 1 de Tocado por las Hadas = 14
     scores: { FUE: 8, DES: 16, CON: 15, INT: 13, SAB: 13, CAR: 10 },
@@ -131,6 +136,17 @@ export function derive(ch) {
   });
   if (lvl >= 20 && ch.classId === 'barbaro') { bump('FUE', 4, 25, 'Campeón Primigenio'); bump('CON', 4, 25, 'Campeón Primigenio'); }
   if (lvl >= 20 && ch.classId === 'monje') { bump('DES', 4, 25, 'Cuerpo y Mente'); bump('SAB', 4, 25, 'Cuerpo y Mente'); }
+  // Base y total: si el jugador copió los totales de su hoja, esos mandan y la base se deduce
+  const baseScores = {};
+  Object.keys(scores).forEach((ab) => {
+    const suma = scoreSources[ab].reduce((t, x) => t + x.n, 0);
+    if (ch.scoresAre === 'total') {
+      scores[ab] = Number(ch.scores[ab]) || 10;
+      baseScores[ab] = scores[ab] - suma;
+    } else {
+      baseScores[ab] = Number(ch.scores[ab]) || 10;
+    }
+  });
   const m = Object.fromEntries(Object.entries(scores).map(([k, v]) => [k, mod(v)]));
 
   // Subclase: de la lista o escrita a mano
@@ -189,10 +205,16 @@ export function derive(ch) {
     if (draconicSorc) ac = Math.max(ac, 10 + m.DES + m.CAR);
   }
   if (ch.shield) ac += 2;
+  // Estilo de combate (Guerrero nv 1, Paladín y Explorador nv 2)
+  const fightingStyle = fightingStyleLevel(ch.classId) && lvl >= fightingStyleLevel(ch.classId) ? ch.fightingStyle || '' : '';
+  if (fightingStyle === 'defensa' && ch.armorId !== 'ninguna') ac += 1;
   ac += Number(ch.acBonus) || 0;
   if (ch.acOverride !== '' && ch.acOverride != null) ac = Number(ch.acOverride);
 
-  const initiative = m.DES + (bgInfo.feat?.initProf ? prof : 0);
+  // Aprendiz de Todo (Bardo nv 2): suma media competencia a pruebas sin competencia, también la Iniciativa
+  const jack = ch.classId === 'bardo' && lvl >= 2 ? Math.floor(prof / 2) : 0;
+  const alertFeat = bgInfo.feat?.initProf || feats.some((x) => x.feat?.initProf);
+  const initiative = m.DES + (alertFeat ? prof : jack);
 
   // Conjuros otorgados por dotes (id -> nombre de la dote)
   const granted = new Map();
@@ -205,12 +227,34 @@ export function derive(ch) {
 
   const speed = sp.speed + (ch.classId === 'monje' && lvl >= 2 ? 10 : 0) + (ch.classId === 'barbaro' && lvl >= 5 ? 10 : 0);
 
+  // Habilidades: competencia (las marcadas + las del trasfondo) y Pericia (solo si ya eres competente)
+  const profSkills = new Set([...(ch.skills || []), ...bgInfo.skills]);
+  const expertSkills = new Set((ch.expertise || []).filter((s) => profSkills.has(s)));
   const skillBonus = (name) => {
     const ab = SKILLS.find((s) => s[0] === name)?.[1];
     if (!ab) return 0;
-    const p = ch.expertise.includes(name) ? prof * 2 : (ch.skills.includes(name) || bgInfo.skills.includes(name)) ? prof : 0;
+    const p = expertSkills.has(name) ? prof * 2 : profSkills.has(name) ? prof : jack;
     return m[ab] + p;
   };
+  // Cuántas habilidades y pericias le tocan (para guiar al jugador)
+  const clSkills = CLASS_SKILLS[ch.classId] || { n: 0, list: [] };
+  const featIds = [bgInfo.feat?.id, ...feats.map((x) => x.feat?.id)].filter(Boolean);
+  const contar = (id) => featIds.filter((x) => x === id).length;
+  const skillBudget = {
+    clase: clSkills.n + (ch.classId === 'barbaro' && lvl >= 3 ? 1 : 0),
+    especie: ch.speciesId === 'humano' || ch.speciesId === 'elfo' ? 1 : 0,
+    dotes: contar('habil') * 3 + contar('experto-habilidades'),
+  };
+  skillBudget.total = skillBudget.clase + skillBudget.especie + skillBudget.dotes;
+  const expertiseBudget = (ch.classId === 'picaro' ? (lvl >= 6 ? 4 : 2) : 0)
+    + (ch.classId === 'bardo' ? (lvl >= 9 ? 4 : lvl >= 2 ? 2 : 0) : 0)
+    + (ch.classId === 'explorador' ? (lvl >= 9 ? 3 : lvl >= 2 ? 1 : 0) : 0)
+    + (ch.classId === 'mago' && lvl >= 2 ? 1 : 0)
+    + contar('experto-habilidades');
+
+  // Sentidos y resistencias que siempre tienes
+  const senses = [sp.darkvision ? `Visión en la oscuridad ${sp.darkvision} p` : ''].filter(Boolean);
+  const resist = [...(sp.resist || [])];
 
   // Salvaciones competentes (clase + dotes + rasgos)
   const saves = new Set(cl.saves);
@@ -255,14 +299,14 @@ export function derive(ch) {
     dcMarcial: 8 + prof + Math.max(m.FUE, m.DES),
     supDice: lvl >= 15 ? 6 : lvl >= 7 ? 5 : 4, supDie: lvl >= 18 ? 'd12' : lvl >= 10 ? 'd10' : 'd8',
     psiDice: prof * 2, psiDie: lvl >= 17 ? 'd12' : lvl >= 11 ? 'd10' : lvl >= 5 ? 'd8' : 'd6',
-    INTn: Math.max(1, m.INT),
+    INTn: Math.max(1, m.INT), masteries: masteryCount(ch.classId, lvl),
     moonCR: Math.max(1, Math.floor(lvl / 3)), moonTemp: 3 * lvl,
     beastHp: 5 * lvl + 5, feyDie: lvl >= 11 ? '1d6' : '1d4',
     healPool: 1 + lvl, wardHp: 2 * lvl + m.INT, portent: lvl >= 14 ? 3 : 2,
     FUE: fmt(m.FUE), DES: fmt(m.DES), CON: fmt(m.CON), INT: fmt(m.INT), SAB: fmt(m.SAB), CAR: fmt(m.CAR),
   };
 
-  return { scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
+  return { baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
 }
 
 export function fill(text, d) {
@@ -299,7 +343,7 @@ const featureUses = (name, d) => {
   const u = FEATURE_USES[slug(name)];
   if (!u) return null;
   const n = Number(fill(String(u.n), d));
-  return n > 0 ? { n, rest: u.rest } : null;
+  return n > 0 ? { n, rest: u.rest, ...(u.short ? { short: u.short } : {}) } : null;
 };
 
 function spellReq(s) {
@@ -322,6 +366,36 @@ function spellReq(s) {
 const subjectBase = (ch, d) => `${d.sp.art}, ${d.cl.art}`;
 const artPrompt = (subject) => `${subject}. Estilo: ${ART_STYLE}.`;
 
+// Ataque y daño de un arma según la clase, las características, el estilo y la maestría
+export function weaponAttack(ch, d, w, mastered = masteredIds(ch, d.lvl)) {
+  const monkWeapon = ch.classId === 'monje' && !w.ranged && (w.cat === 'simple' || w.light) && !w.heavy && !w.two;
+  const ab = w.ranged && !w.thrown ? 'DES' : (w.finesse || monkWeapon) ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE';
+  const prof = weaponProficient(ch.classId, w);
+  const magic = Number(w.bonus) || 0;
+  const archery = d.fightingStyle === 'arqueria' && w.ranged && !w.thrown ? 2 : 0;
+  const hit = fmt(d.m[ab] + (prof ? d.prof : 0) + magic + archery);
+  // Artes Marciales: el monje usa el dado mayor entre el arma y su dado marcial
+  let die = w.dmg;
+  if (monkWeapon) {
+    const caras = (x) => Number(String(x).split('d')[1]) || 0;
+    const md = `1${d.vals.martialDie}`;
+    if (caras(md) > caras(die) && /^1d/.test(die)) die = md;
+  }
+  const dm = d.m[ab] + magic;
+  const dmg = `${die}${dm ? fmt(dm) : ''}`;
+  const vers = w.vers ? `${w.vers}${dm ? fmt(dm) : ''}` : '';
+  const notas = [];
+  if (archery) notas.push('<b>Arquería:</b> +2 al ataque (ya incluido).');
+  if (d.fightingStyle === 'duelo' && !w.ranged && !w.two) notas.push('<b>Duelo:</b> +2 al daño si es tu única arma en mano.');
+  if (d.fightingStyle === 'gran-arma' && !w.ranged && (w.two || w.vers)) notas.push('<b>Armas Grandes:</b> los 1 y 2 del daño cuentan como 3 a dos manos.');
+  if (d.fightingStyle === 'arrojadizas' && w.thrown) notas.push('<b>Armas Arrojadizas:</b> +2 al daño al lanzarla.');
+  if (ch.classId === 'barbaro' && ab === 'FUE') notas.push(`<b>En Furia:</b> +${d.vals.rageDmg} al daño.`);
+  if (monkWeapon) notas.push('<b>Artes Marciales:</b> arma de monje; tras atacar, golpe sin armas como BA.');
+  if (!prof) notas.push('No eres competente: no sumas tu bonificador de competencia.');
+  const hasMastery = mastered.includes(w.id) && w.mastery && MASTERY_TEXT[w.mastery];
+  return { w, ab, prof, magic, hit, dmg, vers, notas, mastery: !!hasMastery };
+}
+
 // Construye el mazo completo a partir del personaje
 export function buildDeck(ch) {
   const d = derive(ch);
@@ -332,7 +406,7 @@ export function buildDeck(ch) {
   // 1. Carta de héroe
   const featNames = [d.bgInfo.feat?.name, ...d.feats.filter((x) => x.feat && !x.feat.asi).map((x) => x.feat.name)].filter(Boolean);
   const statCells = Object.entries(d.m).map(([k, v]) => `<div class="hc-stat"><span>${k}</span><b>${fmt(v)}</b></div>`).join('');
-  const expertiseOrSkills = [...new Set([...ch.expertise, ...ch.skills])];
+  const expertiseOrSkills = [...d.profSkills];
   const skillTxt = expertiseOrSkills.length
     ? expertiseOrSkills.map((s) => `${s} ${fmt(d.skillBonus(s))}`).join(', ')
     : '—';
@@ -352,6 +426,7 @@ export function buildDeck(ch) {
     desc: `<div class="hc-grid">${statCells}</div>
       <div class="hc-sec"><b>Inic:</b> ${fmt(d.initiative)} · <b>Comp:</b> +${d.prof} · <b>Perc. pasiva:</b> ${passive} · <b>Vel:</b> ${d.speed} p</div>
       <div class="hc-sec"><b>Habilidades:</b> ${skillTxt}</div>
+      ${d.senses.length || d.resist.length ? `<div class="hc-sec">${[d.sp.darkvision ? `<b>Visión osc.:</b> ${d.sp.darkvision} p` : '', d.resist.length ? `<b>Resist.:</b> ${d.resist.join(', ')}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
       <div class="hc-sec"><b>Salvaciones:</b> ${[...d.saves].map((s) => `${s} ${fmt(d.m[s] + d.prof)}`).join(', ')} · <b>DG:</b> ${d.lvl}d${d.cl.hitDie} · <b>Armadura:</b> ${d.armor.name}${ch.shield ? ' + escudo' : ''}</div>
       ${magic}${featNames.length ? `<div class="hc-sec"><b>Dotes:</b> ${featNames.join(', ')}</div>` : ''}`,
     left: `CA ${d.ac} · ${d.speed}p`, right: `${d.hp} PG`,
@@ -423,7 +498,7 @@ export function buildDeck(ch) {
     .sort((a, b) => (a.via ? 1 : 0) - (b.via ? 1 : 0) || a.lvl - b.lvl)
     .forEach((s) => cards.push({
       key: `spell_${s.id}`, kind: 'spell', theme: s.via ? 'granted' : s.lvl === 0 ? 'cantrip' : 'spell',
-      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual,
+      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual, school: s.school,
       cost: mergeNotes[s.id] ? mergeNotes[s.id].cost : s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
       tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.via || s.school}`, name: s.name,
       desc: fill(s.desc, d) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.right, d),
@@ -437,21 +512,18 @@ export function buildDeck(ch) {
     ...ch.weapons.map((id) => WEAPONS.find((w) => w.id === id)).filter(Boolean),
     ...(ch.customWeapons || []).map((w) => ({ ...w, custom: true })),
   ];
-  weapons.forEach((w) => {
-    const ab = w.ranged ? 'DES' : w.finesse ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE';
-    const magic = Number(w.bonus) || 0;
-    const atk = d.m[ab] + d.prof + magic;
-    const dmgMod = d.m[ab] + magic;
-    const dmgTxt = `${w.dmg}${dmgMod ? fmt(dmgMod) : ''}`;
-    const hasMastery = mastered.includes(w.id) && w.mastery && MASTERY_TEXT[w.mastery];
-    const mastery = hasMastery ? `<br><b>Maestría ${w.mastery}:</b> ${MASTERY_TEXT[w.mastery]}.` : '';
+  const ataques = weapons.map((w) => weaponAttack(ch, d, w, mastered));
+  ataques.forEach((a) => {
+    const { w } = a;
+    const mastery = a.mastery ? `<br><b>Maestría ${w.mastery}:</b> ${MASTERY_TEXT[w.mastery]}.` : '';
+    const notas = a.notas.length ? `<br>${a.notas.join('<br>')}` : '';
     const extra = w.notes ? `<br>${w.notes}` : '';
     cards.push({
       key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon',
-      cost: '1A', costSub: 'Ataque', tag: `Arma${magic ? ` +${magic}` : ''} · ${w.type || 'daño'}`, name: w.name,
-      desc: `Ataque <b>${fmt(atk)}</b> (${ab}) · Daño <b>${dmgTxt}</b> ${w.type || ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${extra}`,
-      req: hasMastery ? `Para usar ${w.mastery} debes atacar con esta arma.` : '',
-      left: hasMastery ? `Maestría: ${w.mastery}` : (w.props || '').split(',')[0] || 'Arma', right: `${fmt(atk)} · ${dmgTxt}`,
+      cost: '1A', costSub: 'Ataque', tag: `Arma${a.magic ? ` +${a.magic}` : ''}${w.cat ? ` ${w.cat}` : ''} · ${w.type || 'daño'}`, name: w.name,
+      desc: `Ataque <b>${a.hit}</b> (${a.ab}${a.prof ? '' : ', sin competencia'}) · Daño <b>${a.dmg}</b> ${w.type || ''}${a.vers ? ` (<b>${a.vers}</b> a dos manos)` : ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${notas}${extra}`,
+      req: a.mastery ? `Para usar ${w.mastery} debes atacar con esta arma.` : '',
+      left: a.mastery ? `Maestría: ${w.mastery}` : (w.props || '').split(',')[0] || 'Arma', right: `${a.hit} · ${a.dmg}`,
       prompt: artPrompt(`${w.name} ornamentada sobre una mesa de taller arcano, detalle de metal y cuero`),
     });
   });
@@ -465,19 +537,18 @@ export function buildDeck(ch) {
 
   // Tiradas que usa el personaje (para el modo mazo): armas, sin armas y magia
   const rolls = [];
-  weapons.forEach((w) => {
-    const ab = w.ranged ? 'DES' : w.finesse ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE';
-    const magic = Number(w.bonus) || 0;
-    const dm = d.m[ab] + magic;
-    rolls.push({ grupo: 'Armas', name: w.name, hit: fmt(d.m[ab] + d.prof + magic), dmg: `${w.dmg}${dm ? fmt(dm) : ''}`, tipo: w.type || '',
-      nota: mastered.includes(w.id) && w.mastery ? `Maestría ${w.mastery}` : '' });
+  ataques.forEach((a) => {
+    rolls.push({ grupo: 'Armas', name: a.w.name, hit: a.hit, dmg: a.dmg + (a.vers ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
+      nota: [a.mastery ? `Maestría ${a.w.mastery}` : '', a.vers ? 'una mano / dos manos' : '', a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
   });
   if (ch.classId === 'monje') {
     const ab = d.m.DES >= d.m.FUE ? 'DES' : 'FUE';
     rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m[ab] + d.prof), dmg: `1${d.vals.martialDie}${fmt(d.m[ab])}`, tipo: 'contundente', nota: 'Artes Marciales' });
   } else {
-    rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `${Math.max(0, 1 + d.m.FUE)}`, tipo: 'contundente', nota: `puñetazo o patada (1 ${fmt(d.m.FUE)} FUE)` });
+    if (d.fightingStyle === 'sin-armas') rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `1d6${fmt(d.m.FUE)} / 1d8${fmt(d.m.FUE)}`, tipo: 'contundente', nota: 'Combate sin Armas (1d8 con las manos libres)' });
+    else rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `${Math.max(0, 1 + d.m.FUE)}`, tipo: 'contundente', nota: `puñetazo o patada (1 ${fmt(d.m.FUE)} FUE)` });
   }
+  if (ch.classId === 'barbaro') rolls.push({ grupo: 'Extras al impactar', name: 'Furia', hit: 'en Furia', dmg: `+${d.vals.rageDmg}`, tipo: '', nota: 'ataques con Fuerza (armas cuerpo a cuerpo, arrojadas o sin armas)' });
   if (ch.classId === 'picaro') rolls.push({ grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.vals.sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
   cards.filter((c) => c.kind === 'spell' && !(ch.hidden || []).includes(c.key)).forEach((c) => {
     const texto = String(c.desc || '').replace(/<[^>]+>/g, ' ');

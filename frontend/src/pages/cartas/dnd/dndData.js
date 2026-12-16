@@ -38,13 +38,14 @@ export const SPECIES = {
     ],
   },
   enano: {
+    resist: ['veneno'],
     name: 'Enano', size: 'Mediano', speed: 30, darkvision: 120, hpPerLevel: 1,
     art: 'enano robusto de barba trenzada, armadura forjada, salones de piedra',
     traits: [
       { name: 'Visión en la Oscuridad', cost: 'Pasiva', desc: 'Ves en luz tenue a <b>120 pies</b> como si fuera luz brillante, y en oscuridad como luz tenue.', left: '120 pies', right: 'Visión' },
       { name: 'Resiliencia Enana', cost: 'Pasiva', desc: 'Tienes <b>Resistencia al daño de Veneno</b> y <b>Ventaja</b> en las salvaciones para evitar o terminar la condición <b>Envenenado</b>.', left: 'Siempre activo', right: 'Resist. Veneno' },
       { name: 'Robustez Enana', cost: 'Pasiva', desc: 'Tus Puntos de Golpe máximos aumentan en <b>1 por cada nivel</b> (ya incluido: <b>+{level} PG</b>).', left: 'PG máximos', right: '+{level} PG' },
-      { name: 'Afinidad con la Piedra', cost: 'BA', desc: 'Ganas <b>Sentido de temblores a 60 pies</b> durante 10 minutos, mientras estés sobre o toques piedra. Usos: <b>{prof}</b> por Descanso Largo.', left: '60 pies · 10 min', right: '{prof} usos/DL' },
+      { name: 'Afinidad con la Piedra', cost: 'BA', desc: 'Como Acción Adicional ganas <b>Sentido Sísmico a 60 pies</b> durante 10 minutos: percibes la posición de las criaturas que tocan el suelo, aunque no las veas. Debes estar sobre piedra o tocándola.', left: '60 pies · 10 min', right: 'Sentido sísmico' },
     ],
   },
   gnomo: {
@@ -57,6 +58,7 @@ export const SPECIES = {
     ],
   },
   draconido: {
+    resist: ['tipo dracónico'],
     name: 'Dracónido', size: 'Mediano', speed: 30, darkvision: 60,
     art: 'guerrero dracónido de escamas metálicas, aliento de energía',
     traits: [
@@ -85,6 +87,7 @@ export const SPECIES = {
     ],
   },
   tiflin: {
+    resist: ['según legado'],
     name: 'Tiflin', size: 'Mediano', speed: 30, darkvision: 60,
     art: 'tiflin de cuernos curvos y cola, ojos brillantes, llamas infernales',
     traits: [
@@ -167,25 +170,83 @@ export const SPELLS = [
 // ---------------------------------------------------------------------------
 // ARMAS y ARMADURAS
 // ---------------------------------------------------------------------------
+// Armas del PHB 2024. cat: simple | marcial. vers = daño a dos manos (Versátil).
+// light/heavy/two = Ligera/Pesada/A dos manos; thrown = Arrojadiza; ranged = a distancia (usa DES); finesse = Sutil.
+const arma = (id, name, cat, dmg, type, props, mastery, extra = {}) => ({ id, name, cat, dmg, type, props, mastery, ...extra });
 export const WEAPONS = [
-  { id: 'daga', name: 'Daga', dmg: '1d4', type: 'perforante', finesse: true, ranged: false, props: 'Sutil, ligera, arrojadiza 20/60', mastery: 'Nick' },
-  { id: 'espada-corta', name: 'Espada Corta', dmg: '1d6', type: 'perforante', finesse: true, props: 'Sutil, ligera', mastery: 'Vex' },
-  { id: 'cimitarra', name: 'Cimitarra', dmg: '1d6', type: 'cortante', finesse: true, props: 'Sutil, ligera', mastery: 'Nick' },
-  { id: 'estoque', name: 'Estoque', dmg: '1d8', type: 'perforante', finesse: true, props: 'Sutil', mastery: 'Vex' },
-  { id: 'espada-larga', name: 'Espada Larga', dmg: '1d8', type: 'cortante', props: 'Versátil (1d10)', mastery: 'Sap' },
-  { id: 'hacha-batalla', name: 'Hacha de Batalla', dmg: '1d8', type: 'cortante', props: 'Versátil (1d10)', mastery: 'Topple' },
-  { id: 'martillo-guerra', name: 'Martillo de Guerra', dmg: '1d8', type: 'contundente', props: 'Versátil (1d10)', mastery: 'Push' },
-  { id: 'gran-espada', name: 'Gran Espada', dmg: '2d6', type: 'cortante', props: 'Pesada, a dos manos', mastery: 'Graze' },
-  { id: 'gran-hacha', name: 'Gran Hacha', dmg: '1d12', type: 'cortante', props: 'Pesada, a dos manos', mastery: 'Cleave' },
-  { id: 'maza', name: 'Maza', dmg: '1d6', type: 'contundente', props: '—', mastery: 'Sap' },
-  { id: 'baston', name: 'Bastón', dmg: '1d6', type: 'contundente', props: 'Versátil (1d8)', mastery: 'Topple' },
-  { id: 'lanza', name: 'Lanza', dmg: '1d6', type: 'perforante', props: 'Arrojadiza 20/60, versátil', mastery: 'Sap' },
-  { id: 'hacha-mano', name: 'Hacha de Mano', dmg: '1d6', type: 'cortante', props: 'Ligera, arrojadiza 20/60', mastery: 'Vex' },
-  { id: 'arco-corto', name: 'Arco Corto', dmg: '1d6', type: 'perforante', ranged: true, props: 'Munición 80/320, dos manos', mastery: 'Vex' },
-  { id: 'arco-largo', name: 'Arco Largo', dmg: '1d8', type: 'perforante', ranged: true, props: 'Munición 150/600, pesada', mastery: 'Slow' },
-  { id: 'ballesta-mano', name: 'Ballesta de Mano', dmg: '1d6', type: 'perforante', ranged: true, props: 'Munición 30/120, ligera', mastery: 'Vex' },
-  { id: 'ballesta-ligera', name: 'Ballesta Ligera', dmg: '1d8', type: 'perforante', ranged: true, props: 'Munición 80/320, recarga', mastery: 'Slow' },
+  // Simples cuerpo a cuerpo
+  arma('baston', 'Bastón', 'simple', '1d6', 'contundente', 'Versátil (1d8)', 'Topple', { vers: '1d8' }),
+  arma('daga', 'Daga', 'simple', '1d4', 'perforante', 'Sutil, ligera, arrojadiza 20/60', 'Nick', { finesse: true, light: true, thrown: true }),
+  arma('garrote', 'Garrote', 'simple', '1d4', 'contundente', 'Ligera', 'Slow', { light: true }),
+  arma('gran-garrote', 'Gran Garrote', 'simple', '1d8', 'contundente', 'A dos manos', 'Push', { two: true }),
+  arma('hacha-mano', 'Hacha de Mano', 'simple', '1d6', 'cortante', 'Ligera, arrojadiza 20/60', 'Vex', { light: true, thrown: true }),
+  arma('jabalina', 'Jabalina', 'simple', '1d6', 'perforante', 'Arrojadiza 30/120', 'Slow', { thrown: true }),
+  arma('martillo-ligero', 'Martillo Ligero', 'simple', '1d4', 'contundente', 'Ligera, arrojadiza 20/60', 'Nick', { light: true, thrown: true }),
+  arma('maza', 'Maza', 'simple', '1d6', 'contundente', '—', 'Sap'),
+  arma('hoz', 'Hoz', 'simple', '1d4', 'cortante', 'Ligera', 'Nick', { light: true }),
+  arma('lanza', 'Lanza', 'simple', '1d6', 'perforante', 'Arrojadiza 20/60, versátil (1d8)', 'Sap', { thrown: true, vers: '1d8' }),
+  // Simples a distancia
+  arma('dardo', 'Dardo', 'simple', '1d4', 'perforante', 'Sutil, arrojadiza 20/60', 'Vex', { finesse: true, thrown: true, ranged: true }),
+  arma('honda', 'Honda', 'simple', '1d4', 'contundente', 'Munición 30/120', 'Slow', { ranged: true }),
+  arma('ballesta-ligera', 'Ballesta Ligera', 'simple', '1d8', 'perforante', 'Munición 80/320, recarga, a dos manos', 'Slow', { ranged: true, two: true }),
+  arma('arco-corto', 'Arco Corto', 'simple', '1d6', 'perforante', 'Munición 80/320, a dos manos', 'Vex', { ranged: true, two: true }),
+  // Marciales cuerpo a cuerpo
+  arma('alabarda', 'Alabarda', 'marcial', '1d10', 'cortante', 'Pesada, alcance, a dos manos', 'Cleave', { heavy: true, two: true }),
+  arma('cimitarra', 'Cimitarra', 'marcial', '1d6', 'cortante', 'Sutil, ligera', 'Nick', { finesse: true, light: true }),
+  arma('espada-corta', 'Espada Corta', 'marcial', '1d6', 'perforante', 'Sutil, ligera', 'Vex', { finesse: true, light: true }),
+  arma('espada-larga', 'Espada Larga', 'marcial', '1d8', 'cortante', 'Versátil (1d10)', 'Sap', { vers: '1d10' }),
+  arma('estoque', 'Estoque', 'marcial', '1d8', 'perforante', 'Sutil', 'Vex', { finesse: true }),
+  arma('gran-espada', 'Gran Espada', 'marcial', '2d6', 'cortante', 'Pesada, a dos manos', 'Graze', { heavy: true, two: true }),
+  arma('gran-hacha', 'Gran Hacha', 'marcial', '1d12', 'cortante', 'Pesada, a dos manos', 'Cleave', { heavy: true, two: true }),
+  arma('guja', 'Guja', 'marcial', '1d10', 'cortante', 'Pesada, alcance, a dos manos', 'Graze', { heavy: true, two: true }),
+  arma('hacha-batalla', 'Hacha de Batalla', 'marcial', '1d8', 'cortante', 'Versátil (1d10)', 'Topple', { vers: '1d10' }),
+  arma('lanza-caballeria', 'Lanza de Caballería', 'marcial', '1d10', 'perforante', 'Pesada, alcance, a dos manos (salvo montado)', 'Topple', { heavy: true }),
+  arma('latigo', 'Látigo', 'marcial', '1d4', 'cortante', 'Sutil, alcance', 'Slow', { finesse: true }),
+  arma('lucero-alba', 'Lucero del Alba', 'marcial', '1d8', 'perforante', '—', 'Sap'),
+  arma('mangual', 'Mangual', 'marcial', '1d8', 'contundente', '—', 'Sap'),
+  arma('martillo-guerra', 'Martillo de Guerra', 'marcial', '1d8', 'contundente', 'Versátil (1d10)', 'Push', { vers: '1d10' }),
+  arma('mazo', 'Mazo', 'marcial', '2d6', 'contundente', 'Pesada, a dos manos', 'Topple', { heavy: true, two: true }),
+  arma('pica', 'Pica', 'marcial', '1d10', 'perforante', 'Pesada, alcance, a dos manos', 'Push', { heavy: true, two: true }),
+  arma('pico-guerra', 'Pico de Guerra', 'marcial', '1d8', 'perforante', 'Versátil (1d10)', 'Sap', { vers: '1d10' }),
+  arma('tridente', 'Tridente', 'marcial', '1d8', 'perforante', 'Arrojadiza 20/60, versátil (1d10)', 'Topple', { thrown: true, vers: '1d10' }),
+  // Marciales a distancia
+  arma('arco-largo', 'Arco Largo', 'marcial', '1d8', 'perforante', 'Munición 150/600, pesada, a dos manos', 'Slow', { ranged: true, heavy: true, two: true }),
+  arma('ballesta-mano', 'Ballesta de Mano', 'marcial', '1d6', 'perforante', 'Munición 30/120, ligera, recarga', 'Vex', { ranged: true, light: true }),
+  arma('ballesta-pesada', 'Ballesta Pesada', 'marcial', '1d10', 'perforante', 'Munición 100/400, pesada, recarga, a dos manos', 'Push', { ranged: true, heavy: true, two: true }),
+  arma('cerbatana', 'Cerbatana', 'marcial', '1', 'perforante', 'Munición 25/100, recarga', 'Vex', { ranged: true }),
+  arma('mosquete', 'Mosquete', 'marcial', '1d12', 'perforante', 'Munición 40/120, recarga, a dos manos', 'Slow', { ranged: true, two: true }),
+  arma('pistola', 'Pistola', 'marcial', '1d10', 'perforante', 'Munición 30/90, recarga', 'Vex', { ranged: true }),
 ];
+
+// Competencia con armas por clase (PHB 2024)
+export const WEAPON_PROF = {
+  barbaro: 'simples y marciales', guerrero: 'simples y marciales', paladin: 'simples y marciales', explorador: 'simples y marciales',
+  picaro: 'simples y marciales Sutiles o Ligeras', monje: 'simples y marciales Ligeras',
+  bardo: 'simples', clerigo: 'simples', druida: 'simples', hechicero: 'simples', brujo: 'simples', mago: 'simples',
+};
+export function weaponProficient(classId, w) {
+  if (!w || w.custom || w.cat === 'simple') return true;
+  const p = WEAPON_PROF[classId];
+  if (p === 'simples y marciales') return true;
+  if (classId === 'picaro') return !!(w.finesse || w.light);
+  if (classId === 'monje') return !!w.light;
+  return false;
+}
+
+// Estilos de Combate (Guerrero nv 1, Paladín y Explorador nv 2)
+export const FIGHTING_STYLES = {
+  arqueria: { name: 'Arquería', desc: '+2 a las tiradas de ataque con armas a distancia' },
+  defensa: { name: 'Defensa', desc: '+1 a la CA mientras lleves armadura' },
+  duelo: { name: 'Duelo', desc: '+2 al daño con un arma cuerpo a cuerpo en una mano y ninguna otra arma' },
+  'gran-arma': { name: 'Combate con Armas Grandes', desc: 'con armas a dos manos o versátiles, los 1 y 2 de los dados de daño cuentan como 3' },
+  'dos-armas': { name: 'Combate con Dos Armas', desc: 'sumas tu modificador al daño del ataque extra con arma ligera' },
+  proteccion: { name: 'Protección', desc: 'con escudo, usas tu reacción para dar Desventaja a un ataque contra un aliado a 5 pies' },
+  arrojadizas: { name: 'Armas Arrojadizas', desc: '+2 al daño con armas arrojadizas lanzadas' },
+  'sin-armas': { name: 'Combate sin Armas', desc: 'tus golpes sin armas hacen 1d6 + FUE (1d8 con las manos libres)' },
+  intercepcion: { name: 'Intercepción', desc: 'con tu reacción reduces 1d10 + competencia el daño a un aliado a 5 pies' },
+  'lucha-ciega': { name: 'Lucha a Ciegas', desc: 'ganas Vista Ciega a 10 pies' },
+};
+export const fightingStyleLevel = (classId) => ({ guerrero: 1, paladin: 2, explorador: 2 }[classId] || 0);
 
 export const MASTERY_TEXT = {
   Nick: 'el ataque extra del arma ligera forma parte de tu acción, sin gastar BA',
@@ -329,7 +390,7 @@ export const FEATURE_USES = {
   'afinidad-con-la-piedra': { n: '{prof}', rest: 'DL' }, 'ascendencia-gigante': { n: '{prof}', rest: 'DL' },
   'forma-grande': { n: 1, rest: 'DL' }, 'subidon-de-adrenalina': { n: '{prof}', rest: 'DC' }, 'aguante-implacable': { n: 1, rest: 'DL' },
   // Clases
-  furia: { n: '{rages}', rest: 'DL' }, 'furia-persistente': { n: 1, rest: 'DL' }, 'presencia-intimidante': { n: 1, rest: 'DL' },
+  furia: { n: '{rages}', rest: 'DL', short: 1 }, 'furia-persistente': { n: 1, rest: 'DL' }, 'presencia-intimidante': { n: 1, rest: 'DL' },
   'inspiracion-bardica': { n: '{chaUses}', rest: 'DL' },
   'canalizar-divinidad': { n: '{channel}', rest: 'DC' }, 'intervencion-divina': { n: 1, rest: 'DL' },
   'forma-salvaje': { n: '{wildShape}', rest: 'DL' }, 'recuperacion-natural': { n: 1, rest: 'DL' },

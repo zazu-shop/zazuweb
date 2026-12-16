@@ -1,6 +1,8 @@
 import { supabase } from "./supabaseClient";
 
 // Guardado de mazos del Taller de Cartas en la cuenta del usuario (tabla mazos_dnd + bucket "cartas").
+// Las imágenes se guardan en  cartas/<usuario>/<mazo>/<carta>.webp  (una por carta: al cambiarla se
+// reemplaza el mismo archivo) y al guardar se borran las que ya no usa ninguna carta.
 
 function lanzar(error) {
   if (error) throw new Error(error.message);
@@ -10,6 +12,13 @@ async function dataUrlABlob(dataUrl) {
   const res = await fetch(dataUrl);
   return res.blob();
 }
+
+const extension = (dataUrl) => (dataUrl.startsWith("data:image/webp") ? "webp" : "jpg");
+// Quita el "?v=…" que se agrega para que el navegador no muestre la versión vieja
+const rutaDeUrl = (url, base) => {
+  const i = url.indexOf(base);
+  return i === -1 ? null : decodeURIComponent(url.slice(i + base.length).split("?")[0]);
+};
 
 // Lista los mazos guardados del usuario con sesión iniciada
 export async function listarMazos() {
@@ -27,15 +36,27 @@ async function subirArte(art, userId, mazoId) {
   for (const [clave, valor] of Object.entries(art || {})) {
     if (typeof valor === "string" && valor.startsWith("data:")) {
       const blob = await dataUrlABlob(valor);
-      const ruta = `${userId}/${mazoId}/${clave}-${Date.now()}.jpg`;
-      const { error } = await supabase.storage.from("cartas").upload(ruta, blob, { contentType: "image/jpeg", upsert: true });
+      const ext = extension(valor);
+      const ruta = `${userId}/${mazoId}/${clave}.${ext}`;
+      const { error } = await supabase.storage.from("cartas").upload(ruta, blob, { contentType: `image/${ext === "jpg" ? "jpeg" : ext}`, upsert: true });
       lanzar(error);
-      resultado[clave] = supabase.storage.from("cartas").getPublicUrl(ruta).data.publicUrl;
+      resultado[clave] = `${supabase.storage.from("cartas").getPublicUrl(ruta).data.publicUrl}?v=${Date.now()}`;
     } else {
       resultado[clave] = valor;
     }
   }
   return resultado;
+}
+
+// Borra del bucket las imágenes del mazo que ya no usa ninguna carta (para no gastar espacio)
+async function limpiarHuerfanas(art, userId, mazoId) {
+  const carpeta = `${userId}/${mazoId}`;
+  const { data: archivos } = await supabase.storage.from("cartas").list(carpeta, { limit: 1000 });
+  if (!archivos?.length) return;
+  const base = supabase.storage.from("cartas").getPublicUrl("").data.publicUrl;
+  const usadas = new Set(Object.values(art || {}).filter((u) => typeof u === "string" && !u.startsWith("data:")).map((u) => rutaDeUrl(u, base)).filter(Boolean));
+  const sobran = archivos.map((a) => `${carpeta}/${a.name}`).filter((r) => !usadas.has(r));
+  if (sobran.length) await supabase.storage.from("cartas").remove(sobran);
 }
 
 // Crea o actualiza el mazo. Devuelve el personaje ya con cloudId y el arte en URLs.
@@ -52,13 +73,15 @@ export async function guardarMazo(personaje, userId) {
     .single();
   lanzar(error);
 
+  try { await limpiarHuerfanas(art, userId, mazoId); } catch { /* si falla la limpieza, el mazo igual queda guardado */ }
+
   return { ...personaje, art, cloudId: data.id, ownerId: userId, dirty: false, savedAt: data.updated_at };
 }
 
 // Borra el mazo y sus imágenes
 export async function borrarMazo(mazoId, userId) {
   const carpeta = `${userId}/${mazoId}`;
-  const { data: archivos } = await supabase.storage.from("cartas").list(carpeta);
+  const { data: archivos } = await supabase.storage.from("cartas").list(carpeta, { limit: 1000 });
   if (archivos?.length) {
     await supabase.storage.from("cartas").remove(archivos.map((a) => `${carpeta}/${a.name}`));
   }

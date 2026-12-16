@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Carta from './Carta';
 import ModoMazo from './ModoMazo';
+import { vectorArt, dibujo, esVectorial, valorVectorial, CATALOGO } from './arteVectorial';
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../lib/cartasService';
-import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS } from './dnd/dndData';
+import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './dnd/dndData';
 import { buildDeck, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
 import './cartas.css';
 
@@ -27,7 +28,12 @@ function loadStore() {
 
 const etiqueta = (c) => `${c.name}${c.isExample ? ' (ejemplo)' : ''}${c.dirty && c.cloudId ? ' •' : ''}`;
 
-// Reduce la imagen subida para que quepa en el almacenamiento del navegador
+// Formatos y peso aceptados al subir arte
+const FORMATOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+const MAX_MB = 10;
+const pesoKB = (dataUrl) => Math.round(((dataUrl || '').length * 3) / 4 / 1024);
+
+// Reduce la imagen subida a 640×320 (lo que ocupa en la carta) para que pese poco
 function resizeImage(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -43,7 +49,10 @@ function resizeImage(file) {
         const scale = Math.max(W / img.width, H / img.height);
         const w = img.width * scale, h = img.height * scale;
         ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        // WebP pesa ~30% menos; si el navegador no lo genera, se usa JPEG
+        let url = canvas.toDataURL('image/webp', 0.8);
+        if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', 0.8);
+        resolve(url);
       };
       img.src = reader.result;
     };
@@ -60,7 +69,6 @@ export default function CartasDnd() {
   const [confirmDel, setConfirmDel] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
-  const [scoreMode, setScoreMode] = useState('total'); // 'total' = copio los totales de mi hoja · 'base' = valores de nivel 1
   const [editing, setEditing] = useState(null); // { key, name, cost, tag, desc, left, right }
   const [wDraft, setWDraft] = useState(null);
   const [sDraft, setSDraft] = useState(null);
@@ -75,6 +83,13 @@ export default function CartasDnd() {
 
   const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
   const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
+  // ¿Los números escritos son los totales de la hoja o la base sin bonos? (se guarda en el personaje)
+  const scoreMode = ch.scoresAre === 'total' ? 'total' : 'base';
+  const setScoreMode = (modo) => {
+    if (modo === scoreMode) return;
+    // Al cambiar de modo, los números se convierten para que el resultado no cambie
+    update({ scoresAre: modo, scores: modo === 'total' ? { ...d.scores } : { ...d.baseScores } });
+  };
 
   useEffect(() => {
     try {
@@ -158,8 +173,18 @@ export default function CartasDnd() {
     });
   };
 
+  const [galeria, setGaleria] = useState(null); // carta con la galería de dibujos abierta
+
   const uploadArt = async (key, file) => {
     if (!file) return;
+    if (!FORMATOS.includes(file.type)) {
+      setNotice('Formato no admitido. Usa JPG, PNG, WebP, GIF o AVIF (las fotos HEIC del iPhone: expórtalas como JPG).');
+      return;
+    }
+    if (file.size > MAX_MB * 1024 * 1024) {
+      setNotice(`La imagen pesa ${(file.size / 1024 / 1024).toFixed(1)} MB; el máximo es ${MAX_MB} MB.`);
+      return;
+    }
     try {
       const url = await resizeImage(file);
       update((c) => ({ art: { ...c.art, [key]: url } }));
@@ -228,7 +253,8 @@ export default function CartasDnd() {
   const shownCards = showHidden ? cards : cards.filter((c) => !c.hidden);
 
   const portrait = ch.art.hero;
-  const artFor = (card) => ch.art[card.key] || (card.kind !== 'hero' ? portrait : null);
+  // Arte de cada carta: la imagen subida; si no hay, el retrato (si así se eligió) o el dibujo vectorial
+  const artFor = (card) => ch.art[card.key] || (ch.artDefault === 'retrato' && card.kind !== 'hero' ? portrait : null);
 
   // Conjuros disponibles
   const grantedIds = d.granted;
@@ -424,7 +450,10 @@ export default function CartasDnd() {
                       </div>
                     )}
 
-                    {bb.mode !== 'included' && bi.abilities.length > 0 && (() => {
+                    {bb.mode !== 'included' && bi.abilities.length > 0 && ch.scoresAre === 'total' && (
+                      <p className="zc-hint">Tus totales del paso 3 ya incluyen esta mejora: la página solo la resta para mostrar tu base.</p>
+                    )}
+                    {bb.mode !== 'included' && bi.abilities.length > 0 && ch.scoresAre !== 'total' && (() => {
                       const suma = {};
                       if (bb.mode === '2-1') { if (bb.plus2) suma[bb.plus2] = 2; if (bb.plus1) suma[bb.plus1] = 1; }
                       else bi.abilities.forEach((a) => { suma[a] = 1; });
@@ -432,7 +461,7 @@ export default function CartasDnd() {
                       return (
                         <p className={`zc-bg-result ${falta ? 'is-missing' : ''}`}>
                           {Object.keys(suma).length
-                            ? Object.entries(suma).map(([a, n]) => `${a} ${ch.scores[a]} → ${Number(ch.scores[a]) + n}`).join(' · ')
+                            ? Object.entries(suma).map(([a, n]) => `${a} ${d.baseScores[a]} → ${Number(d.baseScores[a]) + n}`).join(' · ')
                             : null}
                           {falta && <span>{Object.keys(suma).length ? ' · ' : ''}Falta elegir {!bb.plus2 ? 'dónde va el +2' : 'dónde va el +1'}</span>}
                         </p>
@@ -536,7 +565,7 @@ export default function CartasDnd() {
                   </div>
                   <p className="zc-hint">
                     {scoreMode === 'total'
-                      ? 'Copia los números grandes de tu hoja (por ejemplo DES 16). La página resta lo que suman el trasfondo y las dotes y calcula tu base sola.'
+                      ? 'Copia los números grandes de tu hoja (por ejemplo DES 16). Esos son los que usa la página; la base se calcula restando lo que suman el trasfondo y las dotes. Si subes de nivel y mejoras una característica, actualiza aquí el total.'
                       : 'Escribe tus números sin bonos (array estándar, compra de puntos o tiradas). Lo que suman el trasfondo y las dotes se agrega solo.'}
                   </p>
                 </div>
@@ -554,7 +583,7 @@ export default function CartasDnd() {
                           <input type="number" min="1" max="30" value={ch.scores[a]} aria-label={`${nombres[a]} base`}
                             onChange={(e) => update((c) => ({ scores: { ...c.scores, [a]: Number(e.target.value) || 10 } }))} />
                         ) : (
-                          <span className="zc-score-base">{ch.scores[a]}</span>
+                          <span className="zc-score-base">{d.baseScores[a]}</span>
                         )}
                         <span className="zc-score-src">
                           {fuentes.length
@@ -562,12 +591,11 @@ export default function CartasDnd() {
                             : <small className="zc-muted">—</small>}
                         </span>
                         {scoreMode === 'total' ? (
-                          <input className="zc-score-total-in" type="number" min="1" max="30" value={d.scores[a]} aria-label={`${nombres[a]} total`}
+                          <input className="zc-score-total-in" type="number" min="1" max="30" value={ch.scores[a]} aria-label={`${nombres[a]} total`}
                             onChange={(e) => {
                               const total = Number(e.target.value);
                               if (!total) return;
-                              const suma = fuentes.reduce((t, x) => t + x.n, 0);
-                              update((c) => ({ scores: { ...c.scores, [a]: Math.max(1, total - suma) } }));
+                              update((c) => ({ scores: { ...c.scores, [a]: total } }));
                             }} />
                         ) : (
                           <b className="zc-score-total">{d.scores[a]}</b>
@@ -626,19 +654,55 @@ export default function CartasDnd() {
                 ) : (
                   <p className="zc-hint">Las mejoras por nivel (subir características o tomar una dote) llegan en el nivel 4.</p>
                 )}
-                <h4>Habilidades <small className="zc-muted">(marca ★ para Pericia)</small></h4>
-                <div className="zc-skills">
-                  {SKILLS.map(([name, ab]) => (
-                    <div key={name} className="zc-skill">
-                      <label>
-                        <input type="checkbox" checked={ch.skills.includes(name) || d.bgInfo.skills.includes(name)} disabled={d.bgInfo.skills.includes(name)} title={d.bgInfo.skills.includes(name) ? 'Por tu trasfondo' : ''} onChange={() => toggleIn('skills', name)} />
-                        {name} <small className="zc-muted">{ab}</small>
-                      </label>
-                      <button className={`zc-star ${ch.expertise.includes(name) ? 'is-on' : ''}`} title="Pericia" onClick={() => toggleIn('expertise', name)}>★</button>
-                      <b>{fmt(d.skillBonus(name))}</b>
-                    </div>
-                  ))}
-                </div>
+                {(() => {
+                  const bgSk = d.bgInfo.skills;
+                  const propias = ch.skills.filter((x) => !bgSk.includes(x));
+                  const de = (n) => `${n} habilidad${n === 1 ? '' : 'es'}`;
+                  const piden = [
+                    d.skillBudget.clase ? `${de(d.skillBudget.clase)} de ${d.cl.name}${ch.classId === 'barbaro' && d.lvl >= 3 ? ' (2 + 1 de Conocimiento Primigenio)' : ''}` : '',
+                    d.skillBudget.especie ? `1 de tu especie (${d.sp.name})` : '',
+                    d.skillBudget.dotes ? `${d.skillBudget.dotes} de tus dotes` : '',
+                  ].filter(Boolean);
+                  const verEstrella = d.expertiseBudget > 0 || ch.expertise.length > 0;
+                  const estrellas = [...d.expertSkills].length;
+                  return (
+                    <>
+                      <h4>Habilidades</h4>
+                      <p className="zc-hint">
+                        {bgSk.length ? `Las de tu trasfondo (${bgSk.join(' y ')}) ya vienen marcadas.` : 'Las de tu trasfondo se marcan solas al elegirlo en el paso 1.'} Además eliges {piden.join(', ') || 'las que indique tu hoja'}:
+                        {' '}<b className={propias.length > d.skillBudget.total ? 'zc-warn' : ''}>{propias.length} de {d.skillBudget.total}</b>.
+                        {' '}Las que ofrece tu clase llevan <span className="zc-skill-mark">◆</span>.
+                      </p>
+                      {verEstrella && (
+                        <p className="zc-hint">
+                          <b>★ Pericia</b> duplica tu competencia; solo vale en habilidades marcadas.
+                          {d.expertiseBudget > 0 ? <> Te corresponden <b className={estrellas > d.expertiseBudget ? 'zc-warn' : ''}>{estrellas} de {d.expertiseBudget}</b>.</> : ' Tu clase no da Pericia: quita las ★.'}
+                        </p>
+                      )}
+                      {d.jack > 0 && <p className="zc-hint"><b>Aprendiz de Todo:</b> en las habilidades sin marcar sumas +{d.jack} (media competencia).</p>}
+                      <div className="zc-skills">
+                        {SKILLS.map(([name, ab]) => {
+                          const deTrasfondo = bgSk.includes(name);
+                          const comp = d.profSkills.has(name);
+                          const deClase = d.clSkills.list.includes(name);
+                          return (
+                            <div key={name} className={`zc-skill ${deClase ? 'is-class' : ''}`}>
+                              <label>
+                                <input type="checkbox" checked={comp} disabled={deTrasfondo} title={deTrasfondo ? 'Por tu trasfondo' : ''} onChange={() => toggleIn('skills', name)} />
+                                {name} <small className="zc-muted">{ab}</small>{deClase && <span className="zc-skill-mark" title={`Opción de ${d.cl.name}`}>◆</span>}
+                              </label>
+                              {verEstrella ? (
+                                <button className={`zc-star ${d.expertSkills.has(name) ? 'is-on' : ''} ${ch.expertise.includes(name) && !comp ? 'is-bad' : ''}`} title={comp ? 'Pericia' : 'Primero marca la habilidad'} disabled={!comp && !ch.expertise.includes(name)} onClick={() => toggleIn('expertise', name)}>★</button>
+                              ) : <span />}
+                              <b>{fmt(d.skillBonus(name))}</b>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <p className="zc-hint">Pasivas: Percepción <b>{10 + d.skillBonus('Percepción')}</b> · Perspicacia <b>{10 + d.skillBonus('Perspicacia')}</b> · Investigación <b>{10 + d.skillBonus('Investigación')}</b></p>
+                    </>
+                  );
+                })()}
                 <div className="zc-row">
                   <label className="zc-field"><span>Armadura</span>
                     <select value={ch.armorId} onChange={(e) => update({ armorId: e.target.value })}>
@@ -791,13 +855,28 @@ export default function CartasDnd() {
 
                 <div className="zc-box">
                   <h4>Armas</h4>
-                  <div className="zc-tags">
-                    {WEAPONS.map((w) => (
-                      <button key={w.id} className={`zc-tag ${ch.weapons.includes(w.id) ? 'is-on' : ''}`} onClick={() => toggleIn('weapons', w.id)}>
-                        {w.name} <small>{w.dmg}</small>
-                      </button>
-                    ))}
-                  </div>
+                  <p className="zc-hint">{d.cl.name}: competente con armas <b>{WEAPON_PROF[ch.classId] || 'simples'}</b>. Las que no domina llevan ⚠ y no suman competencia al ataque.</p>
+                  {[['simple', 'Simples'], ['marcial', 'Marciales']].map(([cat, titulo]) => (
+                    <div key={cat}>
+                      <small className="eyebrow">{titulo}</small>
+                      <div className="zc-tags">
+                        {WEAPONS.filter((w) => w.cat === cat).map((w) => (
+                          <button key={w.id} className={`zc-tag ${ch.weapons.includes(w.id) ? 'is-on' : ''}`} onClick={() => toggleIn('weapons', w.id)} title={w.props}>
+                            {weaponProficient(ch.classId, w) ? '' : '⚠ '}{w.name} <small>{w.dmg}{w.vers ? `/${w.vers.replace('1', '')}` : ''}</small>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {fightingStyleLevel(ch.classId) > 0 && (
+                    <label className="zc-field">
+                      <span>Estilo de combate {d.lvl < fightingStyleLevel(ch.classId) ? `(desde nivel ${fightingStyleLevel(ch.classId)})` : ''}</span>
+                      <select value={ch.fightingStyle || ''} disabled={d.lvl < fightingStyleLevel(ch.classId)} onChange={(e) => update({ fightingStyle: e.target.value })}>
+                        <option value="">— Sin elegir —</option>
+                        {Object.entries(FIGHTING_STYLES).map(([id, f]) => <option key={id} value={id}>{f.name}: {f.desc}</option>)}
+                      </select>
+                    </label>
+                  )}
                   {(ch.customWeapons || []).map((x) => (
                     <div key={x.id} className="zc-custom-row">
                       <span>{x.name}{Number(x.bonus) ? ` +${x.bonus}` : ''} <small className="zc-muted">{x.dmg}</small></span>
@@ -915,27 +994,68 @@ export default function CartasDnd() {
 
             {step === 4 && (
               <>
-                <p className="zc-hint">
-                  Sube una imagen por carta, o solo el <b>retrato</b>: las cartas sin imagen propia usan el retrato.
-                  Cada carta trae una descripción lista para pegar en tu generador de imágenes.
-                </p>
+                <div className="zc-box">
+                  <h4>Arte de las cartas sin imagen</h4>
+                  <div className="zc-seg">
+                    <button className={ch.artDefault !== 'retrato' ? 'is-on' : ''} onClick={() => update({ artDefault: 'vector' })}>Dibujo vectorial</button>
+                    <button className={ch.artDefault === 'retrato' ? 'is-on' : ''} onClick={() => update({ artDefault: 'retrato' })}>Mi retrato</button>
+                  </div>
+                  <p className="zc-hint">
+                    {ch.artDefault === 'retrato'
+                      ? 'Las cartas sin imagen propia muestran el retrato del héroe.'
+                      : 'Cada carta lleva un dibujo según su tipo o escuela de magia; con «Elegir dibujo» puedes cambiarlo por otro del catálogo. No ocupa espacio y se imprime nítido.'}
+                  </p>
+                </div>
+                <div className="zc-box">
+                  <h4>Subir imágenes</h4>
+                  <p className="zc-hint">
+                    Formatos: <b>JPG, PNG, WebP, GIF o AVIF</b>, hasta <b>{MAX_MB} MB</b>. La página la recorta a 640 × 320 (el tamaño del arte en la carta) y la guarda en WebP: cada imagen queda en unos <b>20–60 KB</b>.
+                  </p>
+                  <p className="zc-hint">
+                    Se guarda <b>en este navegador</b> hasta que uses <b>Guardar personaje</b>; ahí se sube a tu cuenta. Si cambias o quitas una imagen, la anterior se borra del servidor al guardar.
+                  </p>
+                  <p className="zc-hint">Cada carta trae una descripción lista para pegar en tu generador de imágenes.</p>
+                </div>
                 <div className="zc-art-list">
                   {cards.map((c) => (
                     <div key={c.key} className="zc-art-row">
-                      <div className="zc-thumb">{ch.art[c.key] ? <img src={ch.art[c.key]} alt="" /> : <span>sin arte</span>}</div>
+                      <div className="zc-thumb">{ch.art[c.key] && !esVectorial(ch.art[c.key]) ? <img src={ch.art[c.key]} alt="" /> : <div className="zc-art-svg" dangerouslySetInnerHTML={{ __html: esVectorial(ch.art[c.key]) ? dibujo(ch.art[c.key].slice(4)) : vectorArt(c) }} />}</div>
                       <div className="zc-art-info">
-                        <b>{c.kind === 'hero' ? `Retrato · ${c.name}` : c.name}</b>
+                        <b>{c.kind === 'hero' ? `Retrato · ${c.name}` : c.name}{esVectorial(ch.art[c.key]) ? <small className="zc-muted"> · dibujo elegido, 0 KB</small> : ch.art[c.key]?.startsWith('data:') ? <small className="zc-muted"> · {pesoKB(ch.art[c.key])} KB, sin subir</small> : ch.art[c.key] ? <small className="zc-muted"> · en tu cuenta</small> : null}</b>
                         <div className="zc-art-actions">
                           <label className="zc-link">
                             Subir imagen
-                            <input type="file" accept="image/*" hidden onChange={(e) => uploadArt(c.key, e.target.files[0])} />
+                            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => uploadArt(c.key, e.target.files[0])} />
                           </label>
+                          <button className="zc-link" onClick={() => setGaleria(galeria === c.key ? null : c.key)}>{galeria === c.key ? 'Cerrar dibujos' : 'Elegir dibujo'}</button>
                           <button className="zc-link" onClick={() => copyPrompt(c.prompt)}>Copiar descripción</button>
                           {ch.art[c.key] && (
                             <button className="zc-link zc-danger" onClick={() => update((x) => { const art = { ...x.art }; delete art[c.key]; return { art }; })}>Quitar</button>
                           )}
                         </div>
                       </div>
+                      {galeria === c.key && (
+                        <div className="zc-galeria">
+                          {CATALOGO.map((g) => (
+                            <div key={g.grupo}>
+                              <small className="eyebrow">{g.grupo}</small>
+                              <div className="zc-galeria-grid">
+                                {g.items.map(([id, nombre]) => (
+                                  <button
+                                    key={id}
+                                    title={nombre}
+                                    className={ch.art[c.key] === valorVectorial(id) ? 'is-on' : ''}
+                                    onClick={() => { update((x) => ({ art: { ...x.art, [c.key]: valorVectorial(id) } })); setGaleria(null); }}
+                                  >
+                                    <span className="zc-art-svg" dangerouslySetInnerHTML={{ __html: dibujo(id) }} />
+                                    <small>{nombre}</small>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1043,6 +1163,7 @@ export default function CartasDnd() {
               title={ch.name}
               charId={ch.id}
               stats={{
+                senses: [...d.senses, ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
                 hpMax: d.hp, ac: d.ac, slots: d.slots, pact: d.pact,
                 subtitle: `${d.sp.name} · ${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''} · Nivel ${d.lvl}`,
                 portrait: ch.art?.hero || null,
