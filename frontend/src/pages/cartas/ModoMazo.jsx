@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\ModoMazo.jsx
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Carta from './Carta';

@@ -1,5 +1,7 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\dndCalc.js
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES, weaponProficient, FIGHTING_STYLES, fightingStyleLevel } from './dndData';
 import { CLASS_SKILLS } from './dndClases';
+import { eleccionesDe } from './dndElecciones';
 
 export const mod = (score) => Math.floor((Number(score || 10) - 10) / 2);
 export const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
@@ -84,7 +86,19 @@ export function zazuExample() {
 }
 
 export function derive(ch) {
-  const sp = SPECIES[ch.speciesId];
+  // Especie con su linaje aplicado (visión, velocidad, resistencias, conjuros y textos)
+  const spBase = SPECIES[ch.speciesId] || SPECIES.humano;
+  const lin = spBase.lineages?.[ch.lineage] || null;
+  const sp = {
+    ...spBase,
+    darkvision: lin?.darkvision ?? spBase.darkvision,
+    speed: lin?.speed ?? spBase.speed,
+    resist: [...(spBase.resist || []), ...(lin?.resist || []), ...(lin?.dmg ? [lin.dmg] : [])],
+    traits: spBase.traits.map((t) => (t.linaje && lin ? { ...t, desc: lin.desc || t.desc, right: lin.right || t.right, cost: lin.cost || t.cost, tagExtra: lin.name } : t)),
+    lineageName: lin?.name || '',
+  };
+  // Dote de origen extra del humano (Versátil)
+  const speciesFeat = ch.speciesId === 'humano' ? originFeatById(ch.speciesFeat) : null;
   const cl = CLASSES[ch.classId];
   const lvl = Math.max(1, Math.min(20, Number(ch.level) || 1));
   const prof = 2 + Math.floor((lvl - 1) / 4);
@@ -154,6 +168,22 @@ export function derive(ch) {
   const subs = cl.subclasses || [];
   const sub = lvl >= 3 && !ch.useCustomSubclass ? subs.find((x) => x.id === ch.subclassId) || subs[0] : null;
 
+  // Elecciones de clase (invocaciones, metamagias, maniobras, órdenes)
+  const elecciones = eleccionesDe(ch.classId, sub?.id, lvl).map((e) => {
+    const cuantas = e.cuantas(lvl);
+    const tomadas = e.unica ? [ch.choices?.[e.key]].filter(Boolean) : (ch.choices?.[e.key] || []);
+    const opciones = e.opciones.map((op) => ({
+      ...op,
+      bloqueo: op.min && lvl < op.min ? `desde nivel ${op.min}` : op.pacto && !tomadas.includes(op.pacto) ? `requiere ${e.opciones.find((x) => x.id === op.pacto)?.name}` : '',
+    }));
+    const elegidas = opciones.filter((op) => tomadas.includes(op.id) && !op.bloqueo).slice(0, cuantas);
+    return { e, cuantas, opciones, elegidas };
+  });
+  const dotesFlag = (k) => feats.reduce((t, x) => t + (Number(x.feat?.[k]) || (x.feat?.[k] === true ? 1 : 0)), 0);
+  const elegida = (id) => elecciones.some((x) => x.elegidas.some((op) => op.id === id));
+  const armasMarciales = elecciones.some((x) => x.elegidas.some((op) => op.armasMarciales)) || dotesFlag('armasMarciales') > 0;
+  const bonoOrden = elecciones.flatMap((x) => x.elegidas.flatMap((op) => op.skillBonus || []));
+
   // Lanzamiento de conjuros (clase, subclase o subclase manual)
   let caster = cl.caster;
   let castAbility = cl.castAbility || '';
@@ -164,6 +194,11 @@ export function derive(ch) {
   if (!caster && custom?.caster && custom.castAbility) {
     caster = custom.caster;
     castAbility = custom.castAbility;
+  }
+  // Sin clase lanzadora: la magia innata de la especie usa la característica elegida (o la mental más alta)
+  const tieneMagiaInnata = (spBase.spells || []).length || (lin?.spells || []).length || bgInfo.feat?.magicInitiate || speciesFeat?.magicInitiate;
+  if (!castAbility && tieneMagiaInnata) {
+    castAbility = spBase.spellAbility || ch.lineageAbility || ['INT', 'SAB', 'CAR'].sort((a, b) => m[b] - m[a])[0];
   }
   const castMod = castAbility ? m[castAbility] : 0;
   const spellDC = 8 + prof + castMod;
@@ -190,15 +225,15 @@ export function derive(ch) {
   const conM = m.CON;
   const draconicSorc = sub?.id === 'draconica';
   const hpCalc = cl.hitDie + conM + (lvl - 1) * (cl.hitDie / 2 + 1 + conM) + (sp.hpPerLevel || 0) * lvl + (draconicSorc ? lvl : 0)
-    + (feats.reduce((t, x) => t + (x.feat?.hpPerLevel || 0), 0) + (bgInfo.feat?.hpPerLevel || 0)) * lvl;
-  const hp = ch.hpOverride ? Number(ch.hpOverride) : hpCalc;
+    + (feats.reduce((t, x) => t + (x.feat?.hpPerLevel || 0), 0) + (bgInfo.feat?.hpPerLevel || 0) + (speciesFeat?.hpPerLevel || 0)) * lvl;
+  const hp = ch.hpOverride ? Number(ch.hpOverride) : hpCalc + dotesFlag('hpFlat');
 
   // CA
   const ca = ch.customArmor || {};
   const armor = ch.armorId === 'custom'
     ? { name: ca.name || 'Armadura propia', base: Number(ca.base) || 10, dexMax: ca.dexMax === '' || ca.dexMax == null ? 99 : Number(ca.dexMax) }
     : ARMORS[ch.armorId] || ARMORS.ninguna;
-  let ac = armor.base + Math.min(m.DES, armor.dexMax);
+  let ac = armor.base + Math.min(m.DES, armor.dexMax === 2 && armor.type === 'Media' && dotesFlag('mediumDex3') ? 3 : armor.dexMax);
   if (ch.armorId === 'ninguna') {
     if (ch.classId === 'barbaro') ac = Math.max(ac, 10 + m.DES + m.CON);
     if (ch.classId === 'monje' && !ch.shield) ac = Math.max(ac, 10 + m.DES + m.SAB);
@@ -213,7 +248,7 @@ export function derive(ch) {
 
   // Aprendiz de Todo (Bardo nv 2): suma media competencia a pruebas sin competencia, también la Iniciativa
   const jack = ch.classId === 'bardo' && lvl >= 2 ? Math.floor(prof / 2) : 0;
-  const alertFeat = bgInfo.feat?.initProf || feats.some((x) => x.feat?.initProf);
+  const alertFeat = bgInfo.feat?.initProf || speciesFeat?.initProf || feats.some((x) => x.feat?.initProf);
   const initiative = m.DES + (alertFeat ? prof : jack);
 
   // Conjuros otorgados por dotes (id -> nombre de la dote)
@@ -224,8 +259,13 @@ export function derive(ch) {
     if (feat.spellChoice && entry?.spell) granted.set(entry.spell, feat.name);
   });
   if (bgInfo.feat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.bgSpells?.[k]; if (id) granted.set(id, bgInfo.feat.name); });
+  if (speciesFeat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.speciesSpells?.[k]; if (id && !granted.has(id)) granted.set(id, speciesFeat.name); });
+  // Conjuros de la especie y del linaje (los de nivel 1+ se lanzan 1 vez gratis por Descanso Largo)
+  [...(spBase.spells || []), ...(lin?.spells || [])].forEach(([id, nivel]) => {
+    if (lvl >= nivel && !granted.has(id)) granted.set(id, lin?.spells?.some((x) => x[0] === id) ? `${spBase.name} · ${lin.name}` : spBase.name);
+  });
 
-  const speed = sp.speed + (ch.classId === 'monje' && lvl >= 2 ? 10 : 0) + (ch.classId === 'barbaro' && lvl >= 5 ? 10 : 0);
+  const speed = sp.speed + (ch.classId === 'monje' && lvl >= 2 ? 10 : 0) + (ch.classId === 'barbaro' && lvl >= 5 ? 10 : 0) + dotesFlag('speedBonus');
 
   // Habilidades: competencia (las marcadas + las del trasfondo) y Pericia (solo si ya eres competente)
   const profSkills = new Set([...(ch.skills || []), ...bgInfo.skills]);
@@ -233,12 +273,12 @@ export function derive(ch) {
   const skillBonus = (name) => {
     const ab = SKILLS.find((s) => s[0] === name)?.[1];
     if (!ab) return 0;
-    const p = expertSkills.has(name) ? prof * 2 : profSkills.has(name) ? prof : jack;
-    return m[ab] + p;
+    const p = expertSkills.has(name) ? prof * 2 : profSkills.has(name) || dotesFlag('allSkills') ? prof : jack;
+    return m[ab] + p + (bonoOrden.includes(name) ? Math.max(1, m.SAB) : 0);
   };
   // Cuántas habilidades y pericias le tocan (para guiar al jugador)
   const clSkills = CLASS_SKILLS[ch.classId] || { n: 0, list: [] };
-  const featIds = [bgInfo.feat?.id, ...feats.map((x) => x.feat?.id)].filter(Boolean);
+  const featIds = [bgInfo.feat?.id, speciesFeat?.id, ...feats.map((x) => x.feat?.id)].filter(Boolean);
   const contar = (id) => featIds.filter((x) => x === id).length;
   const skillBudget = {
     clase: clSkills.n + (ch.classId === 'barbaro' && lvl >= 3 ? 1 : 0),
@@ -299,14 +339,15 @@ export function derive(ch) {
     dcMarcial: 8 + prof + Math.max(m.FUE, m.DES),
     supDice: lvl >= 15 ? 6 : lvl >= 7 ? 5 : 4, supDie: lvl >= 18 ? 'd12' : lvl >= 10 ? 'd10' : 'd8',
     psiDice: prof * 2, psiDie: lvl >= 17 ? 'd12' : lvl >= 11 ? 'd10' : lvl >= 5 ? 'd8' : 'd6',
-    INTn: Math.max(1, m.INT), masteries: masteryCount(ch.classId, lvl),
+    darkvision: sp.darkvision, breathType: lin?.dmg || 'tu tipo dracónico',
+    INTn: Math.max(1, m.INT), masteries: masteryCount(ch.classId, lvl, ch),
     moonCR: Math.max(1, Math.floor(lvl / 3)), moonTemp: 3 * lvl,
     beastHp: 5 * lvl + 5, feyDie: lvl >= 11 ? '1d6' : '1d4',
     healPool: 1 + lvl, wardHp: 2 * lvl + m.INT, portent: lvl >= 14 ? 3 : 2,
     FUE: fmt(m.FUE), DES: fmt(m.DES), CON: fmt(m.CON), INT: fmt(m.INT), SAB: fmt(m.SAB), CAR: fmt(m.CAR),
   };
 
-  return { baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
+  return { elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
 }
 
 export function fill(text, d) {
@@ -317,7 +358,12 @@ export function fill(text, d) {
 }
 
 // Maestría con armas: cuántas armas pueden usar su maestría según clase y nivel
-export function masteryCount(classId, lvl) {
+export function masteryCount(classId, lvl, ch = null) {
+  // La dote Maestro de Armas suma una maestría (también a clases sin Maestría)
+  const extra = ch ? Object.entries(ch.feats || {}).filter(([nivel, f]) => Number(nivel) <= lvl && f?.id === 'maestro-armas').length : 0;
+  return baseMastery(classId, lvl) + extra;
+}
+function baseMastery(classId, lvl) {
   switch (classId) {
     case 'guerrero': return lvl >= 16 ? 6 : lvl >= 10 ? 5 : lvl >= 4 ? 4 : 3;
     case 'barbaro': return lvl >= 10 ? 4 : lvl >= 4 ? 3 : 2;
@@ -328,7 +374,7 @@ export function masteryCount(classId, lvl) {
 // Armas con maestría elegida (si nunca se eligió, las primeras de la lista)
 // Las maestrías se eligen por tipo de arma: no hace falta llevarla (como en la hoja de Shard)
 export function masteredIds(ch, lvl) {
-  const n = masteryCount(ch.classId, lvl);
+  const n = masteryCount(ch.classId, lvl, ch);
   if (!n) return [];
   const existe = (id) => WEAPONS.some((w) => w.id === id) || (ch.customWeapons || []).some((w) => w.id === id && w.mastery);
   const llevadas = [...(ch.weapons || []), ...(ch.customWeapons || []).filter((w) => w.mastery).map((w) => w.id)];
@@ -359,7 +405,7 @@ function spellReq(s) {
   else if (s.via) parts.push(`<b>1 vez gratis</b> por Descanso Largo (${s.via}); después, espacio de nivel ${s.lvl}+`);
   else parts.push(`Espacio de nivel ${s.lvl} o superior`);
   if (s.ritual) parts.push('o como Ritual (+10 min, sin espacio)');
-  const comp = SPELL_COMPONENTS[s.id];
+  const comp = SPELL_COMPONENTS[s.id] || (s.c ? { c: s.c } : null);
   if (comp) {
     const notas = [];
     if (comp.c.includes('S')) notas.push('una mano libre');
@@ -379,7 +425,7 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
   const w = w0.custom && !w0.thrown && /arrojadiza/i.test(w0.props || '') && !/munici/i.test(w0.props || '') ? { ...w0, thrown: true } : w0;
   const monkWeapon = ch.classId === 'monje' && !w.ranged && (w.cat === 'simple' || w.light) && !w.heavy && !w.two;
   const ab = w.ranged && !w.thrown ? 'DES' : (w.finesse || monkWeapon) ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE';
-  const prof = weaponProficient(ch.classId, w);
+  const prof = weaponProficient(ch.classId, w) || (d.armasMarciales && w.cat === 'marcial');
   const magic = Number(w.bonus) || 0;
   const archery = d.fightingStyle === 'arqueria' && w.ranged && !w.thrown ? 2 : 0;
   const hit = fmt(d.m[ab] + (prof ? d.prof : 0) + magic + archery);
@@ -402,7 +448,14 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
   if (monkWeapon) notas.push('<b>Artes Marciales:</b> arma de monje; tras atacar, golpe sin armas como BA.');
   if (!prof) notas.push('No eres competente: no sumas tu bonificador de competencia.');
   const hasMastery = mastered.includes(w.id) && w.mastery && MASTERY_TEXT[w.mastery];
-  return { w, ab, prof, magic, hit, dmg, vers, notas, mastery: !!hasMastery };
+  // Texto de la maestría con los números de este personaje
+  const cd = 8 + d.m[ab] + d.prof;
+  const masteryText = !hasMastery ? '' : w.mastery === 'Topple'
+    ? `al impactar, el objetivo hace una salvación de <b>CON CD ${cd}</b> o queda <b>Derribado</b>`
+    : w.mastery === 'Graze'
+      ? `si fallas, igual haces <b>${Math.max(0, d.m[ab] + magic)}</b> de daño ${w.type || ''} (tu modificador)`
+      : MASTERY_TEXT[w.mastery];
+  return { w, ab, prof, magic, hit, dmg, vers, notas, mastery: !!hasMastery, masteryText, cd };
 }
 
 // Construye el mazo completo a partir del personaje
@@ -446,7 +499,7 @@ export function buildDeck(ch) {
   // 2. Rasgos de especie
   d.sp.traits.filter((t) => !t.minLevel || d.lvl >= t.minLevel).forEach((t) => cards.push({
     key: `sp_${slug(t.name)}`, kind: 'species', theme: 'species',
-    cost: t.cost, costSub: d.sp.name, tag: `Rasgo de ${d.sp.name}`, name: t.name,
+    cost: t.cost, costSub: d.sp.name, tag: `Rasgo de ${d.sp.name}${t.tagExtra ? ` · ${t.tagExtra}` : ''}`, name: t.name,
     desc: fill(t.desc, d), req: featureReq(t.name, d), uses: featureUses(t.name, d), left: fill(t.left, d), right: fill(t.right, d), passive: t.cost === 'Pasiva',
     prompt: artPrompt(`${d.sp.art}, escena que muestra el rasgo "${t.name}"`),
   }));
@@ -463,6 +516,18 @@ export function buildDeck(ch) {
     });
   }
 
+  // 2c. Dote de origen del humano (Versátil)
+  if (d.speciesFeat) {
+    const f = d.speciesFeat;
+    cards.push({
+      key: `spf_${slug(f.name)}`, kind: 'background', theme: 'custom',
+      cost: f.card.cost, costSub: d.sp.name, tag: `Dote de origen · ${d.sp.name} (Versátil)`, name: f.name,
+      req: featureReq(f.name, d), uses: featureUses(f.name, d), desc: fill(f.card.desc, d),
+      left: fill(f.card.left, d), right: fill(f.card.right, d), passive: f.card.cost === 'Pasiva',
+      prompt: artPrompt(`${subjectBase(ch, d)}, representando la dote "${f.name}"`),
+    });
+  }
+
   // 3. Rasgos de clase
   d.cl.features.filter((f) => f.level <= d.lvl).forEach((f) => cards.push({
     key: `cl_${slug(f.name)}`, kind: 'class', theme: 'class',
@@ -470,6 +535,14 @@ export function buildDeck(ch) {
     desc: fill(f.desc, d), req: featureReq(f.name, d), uses: featureUses(f.name, d), left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
     prompt: artPrompt(`${d.cl.art}, usando la habilidad "${f.name}" en plena acción`),
   }));
+
+  // 3b. Elecciones de clase: una carta por cada opción elegida
+  d.elecciones.forEach(({ e, elegidas }) => elegidas.forEach((op) => cards.push({
+    key: `el_${e.key}_${op.id}`, kind: 'class', theme: 'class',
+    cost: op.cost, costSub: d.cl.name, tag: e.titulo, name: op.name,
+    desc: fill(op.desc, d), req: featureReq(op.name, d), uses: featureUses(op.name, d), left: e.titulo, right: fill(op.right, d), passive: op.cost === 'Pasiva',
+    prompt: artPrompt(`${d.cl.art}, usando "${op.name}"`),
+  })));
 
   // 4. Subclase (SRD)
   // Rasgos que mejoran un conjuro (p. ej. Mano de Mago del Embaucador) se escriben en la carta de ese conjuro
@@ -510,7 +583,7 @@ export function buildDeck(ch) {
       spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual, school: s.school,
       cost: mergeNotes[s.id] ? mergeNotes[s.id].cost : s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
       tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.via || s.school}`, name: s.name,
-      desc: fill(s.desc, d) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.right, d),
+      desc: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? s.desc.replace('<b>1d10 de fuerza</b>', `<b>1d10${fmt(d.m.CAR)} de fuerza</b> (Explosión Agónica)`) : s.desc, d) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? `{beams}× 1d10${fmt(d.m.CAR)}` : s.right, d),
       ...(mergeNotes[s.id] ? { right: fill(mergeNotes[s.id].right, d), merged: mergeNotes[s.id].name } : {}),
       prompt: artPrompt(`${ch.name}, ${d.sp.art}, lanzando el conjuro "${s.name}" de la escuela de ${s.school}, efectos mágicos visibles`),
     }));
@@ -524,7 +597,7 @@ export function buildDeck(ch) {
   const ataques = weapons.map((w) => weaponAttack(ch, d, w, mastered));
   ataques.forEach((a) => {
     const { w } = a;
-    const mastery = a.mastery ? `<br><b>Maestría ${w.mastery}:</b> ${MASTERY_TEXT[w.mastery]}.` : '';
+    const mastery = a.mastery ? `<br><b>Maestría ${w.mastery}:</b> ${a.masteryText}.` : '';
     const notas = a.notas.length ? `<br>${a.notas.join('<br>')}` : '';
     const extra = w.notes ? `<br>${w.notes}` : '';
     cards.push({
@@ -548,7 +621,7 @@ export function buildDeck(ch) {
   const rolls = [];
   ataques.forEach((a) => {
     rolls.push({ grupo: 'Armas', name: a.w.name, hit: a.hit, dmg: a.dmg + (a.vers ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
-      nota: [a.mastery ? `Maestría ${a.w.mastery}` : '', a.vers ? 'una mano / dos manos' : '', a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
+      nota: [a.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.cd})` : ''}` : '', a.vers ? 'una mano / dos manos' : '', a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
   });
   if (ch.classId === 'monje') {
     const ab = d.m.DES >= d.m.FUE ? 'DES' : 'FUE';
@@ -620,6 +693,9 @@ export function resumenTexto(ch) {
 
   L.push(`${ch.name}`);
   L.push(`${d.sp.name} · ${d.cl.name} nivel ${d.lvl}${sub ? ` (${sub})` : ''} · Trasfondo: ${d.bgInfo.name || '—'}`);
+  if (d.lineage) L.push(`${d.sp.lineageLabel || 'Linaje'}: ${d.lineage.name}`);
+  if (d.speciesFeat) L.push(`Dote de especie (Versátil): ${d.speciesFeat.name}`);
+  d.elecciones.forEach(({ e, elegidas, cuantas }) => L.push(`${e.titulo}${e.unica ? '' : ` (${elegidas.length}/${cuantas})`}: ${elegidas.map((x) => x.name).join(', ') || '—'}`));
   L.push(`Exportado desde Zazu · Taller de cartas · ${new Date().toLocaleString('es')}`);
 
   titulo('Combate');
@@ -650,7 +726,7 @@ export function resumenTexto(ch) {
   L.push(`Pasivas: Percepción ${10 + d.skillBonus('Percepción')} · Perspicacia ${10 + d.skillBonus('Perspicacia')} · Investigación ${10 + d.skillBonus('Investigación')}`);
 
   titulo('Tiradas');
-  if (masteryCount(ch.classId, d.lvl)) L.push(`Maestrías (${masteryCount(ch.classId, d.lvl)}): ${masteredIds(ch, d.lvl).map((id) => { const w = WEAPONS.find((x) => x.id === id) || (ch.customWeapons || []).find((x) => x.id === id) || { name: id }; return `${w.name} (${w.mastery || '—'})${ch.weapons.includes(id) || (ch.customWeapons || []).some((x) => x.id === id) ? '' : ' [no la llevas]'}`; }).join(', ') || '—'}`);
+  if (masteryCount(ch.classId, d.lvl, ch)) L.push(`Maestrías (${masteryCount(ch.classId, d.lvl, ch)}): ${masteredIds(ch, d.lvl).map((id) => { const w = WEAPONS.find((x) => x.id === id) || (ch.customWeapons || []).find((x) => x.id === id) || { name: id }; return `${w.name} (${w.mastery || '—'})${ch.weapons.includes(id) || (ch.customWeapons || []).some((x) => x.id === id) ? '' : ' [no la llevas]'}`; }).join(', ') || '—'}`);
   rolls.forEach((r) => L.push(`${r.grupo}: ${r.name} · golpe ${r.hit} · daño ${r.dmg}${r.tipo ? ` ${r.tipo}` : ''}${r.nota ? ` · ${r.nota}` : ''}`));
 
   if (d.caster) {

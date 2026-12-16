@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\EditorArte.jsx
 import { useEffect, useRef, useState } from 'react';
 
 // Editor de encuadre: mueves y haces zoom sobre la imagen antes de guardarla en la carta.

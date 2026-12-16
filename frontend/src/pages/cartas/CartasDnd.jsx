@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\CartasDnd.jsx
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Carta from './Carta';
@@ -8,7 +9,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../lib/cartasService';
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './dnd/dndData';
-import { buildDeck, resumenTexto, masteryOptions, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
+import { buildDeck, fill, resumenTexto, masteryOptions, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
 import './cartas.css';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -60,6 +61,7 @@ export default function CartasDnd() {
   const [store, setStore] = useState(loadStore);
   const [step, setStep] = useState(0);
   const [spellScope, setSpellScope] = useState('mine');
+  const [spellQ, setSpellQ] = useState(''); // búsqueda de conjuros
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState(null);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -272,7 +274,9 @@ export default function CartasDnd() {
     if (!d.spellList) return false;
     return s.cls.includes(d.spellList) && (s.lvl === 0 || s.lvl <= d.maxSpellLevel);
   });
-  const spellsByLevel = [0, 1, 2, 3].map((l) => availableSpells.filter((s) => s.lvl === l)).filter((g) => g.length);
+  const normalizar = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const filtroConjuro = (s) => !spellQ.trim() || normalizar(`${s.name} ${s.school} ${s.desc}`).includes(normalizar(spellQ.trim()));
+  const spellsByLevel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => availableSpells.filter((s) => s.lvl === l && filtroConjuro(s))).filter((g) => g.length);
 
   return (
     <div className="zc-page">
@@ -363,6 +367,61 @@ export default function CartasDnd() {
                 ))}
               </div>
             )}
+            {step === 0 && (() => {
+              // Linaje de la especie y dote extra del humano
+              const sp = SPECIES[ch.speciesId];
+              const humano = ch.speciesId === 'humano';
+              if (!sp?.lineages && !humano && !sp?.spells) return null;
+              const sf = humano ? ORIGIN_FEATS.find((f) => f.id === ch.speciesFeat) : null;
+              const lista = sf?.magicInitiate;
+              const setSs = (k, v) => update((c) => ({ speciesSpells: { ...(c.speciesSpells || {}), [k]: v } }));
+              return (
+                <div className="zc-box">
+                  <h4>{sp.name}: tus elecciones</h4>
+                  {sp.lineages && (
+                    <label className="zc-field">
+                      <span>{sp.lineageLabel || 'Linaje'}</span>
+                      <select value={ch.lineage && sp.lineages[ch.lineage] ? ch.lineage : ''} onChange={(e) => update({ lineage: e.target.value })}>
+                        <option value="">— Elige —</option>
+                        {Object.entries(sp.lineages).map(([id, l]) => <option key={id} value={id}>{l.name}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {sp.lineages && !d.lineage && <p className="zc-hint zc-warn">Sin elegir: las cartas muestran el texto general.</p>}
+                  {d.lineage?.desc && <p className="zc-hint" dangerouslySetInnerHTML={{ __html: d.lineage.desc.replace(/\{prof\}/g, d.prof).replace(/\{CON\}/g, fmt(d.m.CON)) }} />}
+                  {sp.lineageAbility && (d.lineage?.spells || []).length > 0 && (
+                    <label className="zc-field">
+                      <span>Característica para esa magia</span>
+                      <select value={ch.lineageAbility || ''} onChange={(e) => update({ lineageAbility: e.target.value })}>
+                        <option value="">La más alta (automático)</option>
+                        {['INT', 'SAB', 'CAR'].map((a) => <option key={a} value={a}>{a}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {humano && (
+                    <label className="zc-field">
+                      <span>Versátil: dote de origen extra</span>
+                      <select value={ch.speciesFeat || ''} onChange={(e) => update({ speciesFeat: e.target.value })}>
+                        <option value="">— Elige —</option>
+                        {ORIGIN_FEATS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {lista && (
+                    <div className="zc-row">
+                      {[['c1', 'Truco 1', 0], ['c2', 'Truco 2', 0], ['s1', 'Conjuro nv 1', 1]].map(([k, label, nv]) => (
+                        <label key={k} className="zc-field"><span>{label}</span>
+                          <select value={ch.speciesSpells?.[k] || ''} onChange={(e) => setSs(k, e.target.value)}>
+                            <option value="">—</option>
+                            {SPELLS.filter((x) => x.lvl === nv && x.cls.includes(lista)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             {step === 0 && (() => {
               const bi = d.bgInfo;
               const bb = ch.bgBonus || { mode: 'included' };
@@ -545,6 +604,38 @@ export default function CartasDnd() {
                     </>
                   )}
                 </div>
+                {d.elecciones.map(({ e, elegidas, cuantas, opciones }) => {
+                  const actual = ch.choices?.[e.key];
+                  const setSel = (v) => update((c) => ({ choices: { ...(c.choices || {}), [e.key]: v } }));
+                  const lista = Array.isArray(actual) ? actual : [];
+                  return (
+                    <div key={e.key} className="zc-box">
+                      <h4>{e.titulo} {e.unica ? '' : <small className="zc-muted">· {elegidas.length} de {cuantas}</small>}</h4>
+                      {e.unica ? (
+                        <div className="zc-seg">
+                          {opciones.map((op) => <button key={op.id} className={actual === op.id ? 'is-on' : ''} onClick={() => setSel(op.id)}>{op.name}</button>)}
+                        </div>
+                      ) : (
+                        <div className="zc-eleccion-lista">
+                          {opciones.map((op) => {
+                            const on = lista.includes(op.id);
+                            const bloqueo = op.bloqueo; // nivel o pacto que falta
+                            const lleno = !on && elegidas.length >= cuantas;
+                            return (
+                              <label key={op.id} className={`zc-mastery-row ${on ? 'is-on' : ''} ${lleno || bloqueo ? 'is-full' : ''}`}>
+                                <input type="checkbox" checked={on} disabled={(lleno || !!bloqueo) && !on}
+                                  onChange={() => setSel(on ? lista.filter((x) => x !== op.id) : [...lista, op.id])} />
+                                <span><b>{op.name}</b> <i>{op.cost}</i>{bloqueo ? <small className="zc-muted"> · {bloqueo}</small> : null}<br />
+                                  <small dangerouslySetInnerHTML={{ __html: fill(op.desc, d) }} /></span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {e.unica && actual && <p className="zc-hint" dangerouslySetInnerHTML={{ __html: fill(opciones.find((x) => x.id === actual)?.desc || '', d) }} />}
+                    </div>
+                  );
+                })}
               </>
             )}
 
@@ -801,6 +892,9 @@ export default function CartasDnd() {
                     <button className={spellScope === 'mine' ? 'is-on' : ''} onClick={() => setSpellScope('mine')}>Mi lista</button>
                     <button className={spellScope === 'all' ? 'is-on' : ''} onClick={() => setSpellScope('all')}>Todos (dotes, rasgos)</button>
                   </div>
+                  <input className="zc-spell-search" type="search" value={spellQ} onChange={(e) => setSpellQ(e.target.value)} placeholder="Buscar: fuego, curar, Abjuración…" aria-label="Buscar conjuro" />
+                  {ch.spells.length > 0 && <p className="zc-hint">Elegidos: <b>{ch.spells.length}</b>{d.granted.size ? ` · otorgados por rasgos o dotes: ${d.granted.size}` : ''}</p>}
+                  {spellsByLevel.length === 0 && <p className="zc-hint">No hay conjuros que coincidan.</p>}
                   {spellsByLevel.map((group) => (
                     <div key={group[0].lvl} className="zc-spell-group">
                       <h5>{group[0].lvl === 0 ? 'Trucos' : `Nivel ${group[0].lvl}`}</h5>
@@ -875,7 +969,7 @@ export default function CartasDnd() {
                       <div className="zc-tags">
                         {WEAPONS.filter((w) => w.cat === cat).map((w) => (
                           <button key={w.id} className={`zc-tag ${ch.weapons.includes(w.id) ? 'is-on' : ''}`} onClick={() => toggleIn('weapons', w.id)} title={w.props}>
-                            {weaponProficient(ch.classId, w) ? '' : '⚠ '}{w.name} <small>{w.dmg}{w.vers ? `/${w.vers.replace('1', '')}` : ''}</small>
+                            {weaponProficient(ch.classId, w) || d.armasMarciales ? '' : '⚠ '}{w.name} <small>{w.dmg}{w.vers ? `/${w.vers.replace('1', '')}` : ''}</small>
                           </button>
                         ))}
                       </div>
@@ -900,7 +994,7 @@ export default function CartasDnd() {
                     </div>
                   ))}
                   {(() => {
-                    const n = masteryCount(ch.classId, d.lvl);
+                    const n = masteryCount(ch.classId, d.lvl, ch);
                     if (!n) {
                       return <p className="zc-hint">Tu clase no usa Maestría con armas (la tienen Guerrero, Bárbaro, Pícaro, Paladín y Explorador).</p>;
                     }

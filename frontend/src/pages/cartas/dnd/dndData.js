@@ -1,3 +1,5 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\dndData.js
+import { MAS_CONJUROS } from './dndConjuros';
 // Datos de reglas D&D 2024 basados en el SRD 5.2 (CC-BY-4.0, Wizards of the Coast).
 // Textos parafraseados y resumidos para caber en una carta.
 // Valores con {expr} se calculan en dndCalc.js según el personaje.
@@ -30,12 +32,22 @@ export const SPECIES = {
   elfo: {
     name: 'Elfo', size: 'Mediano', speed: 30, darkvision: 60,
     art: 'elfo esbelto de orejas largas, ropajes élficos, bosque crepuscular',
+    lineageLabel: 'Linaje élfico', lineageAbility: true,
     traits: [
-      { name: 'Visión en la Oscuridad', cost: 'Pasiva', desc: 'Ves en luz tenue a <b>60 pies</b> como si fuera luz brillante, y en oscuridad como si fuera luz tenue.', left: '60 pies', right: 'Visión' },
+      { name: 'Visión en la Oscuridad', cost: 'Pasiva', desc: 'Ves en luz tenue a <b>{darkvision} pies</b> como si fuera luz brillante, y en oscuridad como si fuera luz tenue.', left: '{darkvision} pies', right: 'Visión' },
       { name: 'Ascendencia Feérica', cost: 'Pasiva', desc: 'Tienes <b>Ventaja</b> en las salvaciones para evitar o terminar la condición <b>Hechizado</b>.', left: 'Siempre activo', right: 'Ventaja vs encanto' },
+      { name: 'Linaje Élfico', cost: 'Pasiva', linaje: true, desc: 'Elige tu linaje (drow, alto elfo o elfo silvano) en el paso 1: te da un truco y conjuros en niveles 3 y 5.', left: 'Linaje', right: 'Magia innata' },
       { name: 'Sentidos Agudos', cost: 'Pasiva', desc: 'Tienes competencia en <b>Perspicacia, Percepción o Supervivencia</b> (elige una).', left: 'Origen', right: '+1 habilidad' },
       { name: 'Trance', cost: 'Pasiva', desc: 'No necesitas dormir. Puedes completar un <b>Descanso Largo en 4 horas</b> en meditación consciente.', left: 'Descanso', right: '4 horas' },
     ],
+    lineages: {
+      drow: { name: 'Drow', darkvision: 120, spells: [['luces-danzantes', 1], ['fuego-feerico', 3], ['oscuridad', 5]],
+        desc: 'Tu visión en la oscuridad llega a <b>120 pies</b>. Conoces <i>Luces Danzantes</i>; en nivel 3, <i>Fuego Feérico</i>, y en nivel 5, <i>Oscuridad</i>: cada uno <b>1 vez gratis</b> por Descanso Largo o con espacios.', right: 'Drow' },
+      alto: { name: 'Alto elfo', spells: [['prestidigitacion', 1], ['detectar-magia', 3], ['paso-brumoso', 5]],
+        desc: 'Conoces <i>Prestidigitación</i> (puedes cambiarlo por otro truco de mago tras un Descanso Largo); en nivel 3, <i>Detectar Magia</i>, y en nivel 5, <i>Paso Brumoso</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Alto elfo' },
+      silvano: { name: 'Elfo silvano', speed: 35, spells: [['artesania-druidica', 1], ['zancada-prodigiosa', 3], ['pasar-sin-rastro', 5]],
+        desc: 'Tu velocidad es <b>35 pies</b>. Conoces <i>Artesanía Druídica</i>; en nivel 3, <i>Zancada Prodigiosa</i>, y en nivel 5, <i>Pasar sin Rastro</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Elfo silvano' },
+    },
   },
   enano: {
     resist: ['veneno'],
@@ -51,31 +63,53 @@ export const SPECIES = {
   gnomo: {
     name: 'Gnomo', size: 'Pequeño', speed: 30, darkvision: 60,
     art: 'gnomo inventor con gafas de latón, taller lleno de artilugios',
+    lineageLabel: 'Linaje gnómico', lineageAbility: true,
     traits: [
       { name: 'Visión en la Oscuridad', cost: 'Pasiva', desc: 'Ves en luz tenue a <b>60 pies</b> como si fuera luz brillante.', left: '60 pies', right: 'Visión' },
       { name: 'Astucia Gnómica', cost: 'Pasiva', desc: 'Tienes <b>Ventaja</b> en las salvaciones de <b>Inteligencia, Sabiduría y Carisma</b>.', left: 'Siempre activo', right: 'Ventaja INT/SAB/CAR' },
-      { name: 'Linaje Gnómico', cost: 'Pasiva', desc: '<b>Gnomo de roca:</b> conoces <i>Remendar</i> y <i>Prestidigitación</i>. <b>Gnomo del bosque:</b> conoces <i>Ilusión Menor</i> y puedes hablar con animales.', left: 'Linaje', right: 'Trucos innatos' },
+      { name: 'Linaje Gnómico', cost: 'Pasiva', linaje: true, desc: '<b>Gnomo de las rocas:</b> conoces <i>Remendar</i> y <i>Prestidigitación</i>. <b>Gnomo del bosque:</b> conoces <i>Ilusión Menor</i> y puedes hablar con animales.', left: 'Linaje', right: 'Trucos innatos' },
     ],
+    lineages: {
+      bosque: { name: 'Gnomo del bosque', spells: [['ilusion-menor', 1], ['hablar-animales', 1]],
+        desc: 'Conoces <i>Ilusión Menor</i>. Tienes <i>Hablar con los Animales</i> preparado y lo lanzas <b>{prof} veces gratis</b> por Descanso Largo.', right: 'Bosque' },
+      roca: { name: 'Gnomo de las rocas', spells: [['remendar', 1], ['prestidigitacion', 1]],
+        desc: 'Conoces <i>Remendar</i> y <i>Prestidigitación</i>. En 10 minutos creas un <b>artilugio diminuto</b> (juguete, encendedor, caja de música…) que dura 8 horas; hasta 3 a la vez.', right: 'Rocas' },
+    },
   },
   draconido: {
-    resist: ['tipo dracónico'],
     name: 'Dracónido', size: 'Mediano', speed: 30, darkvision: 60,
     art: 'guerrero dracónido de escamas metálicas, aliento de energía',
+    lineageLabel: 'Ancestro dracónico',
     traits: [
-      { name: 'Arma de Aliento', cost: '1A', desc: 'Sustituye un ataque: exhalas en un <b>cono de 15 pies</b> o una <b>línea de 30 pies</b>. Salvación de DES <b>CD {breathDC}</b>; <b>{breathDice}</b> de daño de tu tipo dracónico (mitad si superan).', left: '{prof} usos/DL', right: '{breathDice}' },
-      { name: 'Resistencia Dracónica', cost: 'Pasiva', desc: 'Tienes <b>Resistencia</b> al tipo de daño de tu ancestro dracónico (fuego, frío, ácido, rayo o veneno).', left: 'Siempre activo', right: 'Resistencia' },
+      { name: 'Arma de Aliento', cost: '1A', desc: 'Sustituye un ataque: exhalas en un <b>cono de 15 pies</b> o una <b>línea de 30 pies</b>. Salvación de DES <b>CD {breathDC}</b>; <b>{breathDice}</b> de <b>{breathType}</b> (mitad si superan).', left: '{prof} usos/DL', right: '{breathDice} {breathType}' },
+      { name: 'Resistencia Dracónica', cost: 'Pasiva', desc: 'Tienes <b>Resistencia</b> al daño de <b>{breathType}</b>, el de tu ancestro dracónico.', left: 'Siempre activo', right: 'Resist. {breathType}' },
       { name: 'Visión en la Oscuridad', cost: 'Pasiva', desc: 'Ves en luz tenue a <b>60 pies</b> como si fuera luz brillante.', left: '60 pies', right: 'Visión' },
       { name: 'Vuelo Dracónico', cost: 'BA', minLevel: 5, desc: 'Desde nivel 5: alas espectrales te dan <b>Velocidad de vuelo</b> igual a tu velocidad durante <b>10 minutos</b>. 1 vez por Descanso Largo.', left: '10 min', right: '1/DL' },
     ],
+    lineages: {
+      negro: { name: 'Negro (ácido)', dmg: 'ácido' }, azul: { name: 'Azul (rayo)', dmg: 'rayo' }, laton: { name: 'Latón (fuego)', dmg: 'fuego' },
+      bronce: { name: 'Bronce (rayo)', dmg: 'rayo' }, cobre: { name: 'Cobre (ácido)', dmg: 'ácido' }, oro: { name: 'Oro (fuego)', dmg: 'fuego' },
+      verde: { name: 'Verde (veneno)', dmg: 'veneno' }, rojo: { name: 'Rojo (fuego)', dmg: 'fuego' }, plata: { name: 'Plata (frío)', dmg: 'frío' },
+      blanco: { name: 'Blanco (frío)', dmg: 'frío' },
+    },
   },
   goliat: {
     name: 'Goliat', size: 'Mediano', speed: 35, darkvision: 0,
     art: 'goliat gigantesco con marcas tribales, montaña nevada',
+    lineageLabel: 'Ascendencia gigante',
     traits: [
-      { name: 'Ascendencia Gigante', cost: 'Varía', desc: 'Elige un don gigante (Nube, Fuego, Escarcha, Colina, Piedra o Tormenta): por ejemplo, <b>Fuego</b> suma <b>1d10</b> de fuego al impactar. Usos: <b>{prof}</b> por Descanso Largo.', left: 'Don gigante', right: '{prof} usos/DL' },
+      { name: 'Ascendencia Gigante', cost: 'Varía', linaje: true, desc: 'Elige un don gigante (Nube, Fuego, Escarcha, Colina, Piedra o Tormenta) en el paso 1. Usos: <b>{prof}</b> por Descanso Largo.', left: 'Don gigante', right: '{prof} usos/DL' },
       { name: 'Complexión Poderosa', cost: 'Pasiva', desc: 'Tienes <b>Ventaja</b> para terminar la condición <b>Agarrado</b> y cuentas como un tamaño mayor para tu capacidad de carga.', left: 'Siempre activo', right: 'Fuerza bruta' },
       { name: 'Forma Grande', cost: 'BA', minLevel: 5, desc: 'Desde nivel 5: te vuelves <b>Grande</b> durante 10 minutos; Ventaja en pruebas de Fuerza y +10 pies de velocidad. 1 vez por Descanso Largo.', left: '10 min', right: '1/DL' },
     ],
+    lineages: {
+      nube: { name: 'Nube: Salto de las Nubes', cost: 'BA', desc: '<b>Salto de las Nubes:</b> como Acción Adicional te teletransportas hasta <b>30 pies</b> a un espacio que veas. Usos: <b>{prof}</b> por Descanso Largo.', right: 'Teletransporte 30' },
+      fuego: { name: 'Fuego: Quemadura', cost: 'Gratis', desc: '<b>Quemadura de Fuego:</b> al impactar con un ataque, sumas <b>1d10 de fuego</b>. Usos: <b>{prof}</b> por Descanso Largo.', right: '+1d10 fuego' },
+      escarcha: { name: 'Escarcha: Frío Glacial', cost: 'Gratis', desc: '<b>Frío de Escarcha:</b> al impactar, sumas <b>1d6 de frío</b> y su velocidad baja <b>10 pies</b> hasta tu próximo turno. Usos: <b>{prof}</b> por DL.', right: '+1d6 frío' },
+      colina: { name: 'Colina: Derribo', cost: 'Gratis', desc: '<b>Caída de la Colina:</b> al impactar a una criatura Grande o menor, queda <b>Derribada</b>. Usos: <b>{prof}</b> por Descanso Largo.', right: 'Derribado' },
+      piedra: { name: 'Piedra: Aguante', cost: '1R', desc: '<b>Aguante de Piedra:</b> al recibir daño, usas tu reacción para reducirlo en <b>1d12 + {CON}</b>. Usos: <b>{prof}</b> por Descanso Largo.', right: '−1d12{CON}' },
+      tormenta: { name: 'Tormenta: Trueno', cost: '1R', desc: '<b>Trueno de Tormenta:</b> cuando una criatura a 60 pies te daña, usas tu reacción para hacerle <b>1d8 de trueno</b>. Usos: <b>{prof}</b> por DL.', right: '1d8 trueno' },
+    },
   },
   orco: {
     name: 'Orco', size: 'Mediano', speed: 30, darkvision: 120,
@@ -87,13 +121,34 @@ export const SPECIES = {
     ],
   },
   tiflin: {
-    resist: ['según legado'],
     name: 'Tiflin', size: 'Mediano', speed: 30, darkvision: 60,
     art: 'tiflin de cuernos curvos y cola, ojos brillantes, llamas infernales',
+    lineageLabel: 'Legado demoníaco', lineageAbility: true,
+    spells: [['taumaturgia', 1]],
     traits: [
-      { name: 'Legado Demoníaco', cost: 'Pasiva', desc: 'Elige un legado (Abisal, Ctónico o Infernal): ganas una <b>Resistencia</b> y un truco; en niveles 3 y 5 aprendes conjuros adicionales (1 vez por DL cada uno).', left: 'Legado', right: 'Magia innata' },
+      { name: 'Legado Demoníaco', cost: 'Pasiva', linaje: true, desc: 'Elige un legado (Abisal, Ctónico o Infernal) en el paso 1: ganas una <b>Resistencia</b> y un truco; en niveles 3 y 5 aprendes conjuros adicionales (1 vez por DL cada uno).', left: 'Legado', right: 'Magia innata' },
       { name: 'Presencia Sobrenatural', cost: 'Pasiva', desc: 'Conoces el truco <i>Taumaturgia</i>.', left: 'Truco', right: 'Taumaturgia' },
       { name: 'Visión en la Oscuridad', cost: 'Pasiva', desc: 'Ves en luz tenue a <b>60 pies</b> como si fuera luz brillante.', left: '60 pies', right: 'Visión' },
+    ],
+    lineages: {
+      abisal: { name: 'Abisal', resist: ['veneno'], spells: [['rociada-venenosa', 1], ['rayo-enfermizo', 3], ['inmovilizar-persona', 5]],
+        desc: '<b>Resistencia al veneno.</b> Conoces <i>Rociada Venenosa</i>; en nivel 3, <i>Rayo Enfermizo</i>, y en nivel 5, <i>Inmovilizar Persona</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Resist. veneno' },
+      ctonico: { name: 'Ctónico', resist: ['necrótico'], spells: [['toque-helado', 1], ['falsa-vida', 3], ['rayo-debilitante', 5]],
+        desc: '<b>Resistencia necrótica.</b> Conoces <i>Toque Helado</i>; en nivel 3, <i>Falsa Vida</i>, y en nivel 5, <i>Rayo Debilitante</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Resist. necrótico' },
+      infernal: { name: 'Infernal', resist: ['fuego'], spells: [['descarga-fuego', 1], ['represalia-infernal', 3], ['oscuridad', 5]],
+        desc: '<b>Resistencia al fuego.</b> Conoces <i>Descarga de Fuego</i>; en nivel 3, <i>Represalia Infernal</i>, y en nivel 5, <i>Oscuridad</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Resist. fuego' },
+    },
+  },
+  aasimar: {
+    name: 'Aasimar', size: 'Mediano', speed: 30, darkvision: 60, resist: ['necrótico', 'radiante'],
+    art: 'aasimar de ojos luminosos y aura celestial, alas de luz tenue',
+    spells: [['luz', 1]], spellAbility: 'CAR',
+    traits: [
+      { name: 'Resistencia Celestial', cost: 'Pasiva', desc: 'Tienes <b>Resistencia</b> al daño <b>necrótico</b> y <b>radiante</b>.', left: 'Siempre activo', right: 'Resist. necro/rad' },
+      { name: 'Visión en la Oscuridad', cost: 'Pasiva', desc: 'Ves en luz tenue a <b>60 pies</b> como si fuera luz brillante.', left: '60 pies', right: 'Visión' },
+      { name: 'Manos Sanadoras', cost: '1A', desc: 'Tocas a una criatura y recupera <b>{prof}d4</b> PG. 1 vez por Descanso Largo.', left: 'Toque', right: '{prof}d4 PG' },
+      { name: 'Portador de Luz', cost: 'Pasiva', desc: 'Conoces el truco <i>Luz</i> (usa Carisma).', left: 'Truco', right: 'Luz' },
+      { name: 'Revelación Celestial', cost: 'BA', minLevel: 3, desc: 'Durante 1 minuto eliges: <b>Alas celestiales</b> (vuelo igual a tu velocidad), <b>Resplandor interior</b> (al final de cada turno, <b>{prof}</b> radiante a criaturas a 10 pies) o <b>Mortaja necrótica</b> (criaturas a 10 pies: salvación de CAR <b>CD {dcCAR}</b> o Asustadas). Una vez por turno, <b>+{prof}</b> radiante o necrótico al daño.', left: '1 min · 1/DL', right: '+{prof} daño' },
     ],
   },
 };
@@ -107,7 +162,7 @@ export { FEATS, featById, ORIGIN_FEATS, originFeatById } from './dndDotes';
 // ---------------------------------------------------------------------------
 const B = 'bardo', C = 'clerigo', D = 'druida', P = 'paladin', R = 'explorador', S = 'hechicero', K = 'brujo', W = 'mago';
 
-export const SPELLS = [
+const BASE_SPELLS = [
   // Trucos
   { id: 'mano-mago', name: 'Mano de Mago', lvl: 0, school: 'Conjuración', t: '1A', r: '30 pies', d: '1 min', cls: [B, S, K, W], desc: 'Una mano espectral manipula objetos de hasta <b>10 lb</b>, abre recipientes o recupera objetos. No puede atacar.', right: 'Utilidad' },
   { id: 'ilusion-menor', name: 'Ilusión Menor', lvl: 0, school: 'Ilusión', t: '1A', r: '30 pies', d: '1 min', cls: [B, S, K, W], desc: 'Creas un sonido o una imagen estática en un <b>cubo de 5 pies</b>. Descubrirla requiere <b>Investigación CD {spellDC}</b>.', right: 'CD {spellDC}' },
@@ -166,6 +221,12 @@ export const SPELLS = [
   { id: 'acelerar', name: 'Acelerar', lvl: 3, school: 'Transmutación', t: '1A', r: '30 pies', d: 'Conc. 1 min', cls: [S, W], desc: 'Velocidad x2, <b>+2 CA</b>, Ventaja en DES y una acción extra limitada. Al terminar, el objetivo pierde un turno.', right: '+2 CA' },
   { id: 'volar', name: 'Volar', lvl: 3, school: 'Transmutación', t: '1A', r: 'Toque', d: 'Conc. 10 min', cls: [S, K, W], desc: 'Una criatura gana <b>velocidad de vuelo de 60 pies</b>.', right: 'Vuelo 60' },
 ];
+
+// Lista completa: la base (con sus ids de siempre) + el resto del Manual del Jugador 2024
+export const SPELLS = [
+  ...BASE_SPELLS,
+  ...MAS_CONJUROS.filter((x) => !BASE_SPELLS.some((b) => b.id === x.id)),
+].sort((a, b) => a.lvl - b.lvl || a.name.localeCompare(b.name, 'es'));
 
 // ---------------------------------------------------------------------------
 // ARMAS y ARMADURAS
@@ -252,9 +313,9 @@ export const MASTERY_TEXT = {
   Nick: 'el ataque extra del arma ligera forma parte de tu acción, sin gastar BA',
   Vex: 'al impactar, tienes Ventaja en tu siguiente ataque contra ese objetivo',
   Sap: 'al impactar, el objetivo tiene Desventaja en su siguiente ataque',
-  Topple: 'al impactar, salvación de CON o queda Derribado',
+  Topple: 'al impactar, el objetivo hace una salvación de CON (CD = 8 + tu modificador de ataque + competencia) o queda Derribado',
   Push: 'al impactar, empujas al objetivo 10 pies',
-  Graze: 'si fallas, igual haces daño igual a tu modificador',
+  Graze: 'si fallas, igual haces daño igual a tu modificador de ataque',
   Cleave: 'al impactar, haces un segundo ataque a otra criatura a 5 pies',
   Slow: 'al impactar, su velocidad baja 10 pies',
 };
@@ -264,10 +325,12 @@ export const ARMORS = {
   acolchada: { name: 'Acolchada', base: 11, dexMax: 99, type: 'Ligera' },
   cuero: { name: 'Cuero', base: 11, dexMax: 99, type: 'Ligera' },
   tachonado: { name: 'Cuero tachonado', base: 12, dexMax: 99, type: 'Ligera' },
+  pieles: { name: 'Pieles', base: 12, dexMax: 2, type: 'Media' },
   camisote: { name: 'Camisote de mallas', base: 13, dexMax: 2, type: 'Media' },
   escamas: { name: 'Cota de escamas', base: 14, dexMax: 2, type: 'Media' },
   coraza: { name: 'Coraza', base: 14, dexMax: 2, type: 'Media' },
   media: { name: 'Media armadura', base: 15, dexMax: 2, type: 'Media' },
+  anillas: { name: 'Cota de anillas', base: 14, dexMax: 0, type: 'Pesada' },
   mallas: { name: 'Cota de mallas', base: 16, dexMax: 0, type: 'Pesada' },
   bandas: { name: 'Bandas', base: 17, dexMax: 0, type: 'Pesada' },
   placas: { name: 'Placas', base: 18, dexMax: 0, type: 'Pesada' },
@@ -387,7 +450,7 @@ export const FEATURE_REQS = {
 export const FEATURE_USES = {
   // Especies
   'arma-de-aliento': { n: '{prof}', rest: 'DL' }, 'vuelo-draconico': { n: 1, rest: 'DL' },
-  'afinidad-con-la-piedra': { n: '{prof}', rest: 'DL' }, 'ascendencia-gigante': { n: '{prof}', rest: 'DL' },
+  'afinidad-con-la-piedra': { n: '{prof}', rest: 'DL' }, 'manos-sanadoras': { n: 1, rest: 'DL' }, 'revelacion-celestial': { n: 1, rest: 'DL' }, 'ascendencia-gigante': { n: '{prof}', rest: 'DL' },
   'forma-grande': { n: 1, rest: 'DL' }, 'subidon-de-adrenalina': { n: '{prof}', rest: 'DC' }, 'aguante-implacable': { n: 1, rest: 'DL' },
   // Clases
   furia: { n: '{rages}', rest: 'DL', short: 1 }, 'furia-persistente': { n: 1, rest: 'DL' }, 'presencia-intimidante': { n: 1, rest: 'DL' },

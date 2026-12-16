@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\Carta.jsx
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { vectorArt, dibujo, esVectorial } from './arteVectorial';
 

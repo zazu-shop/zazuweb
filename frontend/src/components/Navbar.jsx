@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\components\Navbar.jsx
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import MiniCarrito from "./MiniCarrito";

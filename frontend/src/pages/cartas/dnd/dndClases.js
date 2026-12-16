@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\dndClases.js
 // Clases de D&D 2024 con sus rasgos del nivel 1 al 20 (resumidos para caber en una carta).
 // Base: SRD 5.2 (CC-BY-4.0). El Embaucador Arcano no está en el SRD: su texto es un resumen propio.
 // Los valores entre {llaves} se calculan en dndCalc.js según el personaje.

@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\dndSubclases.js
 // Subclases del Manual del Jugador 2024 que no están en el SRD 5.2.
 // Textos resumidos con palabras propias para caber en una carta; revisa el manual para el detalle.
 // Se agregan a cada clase en dndClases.js (junto a la subclase del SRD).

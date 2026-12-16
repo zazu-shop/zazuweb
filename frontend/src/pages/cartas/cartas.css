@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\cartas.css */
 /* Paleta Zazu (también para el modo mazo, que se abre fuera de .zc-page) */
 .zc-page, .zm-overlay {
   --void: #0B0710;
@@ -618,3 +619,11 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 .zc-mastery-row { justify-content: space-between; }
 .zc-mastery-acc { display: flex; gap: 10px; flex: none; }
+
+.zc-spell-search { width: 100%; margin: 8px 0 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: inherit; font: inherit; }
+
+.zc-eleccion-lista { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+.zc-mastery-row.is-full { opacity: .55; }
+.zc-eleccion-lista .zc-mastery-row { justify-content: flex-start; }
+.zc-eleccion-lista .zc-mastery-row > span { flex: 1; }
+.zc-eleccion-lista small i { font-family: inherit; font-size: inherit; font-style: italic; color: inherit; }

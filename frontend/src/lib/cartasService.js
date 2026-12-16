@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\lib\cartasService.js
 import { supabase } from "./supabaseClient";
 
 // Guardado de mazos del Taller de Cartas en la cuenta del usuario (tabla mazos_dnd + bucket "cartas").

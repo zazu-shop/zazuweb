@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\App.jsx
 import { Routes, Route, useLocation } from "react-router-dom";
 import SvgDefs from "./components/SvgDefs";
 import Navbar from "./components/Navbar";

@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\bitacora\Bitacora.jsx
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listarPersonajes, listarCronicas } from "../../lib/bitacoraService";

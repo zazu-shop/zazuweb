@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\iconosExtra.js
 // Biblioteca ampliada de dibujos vectoriales para las cartas (armas, elementos, rasgos, conceptos).
 // Cada dibujo es un glifo sobre un fondo con resplandor; no ocupan espacio y se imprimen nítidos.
 

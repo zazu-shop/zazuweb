@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\arteVectorial.js
 import { GLIFOS, GRUPOS_EXTRA, ARMA_DIBUJO, REGLAS, DANO_CONJURO } from './iconosExtra';
 
 // Arte vectorial para las cartas: no ocupa espacio, se imprime nítido y no necesita subir nada.
