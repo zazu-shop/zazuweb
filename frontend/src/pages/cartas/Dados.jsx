@@ -60,6 +60,13 @@ const caraD20 = (n, clase) => <CaraDado caras={20} n={n} clase={clase} />;
 
 // Color del dado según el tipo de daño (y verde para curar)
 const TONOS = { fuego: 'fuego', frío: 'frio', necrótico: 'necro', radiante: 'radiante', psíquico: 'psiquico', fuerza: 'fuerza', relámpago: 'rayo', trueno: 'trueno', veneno: 'veneno', ácido: 'acido' };
+// «fuerza» es un tipo de daño, no la característica: se escribe «daño de fuerza» para que no se confunda
+const ADJETIVOS = ['perforante', 'cortante', 'contundente', 'necrótico', 'radiante', 'psíquico'];
+export const nombreTipo = (tipo) => {
+  const t = String(tipo || '').trim();
+  if (!t || /^PG/i.test(t) || /\bo\b|del arma/.test(t)) return t;
+  return ADJETIVOS.includes(t.toLowerCase()) ? `daño ${t}` : `daño de ${t}`;
+};
 const tonoDe = (tipo, cura) => (cura ? 'cura' : TONOS[String(tipo || '').toLowerCase()] || '');
 
 export default function Dados({ tirada, onCerrar, extras = [] }) {
@@ -178,7 +185,7 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
           <div className="zd-receta" aria-live="polite">
             {fuentesDano.map((fu) => (
               <p key={fu.id}>
-                <span>{fu.id === 'base' ? (veces > 1 ? `${impactan} × ${nombreVez.toLowerCase()}` : 'Base') : fu.name}{fu.tipo ? <em className="zd-tipo">{fu.tipo}</em> : null}</span>
+                <span>{fu.id === 'base' ? (veces > 1 ? `${impactan} × ${nombreVez.toLowerCase()}` : 'Base') : fu.name}{fu.tipo ? <em className="zd-tipo">{nombreTipo(fu.tipo)}</em> : null}</span>
                 <b>{fu.id === 'base' && veces > 1 ? `${impactan} × (${formula(fu.dmg, critico)})` : formula(fu.dmg, critico)}</b>
               </p>
             ))}
@@ -237,11 +244,11 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
             )}
             {res.tipo === 'dano' && (
               <>
-                <p className="zd-total"><b>{res.total}</b> {esCura ? tirada.tipoDano : res.partes.length > 1 ? 'de daño en total' : tirada.tipoDano || 'de daño'}</p>
-                {res.fijos !== 0 && <p className="zd-suma"><span>dados <b>{res.dados}</b></span><span>{res.fijos > 0 ? '+' : '−'} bono <b>{Math.abs(res.fijos)}</b></span><span>= <b>{res.total}</b></span></p>}
+                <p className="zd-total"><b>{res.total}</b> {esCura ? tirada.tipoDano : res.partes.length > 1 ? 'de daño en total' : tirada.tipoDano ? `de ${nombreTipo(tirada.tipoDano)}` : 'de daño'}</p>
+                {res.fijos !== 0 && <p className="zd-suma"><span>dados <b>{res.dados}</b></span><span>{res.fijos > 0 ? '+' : '−'} fijo <b>{Math.abs(res.fijos)}</b></span><span>= <b>{res.total}</b></span></p>}
                 {res.partes.map((pt, i) => (
                   <p key={i} className="zd-cuenta">
-                    <span className="zd-parte">{pt.name}{pt.tipo && !esCura ? ` (${pt.tipo})` : ''}:</span> <b>{pt.total}</b>
+                    <span className="zd-parte">{pt.name}{pt.tipo && !esCura ? ` (${nombreTipo(pt.tipo)})` : ''}:</span> <b>{pt.total}</b>
                     {pt.tiros.length ? <> = <span className="zd-tiros">{pt.tiros.length > 1 ? `[${pt.tiros.join('+')}] ${pt.dados}` : pt.dados}</span>{pt.mod ? <span className="zd-fijo"> {signo(pt.mod)}</span> : ''}</> : ''}
                   </p>
                 ))}
@@ -275,7 +282,7 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
               <div className="zd-chips">
                 {extras.map((x) => (
                   <button key={x.id} className={sumar.some((y) => y.id === x.id) ? 'is-on' : ''} onClick={() => alternar(x)}>
-                    {x.name} <b>{x.dmg}</b>{x.tipo ? <em className="zd-tipo">{x.tipo}</em> : null}
+                    {x.name} <b>{x.dmg}</b>{x.tipo ? <em className="zd-tipo">{nombreTipo(x.tipo)}</em> : null}
                   </button>
                 ))}
                 {[4, 6, 8, 10, 12].map((c) => <button key={c} className="zd-libre" onClick={() => sumarDado(c)}>+d{c}</button>)}

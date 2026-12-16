@@ -30,7 +30,7 @@ export const MAS_CONJUROS = [
   s('chispa-estelar', 'Chispa Estelar', 0, 'Ev', '1A', '60 pies', 'Instant.', 'BD', 'V, S', 'Ataque de conjuro <b>+{spellAtk}</b>: <b>{cantrip:d8}</b> radiante y el objetivo no puede ser Invisible hasta tu próximo turno.', '{cantrip:d8} rad.'),
   s('latigo-espinas', 'Látigo de Espinas', 0, 'Tr', '1A', '30 pies', 'Instant.', 'D', 'V, S, M', 'Ataque cuerpo a cuerpo de conjuro <b>+{spellAtk}</b>: <b>{cantrip:d6}</b> perforante y lo acercas <b>10 pies</b>.', '{cantrip:d6} perf.'),
   s('palmada-atronadora', 'Palmada Atronadora', 0, 'Ev', '1A', 'Personal', 'Instant.', 'BDSKW', 'S', 'Cada criatura a 5 pies: salvación de CON <b>CD {spellDC}</b> o <b>{cantrip:d6}</b> de trueno.', '{cantrip:d6} trueno'),
-  s('doblar-difuntos', 'Doblar por los Difuntos', 0, 'Ni', '1A', '60 pies', 'Instant.', 'CKW', 'V, S', 'Salvación de SAB <b>CD {spellDC}</b> o <b>{cantrip:d8}</b> necrótico (<b>{cantrip:d12}</b> si le falta PG).', '{cantrip:d8}/d12'),
+  s('doblar-difuntos', 'Doblar por los Difuntos', 0, 'Ni', '1A', '60 pies', 'Instant.', 'CKW', 'V, S', 'Salvación de SAB <b>CD {spellDC}</b> o <b>{cantrip:d8}</b> necrótico (<b>{cantrip:d12}</b> si está herido).', '{cantrip:d8}/d12'),
   s('palabra-radiante', 'Palabra Radiante', 0, 'Ev', '1A', 'Personal', 'Instant.', 'C', 'V', 'Criaturas que elijas a 5 pies: salvación de CON <b>CD {spellDC}</b> o <b>{cantrip:d6}</b> radiante.', '{cantrip:d6} rad.'),
 
   // ======================================================== NIVEL 1
