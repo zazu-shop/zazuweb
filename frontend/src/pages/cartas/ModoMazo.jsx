@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import Carta from './Carta';
 import { alcanceDe } from './dnd/dndAlcance';
 import PrepararConjuros from './PrepararConjuros';
-import Dados, { IconoDado, leerTirada, leerGolpe } from './Dados';
+import Dados, { CaraDado, IconoDado, leerTirada, leerGolpe } from './Dados';
 import Sigil from '../../components/Sigil';
 
 // Modo mazo (pensado para el celular en plena partida):
@@ -420,7 +420,9 @@ export default function ModoMazo({ cards, artFor, startKey, onClose, title, char
         <p className="eyebrow">Dados sueltos</p>
         <div className="zm-tray-row">
           {[4, 6, 8, 10, 12, 20, 100].map((c) => (
-            <button key={c} onClick={() => setTirada({ titulo: `d${c}`, tipo: 'libre', caras: c })}>d{c}</button>
+            <button key={c} onClick={() => setTirada({ titulo: `d${c}`, tipo: 'libre', caras: c })} aria-label={`Tirar d${c}`}>
+              <CaraDado caras={c} n={c === 100 ? '%' : c} />
+            </button>
           ))}
         </div>
       </section>

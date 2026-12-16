@@ -32,13 +32,35 @@ export function leerTirada(texto, permitirFijo = false) {
 // "+5", "d20 +5" → 5
 export const leerGolpe = (texto) => { const m = String(texto || '').replace(/−/g, '-').match(/^(?:d20\s*)?([+-]\d+)$/); return m ? Number(m[1]) : null; };
 
-const caraD20 = (n, clase) => (
-  <svg viewBox="0 0 100 100" className={`zd-dado ${clase}`} aria-hidden="true">
-    <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" />
-    <polygon points="50,20 78,66 22,66" className="zd-cara" />
-    <text x="50" y="58" textAnchor="middle">{n}</text>
-  </svg>
-);
+// Silueta de cada dado (vista de frente): cuerpo + líneas de las caras + número
+const FORMAS = {
+  4: { cuerpo: '50,5 96,88 4,88', caras: 'M50,5 L50,62 M50,62 L4,88 M50,62 L96,88', ty: 74, fs: 22 },
+  6: { cuerpo: '10,10 90,10 90,90 10,90', caras: 'M22,22 L78,22 L78,78 L22,78 Z', ty: 61, fs: 32 },
+  8: { cuerpo: '50,3 95,50 50,97 5,50', caras: 'M50,3 L22,60 L78,60 Z M5,50 L22,60 M95,50 L78,60 M50,97 L22,60 M50,97 L78,60', ty: 53, fs: 22 },
+  10: { cuerpo: '50,3 96,42 50,97 4,42', caras: 'M50,3 L27,54 L50,68 L73,54 Z M4,42 L27,54 M96,42 L73,54 M50,97 L50,68', ty: 52, fs: 20 },
+  12: { cuerpo: '50,3 97,37 79,94 21,94 3,37', caras: 'M50,22 L75,40 L66,71 L34,71 L25,40 Z M50,3 L50,22 M97,37 L75,40 M79,94 L66,71 M21,94 L34,71 M3,37 L25,40', ty: 56, fs: 22 },
+  20: { cuerpo: '50,4 92,27 92,73 50,96 8,73 8,27', caras: 'M50,20 L78,66 L22,66 Z M50,4 L50,20 M92,27 L78,66 M92,73 L78,66 M50,96 L78,66 M50,96 L22,66 M8,73 L22,66 M8,27 L22,66 M8,27 L50,20 M92,27 L50,20', ty: 58, fs: 26 },
+};
+FORMAS[100] = { ...FORMAS[10], fs: 17 };
+
+/** Un dado dibujado con su forma real (d4, d6, d8, d10, d12, d20, d100). */
+export function CaraDado({ caras = 20, n, clase = '', tono = '', etiqueta = false }) {
+  const f = FORMAS[caras] || FORMAS[6];
+  const txt = String(n ?? '?');
+  return (
+    <svg viewBox="0 0 100 100" className={`zd-dado zd-d${caras} ${tono ? `tono-${tono}` : ''} ${clase}`} aria-hidden="true">
+      <polygon className="zd-cuerpo" points={f.cuerpo} />
+      <path className="zd-cara" d={f.caras} />
+      <text x="50" y={etiqueta && caras === 4 ? 64 : f.ty} textAnchor="middle" style={{ fontSize: txt.length > 2 ? f.fs * 0.8 : f.fs }}>{txt}</text>
+      {etiqueta && <text className="zd-dado-tipo" x="50" y={caras === 4 ? 84 : caras === 20 ? 90 : caras === 6 ? 84 : 86} textAnchor="middle">d{caras === 100 ? '%' : caras}</text>}
+    </svg>
+  );
+}
+const caraD20 = (n, clase) => <CaraDado caras={20} n={n} clase={clase} />;
+
+// Color del dado según el tipo de daño (y verde para curar)
+const TONOS = { fuego: 'fuego', frío: 'frio', necrótico: 'necro', radiante: 'radiante', psíquico: 'psiquico', fuerza: 'fuerza', relámpago: 'rayo', trueno: 'trueno', veneno: 'veneno', ácido: 'acido' };
+const tonoDe = (tipo, cura) => (cura ? 'cura' : TONOS[String(tipo || '').toLowerCase()] || '');
 
 export default function Dados({ tirada, onCerrar, extras = [] }) {
   // tirada: { titulo, tipo: 'golpe'|'dano'|'libre', golpe, dano, tipoDano, caras, veces, nombreVez }
@@ -59,18 +81,20 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
   const [girando, setGirando] = useState(false);
   const [visto, setVisto] = useState('?');
   const [visto2, setVisto2] = useState('?'); // segundo d20 (Ventaja / Desventaja)
+  const [tiros, setTiros] = useState([]); // dados visibles en daño y dados sueltos: [{ caras, v, tono }]
   const [dosDados, setDosDados] = useState(false);
   const timer = useRef(null);
 
   const tirarFuente = (fu, x2) => {
     const f = leerTirada(fu.dmg, true) || { grupos: [], suma: 0 };
     const tiros = [];
+    const carasT = [];
     f.grupos.forEach((g) => {
       const n = Math.abs(g.n) * (x2 ? 2 : 1);
-      for (let i = 0; i < n; i++) tiros.push(azar(g.caras) * Math.sign(g.n));
+      for (let i = 0; i < n; i++) { tiros.push(azar(g.caras) * Math.sign(g.n)); carasT.push(g.caras); }
     });
     const dados = tiros.reduce((t, x) => t + x, 0);
-    return { name: fu.name, tipo: fu.tipo, tiros, dados, mod: f.suma, total: dados + f.suma };
+    return { name: fu.name, tipo: fu.tipo, tiros, carasT, dados, mod: f.suma, total: dados + f.suma };
   };
 
   const tirar = (comoCritico = false, tipoForzado, ventajaUsada = ventaja) => {
@@ -104,6 +128,10 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
       const fijos = partes.reduce((t, x) => t + x.mod, 0);
       r = { tipo, partes, dados, fijos, total: Math.max(0, dados + fijos), critico: comoCritico };
     }
+    // Dados que se dibujan en la mesa (daño: todos, con el color de su tipo; dado suelto: uno)
+    const lista = r.tipo === 'dano'
+      ? r.partes.flatMap((pt) => pt.tiros.map((v, i) => ({ caras: pt.carasT[i], v: Math.abs(v), tono: tonoDe(pt.tipo, esCura) })))
+      : r.tipo === 'libre' ? [{ caras: r.caras, v: r.total, tono: '' }] : [];
     // Animación: números al azar ~0,7 s y luego el resultado
     clearInterval(timer.current);
     const caras = tipo === 'golpe' ? 20 : tipo === 'libre' ? tirada.caras : (leerTirada(tirada.dano)?.grupos[0]?.caras || 6);
@@ -111,10 +139,12 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
     timer.current = setInterval(() => {
       setVisto(azar(caras));
       setVisto2(azar(caras));
+      setTiros(lista.map((t) => ({ ...t, v: azar(t.caras) })));
       if (Date.now() - inicio > 700) {
         clearInterval(timer.current);
         setGirando(false);
         setRes(r);
+        setTiros(lista);
         if (r.tipo === 'golpe' && r.dados.length > 1) { setVisto(r.dados[0]); setVisto2(r.dados[1]); } else setVisto(r.tipo === 'golpe' ? r.usado : r.total);
         if (r.tipo === 'golpe' && veces > 1) setImpactan(r.golpes.filter((g) => !g.nat1).length);
         if (navigator.vibrate) navigator.vibrate(r.nat20 ? [40, 40, 80] : 30);
@@ -169,7 +199,16 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
                   </div>
                 );
               })()
-            ) : modo === 'golpe' || (modo === 'libre' && tirada.caras === 20) ? caraD20(visto, clase) : (
+            ) : modo === 'golpe' ? caraD20(visto, clase) : tiros.length ? (
+              // Cada dado con su forma; muchos dados se hacen más pequeños para caber
+              <div className={`zd-bandeja ${tiros.length === 1 ? 'is-uno' : tiros.length <= 4 ? 'is-pocos' : tiros.length <= 10 ? 'is-varios' : 'is-muchos'}`}>
+                {tiros.slice(0, 24).map((t, i) => (
+                  <CaraDado key={i} caras={t.caras} n={t.v} tono={t.tono} etiqueta={tiros.length > 1}
+                    clase={`${girando ? 'is-rolling' : ''} ${!girando && t.v === t.caras ? 'is-max' : ''} ${!girando && t.v === 1 && t.caras > 1 ? 'is-min' : ''}`} />
+                ))}
+                {tiros.length > 24 && <span className="zd-bandeja-mas">+{tiros.length - 24}</span>}
+              </div>
+            ) : (
               <div className={`zd-dado-num ${clase}`}><span>{visto}</span></div>
             )}
           </div>

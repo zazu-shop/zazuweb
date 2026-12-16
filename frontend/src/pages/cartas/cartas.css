@@ -1022,3 +1022,38 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-footer .zc-badge-right { flex: 0 0 auto; max-width: 48%; }
 .zc-footer .is-largo { font-size: 6.6px; letter-spacing: -.02em; padding: 2px 5px; }
 .zc-footer .is-muy-largo { font-size: 5.9px; letter-spacing: -.03em; padding: 2px 4px; }
+
+/* ---------- Dados con su forma real (d4, d6, d8, d10, d12, d20, d100) ---------- */
+.zd-dado .zd-cuerpo { fill: var(--dc-fill, #4B2170); stroke: var(--dc-line, #E8C468); stroke-width: 3; stroke-linejoin: round; }
+.zd-dado .zd-cara { fill: none; stroke: var(--dc-line, #E8C468); stroke-opacity: .5; stroke-width: 1.5; stroke-linejoin: round; }
+.zd-d20 .zd-cara { fill: none; }
+.zd-dado text { fill: var(--dc-text, #fff4d6); paint-order: stroke; stroke: rgba(0, 0, 0, .35); stroke-width: 2px; }
+.zd-dado .zd-dado-tipo { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 10px !important; fill: var(--dc-line, #E8C468); stroke: none; opacity: .9; }
+.zd-dado.is-crit .zd-cuerpo { fill: #8a6a12; }
+.zd-dado.is-fail .zd-cuerpo { fill: #5b1212; }
+.zd-mesa { min-height: 140px; height: auto; }
+.zd-bandeja { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: 100%; }
+.zd-bandeja .zd-dado { width: 50px; height: 50px; }
+.zd-bandeja.is-uno .zd-dado { width: 124px; height: 124px; }
+.zd-bandeja.is-pocos .zd-dado { width: 74px; height: 74px; }
+.zd-bandeja.is-muchos .zd-dado { width: 40px; height: 40px; }
+.zd-bandeja .zd-dado.is-rolling { animation: zd-gira .35s linear infinite; }
+.zd-bandeja .zd-dado.is-max { filter: drop-shadow(0 0 8px var(--dc-line, #E8C468)); }
+.zd-bandeja .zd-dado.is-min { opacity: .7; }
+.zd-bandeja-mas { font-family: 'Cinzel', serif; font-size: 18px; color: var(--gold-2, #E8C468); }
+/* Colores por tipo de daño */
+.zd-dado.tono-fuego { --dc-fill: #7c2d12; --dc-line: #fb923c; }
+.zd-dado.tono-frio { --dc-fill: #0c4a6e; --dc-line: #7dd3fc; }
+.zd-dado.tono-necro { --dc-fill: #1f3d2b; --dc-line: #4ade80; --dc-text: #dcfce7; }
+.zd-dado.tono-radiante { --dc-fill: #854d0e; --dc-line: #fde68a; }
+.zd-dado.tono-psiquico { --dc-fill: #701a75; --dc-line: #f0abfc; }
+.zd-dado.tono-fuerza { --dc-fill: #3b0764; --dc-line: #c4b5fd; }
+.zd-dado.tono-rayo { --dc-fill: #1e3a8a; --dc-line: #93c5fd; }
+.zd-dado.tono-trueno { --dc-fill: #134e4a; --dc-line: #5eead4; }
+.zd-dado.tono-veneno { --dc-fill: #14532d; --dc-line: #bef264; }
+.zd-dado.tono-acido { --dc-fill: #365314; --dc-line: #d9f99d; }
+.zd-dado.tono-cura { --dc-fill: #14532d; --dc-line: #4ade80; --dc-text: #f0fdf4; }
+.zm-tray-row button { display: grid; place-items: center; padding: 4px 2px; min-height: 52px; }
+.zm-tray-row button .zd-dado { width: 40px; height: 40px; }
+.zm-tray-row button .zd-dado text { font-size: 30px !important; }
+.zm-tray-row button:active .zd-dado { transform: rotate(25deg) scale(.92); }
