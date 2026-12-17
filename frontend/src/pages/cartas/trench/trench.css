@@ -250,3 +250,8 @@
 .zt-grupos-bar .zt-grupos { flex: 1; min-width: 0; padding-right: 4px; }
 .zt-grupos-bar .zt-pos { margin-left: 0; padding-top: 4px; }
 .zt-grupos-bar .zm-vista-btn { flex: none; margin-top: 4px; }
+
+/* Tiradas bajo la carta visible del mazo */
+.zt-carta-dados { min-height: 70px; box-sizing: border-box; display: flex; align-items: stretch; gap: 8px; padding: 6px 12px 8px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.zt-carta-dados .zm-die { flex: none; min-width: 112px; }
+.zt-carta-nota { margin: 0; align-self: center; flex: none; font-family: 'EB Garamond', serif; font-style: italic; font-size: 15px; color: var(--zz-parchment-dim, #b9ae95); }

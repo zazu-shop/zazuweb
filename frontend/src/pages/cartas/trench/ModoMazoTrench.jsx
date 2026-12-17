@@ -377,6 +377,34 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
         )}
       </div>
       )}
+      {!grilla && (() => {
+        // Tiradas de la carta visible: las armas de la unidad, sin salir del mazo
+        const c = visibles[index];
+        if (c?.kind !== 'unidad') return <div className="zt-carta-dados"><p className="zt-carta-nota">Las tiradas aparecen en las cartas de unidad.</p></div>;
+        const ms = modelos.filter((m) => m.uid === c.uid);
+        const armas = ms[0]?.tiradas?.armas || [];
+        const vivos = ms.filter((m) => mod(m.id).estado !== 'fuera').length;
+        const down = ms.filter((m) => mod(m.id).estado === 'down').length;
+        return (
+          <div className="zt-carta-dados" aria-label={`Tiradas de ${c.name}`}>
+            {!vivos ? <p className="zt-carta-nota">Fuera de combate · cámbialo en «Banda» si vuelve.</p> : (
+              <>
+                {armas.map((a) => (
+                  <button key={a.id} className={`zm-die ${a.tipo === 'dist' ? 'zm-die-hit' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: `${a.name} · ${c.name}`, modo: 'ataque', arma: a })}>
+                    <span>{a.tipo === 'dist' ? a.alcance : 'melé'} <IconoDado /></span>
+                    <b>{a.auto ? 'auto' : fmtD(a.impacto)}</b>
+                    <em>{a.name}</em>
+                  </button>
+                ))}
+                <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: `Acción · ${c.name}`, modo: 'accion' })}>
+                  <span>acción <IconoDado /></span><b>2d6</b><em>Dash, saltar, trepar…</em>
+                </button>
+                {down > 0 && <p className="zt-carta-nota">{ms.length > 1 ? `${down} de ${ms.length} Down` : 'Está Down'} · solo puede actuar si una regla lo permite.</p>}
+              </>
+            )}
+          </div>
+        );
+      })()}
       {kwSel && (() => {
         const k = glosario[kwSel];
         const carta = cards.find((c) => c.kind === 'glosario' && !c.hidden && (c.kws || []).includes(kwSel));
