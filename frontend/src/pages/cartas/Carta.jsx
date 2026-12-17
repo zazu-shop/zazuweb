@@ -93,6 +93,14 @@ export function Brillo() {
   );
 }
 
+// Aviso de reacción: se puede usar fuera de tu turno (el disparador solo si el texto no lo dice ya)
+function reaccionHtml(card) {
+  if (!card.reaccion) return '';
+  const cuando = card.reaccion.cuando;
+  const yaDice = cuando && String(card.desc || '').replace(/<[^>]+>/g, '').toLowerCase().includes(cuando.slice(0, 18).toLowerCase());
+  return `<div class="zc-reac"><b>⟲ Reacción</b> · también fuera de tu turno${cuando && !yaDice ? `: ${cuando}` : ''}</div>`;
+}
+
 function CartaFrente({ card, art, onClick, completa = null }) {
   const bodyRef = useRef(null);
 
@@ -117,7 +125,7 @@ function CartaFrente({ card, art, onClick, completa = null }) {
     let vivo = true;
     if (document.fonts?.status !== 'loaded') document.fonts?.ready.then(() => { if (vivo) ajustar(); });
     return () => { vivo = false; };
-  }, [card.desc, card.req, card.uses, card.kind, card.layout]);
+  }, [card.desc, card.req, card.uses, card.kind, card.layout, card.reaccion]);
 
   // Sin imagen subida: dibujo vectorial (no ocupa espacio y se imprime nítido)
   // o el dibujo elegido a mano ("vec:<id>")
@@ -149,7 +157,7 @@ function CartaFrente({ card, art, onClick, completa = null }) {
           <div
             ref={bodyRef}
             className="zc-body"
-            dangerouslySetInnerHTML={{ __html: (card.desc || '') + (card.req ? `<div class="zc-req"><b>Requisitos:</b> ${card.req}</div>` : '') + usosHtml(card.uses) }}
+            dangerouslySetInnerHTML={{ __html: reaccionHtml(card) + (card.desc || '') + (card.req ? `<div class="zc-req"><b>Requisitos:</b> ${card.req}</div>` : '') + usosHtml(card.uses) }}
           />
           <div className="zc-footer">
             <span className={`zc-badge-left ${largo(card.left, 22)}`}>{card.left}</span>

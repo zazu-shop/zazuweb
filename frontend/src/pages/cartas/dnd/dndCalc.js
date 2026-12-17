@@ -437,6 +437,36 @@ const featureUses = (name, d) => {
 };
 
 const ACCION_LARGA = { '1A': 'Acción', BA: 'Acción Adicional', '1R': 'Reacción' };
+
+// Qué dispara cada conjuro de reacción (para avisar que se usa fuera de tu turno)
+const CUANDO_CONJURO = {
+  escudo: 'cuando un ataque te impacta o te apunta Proyectil Mágico',
+  contrahechizo: 'cuando ves a una criatura a 60 pies lanzar un conjuro',
+  'represalia-infernal': 'cuando una criatura a 60 pies que ves te daña',
+  'caida-pluma': 'cuando tú o criaturas a 60 pies caen',
+};
+// Rasgos y dotes cuyo texto no empieza por el disparador
+const CUANDO_RASGO = {
+  'Duelista Defensivo': 'cuando te impacta un ataque cuerpo a cuerpo',
+  'Ramas del Árbol': 'cuando una criatura que ves empieza su turno a 30 pies',
+  'Augurio Cósmico': 'cuando una criatura a 30 pies hace una tirada de d20',
+  'Campo Protector': 'cuando tú o alguien a 30 pies recibe daño',
+  'Desviar Ataques': 'cuando un ataque te impacta',
+  'Caída Lenta': 'cuando caes',
+  'Giro Seductor': 'cuando alguien supera una salvación contra Hechizado o Asustado',
+  'Esquiva Sombría': 'cuando una criatura te ataca',
+  'Restablecer el Equilibrio': 'cuando alguien a 60 pies va a tirar con Ventaja o Desventaja',
+  'Torcer la Suerte': 'cuando otra criatura que ves hace una tirada de d20',
+  'Salvaguarda Proyectada': 'cuando una criatura a 30 pies que ves recibe daño',
+};
+// Disparador de una reacción: el de las tablas o la primera frase «Cuando…/Al recibir…/Si…» de su texto
+export function cuandoReaccion(c) {
+  if (c.spellId && CUANDO_CONJURO[c.spellId]) return CUANDO_CONJURO[c.spellId];
+  if (CUANDO_RASGO[c.name]) return CUANDO_RASGO[c.name];
+  const t = String(c.desc || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const m = t.match(/(?:^|[.:]\s)((?:cuando|al recibir|al ser|si (?:tú|un|una|alguien|el|la))[^.:;]*?)(?=[,:;.]|$)/i);
+  return m ? m[1].charAt(0).toLowerCase() + m[1].slice(1) : '';
+}
 function spellReq(s) {
   const parts = [];
   // Aunque sea gratis o a voluntad, lanzarlo sigue gastando tu Acción Adicional o tu Reacción
@@ -833,6 +863,8 @@ export function buildDeck(ch) {
 
   const hidden = ch.hidden || [];
   cards.forEach((c) => { c.hidden = hidden.includes(c.key); });
+  // Reacciones: se usan también fuera de tu turno (1 por ronda; vuelve al empezar tu turno)
+  cards.forEach((c) => { if (/^1R\b/.test(String(c.cost || ''))) c.reaccion = { cuando: cuandoReaccion(c) }; });
   return { d, cards, rolls };
 }
 

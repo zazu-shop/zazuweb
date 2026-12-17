@@ -1233,3 +1233,46 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
   border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, color-mix(in srgb, var(--grp) 70%, transparent), transparent 80%) 1;
   text-shadow: 0 0 12px color-mix(in srgb, var(--grp) 35%, transparent); }
 .zm-roll-group h4::before { content: ''; flex: none; width: 8px; height: 8px; transform: rotate(45deg) translateY(-1px); background: var(--grp); box-shadow: 0 0 8px var(--grp); }
+
+/* Modo mazo: salvaciones, habilidades y pruebas (tocar para tirar d20) */
+.zm-init-tirar { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; cursor: pointer; border-radius: 3px;
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-2, #E8C468);
+  background: rgba(11, 7, 16, .7); border: 1px solid rgba(232, 196, 104, .55); }
+.zm-init-tirar:hover { box-shadow: 0 0 12px rgba(232, 196, 104, .35); }
+.zm-init-tirar svg { width: 14px; height: 14px; }
+.zm-pruebas { display: grid; gap: 8px; }
+.zm-pruebas-tit { margin: 6px 0 0; font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: .06em; color: var(--gold-2, #E8C468); }
+.zm-pruebas-salv { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.zm-pruebas-hab { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.zm-prueba { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; padding: 5px 9px; cursor: pointer; text-align: left;
+  border-radius: 3px; color: var(--zz-parchment, #ECE3CE); background: rgba(11, 7, 16, .65); border: 1px solid rgba(236, 227, 206, .16); }
+.zm-prueba:hover { border-color: var(--gold-2, #E8C468); box-shadow: 0 0 10px rgba(232, 196, 104, .25); }
+.zm-prueba b { font-family: 'Cinzel', serif; font-size: 18px; color: #fff4d6; }
+.zm-prueba-nom { display: grid; min-width: 0; font-family: 'EB Garamond', serif; font-size: 15px; line-height: 1.1; }
+.zm-prueba-nom small { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: .06em; color: #a99f8c; }
+.zm-prueba-nom i { font-style: normal; font-size: 9px; color: #86efac; margin-left: 3px; }
+.zm-pruebas-salv .zm-prueba { flex-direction: column; justify-content: center; gap: 0; text-align: center; padding: 5px 2px; }
+.zm-pruebas-salv .zm-prueba-nom { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .08em; display: block; }
+.zm-prueba.is-comp { border-color: rgba(134, 239, 172, .45); }
+.zm-prueba.is-comp b { color: #bbf7d0; }
+.zm-prueba.is-pericia { border-color: rgba(232, 196, 104, .7); background: linear-gradient(180deg, rgba(232, 196, 104, .12), rgba(11, 7, 16, .65)); }
+.zm-prueba.is-pericia b { color: var(--gold-2, #E8C468); }
+.zm-pruebas-mas { justify-self: center; margin-top: 4px; padding: 6px 14px; cursor: pointer; border-radius: 999px; background: transparent;
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-2, #E8C468); border: 1px dashed rgba(232, 196, 104, .5); }
+@media (max-width: 520px) {
+  .zm-pruebas-salv { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .zm-pruebas-hab { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Reacciones: aviso en la carta y lista en el modo mazo */
+.zc-reac { margin: 0 0 .35em; padding: .2em .45em; border-radius: 3px; font-size: .92em; line-height: 1.2;
+  background: rgba(14, 116, 144, .14); border-left: 2px solid #0e7490; color: #134e4a; }
+.zc-reac b { color: #0e7490; letter-spacing: .02em; }
+.zm-reacciones ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.zm-reacciones li { display: grid; gap: 1px; padding: 6px 10px; border-left: 2px solid #22d3ee; background: linear-gradient(90deg, rgba(34, 211, 238, .08), transparent 70%); border-radius: 0 4px 4px 0; }
+.zm-reacciones li > span { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 15px; color: #cfc4ad; line-height: 1.2; }
+.zm-reac-nom { padding: 0; border: 0; background: none; cursor: pointer; text-align: left; }
+.zm-reacciones li .zm-reac-nom, .zm-reac-base b { justify-self: start; font-family: 'Cinzel', serif; font-size: 15px; color: #67e8f9; }
+.zm-reac-base { opacity: .85; }
+.zm-reacciones .eyebrow { color: #67e8f9; }
+.zm-reacciones li .zm-reac-nom { font-weight: 700; }

@@ -194,7 +194,7 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
   // Fuentes que dejan elegir el tipo de daño (y aún no lo tienen fijo)
   const porElegir = fuentesDano.filter((fu) => fu.tipos?.length > 1 && !(fu.id === 'base' && tirada.tipoAzar) && !(fu.id.startsWith('p') && tirada.partes?.[Number(fu.id.slice(1))]?.tipo));
   const prepararDano = (x2) => { clearInterval(timer.current); setGirando(false); setCritico(!!x2); setRes(null); setModo('preparar'); };
-  const titulo = modo === 'golpe' ? 'Tirada de ataque' : modo === 'libre' ? `d${tirada.caras}` : modo === 'preparar' ? (critico ? 'Preparar daño crítico' : 'Preparar daño')
+  const titulo = modo === 'golpe' ? (tirada.prueba || 'Tirada de ataque') : modo === 'libre' ? `d${tirada.caras}` : modo === 'preparar' ? (critico ? 'Preparar daño crítico' : 'Preparar daño')
     : esCura ? (tirada.tipoDano === 'PG temporales' ? 'PG temporales' : 'Curación') : res?.critico ? 'Daño crítico' : 'Daño';
 
   return (
@@ -248,12 +248,13 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
           <div className="zd-detalle" aria-live="polite">
             {res.tipo === 'golpe' && res.golpes.length === 1 && (
               <>
-                <p className="zd-total"><b>{res.total}</b> para impactar</p>
+                <p className="zd-total"><b>{res.total}</b> {tirada.prueba ? 'en total' : 'para impactar'}</p>
                 <p className="zd-cuenta">
                   d20 {res.dados.length > 1 ? `(${res.dados.join(' y ')}: ${res.ventaja === 'ventaja' ? 'Ventaja, el mayor' : 'Desventaja, el menor'}) ` : ''}{res.usado} {fmt(res.mod)}
                 </p>
-                {res.nat20 && <p className="zd-crit">¡20 natural! Impacto crítico: los dados de daño se duplican.</p>}
-                {res.nat1 && <p className="zd-pifia">1 natural: fallas sin importar el total.</p>}
+                {!tirada.prueba && res.nat20 && <p className="zd-crit">¡20 natural! Impacto crítico: los dados de daño se duplican.</p>}
+                {!tirada.prueba && res.nat1 && <p className="zd-pifia">1 natural: fallas sin importar el total.</p>}
+                {tirada.prueba && (res.nat20 || res.nat1) && <p className="zd-cuenta">{res.nat20 ? '20' : '1'} natural: en pruebas y salvaciones cuenta solo el total (no es éxito ni fallo automático).</p>}
               </>
             )}
             {res.tipo === 'golpe' && res.golpes.length > 1 && (
@@ -355,7 +356,7 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
               <button className="zd-btn zd-btn-main" onClick={() => tirar(res?.critico, 'dano')}><span><IconoDado /> {esCura ? 'curación' : res?.critico ? 'crítico · dados ×2' : 'daño'}</span><b>Tirar de nuevo</b></button>
             )}
             {(modo === 'golpe' || modo === 'libre') && (
-              <button className="zd-btn" disabled={girando} onClick={() => tirar(false, modo)}><span><IconoDado /> {modo === 'golpe' ? 'golpe' : 'dado'}</span><b>Tirar otra vez</b></button>
+              <button className="zd-btn" disabled={girando} onClick={() => tirar(false, modo)}><span><IconoDado /> {modo === 'golpe' ? (tirada.prueba ? 'd20' : 'golpe') : 'dado'}</span><b>Tirar otra vez</b></button>
             )}
             {modo === 'dano' && !esCura && !girando && (
               <button className="zd-btn" onClick={() => prepararDano(res?.critico)}><span>extras</span><b>Cambiar extras</b></button>

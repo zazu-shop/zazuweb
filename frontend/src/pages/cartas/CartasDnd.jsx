@@ -1618,6 +1618,14 @@ export default function CartasDnd() {
                 especie: d.sp.name, clase: d.cl.name, subclase: d.sub?.name || '', nivel: d.lvl,
                 init: d.initiative, speed: d.speed, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
                 caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls,
+                reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),
+                // Salvaciones, habilidades y pruebas de característica para tirar d20 desde el modo mazo
+                pruebas: {
+                  salvaciones: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + (d.saves.has(a) ? d.prof : 0), comp: d.saves.has(a) })),
+                  caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] })),
+                  habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '' }))
+                    .sort((x, y) => x.name.localeCompare(y.name, 'es')),
+                },
               }}
             />
           )}
