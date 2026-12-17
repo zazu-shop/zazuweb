@@ -14,7 +14,7 @@ const RIT = { ritual: true };
 export const MAS_CONJUROS = [
   // ======================================================== TRUCOS
   s('salpicadura-acido', 'Salpicadura de Ácido', 0, 'Ev', '1A', '60 pies', 'Instant.', 'SW', 'V, S', 'Una o dos criaturas a 5 pies entre sí: salvación de DES <b>CD {spellDC}</b> o <b>{cantrip:d6}</b> de ácido.', '{cantrip:d6} ácido'),
-  s('guarda-cuchillas', 'Guarda contra Cuchillas', 0, 'Ab', '1A', 'Personal', 'Conc. 1 min', 'BSKW', 'V, S', 'Cuando una criatura te ataca, resta <b>1d4</b> a su tirada de ataque.', '−1d4 al ataque'),
+  s('guarda-cuchillas', 'Guarda contra Cuchillas', 0, 'Ab', '1A', 'Personal', 'Conc. 1 min', 'BSKW', 'V, S', 'Lo lanzas en <b>tu turno</b> con tu acción. Mientras dure (concentración, 1 min), <b>cada ataque</b> contra ti resta <b>1d4</b> a su tirada. No es una reacción: no gastas nada cuando te atacan.', '−1d4 al ataque'),
   s('luces-danzantes', 'Luces Danzantes', 0, 'Il', '1A', '120 pies', 'Conc. 1 min', 'BSW', 'V, S, M', 'Creas hasta <b>4 luces</b> (luz tenue en 10 pies) que mueves 60 pies con una BA.', 'Luz'),
   s('artesania-druidica', 'Artesanía Druídica', 0, 'Tr', '1A', '30 pies', 'Instant.', 'D', 'V, S', 'Predices el tiempo, haces florecer una planta, creas un efecto sensorial natural o enciendes/apagas una llama pequeña.', 'Utilidad'),
   s('elementalismo', 'Elementalismo', 0, 'Tr', '1A', '30 pies', 'Instant.', 'DSW', 'V, S', 'Controlas los elementos a pequeña escala: una ráfaga de aire, una chispa, niebla, tierra o agua en un cubo de 5 pies.', 'Utilidad'),
