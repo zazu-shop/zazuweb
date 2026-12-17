@@ -1,6 +1,8 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\CartasDnd.jsx
 import { useEffect, useMemo, useState } from 'react';
 import EstadoGuardado from './EstadoGuardado';
+
+const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
 import MisImagenes from './MisImagenes';
 import { Link, useSearchParams } from 'react-router-dom';
 import Carta from './Carta';
@@ -1617,13 +1619,15 @@ export default function CartasDnd() {
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
                 especie: d.sp.name, clase: d.cl.name, subclase: d.sub?.name || '', nivel: d.lvl,
                 init: d.initiative, speed: d.speed, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
-                caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls,
+                caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls, initDesglose: d.initDesglose,
                 reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),
                 // Salvaciones, habilidades y pruebas de característica para tirar d20 desde el modo mazo
                 pruebas: {
-                  salvaciones: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + (d.saves.has(a) ? d.prof : 0), comp: d.saves.has(a) })),
-                  caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] })),
-                  habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '' }))
+                  salvaciones: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + (d.saves.has(a) ? d.prof : 0), comp: d.saves.has(a),
+                    desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.saves.has(a) ? [['Competencia', d.prof]] : [])] })),
+                  // Aprendiz de Todo (bardo) también suma a las pruebas de característica pura
+                  caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + d.jack, desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.jack ? [['Aprendiz de Todo', d.jack]] : [])] })),
+                  habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), desglose: d.skillDesglose(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '' }))
                     .sort((x, y) => x.name.localeCompare(y.name, 'es')),
                 },
               }}

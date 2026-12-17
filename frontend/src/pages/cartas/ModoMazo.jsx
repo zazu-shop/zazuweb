@@ -329,7 +329,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
           <b className="zm-big">{stats?.init != null ? fmt(stats.init) : '—'}</b>
           <p className="zm-small">súmalo al d20 al empezar un combate</p>
           {stats?.init != null && (
-            <button className="zm-init-tirar" onClick={() => setTirada({ titulo: 'Iniciativa', tipo: 'golpe', golpe: stats.init, prueba: 'Prueba de iniciativa' })}>
+            <button className="zm-init-tirar" onClick={() => setTirada({ titulo: 'Iniciativa', tipo: 'golpe', golpe: stats.init, prueba: 'Prueba de iniciativa', desglose: stats.initDesglose })}>
               Tirar iniciativa <IconoDado />
             </button>
           )}
@@ -391,7 +391,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
                       {cura || r.hit === 'sin tirada'
                         ? <div className="zm-die zm-die-hit"><span>tirada</span><b>no</b></div>
                         : golpe != null
-                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, dano, tipoDano: r.tipo, veces: r.veces, nombreVez: r.nombreVez, opciones: r.opciones, gwf: r.gwf, tipos: r.tipos, partes: r.partes, tipoAzar: r.tipoAzar })}><span>{r.veces ? `${r.veces} golpes` : 'golpe'} <IconoDado /></span><b>d20 {r.hit}</b></button>
+                          ? <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: r.name, tipo: 'golpe', golpe, desglose: r.desglose, dano, tipoDano: r.tipo, veces: r.veces, nombreVez: r.nombreVez, opciones: r.opciones, gwf: r.gwf, tipos: r.tipos, partes: r.partes, tipoAzar: r.tipoAzar })}><span>{r.veces ? `${r.veces} golpes` : 'golpe'} <IconoDado /></span><b>d20 {r.hit}</b></button>
                           : /^salv\. /.test(r.hit)
                             ? <div className="zm-die zm-die-hit zm-die-salv"><span>salvación</span><b>{r.hit.replace(/^salv\. /, '')}</b></div>
                             : <div className="zm-die zm-die-hit"><span>golpe</span><b>{r.hit}</b></div>}
@@ -691,11 +691,11 @@ const masMenos = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
 function Pruebas({ pruebas, onTirar }) {
   const [todas, setTodas] = useState(false);
-  const tirar = (titulo, mod, prueba) => onTirar({ titulo, tipo: 'golpe', golpe: mod, prueba });
+  const tirar = (titulo, mod, prueba, desglose) => onTirar({ titulo, tipo: 'golpe', golpe: mod, prueba, desglose });
   const suyas = pruebas.habilidades.filter((h) => h.nivel);
   const resto = pruebas.habilidades.filter((h) => !h.nivel);
   const chipHab = (h) => (
-    <button key={h.name} className={`zm-prueba is-${h.nivel || 'nada'}`} onClick={() => tirar(h.name, h.mod, `Prueba de habilidad · ${NOMBRE_CAR[h.ab]}`)}>
+    <button key={h.name} className={`zm-prueba is-${h.nivel || 'nada'}`} onClick={() => tirar(h.name, h.mod, `Prueba de habilidad · ${NOMBRE_CAR[h.ab]}`, h.desglose)}>
       <span className="zm-prueba-nom">{h.name}<small>{h.ab}{h.nivel === 'pericia' ? ' · pericia' : h.nivel === 'comp' ? ' · competente' : ''}</small></span>
       <b>{masMenos(h.mod)}</b>
     </button>
@@ -707,7 +707,7 @@ function Pruebas({ pruebas, onTirar }) {
       <h4 className="zm-pruebas-tit">Tiradas de salvación</h4>
       <div className="zm-pruebas-salv">
         {pruebas.salvaciones.map((x) => (
-          <button key={x.ab} className={`zm-prueba is-${x.comp ? 'comp' : 'nada'}`} onClick={() => tirar(`Salvación de ${NOMBRE_CAR[x.ab]}`, x.mod, 'Tirada de salvación')} title={x.comp ? 'Competente' : ''}>
+          <button key={x.ab} className={`zm-prueba is-${x.comp ? 'comp' : 'nada'}`} onClick={() => tirar(`Salvación de ${NOMBRE_CAR[x.ab]}`, x.mod, 'Tirada de salvación', x.desglose)} title={x.comp ? 'Competente' : ''}>
             <span className="zm-prueba-nom">{x.ab}{x.comp && <i aria-label="competente">●</i>}</span>
             <b>{masMenos(x.mod)}</b>
           </button>
@@ -729,7 +729,7 @@ function Pruebas({ pruebas, onTirar }) {
           <h4 className="zm-pruebas-tit">Pruebas de característica</h4>
           <div className="zm-pruebas-salv">
             {pruebas.caracteristicas.map((x) => (
-              <button key={x.ab} className="zm-prueba is-nada" onClick={() => tirar(`Prueba de ${NOMBRE_CAR[x.ab]}`, x.mod, 'Prueba de característica')}>
+              <button key={x.ab} className="zm-prueba is-nada" onClick={() => tirar(`Prueba de ${NOMBRE_CAR[x.ab]}`, x.mod, 'Prueba de característica', x.desglose)}>
                 <span className="zm-prueba-nom">{x.ab}</span><b>{masMenos(x.mod)}</b>
               </button>
             ))}

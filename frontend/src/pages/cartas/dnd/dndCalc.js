@@ -4,6 +4,8 @@ import { CLASS_SKILLS } from './dndClases';
 import { eleccionesDe } from './dndElecciones';
 import { SKILLS_EN } from './dndIngles';
 
+const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
+
 export const mod = (score) => Math.floor((Number(score || 10) - 10) / 2);
 export const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 // Clave estable para cada carta (no cambia al subir de nivel)
@@ -251,6 +253,8 @@ export function derive(ch) {
   const jack = ch.classId === 'bardo' && lvl >= 2 ? Math.floor(prof / 2) : 0;
   const alertFeat = bgInfo.feat?.initProf || speciesFeat?.initProf || feats.some((x) => x.feat?.initProf);
   const initiative = m.DES + (alertFeat ? prof : jack);
+  // De dónde sale el bonificador de Iniciativa (para explicarlo en la tirada)
+  const initDesglose = [['Destreza', m.DES], ...(alertFeat ? [['Alerta (competencia)', prof]] : jack ? [['Aprendiz de Todo', jack]] : [])];
 
   // Conjuros otorgados por dotes (id -> nombre de la dote)
   const granted = new Map();
@@ -279,6 +283,17 @@ export function derive(ch) {
     if (!ab) return 0;
     const p = expertSkills.has(name) ? prof * 2 : profSkills.has(name) || dotesFlag('allSkills') ? prof : jack;
     return m[ab] + p + (bonoOrden.includes(name) ? Math.max(1, m.SAB) : 0);
+  };
+  // El mismo bonificador, explicado por partes: [['Destreza', 3], ['Pericia (competencia ×2)', 4]]
+  const skillDesglose = (name) => {
+    const ab = SKILLS.find((s) => s[0] === name)?.[1];
+    if (!ab) return [];
+    const out = [[NOMBRE_CAR[ab], m[ab]]];
+    if (expertSkills.has(name)) out.push(['Pericia (competencia ×2)', prof * 2]);
+    else if (profSkills.has(name) || dotesFlag('allSkills')) out.push(['Competencia', prof]);
+    else if (jack) out.push(['Aprendiz de Todo', jack]);
+    if (bonoOrden.includes(name)) out.push(['Orden (Sabiduría)', Math.max(1, m.SAB)]);
+    return out;
   };
   // Cuántas habilidades y pericias le tocan (para guiar al jugador)
   const clSkills = CLASS_SKILLS[ch.classId] || { n: 0, list: [] };
@@ -381,7 +396,7 @@ export function derive(ch) {
   // Pericia: el Bardo la gana en nivel 2, pero el Pícaro y el Explorador la conocen desde la lista
   const especieSkills = ch.speciesId === 'elfo' ? ['Perspicacia', 'Percepción', 'Supervivencia'] : ch.speciesId === 'humano' ? null : [];
 
-  return { armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, cantripDice, vals, custom };
+  return { armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom };
 }
 
 export function fill(text, d) {
@@ -499,6 +514,7 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
   const magic = Number(w.bonus) || 0;
   const archery = d.fightingStyle === 'arqueria' && w.ranged && !w.thrown ? 2 : 0;
   const hit = fmt(d.m[ab] + (prof ? d.prof : 0) + magic + archery);
+  const desglose = [[NOMBRE_CAR[ab], d.m[ab]], ...(prof ? [['Competencia', d.prof]] : []), ...(magic ? [[`Arma +${magic}`, magic]] : []), ...(archery ? [['Arquería', 2]] : [])];
   // Artes Marciales: el monje usa el dado mayor entre el arma y su dado marcial
   let die = w.dmg;
   if (monkWeapon) {
@@ -525,7 +541,7 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
     : w.mastery === 'Graze'
       ? `si fallas, igual haces <b>${Math.max(0, d.m[ab] + magic)}</b> de daño ${w.type || ''} (tu modificador)`
       : MASTERY_TEXT[w.mastery];
-  return { w, ab, prof, magic, hit, dmg, vers, notas, mastery: !!hasMastery, masteryText, cd, die, dm };
+  return { w, ab, prof, magic, hit, desglose, dmg, vers, notas, mastery: !!hasMastery, masteryText, cd, die, dm };
 }
 
 // Construye el mazo completo a partir del personaje
@@ -778,7 +794,7 @@ export function buildDeck(ch) {
   const rolls = [];
   ataques.forEach((a) => {
     const op = opcionesArma(a, d);
-    rolls.push({ key: `wpn_${a.w.id}`, grupo: 'Armas', name: a.w.name, hit: a.hit, dmg: a.dmg + (a.vers ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
+    rolls.push({ key: `wpn_${a.w.id}`, grupo: 'Armas', name: a.w.name, hit: a.hit, desglose: a.desglose, dmg: a.dmg + (a.vers ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
       opciones: op.length > 1 ? op : undefined, gwf: op.length === 1 && op[0].gwf ? true : undefined,
       nota: [a.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.cd})` : ''}` : '', a.vers ? 'una mano / dos manos' : '', a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
   });
@@ -792,6 +808,7 @@ export function buildDeck(ch) {
   }
   if (ch.classId === 'barbaro') rolls.push({ key: 'cl_furia', grupo: 'Extras al impactar', name: 'Furia', hit: 'en Furia', dmg: `+${d.vals.rageDmg}`, tipo: '', nota: 'ataques con Fuerza (armas cuerpo a cuerpo, arrojadas o sin armas)' });
   if (ch.classId === 'picaro') rolls.push({ key: 'cl_ataque-furtivo', grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.vals.sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
+  const desgloseConjuro = [[NOMBRE_CAR[d.castAbility] || d.castAbility, d.castMod], ['Competencia', d.prof]];
   cards.filter((c) => c.kind === 'spell' && !(ch.hidden || []).includes(c.key)).forEach((c) => {
     const texto = String(c.desc || '').replace(/<[^>]+>/g, ' ');
     const dados = String(c.right || '').match(/\d*d\d+(?:\s*[+−-]\s*\d+(?![\d\s]*d))?/);
@@ -865,6 +882,9 @@ export function buildDeck(ch) {
   cards.forEach((c) => { c.hidden = hidden.includes(c.key); });
   // Reacciones: se usan también fuera de tu turno (1 por ronda; vuelve al empezar tu turno)
   cards.forEach((c) => { if (/^1R\b/.test(String(c.cost || ''))) c.reaccion = { cuando: cuandoReaccion(c) }; });
+  // Ataques de conjuro: explicar el bonificador (característica de lanzamiento + competencia)
+  if (d.caster) rolls.forEach((r) => { if (!r.desglose && (r.grupo === 'Trucos' || r.grupo === 'Conjuros') && r.hit === fmt(d.spellAtk)) r.desglose = desgloseConjuro; });
+  rolls.forEach((r) => { if (r.key && /impacto-certero/.test(r.key) && !r.desglose) r.desglose = desgloseConjuro; });
   return { d, cards, rolls };
 }
 

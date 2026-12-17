@@ -1276,3 +1276,27 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zm-reac-base { opacity: .85; }
 .zm-reacciones .eyebrow { color: #67e8f9; }
 .zm-reacciones li .zm-reac-nom { font-weight: 700; }
+
+/* Preparar el d20 (y el dado suelto) antes de tirar */
+.zd-prep { display: grid; gap: 8px; margin: 6px 0 2px; padding: 10px; border-radius: 4px; background: rgba(11, 7, 16, .55); border: 1px dashed rgba(232, 196, 104, .35); }
+.zd-prep-tit { margin: 0; font-family: 'Cinzel', serif; font-size: 13px; color: var(--gold-2, #E8C468); }
+.zd-prep-tit small { font-family: 'EB Garamond', serif; font-size: 13px; color: #a99f8c; }
+.zd-prep-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.zd-signo { display: inline-flex; border: 1px solid rgba(236, 227, 206, .25); border-radius: 3px; overflow: hidden; }
+.zd-signo button { padding: 6px 10px; border: 0; cursor: pointer; background: transparent; color: #cfc4ad; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+.zd-signo button.is-on { background: rgba(134, 239, 172, .2); color: #bbf7d0; }
+.zd-signo button.is-on.is-resta { background: rgba(248, 113, 113, .2); color: #fecaca; }
+.zd-prep-dado, .zd-prep-mm { min-width: 44px; height: 36px; padding: 0 10px; cursor: pointer; border-radius: 3px; background: rgba(11, 7, 16, .7);
+  border: 1px solid rgba(232, 196, 104, .45); color: var(--zz-parchment, #ECE3CE); font-family: 'Cinzel', serif; font-size: 14px; }
+.zd-prep-dado:hover, .zd-prep-mm:hover { border-color: var(--gold-2, #E8C468); }
+.zd-prep-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.zd-prep-tag { padding: 3px 10px; cursor: pointer; border-radius: 999px; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+  background: rgba(134, 239, 172, .14); border: 1px solid rgba(134, 239, 172, .5); color: #bbf7d0; }
+.zd-prep-tag.is-resta { background: rgba(248, 113, 113, .14); border-color: rgba(248, 113, 113, .55); color: #fecaca; }
+.zd-prep-lbl { min-width: 110px; font-family: 'EB Garamond', serif; font-size: 15px; color: #cfc4ad; }
+.zd-prep-num { min-width: 34px; text-align: center; font-family: 'Cinzel', serif; font-size: 18px; color: #fff4d6; }
+.zd-prep-res { margin: 0; font-family: 'EB Garamond', serif; font-size: 15px; color: #cfc4ad; }
+.zd-prep-res b { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--gold-2, #E8C468); }
+.zd-desglose { margin: 0; font-family: 'EB Garamond', serif; font-size: 15px; line-height: 1.25; color: #cfc4ad; text-align: center; }
+.zd-desglose b { font-family: 'Cinzel', serif; color: var(--gold-2, #E8C468); }
+.zd-prep .zd-desglose { text-align: left; padding-bottom: 6px; border-bottom: 1px dashed rgba(232, 196, 104, .25); }
