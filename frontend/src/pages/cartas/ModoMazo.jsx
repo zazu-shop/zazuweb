@@ -76,6 +76,11 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   const [accion, setAccion] = useState('all');
   const [index, setIndex] = useState(0);
   const [scale, setScale] = useState(1);
+  // Vista de cartas: una a una (deslizando) o en grilla; se recuerda en este navegador
+  const [grilla, setGrillaRaw] = useState(() => { try { return localStorage.getItem('zazu_mazo_grilla') === '1'; } catch { return false; } });
+  const setGrilla = (v) => { setGrillaRaw(v); try { localStorage.setItem('zazu_mazo_grilla', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
+  const gridRef = useRef(null);
+  const [grid, setGrid] = useState({ g: 0.6, cols: 2 });
   const [estado, setEstado] = useState(() => leerEstado(charId));
   const [hpAmount, setHpAmount] = useState('1');
   const trackRef = useRef(null);
@@ -173,9 +178,10 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   };
 
   // ---------- Filtros
-  const visibles = useMemo(() => {
-    const t = TIPOS.find((x) => x.key === tipo);
-    const a = ACCIONES.find((x) => x.key === accion);
+  // Filtra con un tipo, una forma de uso y la búsqueda (los contadores usan la misma regla)
+  const filtrar = (tk, ak) => {
+    const t = TIPOS.find((x) => x.key === tk);
+    const a = ACCIONES.find((x) => x.key === ak);
     const query = sinTildes(q.trim());
     return cards.filter((c) => {
       if (c.hidden) return false;
@@ -186,14 +192,30 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
       const hay = sinTildes([c.name, c.tag, c.cost, c.costSub, c.left, c.right, c.req, textoPlano(c.desc)].join(' '));
       return query.split(/\s+/).every((w) => hay.includes(w));
     });
-  }, [cards, q, tipo, accion]);
-  const conteo = (f) => cards.filter((c) => !c.hidden && (!f.kinds || f.kinds.includes(c.kind)) && (!f.test || f.test(c))).length;
+  };
+  const visibles = useMemo(() => filtrar(tipo, accion), [cards, q, tipo, accion]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Cada número del panel cuenta lo que verías al elegirlo, con los demás filtros que ya tienes puestos (sin ocultas)
+  const conteoTipo = (k) => filtrar(k, accion).length;
+  const conteoAccion = (k) => filtrar(tipo, k).length;
   const filtrosActivos = (tipo !== 'all') + (accion !== 'all') + (q.trim() ? 1 : 0);
   const limpiar = () => { setQ(''); setTipo('all'); setAccion('all'); };
 
   // Escala la carta para que llene la pantalla disponible
   useLayoutEffect(() => {
     if (view !== 'cards') return undefined;
+    if (grilla) {
+      // Grilla: columnas de ~180 px que llenan el ancho; la carta se escala para caber
+      const medirG = () => {
+        const w = gridRef.current?.clientWidth || 0;
+        if (!w) return;
+        const cols = Math.max(2, Math.floor((w + 10) / 190));
+        setGrid({ cols, g: Math.min(1, (w - (cols - 1) * 10) / cols / CARD_W) });
+      };
+      medirG();
+      const roG = new ResizeObserver(medirG);
+      if (gridRef.current) roG.observe(gridRef.current);
+      return () => roG.disconnect();
+    }
     const medir = () => {
       const el = stageRef.current;
       if (!el) return;
@@ -205,7 +227,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
     const ro = new ResizeObserver(medir);
     if (stageRef.current) ro.observe(stageRef.current);
     return () => ro.disconnect();
-  }, [view]);
+  }, [view, grilla]);
 
   function irA(i, behavior = 'smooth') {
     const track = trackRef.current;
@@ -216,9 +238,9 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   }
 
   // Abrir una carta concreta (desde el mazo o desde la lista de usos)
-  const abrirCarta = (key) => { limpiar(); pendingKey.current = key; setView('cards'); };
+  const abrirCarta = (key) => { limpiar(); pendingKey.current = key; setGrilla(false); setView('cards'); };
   useEffect(() => {
-    if (view !== 'cards') return;
+    if (view !== 'cards' || grilla) return;
     const key = pendingKey.current;
     pendingKey.current = null;
     requestAnimationFrame(() => {
@@ -227,7 +249,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
       if (i <= 0) setIndex(Math.max(0, i));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, q, tipo, accion]);
+  }, [view, q, tipo, accion, grilla]);
 
   // Bloquea el scroll de la página detrás y escucha teclado
   useEffect(() => {
@@ -510,7 +532,12 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
           Filtros{filtrosActivos ? <i>{filtrosActivos}</i> : null}
         </button>
         <span className="zm-filter-label">{filtroLabel}</span>
-        <span className="zm-count">{visibles.length ? `${index + 1} / ${visibles.length}` : '0'}</span>
+        <span className="zm-count">{grilla ? `${visibles.length} cartas` : visibles.length ? `${index + 1} / ${visibles.length}` : '0'}</span>
+        <button className={`zm-vista-btn ${grilla ? 'is-on' : ''}`} onClick={() => setGrilla(!grilla)} aria-label={grilla ? 'Ver una carta a la vez' : 'Ver en grilla'} title={grilla ? 'Una a una' : 'Grilla'}>
+          {grilla
+            ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" /></svg>
+            : <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="8" rx="1" /><rect x="3" y="13" width="8" height="8" rx="1" /><rect x="13" y="13" width="8" height="8" rx="1" /></svg>}
+        </button>
       </div>
       <button className="zm-mini-status" onClick={() => setView('home')}>
         PG <b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b>/{hpMax}{estado.temp ? <em> +{estado.temp}</em> : null}
@@ -518,6 +545,25 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
         {(slots.length > 0 || pact) && <span>Espacios {pact ? `${pact.n - (estado.pactUsed || 0)}/${pact.n}` : slots.map((n, i) => n - (estado.used?.[i + 1] || 0)).join('·')}</span>}
       </button>
 
+      {grilla ? (
+        <div className="zm-grilla" ref={gridRef} style={{ gridTemplateColumns: `repeat(${grid.cols}, minmax(0, 1fr))` }}>
+          {visibles.length === 0 && (
+            <div className="zm-empty">
+              <p>Ninguna carta coincide{q ? <> con «{q}»</> : null}.</p>
+              <button className="zm-btn" onClick={limpiar}>Limpiar filtros</button>
+            </div>
+          )}
+          {visibles.map((c) => (
+            <button key={c.key} className="zm-grilla-item" onClick={() => { pendingKey.current = c.key; setGrilla(false); }} aria-label={`Abrir ${c.name}`}>
+              <span className="zm-grilla-carta" style={{ width: CARD_W * grid.g, height: CARD_H * grid.g }}>
+                <span style={{ display: 'block', transform: `scale(${grid.g})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
+                  <Carta card={c} art={artFor(c)} completa={completaFor(c)} />
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
       <div className="zm-stage" ref={stageRef}>
         {tieneReverso && (
           <button className={`zm-flip ${girada === actual.key ? 'is-on' : ''}`} onClick={() => setGirada(girada === actual.key ? null : actual.key)}>
@@ -591,6 +637,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
           </div>
         )}
       </div>
+      )}
 
     </div>
   );
@@ -614,7 +661,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
         <h4>Tipo de carta</h4>
         <div className="zm-drawer-list">
           {TIPOS.map((t) => {
-            const n = t.key === 'all' ? cards.filter((c) => !c.hidden).length : conteo(t);
+            const n = conteoTipo(t.key);
             if (t.key !== 'all' && !n) return null;
             return (
               <button key={t.key} className={tipo === t.key ? 'is-on' : ''} onClick={() => setTipo(t.key)}>
@@ -627,7 +674,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
         <div className="zm-drawer-list">
           {ACCIONES.map((a) => (
             <button key={a.key} className={accion === a.key ? 'is-on' : ''} onClick={() => setAccion(a.key)}>
-              <span>{a.label}</span>{a.key !== 'all' ? <small>{conteo(a)}</small> : null}
+              <span>{a.label}</span><small>{conteoAccion(a.key)}</small>
             </button>
           ))}
         </div>

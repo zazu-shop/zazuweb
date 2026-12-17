@@ -128,6 +128,8 @@ function refsUnidad(u, grupos, kw) {
     .filter((x) => x.ps.length);
 }
 const titulo = (p) => p.toLowerCase().replace(/(^|[\s/-])([a-záéíóú])/g, (m, a, b) => a + b.toUpperCase());
+// Palabra clave tocable en el modo mazo (muestra su significado); impresa se ve igual que el texto
+const kwSpan = (p) => `<span class="tc-kw" data-kw="${String(p).replace(/"/g, '&quot;')}">${titulo(p)}</span>`;
 
 // ---------- Cartas
 export function buildBanda(banda) {
@@ -145,12 +147,12 @@ export function buildBanda(banda) {
         a.mod ? `${fmtD(a.mod)} impactar` : '',
         a.herida ? `${fmtD(a.herida)} herir` : '',
       ].filter(Boolean).join(' · ');
-      const kws = (a.keywords || []).length ? ` [<i>${a.keywords.map(titulo).join(', ')}</i>]` : '';
+      const kws = (a.keywords || []).length ? ` [<i>${a.keywords.map(kwSpan).join(', ')}</i>]` : '';
       return `<b>${a.name} (${det}):</b>${a.auto && !/auto/i.test(a.nota || '') ? ' Impacto auto.' : ''}${kws}${a.nota ? ` ${a.nota}.` : ''}`;
     });
     const habs = (u.habilidades || []).map((h) => `<b>${h.name}:</b> ${h.desc}`);
     const stats = `<div class="tc-stats"><div><span>Mov</span><b>${u.mov}</b></div><div><span>Rango</span><b>${u.sinRango ? 'N/A' : fmtD(Number(u.rango) || 0)}</b></div><div><span>Melé</span><b>${fmtD(Number(u.mele) || 0)}</b></div><div><span>Arm</span><b>${Number(u.armadura) || 0}</b></div></div>`;
-    const ref = refs.length ? `<div class="tc-ref"><b>Ver Glosario:</b> ${refs.map((r) => `<b>[${r.id}]</b> <i>${r.ps.map(titulo).join(', ')}</i>`).join(' · ')}</div>` : '';
+    const ref = refs.length ? `<div class="tc-ref"><b>Ver Glosario:</b> ${refs.map((r) => `<b>[${r.id}]</b> <i>${r.ps.map(kwSpan).join(', ')}</i>`).join(' · ')}</div>` : '';
     const n = Number(u.count) || 1;
     cards.push({
       key: `u_${u.uid}`, kind: 'unidad', uid: u.uid, theme: cat.theme,
@@ -212,7 +214,7 @@ export function buildBanda(banda) {
   const totalG = partes.length + 1;
   partes.forEach((g, i) => {
     cards.push({
-      key: `g_${g.id}${g.parte ? '_' + g.parte.split('/')[0] : ''}`, kind: 'glosario', layout: 'glosario', theme: 'tc-glosario', cost: g.id, costSub: g.parte || 'Glosario', tag: g.tag,
+      key: `g_${g.id}${g.parte ? '_' + g.parte.split('/')[0] : ''}`, kind: 'glosario', layout: 'glosario', theme: 'tc-glosario', kws: g.entradas.map((e) => e.p), cost: g.id, costSub: g.parte || 'Glosario', tag: g.tag,
       name: `Glosario [${g.id}]: ${g.name}`, svg: arteTC('tcGlossary'),
       desc: `<div class="tc-glossary">${g.entradas.map((e) => `<p><b>${e.p}</b>${e.quien.length && e.quien.length < banda.units.length ? ` (<i>${e.quien.join(', ')}</i>)` : e.quien.length > 1 ? ' (<i>Toda la banda</i>)' : ''} · <b>${e.cuando}:</b> ${e.desc}</p>`).join('')}</div>`,
       left: g.left, right: `Glosario ${i + 1}/${totalG}`,

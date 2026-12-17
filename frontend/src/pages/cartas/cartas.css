@@ -1300,3 +1300,14 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zd-desglose { margin: 0; font-family: 'EB Garamond', serif; font-size: 15px; line-height: 1.25; color: #cfc4ad; text-align: center; }
 .zd-desglose b { font-family: 'Cinzel', serif; color: var(--gold-2, #E8C468); }
 .zd-prep .zd-desglose { text-align: left; padding-bottom: 6px; border-bottom: 1px dashed rgba(232, 196, 104, .25); }
+
+/* Modo mazo: ver las cartas en grilla */
+.zm-vista-btn { display: grid; place-items: center; width: 36px; height: 36px; flex: none; cursor: pointer; border-radius: 4px;
+  background: rgba(11, 7, 16, .7); border: 1px solid rgba(232, 196, 104, .45); color: var(--gold-2, #E8C468); }
+.zm-vista-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.zm-vista-btn.is-on { background: rgba(124, 77, 190, .35); }
+.zm-grilla { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 10px; align-content: start; padding: 6px 14px 90px; }
+.zm-grilla-item { display: grid; justify-items: center; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px; transition: transform .15s; }
+.zm-grilla-item:hover, .zm-grilla-item:focus-visible { transform: translateY(-3px); }
+.zm-grilla-carta { display: block; overflow: hidden; border-radius: 10px; pointer-events: none; }
+.zm-grilla .zm-empty { grid-column: 1 / -1; }

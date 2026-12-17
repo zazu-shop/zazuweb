@@ -233,3 +233,20 @@
 .zt-cat-item.is-variante { border-color: rgba(253, 230, 138, .45); }
 .zt-cat-item.is-merc em { color: #fde68a; }
 .zt-variante-tit { margin: 10px 0 2px; color: #fde68a; }
+
+/* Palabras clave tocables en el modo mazo */
+.zm-overlay .tc-kw { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; text-decoration-color: currentColor; }
+.zm-overlay .tc-kw:hover { color: #7c2d12; }
+.zt-kw-back { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5, 3, 8, .66); }
+.zt-kw-pop { width: min(420px, 100%); display: grid; gap: 8px; padding: 18px; border-radius: 6px; background: linear-gradient(180deg, #1d1424, #0f0a13);
+  border: 1px solid rgba(232, 196, 104, .55); box-shadow: 0 16px 40px rgba(0, 0, 0, .7); color: var(--zz-parchment, #ECE3CE); }
+.zt-kw-pop .eyebrow { margin: 0; }
+.zt-kw-pop h3 { margin: 0; font-family: 'Cinzel', serif; font-size: 20px; color: var(--gold-2, #E8C468); }
+.zt-kw-cuando { margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #fca5a5; }
+.zt-kw-desc { margin: 0; font-family: 'EB Garamond', serif; font-size: 17px; line-height: 1.35; }
+.zt-kw-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+/* Contador y botón de grilla fijos a la derecha; solo los grupos se desplazan */
+.zt-grupos-bar { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.zt-grupos-bar .zt-grupos { flex: 1; min-width: 0; padding-right: 4px; }
+.zt-grupos-bar .zt-pos { margin-left: 0; padding-top: 4px; }
+.zt-grupos-bar .zm-vista-btn { flex: none; margin-top: 4px; }

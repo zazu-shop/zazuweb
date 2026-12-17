@@ -9,7 +9,7 @@ import CartaTrench from './CartaTrench';
 import { IconoDado } from '../Dados';
 import Sigil from '../../../components/Sigil';
 import DadosTrench from './DadosTrench';
-import { fmtD, varianteDe } from './trenchCalc';
+import { fmtD, varianteDe, keywordsDe } from './trenchCalc';
 import { arteTC } from './trenchArte';
 import { formato } from './trenchData';
 
@@ -53,6 +53,14 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
   const [nuevoEnemigo, setNuevoEnemigo] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [aviso, setAviso] = useState(null); // { id, texto } aviso breve sobre una miniatura
+  const [kwSel, setKwSel] = useState(null); // palabra clave tocada en una carta
+  const glosario = useMemo(() => keywordsDe(banda), [banda]);
+  const verPalabra = (e) => { const el = e.target.closest?.('[data-kw]'); if (el) { e.stopPropagation(); setKwSel(el.dataset.kw); } };
+  // Vista de cartas: una a una o en grilla (se recuerda en este navegador)
+  const [grilla, setGrillaRaw] = useState(() => { try { return localStorage.getItem('zazu_mazo_grilla') === '1'; } catch { return false; } });
+  const setGrilla = (v) => { setGrillaRaw(v); try { localStorage.setItem('zazu_mazo_grilla', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
+  const gridRef = useRef(null);
+  const [grid, setGrid] = useState({ g: 0.6, cols: 2 });
   const trackRef = useRef(null);
   const stageRef = useRef(null);
   const pendingKey = useRef(startKey || null);
@@ -97,6 +105,18 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
   const visibles = useMemo(() => cards.filter((c) => !c.hidden && (grupo === 'all' || c.kind === grupo)), [cards, grupo]);
   useLayoutEffect(() => {
     if (view !== 'cards') return undefined;
+    if (grilla) {
+      const medirG = () => {
+        const w = gridRef.current?.clientWidth || 0;
+        if (!w) return;
+        const cols = Math.max(2, Math.floor((w + 10) / 190));
+        setGrid({ cols, g: Math.min(1, (w - (cols - 1) * 10) / cols / CARD_W) });
+      };
+      medirG();
+      const roG = new ResizeObserver(medirG);
+      if (gridRef.current) roG.observe(gridRef.current);
+      return () => roG.disconnect();
+    }
     const el = stageRef.current;
     const medir = () => {
       if (!el) return;
@@ -107,7 +127,7 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
     const ro = new ResizeObserver(medir);
     if (el) ro.observe(el);
     return () => ro.disconnect();
-  }, [view]);
+  }, [view, grilla]);
   function irA(i, behavior = 'smooth') {
     const track = trackRef.current;
     if (!track || !visibles.length) return;
@@ -115,9 +135,10 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
     track.scrollTo({ left: n * track.clientWidth, behavior });
     setIndex(n);
   }
-  const abrirCarta = (key) => { setGrupo('all'); pendingKey.current = key; setView('cards'); };
+  const [salto, setSalto] = useState(0); // fuerza el salto aunque ya estés en la vista de cartas
+  const abrirCarta = (key) => { setGrupo('all'); pendingKey.current = key; setGrilla(false); setView('cards'); setSalto((n) => n + 1); };
   useEffect(() => {
-    if (view !== 'cards') return;
+    if (view !== 'cards' || grilla) return;
     const key = pendingKey.current;
     pendingKey.current = null;
     requestAnimationFrame(() => {
@@ -125,7 +146,7 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
       irA(Math.max(0, i), 'instant');
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, grupo]);
+  }, [view, grupo, grilla, salto]);
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT') return;
@@ -306,21 +327,41 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
 
   const vistaCartas = (
     <div className="zm-cards">
+      <div className="zt-grupos-bar">
       <div className="zt-grupos" role="tablist">
         {GRUPOS.map((g) => {
           const n = g.key === 'all' ? cards.filter((c) => !c.hidden).length : cards.filter((c) => !c.hidden && c.kind === g.key).length;
           if (!n) return null;
           return <button key={g.key} role="tab" aria-selected={grupo === g.key} className={`zt-chip ${grupo === g.key ? 'is-on' : ''}`} onClick={() => setGrupo(g.key)}><b>{g.label}</b><small>{n}</small></button>;
         })}
-        <span className="zt-pos">{visibles.length ? index + 1 : 0} / {visibles.length}</span>
       </div>
+        <span className="zt-pos">{grilla ? `${visibles.length} cartas` : `${visibles.length ? index + 1 : 0} / ${visibles.length}`}</span>
+        <button className={`zm-vista-btn ${grilla ? 'is-on' : ''}`} onClick={() => setGrilla(!grilla)} aria-label={grilla ? 'Ver una carta a la vez' : 'Ver en grilla'} title={grilla ? 'Una a una' : 'Grilla'}>
+          {grilla
+            ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" /></svg>
+            : <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="8" rx="1" /><rect x="3" y="13" width="8" height="8" rx="1" /><rect x="13" y="13" width="8" height="8" rx="1" /></svg>}
+        </button>
+      </div>
+      {grilla ? (
+        <div className="zm-grilla" ref={gridRef} style={{ gridTemplateColumns: `repeat(${grid.cols}, minmax(0, 1fr))` }}>
+          {visibles.map((c) => (
+            <button key={c.key} className="zm-grilla-item" onClick={() => { pendingKey.current = c.key; setGrilla(false); }} aria-label={`Abrir ${c.name}`}>
+              <span className="zm-grilla-carta" style={{ width: CARD_W * grid.g, height: CARD_H * grid.g }}>
+                <span style={{ display: 'block', transform: `scale(${grid.g})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
+                  <CartaTrench card={c} art={artFor(c)} completa={completaFor(c)} />
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
       <div className="zm-stage" ref={stageRef}>
         <div className="zm-track" ref={trackRef} onScroll={onScroll}>
           {visibles.map((c, i) => (
             <div className="zm-slide" key={c.key}>
               <div className="zm-scale" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
                 {Math.abs(i - index) <= 1 ? (
-                  <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
+                  <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }} onClick={verPalabra}>
                     <CartaTrench card={c} art={artFor(c)} completa={completaFor(c)} />
                   </div>
                 ) : null}
@@ -335,6 +376,29 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
           </>
         )}
       </div>
+      )}
+      {kwSel && (() => {
+        const k = glosario[kwSel];
+        const carta = cards.find((c) => c.kind === 'glosario' && !c.hidden && (c.kws || []).includes(kwSel));
+        return (
+          <div className="zt-kw-back" onClick={(e) => e.target === e.currentTarget && setKwSel(null)}>
+            <section className="zt-kw-pop" role="dialog" aria-label={`Significado de ${kwSel}`}>
+              <p className="eyebrow">Glosario</p>
+              <h3>{kwSel}</h3>
+              {k ? (
+                <>
+                  {k.cuando && <p className="zt-kw-cuando">{k.cuando}</p>}
+                  <p className="zt-kw-desc" dangerouslySetInnerHTML={{ __html: k.desc }} />
+                </>
+              ) : <p className="zt-kw-desc">Esta palabra no está en el glosario. Puedes agregarla en el editor, paso «Glosario y counters».</p>}
+              <div className="zt-kw-acc">
+                {carta && <button className="zt-chip" onClick={() => { setKwSel(null); abrirCarta(carta.key); }}><span>carta</span><b>Ver en el glosario [{carta.cost}]</b></button>}
+                <button className="zt-chip zt-chip-tenue" onClick={() => setKwSel(null)}><span>mesa</span><b>Cerrar</b></button>
+              </div>
+            </section>
+          </div>
+        );
+      })()}
     </div>
   );
 
