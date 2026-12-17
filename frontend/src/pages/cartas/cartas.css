@@ -1343,3 +1343,17 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zm-chip-btn.is-main { border-color: rgba(167, 139, 250, .7); background: rgba(124, 58, 237, .3); color: #fff; }
 .zm-chip-btn.is-mal { border-color: rgba(248, 113, 113, .6); background: rgba(127, 29, 29, .3); }
 .zm-conc-pop p:not(.eyebrow) { font-family: 'EB Garamond', serif; font-size: 17px; line-height: 1.35; margin: 0 0 10px; }
+/* La ventana de cambio de concentración: textos largos (nombres de conjuros) parten línea en vez de desbordar */
+.zm-conc-pop { width: min(420px, 100%); box-sizing: border-box; }
+.zm-conc-pop h2 { overflow-wrap: anywhere; text-wrap: balance; }
+.zm-conc-pop .zd-btn { min-width: 0; padding: 8px 12px; }
+.zm-conc-pop .zd-btn span { display: block; max-width: 100%; white-space: normal; line-height: 1.5; text-wrap: balance; overflow-wrap: anywhere; }
+.zm-conc-pop .zd-btn b { white-space: normal; text-wrap: balance; }
+.zm-conc-pop .zd-btn-ghost { grid-column: 1 / -1; }
+.zm-conc-txt .eyebrow { text-align: left; }
+.zm-conc-cab { flex-wrap: wrap; }
+.zm-conc-txt { flex: 1 1 180px; }
+@media (max-width: 520px) {
+  .zm-conc-ronda { flex: 1 0 100%; display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid rgba(167, 139, 250, .2); }
+  .zm-conc-dano .zm-conc-acc .zm-chip-btn { flex: 1 1 auto; }
+}

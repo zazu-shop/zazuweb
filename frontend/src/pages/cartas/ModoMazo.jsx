@@ -762,7 +762,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
               <p>{mismo ? 'Lanzarlo de nuevo reinicia su duración; el efecto anterior termina.' : <>Si lanzas <b>{cambioConc.name}</b> ({cambioConc.conc.dur}), <b>{v.name}</b> termina ahora.</>} {cambioConc.spellLevel > 0 ? 'Lo que gastaste en el anterior no se recupera.' : ''}</p>
               <div className="zd-botones">
                 <button className="zd-btn zd-btn-main" onClick={() => { const c = cambioConc; setCambioConc(null); lanzar(c, true); }}>
-                  <span>◉ {cambioConc.name}</span><b>{mismo ? 'Lanzar de nuevo' : `Lanzar y soltar ${v.name}`}</b>
+                  <span>{mismo ? `◉ ${v.name} · reinicia la duración` : `◉ suelta ${v.name} · lanza ${cambioConc.name}`}</span><b>{mismo ? 'Lanzar de nuevo' : 'Cambiar concentración'}</b>
                 </button>
                 <button className="zd-btn zd-btn-ghost" onClick={() => setCambioConc(null)}><span>mantener</span><b>Cancelar</b></button>
               </div>
