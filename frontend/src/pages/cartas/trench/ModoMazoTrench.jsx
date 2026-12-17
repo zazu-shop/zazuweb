@@ -76,10 +76,21 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
   const mod = (id) => ({ sangre: 0, estado: 'ok', tough: false, ...(estado.modelos[id] || {}) });
   const setMod = (id, patch) => set((e) => ({ modelos: { ...e.modelos, [id]: { ...mod(id), ...(e.modelos[id] || {}), ...patch } } }));
   const fuera = modelos.filter((m) => mod(m.id).estado === 'fuera').length;
+  // Lo que el tirador necesita saber del modelo que tira
+  const datosModelo = (m) => { const st = mod(m.id); return { sangre: st.sangre, down: st.estado === 'down', keywords: m.u.keywords || [], habs: (m.u.habilidades || []).map((h) => h.name) }; };
+  const liderEnPie = modelos.some((m) => (m.u.keywords || []).includes('LEADER') && mod(m.id).estado === 'ok');
+  const inmuneTerror = ['grial-negro', 'court'].includes(banda.factionId);
   // Regla 1.1: prueba de moral en la fase de moral si la mitad (redondeando hacia arriba) está Down o Out of Action
   const caidos = modelos.filter((m) => mod(m.id).estado !== 'ok').length;
   const mitad = modelos.length > 0 && caidos >= Math.ceil(modelos.length / 2);
 
+  // Absorb (Amalgam): al caer fuera un modelo a 1" se quita 1 sangre; si era de 40mm+ y ya gastó TOUGH, lo recupera
+  const absorber = (m, grande) => {
+    const st = mod(m.id);
+    const recupera = grande && st.tough;
+    setMod(m.id, { sangre: Math.max(0, st.sangre - 1), ...(recupera ? { tough: false } : {}) });
+    setAviso({ id: m.id, texto: [st.sangre ? '−1 marca de sangre.' : 'No tenía sangre que quitar.', recupera ? 'TOUGH vuelve a estar listo para el próximo Out of Action.' : grande ? 'Su TOUGH aún no se había gastado.' : ''].filter(Boolean).join(' ') });
+  };
   // Cambiar el estado: Down suma 1 marca (2 si ya estaba Down); si un modelo TOUGH queda fuera por primera vez, queda Down
   const cambiarEstado = (m, k) => {
     const st = mod(m.id);
@@ -227,7 +238,7 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
         <section className={`zm-panel zt-moral ${mitad ? 'is-alerta' : ''}`}>
           <p className="eyebrow">Moral</p>
           <b className="zt-ronda-n">{vivos}<small>/{modelos.length}</small></b>
-          <button className={`zt-chip ${mitad ? 'zt-chip-rojo' : ''}`} onClick={() => setTirada({ titulo: 'Break Test', modo: 'moral' })}><span>2d6 · 7+</span><b>Prueba de moral</b></button>
+          <button className={`zt-chip ${mitad ? 'zt-chip-rojo' : ''}`} onClick={() => setTirada({ titulo: 'Break Test', modo: 'moral', lider: liderEnPie, inmuneTerror })}><span>2d6 · 7+</span><b>Prueba de moral</b></button>
           <p className="zm-small">{mitad ? 'La mitad está Down o fuera: prueba en la fase de moral, al final del turno (LEADER en pie: +1D).' : 'Con la mitad Down o fuera hay prueba al final del turno. Si fallas quedas Shaken; si vuelves a fallar, huyes.'}</p>
         </section>
       </div>
@@ -269,11 +280,18 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
                     </button>
                   )}
                 </div>
+                {(m.u.keywords || []).includes('ABSORB') && st.estado !== 'fuera' && (
+                  <div className="zt-absorb" role="group" aria-label="Absorb">
+                    <span>Absorb · cae un modelo a 1"</span>
+                    <button className="zt-chip" onClick={() => absorber(m, false)}><small>peana &lt; 40mm</small><b>−1 sangre</b></button>
+                    <button className="zt-chip" onClick={() => absorber(m, true)}><small>peana 40mm+</small><b>−1 sangre{st.tough ? ' · recupera Tough' : ''}</b></button>
+                  </div>
+                )}
                 {aviso?.id === m.id && <p className="zt-aviso-mod">{aviso.texto}</p>}
                 {st.estado !== 'fuera' && (
                   <div className="zt-armas">
                     {(m.tiradas?.armas || []).map((a) => (
-                      <button key={a.id} className={`zm-die ${a.tipo === 'dist' ? 'zm-die-hit' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: `${a.name} · ${m.u.name}${m.n ? ` #${m.n}` : ''}`, modo: 'ataque', arma: a })}>
+                      <button key={a.id} className={`zm-die ${a.tipo === 'dist' ? 'zm-die-hit' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: `${a.name} · ${m.u.name}${m.n ? ` #${m.n}` : ''}`, modo: 'ataque', arma: a, modelo: datosModelo(m) })}>
                         <span>{a.tipo === 'dist' ? a.alcance : 'melé'} <IconoDado /></span>
                         <b>{a.auto ? 'auto' : fmtD(a.impacto)}</b>
                         <em>{a.name}</em>
@@ -385,18 +403,20 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
         const armas = ms[0]?.tiradas?.armas || [];
         const vivos = ms.filter((m) => mod(m.id).estado !== 'fuera').length;
         const down = ms.filter((m) => mod(m.id).estado === 'down').length;
+        const quien = ms.find((m) => mod(m.id).estado !== 'fuera');
+        const datos = ms.length === 1 && quien ? datosModelo(quien) : { keywords: quien?.u.keywords || [], habs: (quien?.u.habilidades || []).map((h) => h.name) };
         return (
           <div className="zt-carta-dados" aria-label={`Tiradas de ${c.name}`}>
             {!vivos ? <p className="zt-carta-nota">Fuera de combate · cámbialo en «Banda» si vuelve.</p> : (
               <>
                 {armas.map((a) => (
-                  <button key={a.id} className={`zm-die ${a.tipo === 'dist' ? 'zm-die-hit' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: `${a.name} · ${c.name}`, modo: 'ataque', arma: a })}>
+                  <button key={a.id} className={`zm-die ${a.tipo === 'dist' ? 'zm-die-hit' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: `${a.name} · ${c.name}`, modo: 'ataque', arma: a, modelo: datos })}>
                     <span>{a.tipo === 'dist' ? a.alcance : 'melé'} <IconoDado /></span>
                     <b>{a.auto ? 'auto' : fmtD(a.impacto)}</b>
                     <em>{a.name}</em>
                   </button>
                 ))}
-                <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: `Acción · ${c.name}`, modo: 'accion' })}>
+                <button className="zm-die zm-die-hit is-roll" onClick={() => setTirada({ titulo: `Acción · ${c.name}`, modo: 'accion', modelo: datos })}>
                   <span>acción <IconoDado /></span><b>2d6</b><em>Dash, saltar, trepar…</em>
                 </button>
                 {down > 0 && <p className="zt-carta-nota">{ms.length > 1 ? `${down} de ${ms.length} Down` : 'Está Down'} · solo puede actuar si una regla lo permite.</p>}

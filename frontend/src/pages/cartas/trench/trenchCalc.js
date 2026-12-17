@@ -248,7 +248,7 @@ function defensasHtml(banda, kw) {
 export function tiradasBanda(banda) {
   const kw = keywordsDe(banda);
   return banda.units.map((u) => ({
-    uid: u.uid, name: u.name, armadura: Number(u.armadura) || 0, keywords: u.keywords || [],
+    uid: u.uid, name: u.name, armadura: Number(u.armadura) || 0, keywords: u.keywords || [], habs: (u.habilidades || []).map((h) => h.name),
     armas: (u.armas || []).map((a, i) => {
       const base = a.tipo === 'dist' ? Number(u.rango) || 0 : Number(u.mele) || 0;
       const heridaKw = (a.keywords || []).reduce((t, p) => t + (kw[p]?.dados?.herida || 0), 0);
@@ -259,21 +259,24 @@ export function tiradasBanda(banda) {
         horda: (u.keywords || []).includes('OVERWHELMING HORDE') && a.tipo === 'mele',
         infecta: (a.keywords || []).includes('INFECTION'), infectaCritico: (a.keywords || []).includes('SEMI-SENTIENT BULLETS'), metralla: (a.keywords || []).includes('SHRAPNEL'),
         ignoraArmadura: (a.keywords || []).includes('IGNORE ARMOUR'),
+        ignoraCobertura: (a.keywords || []).includes('IGNORE COVER'), ignoraLejos: (a.keywords || []).includes('IGNORE LONG RANGE'),
+        critico2: (a.keywords || []).includes('CRITICAL'), arriesgada: (a.keywords || []).includes('RISKY'),
       };
     }),
   }));
 }
 
-// ---------- Dados: 2d6 con +D/-D (se suman los 2 más altos o los 2 más bajos) y un número fijo
+// ---------- Dados: 2d6 con +D/-D (se suman los 2 más altos o los 2 más bajos) y un número fijo.
+// keep = 3 para la tirada Bloodbath (3d6, se suman los 3).
 const d6 = () => 1 + Math.floor(Math.random() * 6);
-export function tirarTC(netD = 0, fijo = 0) {
-  const n = 2 + Math.abs(netD);
+export function tirarTC(netD = 0, fijo = 0, keep = 2) {
+  const n = keep + Math.abs(netD);
   const dados = Array.from({ length: n }, () => d6());
   const orden = dados.map((v, i) => ({ v, i })).sort((a, b) => (netD < 0 ? a.v - b.v : b.v - a.v));
-  const usados = new Set(orden.slice(0, 2).map((x) => x.i));
+  const usados = new Set(orden.slice(0, keep).map((x) => x.i));
   const suma = dados.filter((_, i) => usados.has(i)).reduce((t, v) => t + v, 0);
   return { dados, usados: [...usados], suma, fijo, total: suma + fijo, netD };
 }
 
-export const describirD = (netD) => (netD > 0 ? `${2 + netD}d6, suma los 2 más altos` : netD < 0 ? `${2 - netD}d6, suma los 2 más bajos` : '2d6');
+export const describirD = (netD, keep = 2) => (netD > 0 ? `${keep + netD}d6, suma los ${keep} más altos` : netD < 0 ? `${keep - netD}d6, suma los ${keep} más bajos` : `${keep}d6`);
 export { fmtN };

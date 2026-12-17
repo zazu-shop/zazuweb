@@ -1,6 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\trench\DadosTrench.jsx
-// Tirador de Trench Crusade: solo d6. Se preparan los +D/-D (unidad, arma, cobertura, marcas…), se tiran 2d6 + un d6
-// por cada D extra y se suman los 2 más altos (o más bajos). Impacto 7+ (12 = crítico) → herida 2d6 - armadura.
+// Tirador de Trench Crusade (reglas 1.1): solo d6. Se preparan los +D/-D, se tiran 2d6 + un d6 por cada D extra
+// y se suman los 2 más altos (o más bajos). Tirada de éxito: 2–6 fallo · 7–11 éxito · 12+ crítico (el crítico
+// solo cuenta en ataques: +1 Injury Dice). Herida: 2d6 + Injury Dice + armadura → 1- nada · 2–6 sangre · 7–8 Down · 9+ fuera.
 import { useEffect, useRef, useState } from 'react';
 import { CaraDado, IconoDado } from '../Dados';
 import { tirarTC, fmtD, describirD } from './trenchCalc';
@@ -29,9 +30,22 @@ function Contador({ label, valor, set, min = 0, max = 6, efecto }) {
   );
 }
 
+const Grupo = ({ titulo, children }) => (
+  <div className="zt-grupo-mods">
+    <p className="zt-grupo-tit">{titulo}</p>
+    <div className="zt-ops">{children}</div>
+  </div>
+);
+
 export default function DadosTrench({ tirada, onCerrar, marcaEnemiga = '' }) {
-  // tirada: { titulo, modo: 'ataque'|'accion'|'moral'|'d6', arma? }
+  // tirada: { titulo, modo: 'ataque'|'accion'|'moral'|'d6', arma?, modelo?: { sangre, down, keywords, habs }, lider?, inmuneTerror? }
   const arma = tirada.arma || null;
+  const modelo = tirada.modelo || null;
+  const kwM = modelo?.keywords || [];
+  const habs = modelo?.habs || [];
+  const esAtaque = tirada.modo === 'ataque' && !!arma;
+  const esAccion = tirada.modo === 'accion';
+  const esMoral = tirada.modo === 'moral';
   const inicial = tirada.modo === 'ataque' ? (arma?.auto ? 'prep-herida' : 'prep-impacto') : tirada.modo === 'd6' ? 'd6' : 'prep-impacto';
   const [fase, setFase] = useState(inicial);
   const [res, setRes] = useState(null);
@@ -40,37 +54,85 @@ export default function DadosTrench({ tirada, onCerrar, marcaEnemiga = '' }) {
   const [critico, setCritico] = useState(false);
   const timer = useRef(null);
 
-  // Modificadores de impacto
-  const [cobertura, setCobertura] = useState(false);
-  const [lejos, setLejos] = useState(false);
-  const [miedo, setMiedo] = useState(false);
-  const [aura, setAura] = useState(false);
-  const [caido, setCaido] = useState(false);
-  const [horda, setHorda] = useState(0);
-  const [libreI, setLibreI] = useState(0);
-  // Modificadores de herida
-  const [armadura, setArmadura] = useState(0);
-  const [corpulento, setCorpulento] = useState(false);
-  const [noMuerto, setNoMuerto] = useState(false);
-  const [sangre, setSangre] = useState(0);
-  const [infeccion, setInfeccion] = useState(0);
-  const [libreH, setLibreH] = useState(0);
-  const [objDown, setObjDown] = useState(false);
-
   const esDist = arma?.tipo === 'dist';
   const kwA = arma?.keywords || [];
   const fuego = kwA.includes('FIRE');
   const gas = kwA.includes('GAS');
   const escopeta = kwA.includes('SHOTGUN');
   const perfora = kwA.includes('ARMOUR PIERCING');
-  const baseI = arma ? arma.impacto : 0;
-  const netImpacto = baseI + (cobertura ? -1 : 0) + (lejos && !escopeta ? -1 : 0) + (miedo ? -1 : 0) + (aura ? -1 : 0) + (caido ? -1 : 0) + horda + libreI;
-  const netHerida = (arma?.herida || 0) + (critico ? 1 : 0) + (lejos && escopeta ? -1 : 0) + (objDown && !esDist ? 1 : 0) + (corpulento ? -2 : 0) + (noMuerto && !fuego ? -1 : 0) + sangre + infeccion + libreH;
-  // Armadura (número negativo): IGNORE ARMOUR la anula; ARMOUR PIERCING la mejora en 1
-  const armaduraEf = arma?.ignoraArmadura ? 0 : perfora ? Math.min(0, armadura + 1) : armadura;
+  const tieneMiedo = kwM.includes('FEAR') || kwM.includes('NEGATE FEAR');
 
-  const tirar = (tipo, netD, fijo = 0) => {
-    const r = tipo === 'd6' ? { dados: [azar6()], usados: [0], total: 0 } : tirarTC(netD, fijo);
+  // ---------- Tirada de éxito
+  // Tu modelo
+  const [caido, setCaido] = useState(!!modelo?.down);
+  const [sangreRival, setSangreRival] = useState(0); // marcas de tu modelo que el rival gasta: -1D c/u
+  const [bendiciones, setBendiciones] = useState(0); // marcas de bendición tuyas que gastas: +1D c/u
+  const [arriesgada, setArriesgada] = useState(esAccion || !!arma?.arriesgada);
+  // A distancia
+  const [elevado, setElevado] = useState(false);
+  const [cobertura, setCobertura] = useState(false);
+  const [lejos, setLejos] = useState(false);
+  // Melé
+  const [miedo, setMiedo] = useState(false);
+  const [obstaculo, setObstaculo] = useState(false);
+  const [segunda, setSegunda] = useState(false);
+  const [buceo, setBuceo] = useState(false);
+  const [bloqueo, setBloqueo] = useState(false);
+  const [horda, setHorda] = useState(0);
+  // Moral
+  const [lider, setLider] = useState(!!tirada.lider);
+  const [terror, setTerror] = useState(false);
+  const [libreI, setLibreI] = useState(0);
+
+  // ---------- Herida
+  const [armadura, setArmadura] = useState(0);
+  const [corpulento, setCorpulento] = useState(false);
+  const [noMuerto, setNoMuerto] = useState(false);
+  const [sangre, setSangre] = useState(0);
+  const [infeccion, setInfeccion] = useState(0);
+  const [bendObj, setBendObj] = useState(0);
+  const [libreH, setLibreH] = useState(0);
+  const [objDown, setObjDown] = useState(false);
+  const [bloodbath, setBloodbath] = useState(false);
+
+  const baseI = arma ? arma.impacto : 0;
+  const filasI = [];
+  let netImpacto = 0;
+  const suma = (cond, d, txt) => { if (cond && d) { netImpacto += d; filasI.push([txt, fmtD(d)]); } };
+  if (arma) { netImpacto = baseI; filasI.push([`${esDist ? 'Rango' : 'Melé'} de la unidad + arma`, fmtD(baseI)]); }
+  if (esMoral) {
+    suma(lider, 1, 'LEADER en pie');
+    suma(terror, -1, 'Rival Terrifying (Grial)');
+  } else {
+    if (esAtaque && esDist) {
+      suma(elevado, 1, '3"+ más alto que el objetivo');
+      suma(cobertura && !arma.ignoraCobertura, -1, 'Objetivo en cobertura');
+      suma(lejos && !escopeta && !arma.ignoraLejos, -1, 'Largo alcance');
+    }
+    if (esAtaque && !esDist) {
+      suma(miedo && !tieneMiedo, -1, 'Objetivo con FEAR');
+      suma(obstaculo, -1, 'Obstáculo defendido');
+      suma(segunda, -1, 'Segunda arma (Off-Hand)');
+      suma(buceo, 1, 'Diving Charge');
+      suma(bloqueo, -1, 'BLOCK (cargaste)');
+      suma(arma.horda && horda > 0, horda, 'Overwhelming Horde');
+    }
+    suma(caido, -1, 'Tu modelo está Down');
+    suma(sangreRival > 0, -sangreRival, 'Marcas que gasta el rival');
+    suma(bendiciones > 0, bendiciones, 'Bendiciones que gastas');
+  }
+  suma(libreI, libreI, 'Otros (auras, habilidades)');
+
+  const extraCrit = arma?.critico2 ? 2 : 1;
+  const netHerida = (arma?.herida || 0) + (critico ? extraCrit : 0) + (lejos && escopeta && !arma?.ignoraLejos ? -1 : 0) + (objDown && !esDist ? 1 : 0)
+    + (corpulento ? -2 : 0) + (noMuerto && !fuego ? -1 : 0) + sangre + infeccion - bendObj + libreH;
+  // Armadura (número negativo): IGNORE ARMOUR la anula; ARMOUR PIERCING la mejora en 1. Máximo -3 en total.
+  const armaduraEf = Math.max(-3, arma?.ignoraArmadura ? 0 : perfora ? Math.min(0, armadura + 1) : armadura);
+  const keep = bloodbath ? 3 : 2;
+  const marcasNecesarias = objDown ? 3 : 6;
+
+  const tirar = (tipo, netD, fijo = 0, k = 2) => {
+    const r = tipo === 'd6' ? { dados: [azar6()], usados: [0], total: 0 } : tirarTC(netD, fijo, k);
     if (tipo === 'd6') r.total = r.dados[0];
     setFase(tipo);
     setGirando(true);
@@ -83,28 +145,50 @@ export default function DadosTrench({ tirada, onCerrar, marcaEnemiga = '' }) {
         setGirando(false);
         setVista(r.dados);
         setRes(r);
-        if (tipo === 'impacto' && r.total >= 12) setCritico(true);
-        if (navigator.vibrate) navigator.vibrate(r.total >= 12 ? [40, 40, 80] : 30);
+        // El crítico solo importa en ataques (suma Injury Dice); en acciones y moral es un éxito normal
+        if (tipo === 'impacto' && esAtaque && r.total >= 12) setCritico(true);
+        if (navigator.vibrate) navigator.vibrate(esAtaque && r.total >= 12 ? [40, 40, 80] : 30);
       }
     }, 60);
   };
   useEffect(() => () => clearInterval(timer.current), []);
   useEffect(() => { if (inicial === 'd6') tirar('d6', 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const impacta = res && fase === 'impacto' && (res.total >= 7);
+  const exito = res && fase === 'impacto' && res.total >= 7;
+  const impacta = esAtaque && exito;
+  const esCritico = impacta && res.total >= 12;
   const herida = res && fase === 'herida' ? resultadoHerida(res.total) : null;
-  const objetivoMoral = tirada.modo === 'moral';
 
   const titulo = {
-    'prep-impacto': objetivoMoral ? 'Prueba de moral' : tirada.modo === 'accion' ? 'Preparar acción' : `Preparar ${esDist ? 'disparo' : 'ataque'}`,
-    impacto: objetivoMoral ? 'Prueba de moral' : tirada.modo === 'accion' ? 'Acción' : 'Tirada de impacto',
-    'prep-herida': 'Preparar herida', herida: 'Injury Roll', d6: 'd6', marcas: 'Marcas',
+    'prep-impacto': esMoral ? 'Prueba de moral' : esAccion ? 'Preparar acción' : `Preparar ${esDist ? 'disparo' : 'ataque'}`,
+    impacto: esMoral ? 'Prueba de moral' : esAccion ? 'Acción' : 'Tirada de impacto',
+    'prep-herida': 'Preparar herida', herida: bloodbath ? 'Bloodbath Roll' : 'Injury Roll', d6: 'd6',
   }[fase];
+
+  // Marcas que deja la herida: el tipo depende del arma; FIRE/GAS/SHRAPNEL suman sangre aunque no pase nada
+  const marcasHerida = () => {
+    if (!herida || herida.k === 'fuera') return null;
+    const infecta = arma?.infecta || (arma?.infectaCritico && critico);
+    const base = herida.k === 'down' ? (objDown ? 2 : 1) : herida.k === 'sangre' ? 1 : 0;
+    let inf = infecta ? base : 0;
+    let san = infecta ? 0 : base;
+    const extras = [];
+    if (fuego) { san += 1; extras.push('FIRE +1 sangre (salvo NEGATE FIRE)'); }
+    if (gas) { san += 1; extras.push('GAS +1 sangre (salvo NEGATE GAS)'); }
+    if (arma?.metralla) { san += 1; extras.push('SHRAPNEL +1 sangre (salvo NEGATE SHRAPNEL)'); }
+    const ponMarcas = inf + san > 0;
+    if (ponMarcas && !esDist && kwM.includes("BEELZEBUB'S TOUCH")) { inf += 1; extras.push("Beelzebub's Touch +1 infección"); }
+    const partes = [inf && `${inf} de ${(marcaEnemiga || 'infección').toLowerCase()}`, san && `${san} de sangre`].filter(Boolean);
+    const fuentes = [...habs, arma?.name || ''];
+    const alivio = ponMarcas && !esDist && fuentes.some((h) => /Parasite Host/i.test(h)) ? 'Parasite Host: quita 1 marca de sangre o infección a tu Corpse Guard.'
+      : inf > 0 && !esDist && fuentes.some((h) => /Infected Proboscis/i.test(h)) ? 'Infected Proboscis: quita 1 marca de sangre a tu Herald.' : '';
+    return { texto: partes.length ? `Pon al objetivo: ${partes.join(' + ')}.` : 'No pongas marcas.', extras, alivio, soloInfeccion: infecta };
+  };
 
   // ---------- Dados en la mesa
   const mesa = (fase === 'impacto' || fase === 'herida' || fase === 'd6') && (
     <div className="zd-mesa">
-      <div className={`zd-bandeja ${vista.length <= 2 ? 'is-pocos' : vista.length <= 5 ? 'is-pocos' : 'is-varios'}`}>
+      <div className={`zd-bandeja ${vista.length <= 5 ? 'is-pocos' : 'is-varios'}`}>
         {vista.map((v, i) => {
           const usado = !girando && res && res.usados.includes(i);
           const fuera = !girando && res && !res.usados.includes(i);
@@ -114,12 +198,15 @@ export default function DadosTrench({ tirada, onCerrar, marcaEnemiga = '' }) {
     </div>
   );
 
-  const receta = (net, fijo, filas) => (
+  const receta = (net, fijo, filas, k = 2) => (
     <div className="zd-receta zt-receta" aria-live="polite">
-      {filas.filter(Boolean).map(([k, v]) => <p key={k}><span>{k}</span><b>{v}</b></p>)}
-      <p className="zt-total-prep"><span>Se tiran</span><b>{describirD(net)}{fijo ? ` ${fijo > 0 ? '+' : '−'} ${Math.abs(fijo)}` : ''}</b></p>
+      {filas.filter(Boolean).map(([a, v]) => <p key={a}><span>{a}</span><b>{v}</b></p>)}
+      <p className="zt-total-prep"><span>Se tiran</span><b>{describirD(net, k)}{fijo ? ` ${fijo > 0 ? '+' : '−'} ${Math.abs(fijo)}` : ''}</b></p>
     </div>
   );
+
+  const objetivoTxt = esMoral ? '7+ la banda aguanta' : esAccion ? '7+ éxito' : '7+ impacta · 12 crítico';
+  const cuantos = res && res.dados.length > keep;
 
   return (
     <div className="zd-back" onClick={(e) => e.target === e.currentTarget && onCerrar()}>
@@ -128,59 +215,79 @@ export default function DadosTrench({ tirada, onCerrar, marcaEnemiga = '' }) {
         <h2>{tirada.titulo}</h2>
         {mesa}
 
-        {/* ---------- Preparar impacto / acción / moral */}
+        {/* ---------- Preparar tirada de éxito (ataque, acción o moral) */}
         {fase === 'prep-impacto' && (
           <>
-            {receta(netImpacto, 0, [
-              arma && [`${esDist ? 'Rango' : 'Melé'} de la unidad + arma`, fmtD(baseI)],
-              cobertura && ['Cobertura', '-1D'], lejos && ['Más de la mitad del alcance', escopeta ? 'SHOTGUN: pasa a la herida' : '-1D'], miedo && ['Fear del rival', '-1D'],
-              aura && ['Aura enemiga', '-1D'], caido && ['Tu modelo está Down', '-1D'], horda > 0 && ['Overwhelming Horde', fmtD(horda)],
-              libreI && ['Otros', fmtD(libreI)],
-              ['Objetivo', objetivoMoral ? '7+ para seguir' : '7+ impacta · 12 crítico'],
-            ])}
+            {receta(netImpacto, 0, [...filasI, ['Objetivo', objetivoTxt], arriesgada && !esMoral && ['Arriesgada', 'si falla, termina la activación']])}
             <div className="zd-extras zt-mods">
-              <p>{tirada.modo === 'ataque' ? 'Situación' : 'Modificadores'}</p>
-              <div className="zt-ops">
-                {esDist && <Opcion on={cobertura} onClick={() => setCobertura((v) => !v)} label="Cobertura" efecto="-1D" />}
-                {esDist && <Opcion on={lejos} onClick={() => setLejos((v) => !v)} label="+ mitad del alcance" efecto={escopeta ? '-1 herida' : '-1D'} nota={escopeta ? 'SHOTGUN: resta en la herida' : undefined} />}
-                {arma && !esDist && <Opcion on={miedo} onClick={() => setMiedo((v) => !v)} label="Rival con Fear" efecto="-1D" nota="Si tu unidad no tiene Fear" />}
-                {!objetivoMoral && <Opcion on={aura} onClick={() => setAura((v) => !v)} label="Aura enemiga" efecto="-1D" />}
-                {!objetivoMoral && <Opcion on={caido} onClick={() => setCaido((v) => !v)} label="Tu modelo está Down" efecto="-1D" />}
-              </div>
-              {arma?.horda && <Contador label="Aliados a 3&quot; del objetivo" valor={horda} set={setHorda} max={3} efecto="+1D c/u" />}
-              <Contador label="Otros dados" valor={libreI} set={setLibreI} min={-4} max={4} efecto="+D / -D" />
+              {esMoral ? (
+                <Grupo titulo="Moral">
+                  <Opcion on={lider} onClick={() => setLider((v) => !v)} label="LEADER en pie" efecto="+1D" nota="Al menos 1 modelo con LEADER que no esté Down ni fuera" />
+                  {!tirada.inmuneTerror && <Opcion on={terror} onClick={() => setTerror((v) => !v)} label="Rival del Grial Negro" efecto="-1D" nota="Terrifying (no afecta a la Corte ni al Grial)" />}
+                </Grupo>
+              ) : (
+                <>
+                  {esAtaque && esDist && (
+                    <Grupo titulo="Disparo">
+                      <Opcion on={elevado} onClick={() => setElevado((v) => !v)} label='3" o más alto' efecto="+1D" />
+                      <Opcion on={cobertura} onClick={() => setCobertura((v) => !v)} label="Objetivo en cobertura" efecto={arma.ignoraCobertura ? 'ignorada' : '-1D'} disabled={arma.ignoraCobertura} nota={arma.ignoraCobertura ? 'IGNORE COVER' : ''} />
+                      <Opcion on={lejos} onClick={() => setLejos((v) => !v)} label="Más de la mitad del alcance" efecto={arma.ignoraLejos ? 'ignorado' : escopeta ? '-1 herida' : '-1D'} disabled={arma.ignoraLejos} nota={escopeta ? 'SHOTGUN: resta en la herida' : ''} />
+                    </Grupo>
+                  )}
+                  {esAtaque && !esDist && (
+                    <Grupo titulo="Melé">
+                      <Opcion on={miedo} onClick={() => setMiedo((v) => !v)} label="Objetivo con FEAR" efecto={tieneMiedo ? 'anulado' : '-1D'} disabled={tieneMiedo} nota={tieneMiedo ? 'Tu modelo tiene FEAR / NEGATE FEAR' : ''} />
+                      <Opcion on={obstaculo} onClick={() => setObstaculo((v) => !v)} label="Obstáculo defendido" efecto="-1D" nota="El objetivo tiene cobertura de un terreno entre ambos" />
+                      <Opcion on={segunda} onClick={() => setSegunda((v) => !v)} label="Es la 2ª arma" efecto="-1D" nota="Off-Hand: segundo ataque del Fight con otra arma" />
+                      <Opcion on={bloqueo} onClick={() => setBloqueo((v) => !v)} label="Objetivo con BLOCK y cargaste" efecto="-1D" />
+                      <Opcion on={buceo} onClick={() => setBuceo((v) => !v)} label="Diving Charge" efecto="+1D" nota='Saltaste 3"+ sobre él y pasaste la tirada' />
+                    </Grupo>
+                  )}
+                  <Grupo titulo="Tu modelo">
+                    <Opcion on={caido} onClick={() => setCaido((v) => !v)} label="Está Down" efecto="-1D" />
+                    <Opcion on={arriesgada} onClick={() => setArriesgada((v) => !v)} label="Tirada arriesgada" efecto="Risky"
+                      nota="Dash, trepar, armas RISKY o un Herald con Maddening Buzzing a 8&quot;: si falla, termina la activación" />
+                  </Grupo>
+                  <Contador label="Marcas tuyas que gasta el rival" valor={sangreRival} set={setSangreRival} max={Math.max(modelo?.sangre || 0, 6)} efecto="-1D c/u" />
+                  <Contador label="Bendiciones que gastas" valor={bendiciones} set={setBendiciones} max={6} efecto="+1D c/u" />
+                  {arma?.horda && <Contador label="Otros aliados a 3&quot; de tu modelo" valor={horda} set={setHorda} max={8} efecto="+1D c/u" />}
+                </>
+              )}
+              <Contador label="Otros (auras, habilidades)" valor={libreI} set={setLibreI} min={-4} max={4} efecto="+D / -D" />
             </div>
             <div className="zd-botones">
               <button className="zd-btn zd-btn-main" onClick={() => tirar('impacto', netImpacto)}>
-                <span><IconoDado /> {describirD(netImpacto)}</span><b>{objetivoMoral ? 'Tirar moral' : tirada.modo === 'accion' ? 'Tirar acción' : esDist ? 'Disparar' : 'Atacar'}</b>
+                <span><IconoDado /> {describirD(netImpacto)}</span><b>{esMoral ? 'Tirar moral' : esAccion ? 'Tirar acción' : esDist ? 'Disparar' : 'Atacar'}</b>
               </button>
               <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><span>mesa</span><b>Cerrar</b></button>
             </div>
           </>
         )}
 
-        {/* ---------- Resultado del impacto */}
+        {/* ---------- Resultado de la tirada de éxito */}
         {fase === 'impacto' && res && !girando && (
           <>
             <div className="zd-detalle" aria-live="polite">
-              <p className="zd-total"><b>{res.total}</b> {objetivoMoral || tirada.modo === 'accion' ? (res.total >= 7 ? '· éxito' : '· fallo') : impacta ? (res.total >= 12 ? '· ¡crítico!' : '· impacta') : '· falla'}</p>
-              <p className="zd-cuenta">{res.dados.length > 2 ? `[${res.dados.join(', ')}] → ${res.netD > 0 ? 'los 2 más altos' : 'los 2 más bajos'}: ` : ''}{res.usados.map((i) => res.dados[i]).join(' + ')} = {res.total}</p>
-              {impacta && res.total >= 12 && <p className="zd-crit">Crítico: +1D en la Injury Roll.</p>}
-              {objetivoMoral && <p className={res.total >= 7 ? 'zd-crit' : 'zd-pifia'}>{res.total >= 7 ? 'La banda sigue luchando (si estaba Shaken, deja de estarlo).' : 'La banda queda Shaken. Si ya lo estaba, huye y pierdes la batalla.'}</p>}
-              {!impacta && arma && (arma.keywords || []).includes('SCATTER') && <p className="zd-pifia">{`Scatter: el disparo se desvía ${Math.max(0, 7 - res.total)}" (7 - ${res.total}) hacia donde elija el rival y explota ahí.`}</p>}
+              <p className="zd-total"><b>{res.total}</b> {esAtaque ? (esCritico ? '· ¡crítico!' : impacta ? '· impacta' : '· falla') : exito ? '· éxito' : '· fallo'}</p>
+              <p className="zd-cuenta">{cuantos ? `[${res.dados.join(', ')}] → ${res.netD > 0 ? 'los 2 más altos' : 'los 2 más bajos'}: ` : ''}{res.usados.map((i) => res.dados[i]).join(' + ')} = {res.total}</p>
+              {esCritico && <p className="zd-crit">Crítico: +{extraCrit} Injury Dice en la herida{extraCrit > 1 ? ' (CRITICAL)' : ''}.</p>}
+              {esMoral && <p className={exito ? 'zd-crit' : 'zd-pifia'}>{exito ? 'La banda sigue luchando (si estaba Shaken, deja de estarlo).' : 'La banda queda Shaken. Si ya lo estaba, huye y pierdes la batalla.'}</p>}
+              {!esMoral && !exito && arriesgada && <p className="zd-pifia">Tirada arriesgada fallida: la activación de este modelo termina ya.</p>}
+              {esAccion && exito && <p className="zd-cuenta">Éxito: el modelo hace la acción (en acciones el 12 no da nada extra).</p>}
+              {esAtaque && !impacta && kwA.includes('SCATTER') && <p className="zd-pifia">{`Scatter: el disparo se desvía ${Math.max(0, 7 - res.total)}" (7 − ${res.total}) hacia donde elija el rival y explota ahí.`}</p>}
             </div>
             <div className="zd-botones">
-              {impacta && arma && !arma.sinHerida && (
+              {impacta && !arma.sinHerida && (
                 <button className="zd-btn zd-btn-main" onClick={() => { setRes(null); setFase('prep-herida'); }}>
-                  <span><IconoDado /> {res.total >= 12 ? 'crítico · +1D' : 'impacta'}</span><b>Preparar herida</b>
+                  <span><IconoDado /> {esCritico ? `crítico · +${extraCrit}D` : 'impacta'}</span><b>Preparar herida</b>
                 </button>
               )}
-              {impacta && arma?.sinHerida && (
+              {impacta && arma.sinHerida && (
                 <div className="zt-marcas">
-                  <b>{res.total >= 12 ? arma.marcas + 1 : arma.marcas}</b> marcas de {marcaEnemiga ? marcaEnemiga.toLowerCase() : 'infección'} al objetivo (ignora armadura, sin Injury Roll).
+                  <b>{esCritico ? arma.marcas + 1 : arma.marcas}</b> marcas de {marcaEnemiga ? marcaEnemiga.toLowerCase() : 'infección'} al objetivo (ignora armadura, sin Injury Roll).
                 </div>
               )}
-              {!impacta && arma && (arma.keywords || []).includes('SCATTER') && (
+              {esAtaque && !impacta && kwA.includes('SCATTER') && (
                 <button className="zd-btn" onClick={() => tirar('d6', 0)}><span><IconoDado /> scatter</span><b>Tirar desvío</b></button>
               )}
               <button className="zd-btn" onClick={() => { setCritico(false); setRes(null); setFase('prep-impacto'); }}><span>preparar</span><b>Cambiar mods</b></button>
@@ -196,28 +303,39 @@ export default function DadosTrench({ tirada, onCerrar, marcaEnemiga = '' }) {
             {receta(netHerida, armaduraEf, [
               arma?.auto && ['Impacto', 'automático'],
               arma?.herida ? ['Arma', fmtD(arma.herida)] : null,
-              critico && ['Crítico', '+1D'], lejos && escopeta && ['SHOTGUN a largo alcance', '-1D'], objDown && !esDist && ['Objetivo Down (melé)', '+1D'], corpulento && ['Corpulent', '-2D'], noMuerto && (fuego ? ['Undead Fortitude', 'anulado por FIRE'] : ['Undead Fortitude', '-1D']),
-              sangre > 0 && ['Marcas de sangre gastadas', fmtD(sangre)], infeccion > 0 && [`Marcas de ${(marcaEnemiga || 'infección').toLowerCase()} gastadas`, fmtD(infeccion)],
+              critico && [arma?.critico2 ? 'Crítico (CRITICAL)' : 'Crítico', fmtD(extraCrit)],
+              lejos && escopeta && !arma?.ignoraLejos && ['SHOTGUN a largo alcance', '-1D'],
+              objDown && !esDist && ['Objetivo Down (melé)', '+1D'],
+              corpulento && ['Corpulent', '-2D'],
+              noMuerto && (fuego ? ['Undead Fortitude', 'anulado por FIRE'] : ['Undead Fortitude', '-1D']),
+              sangre > 0 && ['Marcas de sangre gastadas', fmtD(sangre)],
+              infeccion > 0 && [`Marcas de ${(marcaEnemiga || 'infección').toLowerCase()} gastadas`, fmtD(infeccion)],
+              bendObj > 0 && ['Bendiciones del objetivo', fmtD(-bendObj)],
               libreH && ['Otros', fmtD(libreH)],
-              ['Armadura del objetivo', arma?.ignoraArmadura ? '0 (Ignore Armour)' : perfora ? `${armaduraEf} (Armour Piercing)` : `${armadura}`],
-              ['Resultado', '2–6 sangre · 7–8 Down · 9+ fuera'],
-            ])}
+              ['Armadura del objetivo', arma?.ignoraArmadura ? '0 (Ignore Armour)' : perfora ? `${armaduraEf} (Armour Piercing)` : `${armaduraEf}`],
+              bloodbath && ['Bloodbath', `3d6 · gastas ${marcasNecesarias} marcas`],
+              ['Resultado', '1- nada · 2–6 sangre · 7–8 Down · 9+ fuera'],
+            ], keep)}
             <div className="zd-extras zt-mods">
-              <p>El objetivo</p>
-              <Contador label="Armadura" valor={armadura} set={setArmadura} min={-3} max={0} />
-              <div className="zt-ops">
-                <Opcion on={critico} onClick={() => setCritico((v) => !v)} label="Fue crítico" efecto="+1D" />
-                {arma && !esDist && <Opcion on={objDown} onClick={() => setObjDown((v) => !v)} label="Objetivo Down" efecto="+1D" />}
+              <Contador label="Armadura del objetivo" valor={armadura} set={setArmadura} min={-3} max={0} />
+              <Grupo titulo="El objetivo">
+                <Opcion on={critico} onClick={() => setCritico((v) => !v)} label="Fue crítico" efecto={fmtD(extraCrit)} />
+                <Opcion on={objDown} onClick={() => setObjDown((v) => !v)} label="Ya estaba Down" efecto={esDist ? '2 marcas si queda Down' : '+1D · Bloodbath con 3'} />
                 <Opcion on={corpulento} onClick={() => setCorpulento((v) => !v)} label="Corpulent" efecto="-2D" />
                 <Opcion on={noMuerto} onClick={() => setNoMuerto((v) => !v)} label="Undead Fortitude" efecto={fuego ? 'anulado' : '-1D'} />
-              </div>
+              </Grupo>
               <Contador label="Marcas de sangre a gastar" valor={sangre} set={setSangre} max={6} efecto="+1D c/u" />
               {marcaEnemiga && <Contador label={`Marcas de ${marcaEnemiga.toLowerCase()} a gastar`} valor={infeccion} set={setInfeccion} max={6} efecto="+1D c/u" />}
+              <Contador label="Bendiciones que gasta el objetivo" valor={bendObj} set={setBendObj} max={6} efecto="-1D c/u" />
+              <Grupo titulo="Bloodbath">
+                <Opcion on={bloodbath} onClick={() => setBloodbath((v) => !v)} label={`Gastar ${marcasNecesarias} marcas`} efecto="3d6"
+                  nota="Sangre e infección se pueden juntar. Se tiran 3 dados (+/- Injury Dice) y se suman los 3." />
+              </Grupo>
               <Contador label="Otros dados" valor={libreH} set={setLibreH} min={-4} max={4} efecto="+D / -D" />
             </div>
             <div className="zd-botones">
-              <button className="zd-btn zd-btn-main" onClick={() => tirar('herida', netHerida, armaduraEf)}>
-                <span><IconoDado /> {describirD(netHerida)}</span><b>Tirar herida</b>
+              <button className="zd-btn zd-btn-main" onClick={() => tirar('herida', netHerida, armaduraEf, keep)}>
+                <span><IconoDado /> {describirD(netHerida, keep)}</span><b>{bloodbath ? 'Tirar Bloodbath' : 'Tirar herida'}</b>
               </button>
               <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><span>mesa</span><b>Cerrar</b></button>
             </div>
@@ -225,29 +343,32 @@ export default function DadosTrench({ tirada, onCerrar, marcaEnemiga = '' }) {
         )}
 
         {/* ---------- Resultado de la herida */}
-        {fase === 'herida' && res && !girando && herida && (
-          <>
-            <div className="zd-detalle" aria-live="polite">
-              <p className={`zd-total zt-herida is-${herida.k}`}><b>{res.total}</b> {herida.titulo}</p>
-              <p className="zd-suma"><span>dados <b>{res.suma}</b></span>{res.fijo ? <span>{res.fijo > 0 ? '+' : '−'} armadura <b>{Math.abs(res.fijo)}</b></span> : null}<span>= <b>{res.total}</b></span></p>
-              <p className="zd-cuenta">{res.dados.length > 2 ? `[${res.dados.join(', ')}] → ${res.netD > 0 ? 'los 2 más altos' : 'los 2 más bajos'}` : `[${res.dados.join(', ')}]`}</p>
-              <p className="zd-cuenta">{herida.texto}</p>
-              {arma?.infecta && herida.k !== 'fuera' && herida.k !== 'nada' && <p className="zd-crit">INFECTION: las marcas que deja este impacto son de infección, no de sangre.</p>}
-              {arma?.infectaCritico && herida.k !== 'fuera' && herida.k !== 'nada' && <p className="zd-crit">{critico ? 'Crítico: Semi-Sentient Bullets pone marcas de infección en vez de sangre.' : 'Sin crítico: deja sangre normal (solo el crítico infecta).'}</p>}
-              {arma?.metralla && <p className="zd-crit">SHRAPNEL: +1 marca de sangre extra, aunque sea Sin efecto (salvo NEGATE SHRAPNEL).</p>}
-              {fuego && <p className="zd-crit">FIRE: +1 marca de sangre extra, aunque sea Sin efecto (salvo NEGATE FIRE / DEMONIC).</p>}
-              {gas && <p className="zd-crit">GAS: +1 marca de sangre extra, aunque sea Sin efecto (salvo NEGATE GAS).</p>}
-            </div>
-            <div className="zd-botones">
-              <button className="zd-btn zd-btn-main" onClick={() => tirar('herida', netHerida, armaduraEf)}><span><IconoDado /> herida</span><b>Tirar de nuevo</b></button>
-              <button className="zd-btn" onClick={() => { setRes(null); setFase('prep-herida'); }}><span>preparar</span><b>Cambiar mods</b></button>
-              {tirada.modo === 'ataque' && !arma?.auto && (
-                <button className="zd-btn" onClick={() => { setCritico(false); setRes(null); setFase('prep-impacto'); }}><span><IconoDado /> impacto</span><b>Nuevo ataque</b></button>
-              )}
-              <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><span>mesa</span><b>Cerrar</b></button>
-            </div>
-          </>
-        )}
+        {fase === 'herida' && res && !girando && herida && (() => {
+          const m = marcasHerida();
+          return (
+            <>
+              <div className="zd-detalle" aria-live="polite">
+                <p className={`zd-total zt-herida is-${herida.k}`}><b>{res.total}</b> {herida.titulo}</p>
+                <p className="zd-suma"><span>dados <b>{res.suma}</b></span>{res.fijo ? <span>{res.fijo > 0 ? '+' : '−'} armadura <b>{Math.abs(res.fijo)}</b></span> : null}<span>= <b>{res.total}</b></span></p>
+                <p className="zd-cuenta">{cuantos ? `[${res.dados.join(', ')}] → ${res.netD > 0 ? `los ${keep} más altos` : `los ${keep} más bajos`}` : `[${res.dados.join(', ')}]`}</p>
+                <p className="zd-cuenta">{herida.texto}</p>
+                {m && <p className="zd-crit zt-marcas-pon">{m.texto}</p>}
+                {m?.soloInfeccion && <p className="zd-cuenta">INFECTION: esta herida pone infección <b>en lugar</b> de sangre, no las dos.</p>}
+                {m?.extras.map((x) => <p key={x} className="zd-cuenta">{x}</p>)}
+                {m?.alivio && <p className="zd-cuenta">{m.alivio}</p>}
+                {arma?.infectaCritico && !critico && herida.k !== 'fuera' && <p className="zd-cuenta">Sin crítico: Semi-Sentient Bullets deja sangre normal.</p>}
+              </div>
+              <div className="zd-botones">
+                <button className="zd-btn zd-btn-main" onClick={() => tirar('herida', netHerida, armaduraEf, keep)}><span><IconoDado /> herida</span><b>Tirar de nuevo</b></button>
+                <button className="zd-btn" onClick={() => { setRes(null); setFase('prep-herida'); }}><span>preparar</span><b>Cambiar mods</b></button>
+                {tirada.modo === 'ataque' && !arma?.auto && (
+                  <button className="zd-btn" onClick={() => { setCritico(false); setBloodbath(false); setRes(null); setFase('prep-impacto'); }}><span><IconoDado /> impacto</span><b>Nuevo ataque</b></button>
+                )}
+                <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><span>mesa</span><b>Cerrar</b></button>
+              </div>
+            </>
+          );
+        })()}
 
         {/* ---------- d6 suelto (desvío, iniciativa…) */}
         {fase === 'd6' && res && !girando && (

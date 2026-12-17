@@ -128,8 +128,8 @@ export const FACCIONES = {
       u('grail-thrall', 'Grail Thrall', 'tropa', 25, 'Cualquiera', '5" Inf', null, -1, 0, '25mm', ['FEAR', 'NEGATE GAS', 'UNPROMOTABLE', 'UNDEAD FORTITUDE', 'OVERWHELMING HORDE'], [['Cepas (máx. 1)', "Bolgia's Gut (+10d) · Leech Grip (+7d) · Tapeworm Throng (+10d) · Hellfly Host (+0d)."]], 'tcThrall'),
       u('thrall-hellfly', 'Grail Thrall · Hellfly Host', 'volador', 25, 'Cualquiera', '6" Fly', null, -1, 0, '25mm', ['FLYING', 'FEAR', 'NEGATE GAS', 'UNPROMOTABLE', 'OVERWHELMING HORDE', 'HELLFLY HOST'], [], 'tcFlyThrall'),
       u('herald', 'Herald of Beelzebub', 'volador', 50, '0-4', '10" Fly', 0, 0, 0, '40mm', ['FEAR', 'FLYING', 'NEGATE GAS', 'SKIRMISHER'], [['Infected Proboscis', 'Ataque sin arma con INFECTION; al infectar se quita 1 marca de sangre.'], ['Maddening Buzzing (+10d)', 'Máx. 1. Las tiradas de éxito de enemigos a 8" pasan a ser arriesgadas.'], ['Armas', 'Solo armas a distancia del Grial y Compound Eyes Helmet.']], 'tcHerald'),
-      u('amalgam', 'Amalgam', 'monstruo', 150, '0-1', '5" Inf', 0, 1, -1, '60mm', ['FEAR', 'NEGATE GAS', 'TOUGH', 'UNPROMOTABLE', 'CORPULENT', 'UNSTOPPABLE', 'TRAMPLE', 'ABSORB'], [['Curse on Creation', 'Campaña (umbral 1000+): retira 6 Thralls para subir el límite a 0-2 y reclutar otro Amalgam.'], ['Vile Corpus', 'Bombardment Horde (+20d): distancia +1D y puede cambiar AUTOMATIC 3 por BLAST 3" + SCATTER.']], 'tcAmalgam', {
-        armas: [arma('Gluttonous Arsenal', 'dist', '16"', { keywords: ['ASSAULT', 'AUTOMATIC 3', 'INNATE'] }), arma('Gluttonous Arsenal', 'mele', 'Melé', { keywords: ['CLEAVE 3', 'INNATE'] })],
+      u('amalgam', 'Amalgam', 'monstruo', 150, '0-1', '5" Inf', 0, 1, -1, '60mm', ['FEAR', 'NEGATE GAS', 'TOUGH', 'UNPROMOTABLE', 'CORPULENT', 'UNSTOPPABLE', 'TRAMPLE', 'ABSORB'], [['Curse on Creation', 'Campaña (1000+): 6 Thralls por otro Amalgam.'], ['Vile Corpus', 'Bombardment Horde (+20d): +1D a distancia; AUTOMATIC 3 → BLAST 3" + SCATTER.']], 'tcAmalgam', {
+        armas: [arma('Gluttonous Arsenal', 'dist', '16"', { keywords: ['ASSAULT', 'AUTOMATIC 3', 'INNATE'] }), arma('Gluttonous Arsenal', 'mele', 'Melé', { keywords: ['CLEAVE 3', 'INNATE', 'INFECTION'] })],
       }),
     ],
   },
@@ -212,8 +212,8 @@ export const EJEMPLO_GRIAL = [
     mov: '5" Inf', rango: 1, mele: 1, armadura: -1, keywords: ['FEAR', 'NEGATE GAS', 'TOUGH', 'UNPROMOTABLE', 'CORPULENT', 'UNSTOPPABLE', 'TRAMPLE', 'ABSORB'],
     armas: [
       arma('Gluttonous Arsenal · ráfaga', 'dist', '16"', { keywords: ['ASSAULT', 'AUTOMATIC 3'], nota: '3 ataques' }),
-      arma('Gluttonous Arsenal · área', 'dist', '16"', { keywords: ['ASSAULT', 'BLAST 3"', 'SCATTER'], nota: 'Bombardment Horde: BLAST en vez de AUTOMATIC' }),
-      arma('Gluttonous Arsenal · melé', 'mele', 'Melé', { keywords: ['CLEAVE 3'], nota: '3 ataques' }),
+      arma('Gluttonous Arsenal · área', 'dist', '16"', { keywords: ['ASSAULT', 'BLAST 3"', 'SCATTER'], nota: 'en vez de la ráfaga' }),
+      arma('Gluttonous Arsenal · melé', 'mele', 'Melé', { keywords: ['CLEAVE 3', 'INFECTION'], nota: '3 ataques' }),
     ], habilidades: [] },
   { id: 'herald-buzz', name: 'Herald of Beelzebub #1', cat: 'volador', cost: 75, tag: 'Maddening Buzzing', base: '40mm', arte: 'tcHerald',
     mov: '10" Fly', rango: 0, mele: 0, armadura: 0, keywords: ['FEAR', 'FLYING', 'NEGATE GAS', 'SKIRMISHER', 'MADDENING BUZZ'],

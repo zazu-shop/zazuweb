@@ -30,9 +30,9 @@ export const INJURY = {
 
 export function resultadoHerida(total) {
   if (total >= 9) return { k: 'fuera', titulo: 'Out of Action', texto: 'Queda fuera de combate. Si tiene TOUGH y no lo gastó, queda Down en su lugar.' };
-  if (total >= 7) return { k: 'down', titulo: 'Down', texto: 'Queda tumbado con +1 marca de sangre (+2 si ya estaba Down). Al activarse se levanta con el movimiento a la mitad.' };
+  if (total >= 7) return { k: 'down', titulo: 'Down', texto: 'Queda tumbado: no se mueve hasta su próxima activación, en la que se levanta con el movimiento a la mitad. Tira -1D mientras esté Down.' };
   if (total <= 1) return { k: 'nada', titulo: 'Sin efecto', texto: 'La armadura aguanta: no pasa nada (salvo marcas extra de FIRE, GAS o SHRAPNEL).' };
-  return { k: 'sangre', titulo: 'Herida menor', texto: '+1 Blood Marker (o marca de infección si el arma tiene INFECTION).' };
+  return { k: 'sangre', titulo: 'Herida menor', texto: 'Herida leve: el modelo sigue en pie.' };
 }
 
 // Texto simple → HTML seguro: **negrita**, _cursiva_ y saltos de línea. Así nadie tiene que escribir HTML.

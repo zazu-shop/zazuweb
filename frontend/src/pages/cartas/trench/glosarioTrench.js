@@ -40,14 +40,14 @@ export const KEYWORDS = {
   PILGRIM: { grupo: 'unidad', cuando: 'Al hacer Dash', desc: 'Si no es ELITE, su Dash debe acercarlo lo más posible a un enemigo visible.' },
 
   // ---------------- [G2] Monstruos y criaturas grandes
-  CORPULENT: { grupo: 'monstruo', cuando: 'Al recibir una herida', desc: '<b>-2D</b> a las tiradas de herida contra él.' },
+  CORPULENT: { grupo: 'monstruo', cuando: 'Al recibir una herida', desc: '<b>-2 Injury Dice</b> a las tiradas de herida contra él.' },
   UNSTOPPABLE: { grupo: 'monstruo', cuando: 'Al moverse', desc: 'Enemigos de peana 32mm o menos no le hacen golpes gratuitos, y puede moverse o cargar si todos los enemigos a 1" son de 32mm o menos.' },
   TRAMPLE: { grupo: 'monstruo', cuando: 'Acción', desc: 'Ataque cuerpo a cuerpo sin arma contra un enemigo <i>Down</i>, con <b>IGNORE ARMOUR</b>.' },
-  ABSORB: { grupo: 'monstruo', cuando: 'Cuando cae un modelo a 1"', desc: 'Se quita 1 marca de sangre; si el caído tenía peana de 40mm+ y ya gastó su TOUGH, lo recupera.' },
+  ABSORB: { grupo: 'monstruo', cuando: 'Cuando cae un modelo a 1"', desc: 'Puede quitarse 1 marca de sangre. Si el caído tenía peana de <b>40mm+</b> y el Amalgam ya gastó su TOUGH, lo <b>recupera</b> para el próximo Out of Action.' },
   'ARTIFICIAL LIFE': { grupo: 'monstruo', cuando: 'Al recibir una herida', desc: '<b>-1 Injury Dice</b> a las heridas contra él.' },
 
   // ---------------- [G3] Armas
-  INFECTION: { grupo: 'arma', cuando: 'Al herir', desc: 'Pone <i>marcas de infección</i> en vez de sangre (máx. 6, aparte de las de sangre). Cada vez que el modelo marcado <b>se activa</b>, gana +1 antes de actuar.' },
+  INFECTION: { grupo: 'arma', cuando: 'Al herir', desc: 'La herida pone <i>marcas de infección</i> <b>en lugar</b> de sangre, no las dos (máx. 6, aparte de las de sangre). Cada vez que el modelo marcado <b>se activa</b>, gana +1 antes de actuar.' },
   'SEMI-SENTIENT BULLETS': { grupo: 'arma', cuando: 'Con crítico', desc: 'Solo si el disparo es <b>crítico</b>, la herida pone marcas de infección.' },
   'BLAST 3"': { grupo: 'arma', cuando: 'Área', desc: 'Impacta a todo modelo con línea de vista a 3" del objetivo (y a tus aliados a 1" de un enemigo impactado). El +1 Injury Dice del crítico solo va al objetivo.' },
   SCATTER: { grupo: 'arma', cuando: 'Si falla', desc: 'En vez de fallar, se desvía <b>7 menos tu tirada</b> en pulgadas, hacia donde elija el rival.' },
