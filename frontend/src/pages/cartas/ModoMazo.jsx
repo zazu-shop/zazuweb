@@ -110,7 +110,12 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
     const n = cantidad();
     const actual = Math.min(hpMax, e.hp == null ? hpMax : e.hp);
     const absorbido = Math.min(e.temp || 0, n); // el daño se lleva primero los PG temporales
-    return { temp: (e.temp || 0) - absorbido, hp: Math.max(0, actual - (n - absorbido)) };
+    const hpNuevo = Math.max(0, actual - (n - absorbido));
+    const patch = { temp: (e.temp || 0) - absorbido, hp: hpNuevo };
+    // Concentración: a 0 PG se pierde; si no, cualquier daño pide una salvación de CON (CD 10 o la mitad, máx. 30)
+    if (e.conc && hpNuevo === 0) Object.assign(patch, { conc: null, concDano: null, concAviso: `${e.conc.name} terminó: quedaste a 0 PG.` });
+    else if (e.conc) patch.concDano = { dano: n, cd: Math.min(30, Math.max(10, Math.floor(n / 2))) };
+    return patch;
   });
   const curar = () => set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + cantidad()) }));
   const sumarTemp = (n) => set((e) => ({ temp: Math.max(0, (e.temp || 0) + n) }));
@@ -132,14 +137,16 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   });
   const sumarUso = (c, delta) => set((e) => ({ uses: { ...e.uses, [c.key]: Math.max(0, Math.min(c.uses.n, (e.uses?.[c.key] || 0) + delta)) } }));
 
-  const descansoLargo = () => set({ hp: null, temp: 0, acMod: 0, used: {}, pactUsed: 0, uses: {} });
+  const descansoLargo = () => set({ hp: null, temp: 0, acMod: 0, used: {}, pactUsed: 0, uses: {}, conc: null, concDano: null });
   const descansoCorto = () => set((e) => {
     const uses = { ...e.uses };
+    // Un descanso corto dura 1 hora: termina los conjuros de concentración de hasta 1 h
+    const conc = e.conc && e.conc.rondas - e.conc.ronda >= 600 ? { ...e.conc, ronda: e.conc.ronda + 600 } : null;
     cards.forEach((c) => {
       if (c.uses?.rest === 'DC') delete uses[c.key];
       else if (c.uses?.short && uses[c.key]) uses[c.key] = Math.max(0, uses[c.key] - c.uses.short); // p. ej. Furia: recupera 1
     });
-    return { pactUsed: 0, uses };
+    return { pactUsed: 0, uses, conc, concDano: conc ? e.concDano : null };
   });
 
   // ---------- Lanzar conjuros
@@ -164,9 +171,15 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   const [hechizo, setHechizo] = useState(null);
   const fxTimer = useRef(null);
   useEffect(() => () => clearTimeout(fxTimer.current), []);
-  const lanzar = (c) => {
+  // Concentración: solo un conjuro a la vez. Si ya mantienes uno, se pide confirmar antes de soltarlo.
+  const [cambioConc, setCambioConc] = useState(null); // carta que se quiere lanzar
+  const concentrar = (c) => set({ conc: { key: c.key, name: c.name, dur: c.conc.dur, rondas: c.conc.rondas, ronda: 1 }, concDano: null, concAviso: '' });
+  const lanzar = (c, confirmado = false) => {
+    if (c?.conc && estado.conc && !confirmado) { setCambioConc(c); return; }
+    if (c?.spellLevel === 0) { if (c.conc) concentrar(c); return; } // truco con concentración: no gasta nada
     const op = opcionLanzar(c);
     if (!op || op.tipo === 'nada') return;
+    if (c.conc) concentrar(c);
     const aviso = op.tipo === 'gratis' ? 'Uso gratis gastado' : op.tipo === 'pacto' ? 'Espacio de pacto gastado' : op.tipo === 'espacio' ? `Espacio Nv ${op.nivel} gastado` : '¡Lanzado!';
     setHechizo({ key: c.key, n: Date.now(), libre: op.tipo === 'gratis', aviso });
     clearTimeout(fxTimer.current);
@@ -329,6 +342,21 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
         </div>
       </section>
       </div>
+
+      {(estado.conc || estado.concAviso) && (
+        <PanelConc
+          conc={estado.conc} dano={estado.concDano} aviso={estado.concAviso}
+          onRonda={(d) => set((e) => ({ conc: { ...e.conc, ronda: Math.max(1, e.conc.ronda + d) } }))}
+          onSoltar={(motivo) => set((e) => ({ conc: null, concDano: null, concAviso: motivo ? `${e.conc.name} terminó: ${motivo}.` : '' }))}
+          onMantener={() => set({ concDano: null })}
+          onVer={() => abrirCarta(estado.conc.key)}
+          onCerrarAviso={() => set({ concAviso: '' })}
+          onSalvar={() => {
+            const con = stats?.pruebas?.salvaciones?.find((x) => x.ab === 'CON');
+            setTirada({ titulo: `Concentración · ${estado.conc.name}`, tipo: 'golpe', golpe: con?.mod || 0, prueba: `Salvación de Constitución · CD ${estado.concDano.cd}`, desglose: con?.desglose });
+          }}
+        />
+      )}
 
       <div className="zm-pair">
         <section className="zm-panel zm-ac">
@@ -523,6 +551,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   const tieneReverso = actual ? !!alcanceDe(actual) : false;
   const op = opcionLanzar(actual);
   const u = actual?.uses && !actual.via ? actual.uses : null;
+  const concTruco = actual?.kind === 'spell' && actual.spellLevel === 0 && actual.conc;
 
   const vistaCartas = (
     <div className="zm-cards">
@@ -615,7 +644,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
             <button className="zm-arrow zm-next" onClick={() => irA(index + 1)} disabled={index >= visibles.length - 1} aria-label="Carta siguiente">›</button>
           </>
         )}
-        {(op || u) && (
+        {(op || u || concTruco) && (
           <div className="zm-action">
             {u && (
               <div className="zm-uses" aria-label={`Usos de ${actual.name}`}>
@@ -632,6 +661,12 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
                   </span>
                 )}
               </div>
+            )}
+            {concTruco && (
+              <button className={`zm-fab ${estado.conc?.key === actual.key ? 'is-free' : ''}`} onClick={() => estado.conc?.key !== actual.key && lanzar(actual)}>
+                <span className="zm-fab-ico" aria-hidden="true">◉</span>
+                <span className="zm-fab-txt"><small>{estado.conc?.key === actual.key ? 'ya te concentras en él' : `truco · conc. ${actual.conc.dur}`}</small><b>{estado.conc?.key === actual.key ? 'Activo' : 'Concentrarme'}</b></span>
+              </button>
             )}
             {op && (() => { const t = textoFab(op); return <button className={`zm-fab ${op.tipo === 'nada' ? 'is-off' : ''} ${op.tipo === 'gratis' ? 'is-free' : ''}`} disabled={op.tipo === 'nada'} onClick={() => lanzar(actual)}><span className="zm-fab-ico" aria-hidden="true">✦</span><span className="zm-fab-txt"><small>{t.chico}</small><b>{t.grande}</b></span></button>; })()}
           </div>
@@ -714,6 +749,27 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
 
       {tirada && <Dados key={JSON.stringify(tirada)} tirada={tirada} onCerrar={() => setTirada(null)} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar').map((r) => ({ id: r.name, name: r.name, dmg: r.dmg, tipo: r.tipo, tipos: r.tipos }))} />}
 
+      {cambioConc && estado.conc && (() => {
+        const v = estado.conc;
+        const quedanR = Math.max(0, v.rondas - v.ronda + 1);
+        const mismo = v.key === cambioConc.key;
+        return (
+          <div className="zd-back" onClick={(e) => e.target === e.currentTarget && setCambioConc(null)}>
+            <section className="zd-panel zm-conc-pop" role="alertdialog" aria-label="Cambiar de concentración">
+              <p className="eyebrow">Concentración</p>
+              <h2>{mismo ? `Volver a lanzar ${v.name}` : `¿Soltar ${v.name}?`}</h2>
+              <p>Te estás concentrando en <b>{v.name}</b> · {v.dur}, ronda {Math.min(v.ronda, v.rondas)} de {v.rondas} · {quedanR ? `le quedan ${tiempoRondas(quedanR)}` : 'ya debería haber terminado'}.</p>
+              <p>{mismo ? 'Lanzarlo de nuevo reinicia su duración; el efecto anterior termina.' : <>Si lanzas <b>{cambioConc.name}</b> ({cambioConc.conc.dur}), <b>{v.name}</b> termina ahora.</>} {cambioConc.spellLevel > 0 ? 'Lo que gastaste en el anterior no se recupera.' : ''}</p>
+              <div className="zd-botones">
+                <button className="zd-btn zd-btn-main" onClick={() => { const c = cambioConc; setCambioConc(null); lanzar(c, true); }}>
+                  <span>◉ {cambioConc.name}</span><b>{mismo ? 'Lanzar de nuevo' : `Lanzar y soltar ${v.name}`}</b>
+                </button>
+                <button className="zd-btn zd-btn-ghost" onClick={() => setCambioConc(null)}><span>mantener</span><b>Cancelar</b></button>
+              </div>
+            </section>
+          </div>
+        );
+      })()}
       {hojaPreparar && preparar && (
         <div className="zm-sheet-back" onClick={(e) => e.target === e.currentTarget && setHojaPreparar(false)}>
           <section className="zm-sheet" role="dialog" aria-label="Preparar conjuros">
@@ -733,6 +789,64 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
 }
 
 // ---------- Salvaciones, habilidades y pruebas de característica ----------
+// Duración legible a partir de rondas (1 ronda = 6 s)
+function tiempoRondas(r) {
+  if (r < 10) return `${r} ronda${r === 1 ? '' : 's'}`;
+  if (r < 600) return `${r} rondas (~${Math.ceil(r / 10)} min)`;
+  return `~${Math.round((r / 600) * 10) / 10} h`;
+}
+
+// Conjuro de concentración activo: rondas, salvación al recibir daño y soltar
+function PanelConc({ conc, dano, aviso, onRonda, onSoltar, onMantener, onSalvar, onVer, onCerrarAviso }) {
+  if (!conc) {
+    return (
+      <section className="zm-panel zm-conc is-fin" role="status">
+        <p className="zm-conc-aviso">{aviso}</p>
+        <button className="zm-chip-btn" onClick={onCerrarAviso}>Entendido</button>
+      </section>
+    );
+  }
+  const acabo = conc.ronda > conc.rondas;
+  return (
+    <section className={`zm-panel zm-conc ${acabo ? 'is-fin' : ''}`} aria-label="Concentración">
+      <div className="zm-conc-cab">
+        <span className="zm-conc-ico" aria-hidden="true">◉</span>
+        <div className="zm-conc-txt">
+          <p className="eyebrow">Concentrado en</p>
+          <button className="zm-conc-nom" onClick={onVer}>{conc.name} <span aria-hidden="true">›</span></button>
+          <small>{acabo ? `Duraba ${conc.dur}: ya terminó.` : `${conc.dur} · quedan ${tiempoRondas(conc.rondas - conc.ronda + 1)}`}</small>
+        </div>
+        {conc.rondas <= 100 && !acabo && (
+          <div className="zm-conc-ronda" aria-label="Ronda">
+            <span>ronda</span>
+            <div>
+              <button onClick={() => onRonda(-1)} aria-label="Ronda anterior">−</button>
+              <b>{conc.ronda}<small>/{conc.rondas}</small></b>
+              <button onClick={() => onRonda(1)} aria-label="Siguiente ronda">+</button>
+            </div>
+          </div>
+        )}
+      </div>
+      {dano && !acabo && (
+        <div className="zm-conc-dano">
+          <p>Recibiste <b>{dano.dano}</b> de daño: salvación de Constitución <b>CD {dano.cd}</b> o pierdes la concentración.</p>
+          <div className="zm-conc-acc">
+            <button className="zm-chip-btn is-main" onClick={onSalvar}>Tirar salvación</button>
+            <button className="zm-chip-btn" onClick={onMantener}>La pasé</button>
+            <button className="zm-chip-btn is-mal" onClick={() => onSoltar('fallaste la salvación')}>Fallé</button>
+          </div>
+        </div>
+      )}
+      <div className="zm-conc-acc">
+        {acabo
+          ? <button className="zm-chip-btn is-main" onClick={() => onSoltar('')}>Quitar</button>
+          : <button className="zm-chip-btn" onClick={() => onSoltar('')}>Terminar concentración</button>}
+      </div>
+      {!acabo && <p className="zm-small">Solo un conjuro de concentración a la vez. También se pierde si quedas Incapacitado.</p>}
+    </section>
+  );
+}
+
 const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
 const masMenos = (n) => (n >= 0 ? `+${n}` : `${n}`);
 

@@ -501,6 +501,16 @@ function spellReq(s) {
   return parts.join(' · ');
 }
 
+// Concentración: duración del conjuro en rondas (1 min = 10 rondas de 6 s)
+export function concDe(dur) {
+  const m = String(dur || '').match(/^Conc\.\s*(\d+)\s*(rondas?|min|h|d[ií]as?)/i);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const u = m[2].toLowerCase();
+  const rondas = u.startsWith('ronda') ? n : u === 'min' ? n * 10 : u === 'h' ? n * 600 : n * 14400;
+  return { dur: `${n} ${u}`, rondas };
+}
+
 const subjectBase = (ch, d) => `${d.sp.art}, ${d.cl.art}`;
 const artPrompt = (subject) => `${subject}. Estilo: ${ART_STYLE}.`;
 
@@ -753,7 +763,7 @@ export function buildDeck(ch) {
     .sort((a, b) => (a.via ? 1 : 0) - (b.via ? 1 : 0) || a.lvl - b.lvl)
     .forEach((s) => cards.push({
       key: `spell_${s.id}`, kind: 'spell', theme: s.via ? 'granted' : s.lvl === 0 ? 'cantrip' : 'spell',
-      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual, school: s.school, rango: s.r,
+      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual, conc: concDe(s.d), school: s.school, rango: s.r,
       cost: mergeNotes[s.id] ? mergeNotes[s.id].cost : s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
       tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.sinPreparar ? 'solo ritual' : s.via || s.school}`, name: s.name, en: s.en || '', sinPreparar: !!s.sinPreparar,
       desc: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? s.desc.replace('<b>1d10 de fuerza</b>', `<b>1d10${fmt(d.m.CAR)} de fuerza</b> (Explosión Agónica)`) : s.desc, d) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? `{beams}× 1d10${fmt(d.m.CAR)}` : s.right, d),
