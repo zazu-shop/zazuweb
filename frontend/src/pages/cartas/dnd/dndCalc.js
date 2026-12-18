@@ -797,7 +797,7 @@ export function buildDeck(ch) {
     cards.push({
       key: `bg_${slug(f.name)}`, kind: 'background', theme: 'custom',
       cost: f.cost, costSub: 'Trasfondo', tag: `Trasfondo${d.bgInfo.name ? ' · ' + d.bgInfo.name : ''}`, name: f.name,
-      req: featureReq(f.name, d), uses: featureUses(f.name, d), desc: fill(f.desc, d) + (d.bgInfo.skills.length || d.bgInfo.tool ? `<br><i>${[d.bgInfo.skills.join(', '), d.bgInfo.tool].filter(Boolean).join(' · ')}.</i>` : ''),
+      req: featureReq(f.name, d), uses: featureUses(f.name, d), desc: fill(f.desc, d),
       left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
       prompt: artPrompt(`${subjectBase(ch, d)}, con pasado de ${(d.bgInfo.name || 'aventurero').toLowerCase()}`),
     });

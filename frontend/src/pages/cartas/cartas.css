@@ -1505,3 +1505,34 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zmc-quitar { height: 40px; }
 .zc-nivel-total { font-size: 11px; opacity: .8; text-transform: none; letter-spacing: 0; }
 @media (max-width: 640px) { .zmc-fila { grid-template-columns: 1fr 1fr; } .zmc-fila .zc-field:last-of-type { grid-column: 1 / -1; } }
+
+/* ---------- Ajustes de editor (escritorio más ancho, celular más liviano) */
+@media (min-width: 1200px) { .zc-layout { grid-template-columns: minmax(460px, 620px) 1fr; } }
+@media (min-width: 1600px) { .zc-layout { grid-template-columns: minmax(520px, 760px) 1fr; } }
+.zc-charbar { grid-template-columns: auto minmax(160px, 1fr) auto auto auto auto; }
+.zc-char-reglas { display: grid; gap: 2px; min-width: 0; }
+.zc-char-reglas span { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.zc-page .zc-char-reglas select { height: 40px; width: auto; min-width: 140px; max-width: 230px; font-size: 14px; }
+@media (max-width: 820px) {
+  .zc-charbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .zc-char-reglas { grid-column: 1 / -1; }
+  .zc-page .zc-char-reglas select { width: 100%; max-width: none; }
+}
+.zc-deck-cel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 14px 30px; padding: 14px 16px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--void-2, #160f1f); }
+.zc-deck-cel span { flex: 1 1 100%; font-family: 'EB Garamond', serif; font-size: 17px; }
+.zc-deck-cel .zc-btn { flex: 1; justify-content: center; height: 42px; }
+.zc-deck-ocultar { display: block; margin: 0 auto 10px; }
+/* Selectores con la identidad de la página (la lista desplegable sigue siendo la del sistema) */
+.zc-page select { -webkit-appearance: none; appearance: none; padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23E8C468' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px; cursor: pointer; }
+/* Conjuros: los nombres largos parten línea en vez de salirse */
+.zc-tag { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.zc-tag-spell { border-radius: 8px; }
+@media (max-width: 900px) {
+  .zc-spell-group .zc-tags { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+  .zc-tag-spell { width: 100%; min-height: 44px; justify-content: center; padding: 6px 10px; }
+}
+.zl-cab { display: grid; gap: 2px; }
+.zl-cab b { font-family: 'Cinzel', serif; font-size: 17px; color: #ddd6fe; }
+.zl-cab small { color: var(--zz-parchment-dim, #b9ae95); font-size: 14px; }

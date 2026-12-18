@@ -63,6 +63,7 @@ export function nivelInicioLiga(liga) {
 
 // Cartas de beneficio que da el rango (acumuladas)
 export function beneficiosLiga(liga) {
+  if (liga?.mesa === 'rookies') return []; // los rookies no traen rango de la temporada anterior
   const n = Number(liga?.rango) || 0;
   return LIGA.rangos.filter((r) => r.n <= n).flatMap((r) => r.cartas || []);
 }
@@ -128,8 +129,6 @@ export function avisosLiga(ch, d) {
   if ((ch.scoreMethod || '') !== 'compra') a.push(`Las características deben hacerse con compra de ${LIGA.puntos} puntos.`);
   const prohibidos = (ch.spells || []).filter((id) => LIGA.conjurosProhibidos.includes(id));
   if (prohibidos.length) a.push('Tienes un conjuro prohibido en la Liga (Buenas Bayas): quítalo de tu lista.');
-  const inicio = nivelInicioLiga(liga);
-  if (liga.creacion !== false && d && (d.lvlTotal || d.lvl) > inicio) a.push(`Un personaje nuevo empieza en nivel ${inicio} con tu mesa y rango. Si ya subiste jugando, desmarca «Personaje nuevo».`);
   const f = faccionLiga(liga.faccion);
   if (f && d && !f.especies.includes(ch.speciesId)) a.push(`Tu especie no es de las más comunes en ${f.name} (es solo una sugerencia).`);
   return a;

@@ -7,6 +7,7 @@ const VACIA = { activa: false, mesa: 'regular', faccion: '', rango: 0, alineamie
 
 export default function PanelLiga({ ch, d, metodo, update }) {
   const liga = { ...VACIA, ...(ch.liga || {}) };
+  if (!liga.activa) return null;
   const set = (patch) => update({ liga: { ...liga, ...patch } });
   const ben = beneficiosLiga(liga);
   const avisos = avisosLiga({ ...ch, scoreMethod: metodo }, d);
@@ -14,16 +15,12 @@ export default function PanelLiga({ ch, d, metodo, update }) {
   const inicio = nivelInicioLiga(liga);
 
   return (
-    <div className={`zc-box zl-liga ${liga.activa ? 'is-on' : ''}`}>
-      <label className="zl-interruptor">
-        <input type="checkbox" checked={liga.activa} onChange={(e) => set({ activa: e.target.checked })} />
-        <span>
-          <b>Reglas de la {LIGA.nombre}</b>
-          <small>{LIGA.sede} · facción de origen, compra de puntos, prohibiciones y beneficios por rango</small>
-        </span>
-      </label>
-
-      {liga.activa && (
+    <div className="zc-box zl-liga is-on">
+      <div className="zl-cab">
+        <b>Reglas de la {LIGA.nombre}</b>
+        <small>{LIGA.sede} · se activan o quitan desde «Reglas» en la barra de arriba</small>
+      </div>
+      {(
         <div className="zl-cuerpo">
           <div className="zl-fila">
             <label className="zc-field"><span>Mesa</span>
@@ -31,11 +28,13 @@ export default function PanelLiga({ ch, d, metodo, update }) {
                 {Object.entries(LIGA.mesas).map(([k, m]) => <option key={k} value={k}>{m.nombre} · empieza en nivel {m.nivel}</option>)}
               </select>
             </label>
-            <label className="zc-field"><span>Rango de beneficios (XP combinada T2)</span>
-              <select value={liga.rango} onChange={(e) => set({ rango: Number(e.target.value) })}>
-                {LIGA.rangos.map((r) => <option key={r.n} value={r.n}>{r.nombre}{r.xp ? ` · ${r.xp.toLocaleString('es')} XP` : ''}</option>)}
-              </select>
-            </label>
+            {liga.mesa !== 'rookies' && (
+              <label className="zc-field"><span>Rango de la temporada anterior · da cartas de beneficio</span>
+                <select value={liga.rango} onChange={(e) => set({ rango: Number(e.target.value) })}>
+                  {LIGA.rangos.map((r) => <option key={r.n} value={r.n}>{r.nombre}{r.cartas ? ` · ${r.cartas.length} carta${r.cartas.length > 1 ? 's' : ''}` : ''}{r.nivelInicio ? ` · inicio nv ${r.nivelInicio}` : ''}</option>)}
+                </select>
+              </label>
+            )}
             <label className="zc-field"><span>Alineamiento</span>
               <select value={liga.alineamiento} onChange={(e) => set({ alineamiento: e.target.value })}>
                 <option value="">Elige…</option>
@@ -43,11 +42,7 @@ export default function PanelLiga({ ch, d, metodo, update }) {
               </select>
             </label>
           </div>
-          <label className="zl-check">
-            <input type="checkbox" checked={liga.creacion !== false} onChange={(e) => set({ creacion: e.target.checked })} />
-            <span>Personaje nuevo: empieza en <b>nivel {inicio}</b>{liga.mesa === 'regular' && inicio > 3 ? ' (por tu rango)' : ''}. Desmárcalo cuando ya subas de nivel jugando.</span>
-          </label>
-
+          <p className="zc-muted zl-info">Nivel de inicio de un personaje nuevo: <b>{inicio}</b>{liga.mesa === 'regular' && inicio > 3 ? ' (por tu rango)' : ''}.</p>
           <p className="zl-sub">Facción de origen <em>(obligatoria)</em></p>
           <div className="zl-facciones">
             {LIGA.facciones.map((x) => (

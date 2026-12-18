@@ -3,6 +3,7 @@
 // la página genera las cartas de unidad, reglas de facción, glosario [G1]–[G5] y counters [C1]–[C3],
 // y el modo mazo lleva la partida (ronda, moral, marcas) con tiradas de d6.
 import { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import CartaTrench from './CartaTrench';
 import { DorsoArte } from '../Carta';
@@ -18,6 +19,7 @@ import { nuevaBanda, bandaEjemplo, unidadDesde, unidadVacia, nuevaArma, buildBan
 import EstadoGuardado from '../EstadoGuardado';
 import ClubCartas from '../ClubCartas';
 import MisImagenes from '../MisImagenes';
+import { useCelular } from '../useCelular';
 import '../cartas.css';
 import './trench.css';
 
@@ -101,6 +103,15 @@ export default function CartasTrench() {
   useEffect(() => { setEditando(false); }, [store.currentId]);
   const bloqueado = !!(userId && banda.cloudId && !banda.dirty && !editando);
   const { cards, grupos, tot, rolls } = useMemo(() => buildBanda(banda), [banda]);
+  // Celular: las cartas no se dibujan mientras configuras; se muestran a pedido y siempre al imprimir
+  const esCelular = useCelular();
+  const [verMazoCel, setVerMazoCel] = useState(false);
+  const imprimir = () => { flushSync(() => setVerMazoCel(true)); window.print(); };
+  useEffect(() => {
+    const antes = () => flushSync(() => setVerMazoCel(true));
+    window.addEventListener('beforeprint', antes);
+    return () => window.removeEventListener('beforeprint', antes);
+  }, []);
   const f = faccionDe(banda);
   const kw = keywordsDe(banda);
   const catalogo = useMemo(() => catalogoDe(banda), [banda.factionId, banda.variante]);
@@ -275,7 +286,7 @@ export default function CartasTrench() {
             <details className="zc-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setConfirmDel(false); } }}>
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">
-                <button onClick={(e) => { e.currentTarget.closest('details').open = false; window.print(); }}>Imprimir mazo (3×3)</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; imprimir(); }}>Imprimir mazo (3×3)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; crear(false); }}>Nueva banda vacía</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; crear(true); }}>Nueva desde el ejemplo</button>
                 <button className="zc-more-danger" onClick={eliminar} disabled={store.bandas.length <= 1}>{confirmDel ? `¿Eliminar ${banda.name}? Toca otra vez` : 'Eliminar banda'}</button>
@@ -672,7 +683,15 @@ export default function CartasTrench() {
           </>)}
         </aside>
 
+        {esCelular && !verMazoCel ? (
+          <div className="zc-deck-cel no-print">
+            <span><b>{cards.length - ocultas}</b> cartas listas{ocultas ? ` · ${ocultas} ocultas` : ''}</span>
+            <button className="zc-btn" onClick={() => setVerMazoCel(true)}>Ver cartas</button>
+            <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
+          </div>
+        ) : (
         <main className={`zc-deck-wrap ${imprimirReverso ? 'zc-print-on' : ''}`}>
+          {esCelular && <button className="zc-link no-print zc-deck-ocultar" onClick={() => setVerMazoCel(false)}>Ocultar cartas</button>}
           <div className="zc-deck-head no-print">
             <h2>{banda.name}</h2>
             <span>{f.es} · {tot.modelos} miniaturas · {tot.ducados}/{tot.max || '—'} ducados · {cards.length - ocultas} cartas{ocultas ? ` · ${ocultas} ocultas` : ''}</span>
@@ -726,6 +745,7 @@ export default function CartasTrench() {
           )}
           <p className="zc-legal no-print">Trench Crusade es un juego de Trench Crusade Ltd. Herramienta no oficial hecha por fans: textos resumidos por el club para las cartas.</p>
         </main>
+        )}
       </div>
     </div>
   );

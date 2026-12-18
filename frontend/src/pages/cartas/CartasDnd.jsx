@@ -5,6 +5,8 @@ import ClubCartas from './ClubCartas';
 import { abrirFicha } from './dnd/fichaDnd';
 import PanelLiga from './PanelLiga';
 import PanelMulticlase from './PanelMulticlase';
+import { flushSync } from 'react-dom';
+import { useCelular } from './useCelular';
 import { LIGA, faccionLiga } from './dnd/ligaT3';
 
 const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
@@ -371,6 +373,15 @@ export default function CartasDnd() {
   // Conjuros disponibles
   const grantedIds = d.granted;
   const ligaOn = !!ch.liga?.activa;
+  // Celular: el mazo en vivo no se dibuja hasta pedirlo (ni al imprimir se pierde: se fuerza antes)
+  const esCelular = useCelular();
+  const [verMazoCel, setVerMazoCel] = useState(false);
+  const imprimir = () => { flushSync(() => setVerMazoCel(true)); window.print(); };
+  useEffect(() => {
+    const antes = () => flushSync(() => setVerMazoCel(true));
+    window.addEventListener('beforeprint', antes);
+    return () => window.removeEventListener('beforeprint', antes);
+  }, []);
   const availableSpells = SPELLS.filter((s) => {
     if (ligaOn && LIGA.conjurosProhibidos.includes(s.id)) return false;
     if (spellScope === 'all' || grantedIds.has(s.id)) return true;
@@ -417,6 +428,14 @@ export default function CartasDnd() {
               <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={bloqueado || d.lvlTotal >= 20} aria-label="Subir nivel">+</button>
             </div>
           </div>
+          <label className="zc-char-reglas">
+            <span>Reglas</span>
+            <select value={ch.liga?.activa ? 'liga' : ''} disabled={bloqueado} aria-label="Reglas de juego"
+              onChange={(e) => { const on = e.target.value === 'liga'; update({ liga: { ...(ch.liga || {}), activa: on } }); if (on) setStep(0); }}>
+              <option value="">D&amp;D 2024</option>
+              <option value="liga">{LIGA.nombre}</option>
+            </select>
+          </label>
           <div className="zc-char-actions">
             <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
             {supabase && (userId ? (
@@ -435,7 +454,7 @@ export default function CartasDnd() {
             <details className="zc-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setConfirmDel(false); } }}>
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">
-                <button onClick={(e) => { e.currentTarget.closest('details').open = false; window.print(); }}>Imprimir mazo (3×3)</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; imprimir(); }}>Imprimir mazo (3×3)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarFicha(); }}>Exportar ficha (PDF A4)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarResumen(); }}>Exportar resumen (.txt)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; createCharacter(); }}>Nuevo personaje</button>
@@ -1488,14 +1507,23 @@ export default function CartasDnd() {
               <button className="zc-btn zc-btn-ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>← Anterior</button>
               {step < STEPS.length - 1
                 ? <button className="zc-btn zc-btn-gold" onClick={() => setStep(step + 1)}>Siguiente →</button>
-                : <button className="zc-btn zc-btn-gold" onClick={() => window.print()}>Imprimir mazo</button>}
+                : <button className="zc-btn zc-btn-gold" onClick={imprimir}>Imprimir mazo</button>}
             </div>
           </div>
           </>)}
         </aside>
 
         {/* ---------------- Mazo en vivo ---------------- */}
+        {esCelular && !verMazoCel ? (
+          // En celular las cartas no se dibujan mientras configuras (rinde mucho mejor); se muestran a pedido
+          <div className="zc-deck-cel no-print">
+            <span><b>{cards.length - hiddenCount}</b> cartas listas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}</span>
+            <button className="zc-btn" onClick={() => setVerMazoCel(true)}>Ver cartas</button>
+            <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
+          </div>
+        ) : (
         <main className={`zc-deck-wrap ${imprimirReverso ? 'zc-print-on' : ''}`}>
+          {esCelular && <button className="zc-link no-print zc-deck-ocultar" onClick={() => setVerMazoCel(false)}>Ocultar cartas</button>}
           <div className="zc-deck-head no-print">
             <h2>{ch.name}</h2>
             <span>{d.sp.name} · {d.cl.name} {d.lvl} · {cards.length - hiddenCount} cartas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}{d.scoresDefault ? <b className="zc-warn"> · características por defecto: cópialas en el paso 3</b> : null}</span>
@@ -1660,6 +1688,7 @@ export default function CartasDnd() {
             Reglas basadas en el SRD 5.2 de Wizards of the Coast, bajo licencia CC-BY-4.0. Textos resumidos para las cartas.
           </p>
         </main>
+        )}
       </div>
     </div>
   );
