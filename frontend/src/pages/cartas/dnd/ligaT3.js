@@ -1,0 +1,136 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\ligaT3.js
+// Reglas de la Liga de Aventureros Multiversales · Temporada 03 (El Café de Javier).
+// Fuente: «Liga de Aventureros T3 · Guía de Reglas». Para otra temporada, copiar este archivo y cambiar los datos.
+// Solo se incluye lo que afecta a la ficha y a las cartas; los objetos (píldoras, pergaminos, armas, oro) quedan fuera.
+
+export const LIGA = {
+  id: 'liga-t3',
+  nombre: 'Liga de Aventureros · T3',
+  sede: 'El Café de Javier',
+  mundo: 'Meánbhith',
+  // Nivel de inicio por mesa
+  mesas: { regular: { nombre: 'Sesión regular', nivel: 3 }, rookies: { nombre: 'Rookies (niveles 1–4)', nivel: 1 } },
+  nivelInicioMax: 5,
+  puntos: 27, // compra de puntos obligatoria
+  facciones: [
+    { id: 'pravia', name: 'El Dominio de Pravia', lema: 'Por la Luz y la Corona', gobierno: 'Teocracia absolutista gobernada por una Zarina Ilustrada.',
+      geografia: 'Accidentada; cruento invierno más allá de la Torre Resonante.', religion: 'Iglesia Ortodoxa de la Revelación Divina mediante la Luz Celestial.',
+      especies: ['humano', 'goliat', 'enano', 'orco'] },
+    { id: 'edin', name: 'La Liga de Edín', lema: 'Mérito, Ley y Concordia', gobierno: 'Federación de naciones gobernada por una Asamblea de Representantes.',
+      geografia: 'Planicies, valles al norte y desiertos secos hacia el sur.', religion: 'Libertad de culto; varía por región.',
+      especies: ['elfo', 'gnomo', 'humano', 'tiflin'] },
+    { id: 'inundadas', name: 'Las Ciudades Inundadas', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval.',
+      geografia: 'Islas con ciudades bajo el nivel del mar, cruzadas por canales.', religion: 'Mayoritariamente agnóstica; templos a la Luna y las Mareas.',
+      especies: ['draconido', 'mediano', 'enano'] },
+  ],
+  alineamientos: ['Legal bueno', 'Neutral bueno', 'Caótico bueno', 'Legal neutral', 'Neutral', 'Caótico neutral'],
+  alineamientosMalvados: ['Legal malvado', 'Neutral malvado', 'Caótico malvado'],
+  // Conjuros prohibidos que existen en nuestros datos (Silvery Barbs y Aura of Evasion no están cargados)
+  conjurosProhibidos: ['buenas-bayas'],
+  prohibidosTexto: 'Silvery Barbs, Goodberry y Aura of Evasion; conjuros 2014 no republicados en 2024; dotes y trasfondos de Arcana Unleashed; clases héroe del libro de WoW y la dote Hot Streak.',
+  houseRules: [
+    'No hay flanqueo.',
+    'Poción en uno mismo: Acción adicional; en otro: Acción.',
+    'No se puede tener más de una poción activa en uno mismo.',
+    'Los espacios de sintonía se comparten con familiares e invocaciones.',
+    'Los familiares actúan siempre después de su dueño.',
+    'Se requiere competencia para usar las propiedades mágicas de un objeto.',
+    'El downtime en el Café sucede en tiempo real.',
+  ],
+  // Rangos por XP combinada de la temporada anterior. Los beneficios se acumulan, salvo el nivel de inicio (se usa el más alto).
+  rangos: [
+    { n: 0, nombre: 'Sin rango', xp: 0 },
+    { n: 1, nombre: 'Rango I', xp: 2700, cartas: ['recomendacion'] },
+    { n: 2, nombre: 'Rango II', xp: 6500 },
+    { n: 3, nombre: 'Rango III', xp: 14000, nivelInicio: 4 },
+    { n: 4, nombre: 'Rango IV', xp: 23000, cartas: ['favor'] },
+    { n: 5, nombre: 'Rango V', xp: 34000, nivelInicio: 5, cartas: ['nombre-conocido'] },
+    { n: 6, nombre: 'Rango VI', xp: 48000 },
+    { n: 7, nombre: 'Rango VII', xp: 64000, cartas: ['tablilla'] },
+    { n: 8, nombre: 'Rango VIII', xp: 85000, cartas: ['archivo'] },
+    { n: 9, nombre: 'Rango IX', xp: 100000 },
+  ],
+};
+
+export const faccionLiga = (id) => LIGA.facciones.find((f) => f.id === id) || null;
+
+// Nivel de inicio permitido según mesa y rango (no se suman: vale el más alto)
+export function nivelInicioLiga(liga) {
+  if (liga?.mesa === 'rookies') return LIGA.mesas.rookies.nivel;
+  const porRango = LIGA.rangos.filter((r) => r.n <= (Number(liga?.rango) || 0) && r.nivelInicio).map((r) => r.nivelInicio);
+  return Math.min(LIGA.nivelInicioMax, Math.max(LIGA.mesas.regular.nivel, ...porRango));
+}
+
+// Cartas de beneficio que da el rango (acumuladas)
+export function beneficiosLiga(liga) {
+  const n = Number(liga?.rango) || 0;
+  return LIGA.rangos.filter((r) => r.n <= n).flatMap((r) => r.cartas || []);
+}
+
+const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Cartas que agrega la Liga al mazo (formato de buildDeck)
+export function cartasLiga(ch) {
+  const liga = ch.liga;
+  if (!liga?.activa) return [];
+  const f = faccionLiga(liga.faccion);
+  const out = [];
+  const base = { kind: 'liga', theme: 'custom', costSub: 'Liga T3', passive: false, prompt: '' };
+  if (f) {
+    out.push({ ...base, key: 'liga_origen', cost: 'Pasiva', passive: true, tag: `Origen · ${LIGA.nombre}`, name: f.name,
+      desc: `<i>«${f.lema}»</i><br><b>Gobierno:</b> ${f.gobierno}<br><b>Religión:</b> ${f.religion}`,
+      left: 'Facción de origen', right: LIGA.mundo });
+  }
+  out.push({ ...base, key: 'liga_pocion', cost: 'BA', tag: `Regla de la casa · ${LIGA.sede}`, name: 'Beber una poción',
+    desc: '<b>En ti:</b> Acción adicional. <b>A otra criatura:</b> Acción.<br>No puedes tener más de <b>una poción activa</b> en ti a la vez.',
+    left: 'En otro: Acción', right: 'Regla de la casa' });
+  const ben = beneficiosLiga(liga);
+  if (ben.includes('recomendacion')) {
+    const patron = liga.recomendacion?.patron?.trim();
+    const cond = liga.recomendacion?.condicion?.trim();
+    out.push({ ...base, key: 'liga_recomendacion', cost: 'Gratis', tag: 'Beneficio · Rango I', name: 'Carta de Recomendación', uses: { n: 1, rest: 'DL' },
+      desc: `${patron ? `Emitida por <b>${esc(patron)}</b>. ` : 'Elige quién te recomendó. '}Una vez al día, <b>Ventaja</b> en una prueba de característica ${cond ? `para <b>${esc(cond)}</b>` : 'relacionada con una condición concreta (el DM la valida)'}.`,
+      left: '1 vez al día', right: 'Validada por el DM' });
+  }
+  if (ben.includes('favor')) {
+    out.push({ ...base, key: 'liga_favor', cost: 'Gratis', tag: 'Beneficio · Rango IV', name: 'Favor de Facción', uses: { n: 1, rest: 'T' },
+      desc: `Una vez en la temporada, preséntalo ante un dirigente de ${f ? `<b>${f.name}</b>` : 'tu facción'} para pedir <b>refugio, salvoconducto, información o ayuda</b>.`,
+      left: '1 por temporada', right: 'Consumible' });
+  }
+  if (ben.includes('nombre-conocido')) {
+    const ciudad = liga.ciudad?.trim();
+    out.push({ ...base, key: 'liga_nombre', cost: 'Pasiva', passive: true, tag: 'Beneficio · Rango V', name: 'Nombre Conocido',
+      desc: `Tu fama te precede en ${ciudad ? `<b>${esc(ciudad)}</b>` : 'una ciudad de Meánbhith a tu elección'}: allí tienes <b>Ventaja en Persuasión</b> para conseguir alojamiento, información o favores.`,
+      left: ciudad || 'Elige la ciudad', right: 'Ventaja en Persuasión' });
+  }
+  if (ben.includes('tablilla')) {
+    out.push({ ...base, key: 'liga_tablilla', cost: 'Gratis', tag: 'Beneficio · Rango VII', name: 'Tablilla de Cera', uses: { n: 1, rest: 'T' },
+      desc: 'Una vez en la temporada, hazle al DM una pregunta de <b>sí o no</b> sobre el lore y recibe una respuesta verdadera.',
+      left: '1 por temporada', right: 'Pregunta al DM' });
+  }
+  if (ben.includes('archivo')) {
+    const secreto = liga.secreto?.trim();
+    out.push({ ...base, key: 'liga_archivo', cost: 'Pasiva', passive: true, tag: 'Beneficio · Rango VIII', name: 'Fragmento del Archivo',
+      desc: secreto ? esc(secreto) : 'Un secreto de lore multiversal de la Torre Resonante que solo tu personaje conoce. El DM te lo entrega en privado: anótalo aquí.',
+      left: 'Secreto', right: 'Torre Resonante' });
+  }
+  return out;
+}
+
+// Avisos de reglas de la Liga para el personaje (no bloquean: el DM tiene la última palabra)
+export function avisosLiga(ch, d) {
+  const liga = ch.liga;
+  if (!liga?.activa) return [];
+  const a = [];
+  if (!liga.faccion) a.push('Elige tu facción de origen (obligatorio en la T3).');
+  if (!liga.alineamiento) a.push('Elige un alineamiento (no se permiten malvados).');
+  else if (LIGA.alineamientosMalvados.includes(liga.alineamiento)) a.push('Los personajes malvados no están permitidos.');
+  if ((ch.scoreMethod || '') !== 'compra') a.push(`Las características deben hacerse con compra de ${LIGA.puntos} puntos.`);
+  const prohibidos = (ch.spells || []).filter((id) => LIGA.conjurosProhibidos.includes(id));
+  if (prohibidos.length) a.push('Tienes un conjuro prohibido en la Liga (Buenas Bayas): quítalo de tu lista.');
+  const inicio = nivelInicioLiga(liga);
+  if (liga.creacion !== false && d && (d.lvlTotal || d.lvl) > inicio) a.push(`Un personaje nuevo empieza en nivel ${inicio} con tu mesa y rango. Si ya subiste jugando, desmarca «Personaje nuevo».`);
+  const f = faccionLiga(liga.faccion);
+  if (f && d && !f.especies.includes(ch.speciesId)) a.push(`Tu especie no es de las más comunes en ${f.name} (es solo una sugerencia).`);
+  return a;
+}

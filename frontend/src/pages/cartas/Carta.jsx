@@ -3,10 +3,17 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { vectorArt, dibujo, esVectorial } from './arteVectorial';
 import { alcanceDe, dibujoArea, dibujoAlcance, textosReverso, PIES_CASILLA } from './dnd/dndAlcance';
 
+// Multiclase: abreviatura, color y nombre de cada clase
+export const SELLO_CLASE = {
+  barbaro: ['BÁR', '#b91c1c', 'Bárbaro'], bardo: ['BAR', '#db2777', 'Bardo'], clerigo: ['CLÉ', '#ca8a04', 'Clérigo'], druida: ['DRU', '#15803d', 'Druida'],
+  guerrero: ['GUE', '#78716c', 'Guerrero'], monje: ['MON', '#0891b2', 'Monje'], paladin: ['PAL', '#d97706', 'Paladín'], explorador: ['EXP', '#4d7c0f', 'Explorador'],
+  picaro: ['PÍC', '#334155', 'Pícaro'], hechicero: ['HEC', '#dc2626', 'Hechicero'], brujo: ['BRU', '#7e22ce', 'Brujo'], mago: ['MAG', '#1d4ed8', 'Mago'],
+};
+
 // Casillas de usos para marcar a lápiz en la carta impresa
 function usosHtml(u) {
   if (!u || !u.n) return '';
-  const descanso = u.rest === 'DC' ? 'Descanso corto' : u.short ? `${u.short === 1 ? 'uno' : u.short} en Descanso corto y todos en Descanso largo` : 'Descanso largo';
+  const descanso = u.rest === 'DC' ? 'Descanso corto' : u.rest === 'T' ? 'la próxima temporada' : u.short ? `${u.short === 1 ? 'uno' : u.short} en Descanso corto y todos en Descanso largo` : 'Descanso largo';
   const marcas = u.n <= 10 ? '<span class="zc-uses-boxes">' + '○'.repeat(u.n).split('').join(' ') + '</span>' : `____ / ${u.n}`;
   return `<div class="zc-uses"><b>${u.label === 'gratis' ? 'Uso gratis' : 'Usos'}:</b> ${marcas} <i>· se recupera en ${descanso}</i></div>`;
 }
@@ -142,6 +149,10 @@ function CartaFrente({ card, art, onClick, completa = null }) {
           {card.costSub ? <span className="zc-gem-sub">{card.costSub}</span> : null}
         </div>
         <div className="zc-pill">{card.tag}</div>
+        {card.clase && SELLO_CLASE[card.clase] && (
+          // Multiclase: sello de color de la clase a la que pertenece la carta
+          <span className="zc-sello-clase" style={{ '--sc': SELLO_CLASE[card.clase][1] }} title={SELLO_CLASE[card.clase][2]}>{SELLO_CLASE[card.clase][0]}</span>
+        )}
 
         <div className="zc-art">
           {art && !elegido ? (

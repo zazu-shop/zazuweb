@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\ModoMazo.jsx
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Carta, { Brillo } from './Carta';
+import Carta, { Brillo, SELLO_CLASE } from './Carta';
 import { alcanceDe } from './dnd/dndAlcance';
 import PrepararConjuros from './PrepararConjuros';
 import Dados, { CaraDado, IconoDado, leerTirada, leerGolpe } from './Dados';
@@ -20,8 +20,9 @@ const TIPOS = [
   { key: 'species', label: 'Raza', kinds: ['species'] },
   { key: 'class', label: 'Clase y subclase', kinds: ['class', 'subclass'] },
   { key: 'weapon', label: 'Armas', kinds: ['weapon'] },
-  { key: 'custom', label: 'Dotes y extras', kinds: ['custom', 'feat', 'background'] },
+  { key: 'custom', label: 'Dotes y extras', kinds: ['custom', 'feat', 'background', 'liga'] },
 ];
+// Multiclase: un filtro por cada clase que aparece en las cartas
 
 const ACCIONES = [
   { key: 'all', label: 'Cualquier uso' },
@@ -129,6 +130,11 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   const tocarPacto = (i) => set((e) => ({ pactUsed: i < (e.pactUsed || 0) ? i : i + 1 }));
 
   // ---------- Usos limitados de cada carta
+  // Multiclase: un filtro por clase (las cartas de clase, subclase y conjuros llevan c.clase)
+  const tiposTodos = useMemo(() => {
+    const ids = [...new Set(cards.map((c) => c.clase).filter(Boolean))];
+    return ids.length > 1 ? [...TIPOS, ...ids.map((id) => ({ key: `clase_${id}`, label: `Clase: ${SELLO_CLASE[id]?.[2] || id}`, test: (c) => c.clase === id }))] : TIPOS;
+  }, [cards]);
   const [utilAbierto, setUtilAbiertoRaw] = useState(() => { try { return localStorage.getItem('zazu_mazo_util') === '1'; } catch { return false; } });
   const setUtilAbierto = (v) => { setUtilAbiertoRaw(v); try { localStorage.setItem('zazu_mazo_util', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
   const usados = (c) => Math.min(c.uses?.n || 0, estado.uses?.[c.key] || 0);
@@ -139,7 +145,9 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   });
   const sumarUso = (c, delta) => set((e) => ({ uses: { ...e.uses, [c.key]: Math.max(0, Math.min(c.uses.n, (e.uses?.[c.key] || 0) + delta)) } }));
 
-  const descansoLargo = () => set({ hp: null, temp: 0, acMod: 0, used: {}, pactUsed: 0, uses: {}, conc: null, concDano: null });
+  // Los usos «por temporada» (Liga) no vuelven con el descanso largo
+  const descansoLargo = () => set((e) => ({ hp: null, temp: 0, acMod: 0, used: {}, pactUsed: 0, conc: null, concDano: null,
+    uses: Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => cards.find((c) => c.key === k)?.uses?.rest === 'T')) }));
   const descansoCorto = () => set((e) => {
     const uses = { ...e.uses };
     // Un descanso corto dura 1 hora: termina los conjuros de concentración de hasta 1 h
@@ -195,7 +203,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   // ---------- Filtros
   // Filtra con un tipo, una forma de uso y la búsqueda (los contadores usan la misma regla)
   const filtrar = (tk, ak) => {
-    const t = TIPOS.find((x) => x.key === tk);
+    const t = tiposTodos.find((x) => x.key === tk);
     const a = ACCIONES.find((x) => x.key === ak);
     const query = sinTildes(q.trim());
     return cards.filter((c) => {
@@ -290,7 +298,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
 
   const conUsos = cards.filter((c) => c.uses && !c.hidden);
   const hpPct = hpMax ? Math.round((hp / hpMax) * 100) : 0;
-  const filtroLabel = [TIPOS.find((t) => t.key === tipo)?.label, accion !== 'all' ? ACCIONES.find((a) => a.key === accion)?.label : '', q.trim() ? `«${q.trim()}»` : '']
+  const filtroLabel = [tiposTodos.find((t) => t.key === tipo)?.label, accion !== 'all' ? ACCIONES.find((a) => a.key === accion)?.label : '', q.trim() ? `«${q.trim()}»` : '']
     .filter(Boolean).join(' · ');
 
   // ======================================================================
@@ -464,7 +472,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
       {(() => {
         // Utilidades: lo que se usa y no tira dados (niebla, alarma, sentido sísmico…): no aparece en "Tus tiradas"
         const enTiradas = new Set((stats?.rolls || []).map((r) => r.key).filter(Boolean));
-        const util = cards.filter((c) => !c.hidden && ['spell', 'species', 'class', 'subclass', 'background', 'feat', 'custom'].includes(c.kind)
+        const util = cards.filter((c) => !c.hidden && ['spell', 'species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga'].includes(c.kind)
           && c.cost && c.cost !== 'Pasiva' && !enTiradas.has(c.key));
         if (!util.length) return null;
         const conjuros = util.filter((c) => c.kind === 'spell');
@@ -483,7 +491,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
                   {c.conc && <small className="is-conc">◉ conc. {c.conc.dur}</small>}
                   {c.ritual && <small>ritual</small>}
                   {c.via && <small>{c.via}</small>}
-                  {n > 0 && <small className={quedan ? '' : 'is-agotado'}>{quedan}/{n} {c.uses.rest === 'DC' ? 'por DC' : 'por DL'}</small>}
+                  {n > 0 && <small className={quedan ? '' : 'is-agotado'}>{quedan}/{n} {c.uses.rest === 'DC' ? 'por DC' : c.uses.rest === 'T' ? 'por temporada' : 'por DL'}</small>}
                 </span>
               </button>
             </li>
@@ -530,7 +538,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
           {conUsos.map((c) => (
             <div key={c.key} className="zm-use-line">
               <button className="zm-use-name" onClick={() => abrirCarta(c.key)}>
-                {c.name}<small>{c.uses.label === 'gratis' ? 'gratis · ' : ''}{c.uses.rest === 'DC' ? 'desc. corto' : c.uses.short ? `+${c.uses.short} en corto · todos en largo` : 'desc. largo'}</small>
+                {c.name}<small>{c.uses.label === 'gratis' ? 'gratis · ' : ''}{c.uses.rest === 'DC' ? 'desc. corto' : c.uses.rest === 'T' ? 'por temporada' : c.uses.short ? `+${c.uses.short} en corto · todos en largo` : 'desc. largo'}</small>
               </button>
               {c.uses.n <= 10 ? (
                 <div>{Array.from({ length: c.uses.n }, (_, i) => (
@@ -649,7 +657,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
         ) : (
           <div className="zm-track" ref={trackRef} onScroll={onScroll}>
             {visibles.map((c, i) => (
-              <div className="zm-slide" key={c.key}>
+              <div className={`zm-slide ${i === index ? 'is-actual' : ''}`} key={c.key}>
                 <div className={`zm-scale ${hechizo?.key === c.key ? 'is-lanzando' : ''}`} style={{ width: CARD_W * scale, height: CARD_H * scale }}>
                   {Math.abs(i - index) <= 1 ? (
                     <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
@@ -690,7 +698,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
           <div className="zm-action">
             {u && (
               <div className="zm-uses" aria-label={`Usos de ${actual.name}`}>
-                <span>Usos · {u.rest === 'DC' ? 'desc. corto' : u.short ? `+${u.short} en corto, todos en largo` : 'desc. largo'}</span>
+                <span>Usos · {u.rest === 'DC' ? 'desc. corto' : u.rest === 'T' ? 'por temporada' : u.short ? `+${u.short} en corto, todos en largo` : 'desc. largo'}</span>
                 {u.n <= 10 ? (
                   Array.from({ length: u.n }, (_, i) => (
                     <button key={i} className={`zm-gem ${i < usados(actual) ? 'is-used' : ''}`} onClick={() => tocarUso(actual, i)} aria-label={`Uso ${i + 1}`} />
@@ -737,7 +745,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
         />
         <h4>Tipo de carta</h4>
         <div className="zm-drawer-list">
-          {TIPOS.map((t) => {
+          {tiposTodos.map((t) => {
             const n = conteoTipo(t.key);
             if (t.key !== 'all' && !n) return null;
             return (

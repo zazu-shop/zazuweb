@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import EstadoGuardado from './EstadoGuardado';
 import ClubCartas from './ClubCartas';
 import { abrirFicha } from './dnd/fichaDnd';
+import PanelLiga from './PanelLiga';
+import PanelMulticlase from './PanelMulticlase';
+import { LIGA, faccionLiga } from './dnd/ligaT3';
 
 const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
 import MisImagenes from './MisImagenes';
@@ -367,8 +370,12 @@ export default function CartasDnd() {
 
   // Conjuros disponibles
   const grantedIds = d.granted;
+  const ligaOn = !!ch.liga?.activa;
   const availableSpells = SPELLS.filter((s) => {
+    if (ligaOn && LIGA.conjurosProhibidos.includes(s.id)) return false;
     if (spellScope === 'all' || grantedIds.has(s.id)) return true;
+    // Multiclase: la lista de cada clase lanzadora, hasta el nivel que esa clase puede preparar
+    if (d.multi && d.lanzadores.length) return d.lanzadores.some((x) => x.list && s.cls.includes(x.list) && (s.lvl === 0 || s.lvl <= x.max));
     if (!d.spellList) return false;
     return s.cls.includes(d.spellList) && (s.lvl === 0 || s.lvl <= d.maxSpellLevel);
   });
@@ -403,11 +410,11 @@ export default function CartasDnd() {
             <input value={ch.name} readOnly={bloqueado} onChange={(e) => update({ name: e.target.value })} />
           </label>
           <div className="zc-char-level">
-            <span>Nivel</span>
+            <span>{d.multi ? `Nivel ${d.cl.name}` : 'Nivel'}{d.multi ? <small className="zc-nivel-total"> · total {d.lvlTotal}</small> : null}</span>
             <div className="zc-stepper">
               <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={bloqueado || d.lvl <= 1} aria-label="Bajar nivel">−</button>
               <input type="number" min="1" max="20" value={ch.level} readOnly={bloqueado} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
-              <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={bloqueado || d.lvl >= 20} aria-label="Subir nivel">+</button>
+              <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={bloqueado || d.lvlTotal >= 20} aria-label="Subir nivel">+</button>
             </div>
           </div>
           <div className="zc-char-actions">
@@ -478,6 +485,7 @@ export default function CartasDnd() {
 
           <div className="zc-panel">
 
+            {step === 0 && <PanelLiga ch={ch} d={d} metodo={metodo} update={update} />}
             {step === 0 && (
               <div className="zc-choice-grid">
                 {Object.entries(SPECIES).map(([id, s]) => (
@@ -734,13 +742,14 @@ export default function CartasDnd() {
                     </>
                   )}
                 </div>
-                {d.elecciones.map(({ e, elegidas, cuantas, opciones }) => {
+                <PanelMulticlase ch={ch} d={d} update={update} />
+                {d.elecciones.map(({ e, elegidas, cuantas, opciones, clase }) => {
                   const actual = ch.choices?.[e.key];
                   const setSel = (v) => update((c) => ({ choices: { ...(c.choices || {}), [e.key]: v } }));
                   const lista = Array.isArray(actual) ? actual : [];
                   return (
                     <div key={e.key} className="zc-box">
-                      <h4>{e.titulo} {e.unica ? '' : <small className="zc-muted">· {elegidas.length} de {cuantas}</small>}</h4>
+                      <h4>{e.titulo}{clase ? ` · ${CLASSES[clase].name}` : ''} {e.unica ? '' : <small className="zc-muted">· {elegidas.length} de {cuantas}</small>}</h4>
                       {e.unica ? (
                         <div className="zc-seg">
                           {opciones.map((op) => <button key={op.id} className={actual === op.id ? 'is-on' : ''} onClick={() => setSel(op.id)}>{op.name}</button>)}
@@ -805,10 +814,11 @@ export default function CartasDnd() {
                   {scoreMode === 'base' && (
                     <div className="zc-metodo">
                       <div className="zc-seg zc-seg-3">
-                        <button className={metodo === 'array' ? 'is-on' : ''} onClick={() => elegirMetodo('array')}>Array estándar</button>
+                        <button className={metodo === 'array' ? 'is-on' : ''} disabled={ligaOn} onClick={() => elegirMetodo('array')}>Array estándar</button>
                         <button className={metodo === 'compra' ? 'is-on' : ''} onClick={() => elegirMetodo('compra')}>Compra de puntos</button>
-                        <button className={metodo === 'libre' ? 'is-on' : ''} onClick={() => elegirMetodo('libre')}>Tiradas / libre</button>
+                        <button className={metodo === 'libre' ? 'is-on' : ''} disabled={ligaOn} onClick={() => elegirMetodo('libre')}>Tiradas / libre</button>
                       </div>
+                      {ligaOn && <p className="zc-metodo-estado">Liga de Aventureros: solo compra de {LIGA.puntos} puntos.</p>}
                       {metodo === 'array' && (
                         <p className={`zc-metodo-estado ${arrayOk ? 'is-ok' : 'is-pend'}`}>
                           {arrayOk ? '✓ Usas 15, 14, 13, 12, 10 y 8, una vez cada uno.' : <>Cada número va una sola vez. Faltan: <b>{arrayFaltan.join(', ')}</b>. Al elegir uno ya usado, se intercambia con esa característica (⇄).</>}
@@ -878,19 +888,20 @@ export default function CartasDnd() {
                   </p>
                 )}
 
-                {d.asiLevels.length > 0 ? (
+                {d.feats.length > 0 ? (
                   <div className="zc-box">
                     <h4>Mejoras por nivel</h4>
                     <p className="zc-hint">En cada uno de estos niveles eliges subir características o tomar una dote.</p>
-                    {d.asiLevels.map((L) => {
-                      const entry = (ch.feats || {})[L] || {};
+                    {d.feats.map(({ level: L, clave: claveMc, etiqueta }) => {
+                      const clave = claveMc || L;
+                      const entry = (ch.feats || {})[clave] || {};
                       const feat = featById(entry.id);
-                      const setEntry = (patch) => update((c) => ({ feats: { ...(c.feats || {}), [L]: { ...((c.feats || {})[L] || {}), ...patch } } }));
+                      const setEntry = (patch) => update((c) => ({ feats: { ...(c.feats || {}), [clave]: { ...((c.feats || {})[clave] || {}), ...patch } } }));
                       const opciones = FEATS.filter((x) => (L === 19 ? true : x.type !== 'epic'));
                       const choices = feat?.spellChoice ? SPELLS.filter((sp) => sp.lvl === feat.spellChoice.lvl && feat.spellChoice.schools.includes(sp.school)) : [];
                       return (
-                        <div key={L} className="zc-feat-row">
-                          <span className="zc-feat-lvl">Nv {L}</span>
+                        <div key={clave} className="zc-feat-row">
+                          <span className="zc-feat-lvl">{etiqueta || (d.multi ? `${d.cl.name} ${L}` : `Nv ${L}`)}</span>
                           <select value={entry.id || ''} onChange={(e) => setEntry({ id: e.target.value, abilities: [], spell: '' })}>
                             <option value="">— Sin elegir —</option>
                             {opciones.map((x) => <option key={x.id} value={x.id}>{x.name}{x.type === 'epic' ? ' (don épico)' : ''}</option>)}
@@ -926,7 +937,7 @@ export default function CartasDnd() {
                   const propias = ch.skills.filter((x) => !bgSk.includes(x));
                   const de = (n) => `${n} habilidad${n === 1 ? '' : 'es'}`;
                   const piden = [
-                    d.skillBudget.clase ? `${de(d.skillBudget.clase)} de ${d.cl.name}${ch.classId === 'barbaro' && d.lvl >= 3 ? ' (2 + 1 de Conocimiento Primigenio)' : ''}${d.bonoGlamur('CAR') ? ' (+1 de Glamur de Otro Mundo: Engaño, Interpretación o Persuasión)' : ''}` : '',
+                    d.skillBudget.clase ? `${de(d.skillBudget.clase)} de ${d.multi ? d.clasesMc.map((x) => x.cl.name).join(' y ') + ' (multiclase: +1 de Bardo, Explorador o Pícaro)' : d.cl.name}${ch.classId === 'barbaro' && d.lvl >= 3 ? ' (2 + 1 de Conocimiento Primigenio)' : ''}${d.bonoGlamur('CAR') ? ' (+1 de Glamur de Otro Mundo: Engaño, Interpretación o Persuasión)' : ''}` : '',
                     d.skillBudget.especie ? `1 de tu especie (${d.sp.name})` : '',
                     d.skillBudget.dotes ? `${d.skillBudget.dotes} de tus dotes` : '',
                   ].filter(Boolean);
@@ -1626,10 +1637,10 @@ export default function CartasDnd() {
               stats={{
                 senses: [...d.senses, ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
                 hpMax: d.hp, ac: d.ac, slots: d.slots, pact: d.pact,
-                subtitle: `${d.sp.name} · ${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''} · Nivel ${d.lvl}`,
+                subtitle: `${d.sp.name} · ${d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''}`} · Nivel ${d.lvlTotal}${ligaOn && faccionLiga(ch.liga.faccion) ? ` · ${faccionLiga(ch.liga.faccion).name}` : ''}`,
                 portrait: ch.art?.hero || null,
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
-                especie: d.sp.name, clase: d.cl.name, subclase: d.sub?.name || '', nivel: d.lvl,
+                especie: d.sp.name, clase: d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : d.cl.name, subclase: d.multi ? d.clasesMc.map((x) => x.sub?.name).filter(Boolean).join(' · ') : d.sub?.name || '', nivel: d.lvlTotal,
                 init: d.initiative, speed: d.speed, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
                 caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls, initDesglose: d.initDesglose,
                 reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),

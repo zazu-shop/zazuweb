@@ -4,6 +4,7 @@
 import { SKILLS, WEAPONS } from './dndData';
 import { SKILLS_EN } from './dndIngles';
 import { buildDeck, fmt, masteryCount, masteredIds } from './dndCalc';
+import { LIGA, faccionLiga } from './ligaT3';
 
 const ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
 const NOMBRE = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
@@ -30,15 +31,20 @@ export function fichaHtml(ch) {
   const maestrias = masteryCount(ch.classId, d.lvl, ch)
     ? masteredIds(ch, d.lvl).map((id) => (WEAPONS.find((x) => x.id === id) || (ch.customWeapons || []).find((x) => x.id === id) || { name: id })).map((w) => `${w.name}${w.mastery ? ` (${w.mastery})` : ''}`)
     : [];
+  const liga = ch.liga?.activa ? ch.liga : null;
+  const faccion = liga ? faccionLiga(liga.faccion) : null;
   const fecha = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
 
   const cabecera = `
     <header class="cab">
       <div class="cab-txt">
-        <p class="sello">Zazu · Taller de Objetos Arcanos · D&amp;D 2024</p>
+        <p class="sello">${liga ? `${esc(LIGA.nombre)} · ${esc(LIGA.sede)}` : 'Zazu · Taller de Objetos Arcanos · D&amp;D 2024'}</p>
         <h1>${esc(ch.name || 'Sin nombre')}</h1>
-        <p class="linea">${esc(d.sp.name)}${d.lineage ? ` (${esc(d.lineage.name)})` : ''} · ${esc(d.cl.name)} nivel ${d.lvl}${sub ? ` · ${esc(sub)}` : ''}</p>
-        <p class="linea tenue">Trasfondo: ${esc(d.bgInfo.name || '—')}${ch.alignment ? ` · ${esc(ch.alignment)}` : ''}${ch.player ? ` · Jugador: ${esc(ch.player)}` : ''}</p>
+        <p class="linea">${esc(d.sp.name)}${d.lineage ? ` (${esc(d.lineage.name)})` : ''} · ${d.multi
+          ? `Nivel ${d.lvlTotal} · ${esc(d.clasesMc.map((x) => `${x.cl.name} ${x.level}${x.principal ? (sub ? ` (${sub})` : '') : x.sub ? ` (${x.sub.name})` : ''}`).join(' / '))}`
+          : `${esc(d.cl.name)} nivel ${d.lvl}${sub ? ` · ${esc(sub)}` : ''}`}</p>
+        <p class="linea tenue">Trasfondo: ${esc(d.bgInfo.name || '—')}${liga?.alineamiento ? ` · ${esc(liga.alineamiento)}` : ch.alignment ? ` · ${esc(ch.alignment)}` : ''}${ch.player ? ` · Jugador: ${esc(ch.player)}` : ''}</p>
+        ${faccion ? `<p class="linea faccion">${esc(faccion.name)} · <i>«${esc(faccion.lema)}»</i></p>` : ''}
       </div>
       ${retrato ? `<div class="retrato"><img src="${esc(retrato)}" alt=""></div>` : '<div class="retrato vacio"><span>Retrato</span></div>'}
     </header>`;
@@ -48,7 +54,7 @@ export function fichaHtml(ch) {
       ${[
         ['CA', d.ac, `${d.armor.name}${ch.shield ? ' + escudo' : ''}`],
         ['Puntos de golpe', d.hp, `máximo · actuales ____`],
-        ['Dados de golpe', `${d.lvl}d${d.cl.hitDie}`, 'gastados ____'],
+        ['Dados de golpe', d.multi ? d.clasesMc.map((x) => `${x.level}d${x.cl.hitDie}`).join('+') : `${d.lvl}d${d.cl.hitDie}`, 'gastados ____'],
         ['Iniciativa', fmt(d.initiative), ''],
         ['Velocidad', `${d.speed}`, 'pies'],
         ['Competencia', `+${d.prof}`, ''],
@@ -92,9 +98,8 @@ export function fichaHtml(ch) {
       <table><thead><tr><th>Arma / efecto</th><th>Golpe</th><th>Daño</th><th>Tipo</th></tr></thead><tbody>${armas.map(fila).join('')}</tbody></table>
     </section>` : '';
 
-  const espacios = d.caster === 'pact'
-    ? `<div class="espacios"><span>Pacto · nv ${d.pact?.lvl ?? ''}</span>${orbes(d.pact?.n || 0)}</div>`
-    : d.slots.map((n, i) => (n ? `<div class="espacios"><span>Nivel ${i + 1}</span>${orbes(n)}</div>` : '')).join('');
+  const espacios = d.slots.map((n, i) => (n ? `<div class="espacios"><span>Nivel ${i + 1}</span>${orbes(n)}</div>` : '')).join('')
+    + (d.pact ? `<div class="espacios"><span>Pacto · nv ${d.pact.lvl}</span>${orbes(d.pact.n)}</div>` : '');
   const porNivel = {};
   conjuros.forEach((c) => { (porNivel[c.spellLevel] = porNivel[c.spellLevel] || []).push(c); });
   const listaConjuros = Object.keys(porNivel).sort((a, b) => a - b).map((nv) => `
@@ -104,7 +109,9 @@ export function fichaHtml(ch) {
   const magiaHtml = d.caster || conjuros.length ? `
     <section class="caja magia">
       <h2>Magia</h2>
-      ${d.caster ? `<div class="magia-cab"><div><span>Característica</span><b>${esc(d.castAbility)}</b></div><div><span>CD de salvación</span><b>${d.spellDC}</b></div><div><span>Ataque de conjuro</span><b>${fmt(d.spellAtk)}</b></div></div>` : ''}
+      ${d.caster ? (d.multi && d.lanzadores.length > 1
+        ? d.lanzadores.map((x) => `<div class="magia-cab"><div><span>${esc(d.clasesMc.find((c) => c.classId === x.classId).cl.name)}</span><b>${esc(x.ab)}</b></div><div><span>CD de salvación</span><b>${8 + d.prof + d.m[x.ab]}</b></div><div><span>Ataque de conjuro</span><b>${fmt(d.prof + d.m[x.ab])}</b></div></div>`).join('')
+        : `<div class="magia-cab"><div><span>Característica</span><b>${esc(d.castAbility)}</b></div><div><span>CD de salvación</span><b>${d.spellDC}</b></div><div><span>Ataque de conjuro</span><b>${fmt(d.spellAtk)}</b></div></div>`) : ''}
       ${espacios ? `<div class="slots">${espacios}</div>` : ''}
       ${magia.length ? `<table><thead><tr><th>Conjuro</th><th>Golpe</th><th>Efecto</th><th>Tipo</th></tr></thead><tbody>${magia.map(fila).join('')}</tbody></table>` : ''}
       <div class="conjuros">${listaConjuros}</div>
@@ -118,11 +125,12 @@ export function fichaHtml(ch) {
         ${rasgos.map((c) => `
           <article>
             <h4>${esc(c.name)} <small>${esc(c.tag || '')}</small></h4>
-            <p class="meta">${esc(COSTE[c.cost] || c.cost || '')}${c.uses ? ` · ${c.uses.n} por ${c.uses.rest === 'DC' ? 'descanso corto' : 'descanso largo'} ${orbes(c.uses.n, 'peq')}` : ''}</p>
+            <p class="meta">${esc(COSTE[c.cost] || c.cost || '')}${c.uses ? ` · ${c.uses.n} por ${c.uses.rest === 'DC' ? 'descanso corto' : c.uses.rest === 'T' ? 'temporada' : 'descanso largo'} ${orbes(c.uses.n, 'peq')}` : ''}</p>
             <p>${rico(c.desc)}</p>
           </article>`).join('')}
       </div>
     </section>
+    ${liga ? `<section class="caja casa"><h2>Reglas de la casa · ${esc(LIGA.sede)}</h2><ul>${LIGA.houseRules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></section>` : ''}
     <section class="caja notas">
       <h2>Equipo y notas</h2>
       <div class="renglones">${'<i></i>'.repeat(10)}</div>
@@ -242,6 +250,8 @@ td.num { font: 600 9pt 'JetBrains Mono', monospace; white-space: nowrap; color: 
 .rasgos .meta { margin: .3mm 0 .6mm; font: 600 7pt 'JetBrains Mono', monospace; color: var(--oro); text-transform: uppercase; letter-spacing: .05em; }
 .rasgos p { margin: 0; font-size: 9.5pt; }
 .notas { margin-top: 3mm; }
+.faccion { color: var(--vio); font-size: 11pt; }
+.casa { margin-top: 3mm; } .casa ul { margin: 0; padding-left: 4mm; columns: 2; column-gap: 6mm; font-size: 9pt; } .casa li { break-inside: avoid; margin-bottom: .6mm; }
 .renglones { display: grid; gap: 6mm; padding-top: 3mm; }
 .renglones i { border-bottom: 1px solid var(--linea); }
 footer { margin-top: 4mm; text-align: center; font: 7pt 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); }

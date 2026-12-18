@@ -376,7 +376,7 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
       <div className="zm-stage" ref={stageRef}>
         <div className="zm-track" ref={trackRef} onScroll={onScroll}>
           {visibles.map((c, i) => (
-            <div className="zm-slide" key={c.key}>
+            <div className={`zm-slide ${i === index ? 'is-actual' : ''}`} key={c.key}>
               <div className="zm-scale" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
                 {Math.abs(i - index) <= 1 ? (
                   <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }} onClick={verPalabra}>
