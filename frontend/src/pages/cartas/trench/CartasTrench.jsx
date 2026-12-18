@@ -16,6 +16,7 @@ import { listarMazos, guardarMazo, borrarMazo } from '../../../lib/cartasService
 import { CATEGORIAS, FACCIONES, GRUPOS_GLOSARIO, PALABRAS_ARMA, formato } from './trenchData';
 import { nuevaBanda, bandaEjemplo, unidadDesde, unidadVacia, nuevaArma, buildBanda, faccionDe, countersDe, keywordsDe, reglasDe, marcaDe, fmtD, varianteDe, catalogoDe, mercenariosDe } from './trenchCalc';
 import EstadoGuardado from '../EstadoGuardado';
+import ClubCartas from '../ClubCartas';
 import MisImagenes from '../MisImagenes';
 import '../cartas.css';
 import './trench.css';
@@ -267,6 +268,10 @@ export default function CartasTrench() {
             ) : (
               <Link className="zc-btn zc-btn-gold" to={`/cuenta/login?volver=${VOLVER}`}>Guardar</Link>
             ))}
+            {supabase && !cargandoAuth && (
+              <ClubCartas userId={userId} juego="trench" item={banda}
+                onRecibido={(g) => { setStore((s) => ({ ...s, bandas: [...s.bandas.filter((b) => !b.isExample), { ...g, id: g.cloudId }], currentId: g.cloudId })); setStep(0); setAbierta(null); }} />
+            )}
             <details className="zc-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setConfirmDel(false); } }}>
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">

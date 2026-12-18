@@ -1,6 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\CartasDnd.jsx
 import { useEffect, useMemo, useState } from 'react';
 import EstadoGuardado from './EstadoGuardado';
+import ClubCartas from './ClubCartas';
 
 const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
 import MisImagenes from './MisImagenes';
@@ -414,6 +415,10 @@ export default function CartasDnd() {
             ) : (
               <Link className="zc-btn zc-btn-gold" to="/cuenta/login?volver=/bitacora/cartas">Guardar</Link>
             ))}
+            {supabase && !cargandoAuth && (
+              <ClubCartas userId={userId} juego="dnd" item={ch}
+                onRecibido={(g) => { setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !c.isExample), { ...g, id: g.cloudId }], currentId: g.cloudId })); setStep(0); }} />
+            )}
             <details className="zc-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setConfirmDel(false); } }}>
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">

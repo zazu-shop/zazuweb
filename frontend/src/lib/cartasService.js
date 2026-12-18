@@ -101,3 +101,71 @@ export async function borrarMazo(mazoId, userId) {
   const { error } = await supabase.from("mazos_dnd").delete().eq("id", mazoId);
   lanzar(error);
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Club: amigos y mazos compartidos (ver supabase/migrations_club.sql). Todo pasa por funciones del
+// servidor, que revisan amistad, límites y dueño; la app nunca escribe directo en esas tablas.
+
+async function rpc(nombre, args) {
+  const { data, error } = await supabase.rpc(nombre, args);
+  if (error) {
+    // Si todavía no se corrió la migración del club, un aviso claro en vez del error técnico
+    if (/function .* does not exist|Could not find the function/i.test(error.message)) throw new Error("El club aún no está activado en la base de datos.");
+    throw new Error(error.message);
+  }
+  return data;
+}
+
+// Mi alias y código de amigo (lo crea la primera vez). Con alias, lo cambia.
+export async function miPerfilClub(alias) {
+  const data = await rpc("club_mi_perfil", { p_alias: alias ?? null });
+  return Array.isArray(data) ? data[0] : data;
+}
+export const listarAmigos = () => rpc("club_amigos");
+export const solicitarAmistad = (codigo) => rpc("club_solicitar_amistad", { p_codigo: codigo });
+export const responderAmistad = (id, aceptar) => rpc("club_responder_amistad", { p_id: id, p_aceptar: aceptar });
+export const quitarAmistad = (id) => rpc("club_quitar_amistad", { p_id: id });
+export const bloquearAmistad = (id) => rpc("club_bloquear", { p_id: id });
+export const compartirMazo = (mazoId, amigoId) => rpc("club_compartir_mazo", { p_mazo: mazoId, p_para: amigoId });
+export const listarRecibidos = () => rpc("club_recibidos");
+export const rechazarEnvio = (id) => rpc("club_responder_envio", { p_id: id, p_aceptar: false });
+
+// Pasa una imagen pública (de la carpeta de quien envía) a data:… para subirla como propia
+async function urlADataUrl(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("imagen no disponible");
+  const blob = await res.blob();
+  return new Promise((ok, mal) => {
+    const lector = new FileReader();
+    lector.onload = () => ok(lector.result);
+    lector.onerror = mal;
+    lector.readAsDataURL(blob);
+  });
+}
+
+// Acepta un mazo recibido: lo guarda como mazo propio (con su arte copiado a mi carpeta) y marca el envío.
+// Devuelve el personaje/banda guardado y cuántas imágenes no se pudieron copiar.
+export async function aceptarEnvio(envio, userId, nombreLibre) {
+  const { cloudId, ownerId, dirty, savedAt, id, ...datos } = envio.datos || {};
+  const art = {};
+  let sinArte = 0;
+  for (const [clave, valor] of Object.entries(datos.art || {})) {
+    if (typeof valor !== "string" || !valor) continue;
+    try {
+      art[clave] = valor.startsWith("data:") ? valor : await urlADataUrl(valor);
+    } catch {
+      sinArte += 1; // la imagen ya no existe: la carta queda sin arte
+    }
+  }
+  const nuevo = {
+    ...datos,
+    id: crypto.randomUUID(),
+    name: nombreLibre || datos.name || envio.nombre,
+    art,
+    isExample: false,
+    compartidoPor: envio.de_alias,
+  };
+  const guardado = await guardarMazo(nuevo, userId);
+  await rpc("club_responder_envio", { p_id: envio.id, p_aceptar: true });
+  return { guardado, sinArte };
+}
