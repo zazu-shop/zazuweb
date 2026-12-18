@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import EstadoGuardado from './EstadoGuardado';
 import ClubCartas from './ClubCartas';
+import { abrirFicha } from './dnd/fichaDnd';
 
 const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
 import MisImagenes from './MisImagenes';
@@ -286,6 +287,11 @@ export default function CartasDnd() {
     }
   };
 
+  // Ficha A4 con el estilo del Taller, en una pestaña lista para guardar como PDF
+  const exportarFicha = () => {
+    if (!abrirFicha(ch)) setNotice('Tu navegador bloqueó la ventana de la ficha. Permite ventanas emergentes para este sitio y vuelve a intentarlo.');
+  };
+
   // Descarga un .txt con todo lo calculado, para comparar con otra hoja
   const exportarResumen = () => {
     const blob = new Blob([resumenTexto(ch)], { type: 'text/plain;charset=utf-8' });
@@ -423,6 +429,7 @@ export default function CartasDnd() {
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; window.print(); }}>Imprimir mazo (3×3)</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarFicha(); }}>Exportar ficha (PDF A4)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarResumen(); }}>Exportar resumen (.txt)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; createCharacter(); }}>Nuevo personaje</button>
                 <button className="zc-more-danger" onClick={deleteCharacter} disabled={store.characters.length <= 1}>
@@ -919,7 +926,7 @@ export default function CartasDnd() {
                   const propias = ch.skills.filter((x) => !bgSk.includes(x));
                   const de = (n) => `${n} habilidad${n === 1 ? '' : 'es'}`;
                   const piden = [
-                    d.skillBudget.clase ? `${de(d.skillBudget.clase)} de ${d.cl.name}${ch.classId === 'barbaro' && d.lvl >= 3 ? ' (2 + 1 de Conocimiento Primigenio)' : ''}` : '',
+                    d.skillBudget.clase ? `${de(d.skillBudget.clase)} de ${d.cl.name}${ch.classId === 'barbaro' && d.lvl >= 3 ? ' (2 + 1 de Conocimiento Primigenio)' : ''}${d.bonoGlamur('CAR') ? ' (+1 de Glamur de Otro Mundo: Engaño, Interpretación o Persuasión)' : ''}` : '',
                     d.skillBudget.especie ? `1 de tu especie (${d.sp.name})` : '',
                     d.skillBudget.dotes ? `${d.skillBudget.dotes} de tus dotes` : '',
                   ].filter(Boolean);
@@ -1631,7 +1638,7 @@ export default function CartasDnd() {
                   salvaciones: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + (d.saves.has(a) ? d.prof : 0), comp: d.saves.has(a),
                     desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.saves.has(a) ? [['Competencia', d.prof]] : [])] })),
                   // Aprendiz de Todo (bardo) también suma a las pruebas de característica pura
-                  caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + d.jack, desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.jack ? [['Aprendiz de Todo', d.jack]] : [])] })),
+                  caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + d.jack + d.bonoGlamur(a), desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.jack ? [['Aprendiz de Todo', d.jack]] : []), ...(d.bonoGlamur(a) ? [['Glamur de Otro Mundo (Sabiduría)', d.bonoGlamur(a)]] : [])] })),
                   habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), desglose: d.skillDesglose(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '' }))
                     .sort((x, y) => x.name.localeCompare(y.name, 'es')),
                 },

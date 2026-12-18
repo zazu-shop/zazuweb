@@ -129,6 +129,8 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   const tocarPacto = (i) => set((e) => ({ pactUsed: i < (e.pactUsed || 0) ? i : i + 1 }));
 
   // ---------- Usos limitados de cada carta
+  const [utilAbierto, setUtilAbiertoRaw] = useState(() => { try { return localStorage.getItem('zazu_mazo_util') === '1'; } catch { return false; } });
+  const setUtilAbierto = (v) => { setUtilAbiertoRaw(v); try { localStorage.setItem('zazu_mazo_util', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
   const usados = (c) => Math.min(c.uses?.n || 0, estado.uses?.[c.key] || 0);
   const quedan = (c) => (c.uses?.n || 0) - usados(c);
   const tocarUso = (c, i) => set((e) => {
@@ -458,6 +460,46 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
           })}
         </section>
       )}
+
+      {(() => {
+        // Utilidades: lo que se usa y no tira dados (niebla, alarma, sentido sísmico…): no aparece en "Tus tiradas"
+        const enTiradas = new Set((stats?.rolls || []).map((r) => r.key).filter(Boolean));
+        const util = cards.filter((c) => !c.hidden && ['spell', 'species', 'class', 'subclass', 'background', 'feat', 'custom'].includes(c.kind)
+          && c.cost && c.cost !== 'Pasiva' && !enTiradas.has(c.key));
+        if (!util.length) return null;
+        const conjuros = util.filter((c) => c.kind === 'spell');
+        const rasgos = util.filter((c) => c.kind !== 'spell');
+        const COSTE = { '1A': 'Acción', BA: 'Adicional', '1R': 'Reacción', Gratis: 'Gratis', '1/Turno': '1 por turno' };
+        const fila = (c) => {
+          const n = c.uses?.n || 0;
+          const quedan = n - usados(c);
+          return (
+            <li key={c.key}>
+              <button className="zm-util-item" onClick={() => abrirCarta(c.key)}>
+                <b>{c.name}<span className="zm-ir" aria-hidden="true"> ›</span></b>
+                <span className="zm-util-tags">
+                  <em className={`zm-coste ${c.spellLevel === 0 ? 'is-libre' : c.kind === 'spell' ? 'is-espacio' : ''}`}>{COSTE[c.cost] || c.cost}</em>
+                  {c.kind === 'spell' && <small>{c.spellLevel === 0 ? 'truco' : `nv ${c.spellLevel}`}</small>}
+                  {c.conc && <small className="is-conc">◉ conc. {c.conc.dur}</small>}
+                  {c.ritual && <small>ritual</small>}
+                  {c.via && <small>{c.via}</small>}
+                  {n > 0 && <small className={quedan ? '' : 'is-agotado'}>{quedan}/{n} {c.uses.rest === 'DC' ? 'por DC' : 'por DL'}</small>}
+                </span>
+              </button>
+            </li>
+          );
+        };
+        return (
+          <details className="zm-panel zm-util" open={utilAbierto} onToggle={(e) => setUtilAbierto(e.currentTarget.open)}>
+            <summary>
+              <span><span className="eyebrow">Utilidades</span><small>{util.length} carta{util.length > 1 ? 's' : ''} que se usan sin tirar dados</small></span>
+              <span className="zm-util-flecha" aria-hidden="true">▾</span>
+            </summary>
+            {conjuros.length > 0 && (<><h4>Conjuros</h4><ul>{conjuros.map(fila)}</ul></>)}
+            {rasgos.length > 0 && (<><h4>Rasgos y dotes</h4><ul>{rasgos.map(fila)}</ul></>)}
+          </details>
+        );
+      })()}
 
       {(slots.length > 0 || pact) && (
         <section className="zm-panel zm-slots-big">

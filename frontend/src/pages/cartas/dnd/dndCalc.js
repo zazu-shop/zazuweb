@@ -278,11 +278,14 @@ export function derive(ch) {
   // Habilidades: competencia (las marcadas + las del trasfondo) y Pericia (solo si ya eres competente)
   const profSkills = new Set([...(ch.skills || []), ...bgInfo.skills]);
   const expertSkills = new Set((ch.expertise || []).filter((s) => profSkills.has(s)));
+  // Trotamundos Feérico 3: Glamur de Otro Mundo suma SAB (mín. +1) a las pruebas de Carisma
+  const glamur = ch.classId === 'explorador' && ch.subclassId === 'trotamundos-feerico' && lvl >= 3 && !ch.useCustomSubclass;
+  const bonoGlamur = (ab) => (glamur && ab === 'CAR' ? Math.max(1, m.SAB) : 0);
   const skillBonus = (name) => {
     const ab = SKILLS.find((s) => s[0] === name)?.[1];
     if (!ab) return 0;
     const p = expertSkills.has(name) ? prof * 2 : profSkills.has(name) || dotesFlag('allSkills') ? prof : jack;
-    return m[ab] + p + (bonoOrden.includes(name) ? Math.max(1, m.SAB) : 0);
+    return m[ab] + p + (bonoOrden.includes(name) ? Math.max(1, m.SAB) : 0) + bonoGlamur(ab);
   };
   // El mismo bonificador, explicado por partes: [['Destreza', 3], ['Pericia (competencia ×2)', 4]]
   const skillDesglose = (name) => {
@@ -293,6 +296,7 @@ export function derive(ch) {
     else if (profSkills.has(name) || dotesFlag('allSkills')) out.push(['Competencia', prof]);
     else if (jack) out.push(['Aprendiz de Todo', jack]);
     if (bonoOrden.includes(name)) out.push(['Orden (Sabiduría)', Math.max(1, m.SAB)]);
+    if (bonoGlamur(ab)) out.push(['Glamur de Otro Mundo (Sabiduría)', bonoGlamur(ab)]);
     return out;
   };
   // Cuántas habilidades y pericias le tocan (para guiar al jugador)
@@ -300,7 +304,7 @@ export function derive(ch) {
   const featIds = [bgInfo.feat?.id, speciesFeat?.id, ...feats.map((x) => x.feat?.id)].filter(Boolean);
   const contar = (id) => featIds.filter((x) => x === id).length;
   const skillBudget = {
-    clase: clSkills.n + (ch.classId === 'barbaro' && lvl >= 3 ? 1 : 0),
+    clase: clSkills.n + (ch.classId === 'barbaro' && lvl >= 3 ? 1 : 0) + (glamur ? 1 : 0),
     especie: ch.speciesId === 'humano' || ch.speciesId === 'elfo' ? 1 : 0,
     dotes: contar('habil') * 3 + contar('experto-habilidades'),
   };
@@ -396,7 +400,7 @@ export function derive(ch) {
   // Pericia: el Bardo la gana en nivel 2, pero el Pícaro y el Explorador la conocen desde la lista
   const especieSkills = ch.speciesId === 'elfo' ? ['Perspicacia', 'Percepción', 'Supervivencia'] : ch.speciesId === 'humano' ? null : [];
 
-  return { armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom };
+  return { armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -817,6 +821,7 @@ export function buildDeck(ch) {
     else rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `${Math.max(0, 1 + d.m.FUE)}`, tipo: 'contundente', nota: `puñetazo o patada (1 ${fmt(d.m.FUE)} FUE)` });
   }
   if (ch.classId === 'barbaro') rolls.push({ key: 'cl_furia', grupo: 'Extras al impactar', name: 'Furia', hit: 'en Furia', dmg: `+${d.vals.rageDmg}`, tipo: '', nota: 'ataques con Fuerza (armas cuerpo a cuerpo, arrojadas o sin armas)' });
+  if (d.bonoGlamur('CAR') && d.lvl >= 3) rolls.push({ key: 'sc_golpes-temibles', grupo: 'Extras al impactar', name: 'Golpes Temibles', hit: '1 vez por turno', dmg: `+${d.vals.feyDie}`, tipo: 'psíquico', nota: 'con un arma; 1 vez por turno a cada criatura' });
   if (ch.classId === 'picaro') rolls.push({ key: 'cl_ataque-furtivo', grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.vals.sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
   const desgloseConjuro = [[NOMBRE_CAR[d.castAbility] || d.castAbility, d.castMod], ['Competencia', d.prof]];
   cards.filter((c) => c.kind === 'spell' && !(ch.hidden || []).includes(c.key)).forEach((c) => {
