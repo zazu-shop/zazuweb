@@ -1981,7 +1981,7 @@ export default function CartasDnd() {
               onPreparar={prepararEnMesa}
               stats={{
                 senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
-                hpMax: d.hp, ac: d.ac, slots: d.slots, pact: d.pact,
+                hpMax: d.hp, ac: d.ac, acMagoDelta: d.acMagoDelta, slots: d.slots, pact: d.pact,
                 subtitle: `${d.sp.name} · ${d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''}`} · Nivel ${d.lvlTotal}${ligaOn && faccionLiga(ch.liga.faccion) ? ` · ${faccionLiga(ch.liga.faccion).name}` : ''}`,
                 portrait: ch.art?.hero || null,
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)

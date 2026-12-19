@@ -361,6 +361,8 @@ export function derive(ch) {
     if (sinArmadura === 'monje' && !ch.shield) ac = Math.max(ac, 10 + m.DES + m.SAB);
     if (sinArmadura === 'hechicero') ac = Math.max(ac, 10 + m.DES + m.CAR);
   }
+  // Armadura de Mago (13 + DES) solo mejora si no llevas armadura: cuánto subiría la CA (para el modo mazo)
+  const acMagoDelta = ch.armorId === 'ninguna' ? Math.max(0, 13 + m.DES - ac) : 0;
   if (ch.shield) ac += 2;
   // Estilo de combate (Guerrero nv 1, Paladín y Explorador nv 2)
   const daEstilo = (id, L) => fightingStyleLevel(id) && L >= fightingStyleLevel(id);
@@ -601,7 +603,7 @@ export function derive(ch) {
   (ch.customSpells || []).forEach((c) => revisar(c.name, c.libro, 'conjuro'));
   // Conjuros que se suman a la lista de tu clase (por ejemplo, los de una marca de dragón)
   const listaExtra = new Set(deTipo(efectos, 'listaExtra').flatMap((x) => x.e.spells || []));
-  return { listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  return { listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {

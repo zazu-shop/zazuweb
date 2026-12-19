@@ -1661,3 +1661,25 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-sintexto i { opacity: .75; }
 .zc-sugerencia { border: 1px dashed rgba(196, 181, 253, .4); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .zc-sugerencia-txt { margin: 0; font-size: .9rem; }
+
+/* Modo mazo: efectos de conjuros en tu CA y pasivas en «Siempre activo» */
+.zm-buffs { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.zm-buffs li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .85rem; }
+.zm-buffs small { opacity: .75; }
+.zm-buff-x { margin-left: auto; background: none; border: 1px solid rgba(255,255,255,.25); color: inherit; border-radius: 50%; width: 22px; height: 22px; line-height: 1; cursor: pointer; }
+.zm-pasivas { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.zm-pasivas li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: .88rem; }
+.zm-pasivas li span { opacity: .8; }
+.zm-pasivas-tit { margin-top: 6px; }
+
+/* Saber arcano (Detectar Magia, Identificar…) */
+.zsa { max-width: 720px; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.zsa-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.zsa-filtros { display: flex; flex-direction: column; gap: 4px; }
+.zsa-lbl { margin: 6px 0 0; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.zsa-q { width: 100%; margin-top: 6px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(212,175,55,.35); background: rgba(0,0,0,.3); color: inherit; }
+.zsa-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.zsa-item { width: 100%; text-align: left; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: inherit; cursor: pointer; }
+.zsa-item span { flex-basis: 100%; font-size: .85rem; opacity: .8; }
+.zsa-item small { opacity: .6; }
+.zsa-desc { margin: 4px 10px 8px; font-size: .9rem; }

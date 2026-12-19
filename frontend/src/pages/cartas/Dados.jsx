@@ -69,7 +69,7 @@ export const nombreTipo = (tipo) => {
 };
 const tonoDe = (tipo, cura) => (cura ? 'cura' : TONOS[String(tipo || '').toLowerCase()] || '');
 
-export default function Dados({ tirada, onCerrar, extras = [] }) {
+export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null }) {
   // tirada: { titulo, tipo: 'golpe'|'dano'|'libre', golpe, dano, tipoDano, caras, veces, nombreVez }
   // Flujo: golpe → preparar (elegir extras) → daño. El daño directo también pasa por «preparar», salvo curaciones.
   const esCura = /^PG/i.test(tirada.tipoDano || '');
@@ -431,6 +431,11 @@ export default function Dados({ tirada, onCerrar, extras = [] }) {
                 <button className="zd-btn" disabled={girando} onClick={() => tirar(false, modo)}><span><IconoDado /> igual que antes</span><b>Tirar otra vez</b></button>
                 <button className="zd-btn" disabled={girando} onClick={() => volverAPreparar()}><span>ventaja, dados, fijo</span><b>Cambiar tirada</b></button>
               </>
+            )}
+            {modo === 'dano' && esCura && res && !girando && onAplicar && (
+              <button className="zd-btn zd-btn-main" onClick={() => { onAplicar(res.total, tirada.tipoDano); onCerrar(); }}>
+                <span>{tirada.tipoDano === 'PG temporales' ? 'no se suman: quedan los más altos' : 'si te lo lanzas a ti'}</span><b>{tirada.tipoDano === 'PG temporales' ? `Ponerme ${res.total} temporales` : `Curarme ${res.total}`}</b>
+              </button>
             )}
             {modo === 'dano' && !esCura && !girando && (
               <button className="zd-btn" onClick={() => prepararDano(res?.critico)}><span>extras</span><b>Cambiar extras</b></button>
