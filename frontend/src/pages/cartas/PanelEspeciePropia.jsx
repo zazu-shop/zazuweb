@@ -14,11 +14,11 @@ export default function PanelEspeciePropia({ ch, update, userId }) {
   const [msg, setMsg] = useState('');
   return (
     <div className="zc-box zcp">
-      <h4>Especie propia</h4>
+      <h4>{def?.bib ? 'Especie del club' : 'Especie propia'}</h4>
+      <Plegable def={def} resumen={TIPO_ESPECIE.resumen(def)}>
       <p className="zc-hint">Para especies de otros libros. Sus rasgos salen como cartas al llegar al nivel de personaje que indiques, y sus efectos (resistencias, conjuros, competencias…) se suman a tu hoja.</p>
       <BarraBiblioteca tipo={TIPO_ESPECIE} def={def} userId={userId} aplicar={aplicar} setMsg={setMsg} />
       {msg && <p className="zc-hint" role="status">{msg}</p>}
-      <Plegable def={def} resumen={TIPO_ESPECIE.resumen(def)}>
       <div className="zc-row">
         <label className="zc-field"><span>Nombre de la especie</span><input value={def.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} /></label>
         <label className="zc-field"><span>Libro</span>

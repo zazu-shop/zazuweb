@@ -51,10 +51,10 @@ export default function PanelClasePropia({ ch, update, userId }) {
 
   return (
     <div className="zc-box zcp">
-      <h4>Clase propia</h4>
+      <h4>{def?.bib ? 'Clase del club' : 'Clase propia'}</h4>
+      <Plegable def={def} resumen={TIPO_CLASE.resumen(def)}>
       <p className="zc-hint">Para clases de otros libros (por ejemplo, el Artificer). Escribe sus datos con el libro en la mano y publícala en la biblioteca del club, o pásala como archivo .json.</p>
       <BarraBiblioteca tipo={TIPO_CLASE} def={def} userId={userId} aplicar={aplicar} setMsg={setMsg} />
-      <Plegable def={def} resumen={TIPO_CLASE.resumen(def)}>
       <div className="zcp-acc">
         <button className="zc-btn" onClick={exportar}>Exportar clase (.json)</button>
         <button className="zc-btn" onClick={() => archivo.current?.click()}>Importar clase</button>

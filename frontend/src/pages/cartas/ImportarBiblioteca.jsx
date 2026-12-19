@@ -47,6 +47,7 @@ export const PLANTILLA = {
 export default function ImportarBiblioteca({ userId }) {
   const archivo = useRef(null);
   const [filas, setFilas] = useState(null);
+  const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [verCambios, setVerCambios] = useState(null);
@@ -142,8 +143,8 @@ export default function ImportarBiblioteca({ userId }) {
   const marcadas = (filas || []).filter((f) => f.marcada).length;
 
   return (
-    <div className="zb-panel">
-      <p className="zl-sub">Importar a la biblioteca (.json)</p>
+    <details className="zb-panel zim-plegable" open={abierto || !!filas} onToggle={(e) => setAbierto(e.currentTarget.open)}>
+      <summary><span className="zl-sub">Importar a la biblioteca (.json)</span><small className="zc-muted">para cargar un libro entero · solo lo usa quien sube contenido</small></summary>
       <p className="zc-hint">Para cargar varias entradas de golpe (por ejemplo, los esqueletos de un libro). Antes de subir nada te muestra qué es nuevo, qué ya está igual y qué cambiaría.</p>
       <div className="zcp-acc">
         <button className="zc-btn" onClick={() => archivo.current?.click()} disabled={ocupado}>Elegir archivo .json</button>
@@ -198,6 +199,6 @@ export default function ImportarBiblioteca({ userId }) {
           <p className={`zc-hint ${cuenta('distinta') && !filas.some((f) => f.estado === 'distinta' && f.marcada) ? 'zb-aviso' : ''}`}>Las «con cambios» vienen sin marcar: actualizar cambia lo que usa todo el club (queda en el historial). Para subir una versión nueva de un libro, usa «Marcar las … con cambios». Luego cada jugador las trae con «Traer versiones nuevas».</p>
         </>
       )}
-    </div>
+    </details>
   );
 }

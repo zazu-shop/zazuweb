@@ -18,7 +18,7 @@ const TIPOS = [
   { key: 'cantrip', label: 'Trucos', test: (c) => c.theme === 'cantrip' },
   { key: 'spell', label: 'Conjuros', test: (c) => c.theme === 'spell' },
   { key: 'granted', label: 'Conjuros de dotes', test: (c) => c.kind === 'spell' && !!c.via },
-  { key: 'species', label: 'Raza', kinds: ['species'] },
+  { key: 'species', label: 'Especie', kinds: ['species'] },
   { key: 'class', label: 'Clase y subclase', kinds: ['class', 'subclass'] },
   { key: 'weapon', label: 'Armas', kinds: ['weapon'] },
   { key: 'custom', label: 'Dotes y extras', kinds: ['custom', 'feat', 'background', 'liga'] },

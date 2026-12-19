@@ -18,9 +18,9 @@ export default function PanelSubclasePropia({ ch, update, userId, nombreClase, p
   const [msg, setMsg] = useState('');
   return (
     <div className="zcp zcp-sub">
+      <Plegable def={def} resumen={tipo.resumen(def)}>
       {(ch.classId !== 'propia' || paraClase) && <BarraBiblioteca tipo={tipo} def={def} userId={userId} aplicar={aplicar} setMsg={setMsg} sugerir={`Antes de escribirla, busca si alguien ya publicó esa subclase de ${nombreClase}.`} />}
       {msg && <p className="zc-hint" role="status">{msg}</p>}
-      <Plegable def={def} resumen={tipo.resumen(def)}>
       <div className="zc-row">
         <label className="zc-field"><span>Nombre</span>
           <input value={def.name} maxLength={40} placeholder="Ej: Embaucador Arcano" onChange={(e) => set({ name: e.target.value })} />

@@ -42,7 +42,14 @@ import { buildDeck, fill, slug, resumenTexto, masteryOptions, newCharacter, zazu
 import './cartas.css';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
-const STEPS = ['Raza y trasfondo', 'Clase y subclase', 'Características', 'Conjuros y equipo', 'Arte y revisión'];
+// Ícono «a dos manos» con el trazo dorado de la página (en vez del emoji)
+const DosManos = () => (
+  <svg className="zc-ico-dosmanos" viewBox="0 0 28 16" aria-hidden="true">
+    <path d="M3 15V8.5a1.3 1.3 0 0 1 2.6 0V11V4a1.3 1.3 0 0 1 2.6 0v6V3a1.3 1.3 0 0 1 2.6 0v7V4.5a1.3 1.3 0 0 1 2.6 0V12c0 2-1.4 3-3.2 3z" />
+    <path d="M25 15V8.5a1.3 1.3 0 0 0-2.6 0V11V4a1.3 1.3 0 0 0-2.6 0v6V3a1.3 1.3 0 0 0-2.6 0v7V4.5a1.3 1.3 0 0 0-2.6 0V12c0 2 1.4 3 3.2 3z" />
+  </svg>
+);
+const STEPS = ['Especie y trasfondo', 'Clase y subclase', 'Características', 'Conjuros y equipo', 'Arte y revisión'];
 
 function loadStore() {
   try {
@@ -806,12 +813,12 @@ export default function CartasDnd() {
                     </dl>
                   ) : (
                     <div className="zc-bg-custom">
+                      <Plegable def={trasfondoDef} resumen={TIPO_TRASFONDO.resumen(trasfondoDef)}>
                       <BarraBiblioteca tipo={TIPO_TRASFONDO} userId={userId} setMsg={setNotice}
                         def={trasfondoDef}
                         aplicar={aplicarTrasfondo}
                         sugerir="¿Es de otro libro? Busca si alguien del club ya lo publicó." />
-                      <Plegable def={trasfondoDef} resumen={TIPO_TRASFONDO.resumen(trasfondoDef)}>
-                      <div className="zc-row">
+                                            <div className="zc-row">
                         <label className="zc-field"><span>Nombre</span>
                           <input value={ch.customBackground || ''} placeholder="Ej: Ladrón de guante blanco" onChange={(e) => update({ customBackground: e.target.value })} />
                         </label>
@@ -1497,6 +1504,16 @@ export default function CartasDnd() {
                 <div className="zc-box">
                   <h4>Armas</h4>
                   <p className="zc-hint">{d.cl.name}: competente con armas <b>{WEAPON_PROF[ch.classId] || 'simples'}</b>. Las que no domina están ocultas; si las muestras, llevan ⚠ y no suman competencia al ataque.</p>
+                  {ch.shield && (() => {
+                    // Con escudo: las armas a dos manos no se pueden usar mientras lo lleves; las versátiles, solo a una mano
+                    const dosManos = WEAPONS.filter((w) => w.two && ch.weapons.includes(w.id)).map((w) => w.name);
+                    return (
+                      <p className={`zc-hint ${dosManos.length ? 'zc-warn' : ''}`}>
+                        🛡 Llevas escudo: las armas marcadas <DosManos /> son a dos manos y no puedes usarlas mientras lo lleves (las versátiles, solo a una mano).
+                        {dosManos.length ? ` Tienes elegidas: ${dosManos.join(', ')}. Para usarlas tendrías que quitarte el escudo (una acción).` : ''}
+                      </p>
+                    );
+                  })()}
                   {(() => {
                     // Las armas sin competencia se ocultan (salvo las que ya llevas)
                     const competente = (w) => weaponProficient(ch.classId, w) || d.armasMarciales;
@@ -1515,8 +1532,9 @@ export default function CartasDnd() {
                       <small className="eyebrow">{titulo}</small>
                       <div className="zc-tags">
                         {lista.map((w) => (
-                          <button key={w.id} className={`zc-tag ${ch.weapons.includes(w.id) ? 'is-on' : ''}`} onClick={() => toggleIn('weapons', w.id)} title={w.props}>
-                            {weaponProficient(ch.classId, w) || d.armasMarciales ? '' : '⚠ '}{w.name} <small>{w.dmg}{w.vers ? `/${w.vers.replace('1', '')}` : ''}</small>
+                          <button key={w.id} className={`zc-tag ${ch.weapons.includes(w.id) ? 'is-on' : ''} ${ch.shield && w.two ? 'is-dosmanos' : ''}`} onClick={() => toggleIn('weapons', w.id)}
+                            title={ch.shield && w.two ? `${w.props} · a dos manos: no puedes usarla con escudo` : w.props}>
+                            {weaponProficient(ch.classId, w) || d.armasMarciales ? '' : '⚠ '}{ch.shield && w.two ? <DosManos /> : null}{w.name} <small>{w.dmg}{w.vers ? (ch.shield ? '' : `/${w.vers.replace('1', '')}`) : ''}</small>
                           </button>
                         ))}
                       </div>
@@ -1531,6 +1549,14 @@ export default function CartasDnd() {
                         {Object.entries(FIGHTING_STYLES).map(([id, f]) => <option key={id} value={id}>{f.name}: {f.desc}</option>)}
                       </select>
                     </label>
+                  )}
+                  {ch.shield && ['gran-arma', 'dos-armas'].includes(ch.fightingStyle) && (
+                    // Con escudo tienes una mano ocupada: estos dos estilos no se aplican
+                    <p className="zc-hint zc-warn">
+                      🛡 {FIGHTING_STYLES[ch.fightingStyle]?.name} no se aplica mientras lleves escudo: {ch.fightingStyle === 'gran-arma'
+                        ? 'necesita el arma empuñada a dos manos'
+                        : 'necesita un arma ligera en cada mano'}. Con escudo te conviene <b>Duelo</b> (+2 al daño a una mano) o <b>Defensa</b> (+1 CA).
+                    </p>
                   )}
                   {(ch.customWeapons || []).map((x) => (
                     <div key={x.id} className="zc-custom-row">

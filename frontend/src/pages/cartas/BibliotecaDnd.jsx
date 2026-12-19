@@ -395,8 +395,8 @@ export function BarraBiblioteca({ tipo, def, userId, aplicar, setMsg, sugerir })
             <p className="zb-aviso">Hay una versión nueva en el club (v{remota.version}, de {remota.editor_alias}). <button className="zc-link" onClick={() => setModo('ver')}>Ver cambios</button></p>
           )}
           <div className="zcp-acc">
-            <button className="zc-btn" onClick={() => setModo('buscar')}>Buscar en la biblioteca</button>
-            {!vacia && <button className="zc-btn zc-btn-gold" onClick={() => setModo('publicar')}>{def?.bib ? 'Actualizar en el club' : 'Publicar en el club'}</button>}
+            <button className="zc-btn" onClick={() => setModo('buscar')}>{def?.bib ? 'Cambiar por otra del club' : 'Buscar en la biblioteca'}</button>
+            {!vacia && <button className="zc-btn zc-btn-gold" onClick={() => setModo('publicar')}>{def?.bib ? 'Subir mis cambios al club' : 'Publicar en el club'}</button>}
             {def?.bib && <button className="zc-btn" onClick={() => setModo('historial')}>Historial</button>}
           </div>
         </>

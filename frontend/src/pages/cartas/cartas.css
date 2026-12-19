@@ -1762,3 +1762,14 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 }
 .zc-liga .zlb-chip.is-on, .zm-liga .zlb-chip.is-on { background: rgba(201, 162, 39, .2); border-color: #C9A227; }
 .zm-liga .zm-util-tags small, .zm-liga .zm-coste { font-family: 'JetBrains Mono', monospace; }
+
+/* Importador .json plegado y armas a dos manos con escudo */
+.zim-plegable > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; list-style: none; }
+.zim-plegable > summary::-webkit-details-marker { display: none; }
+.zim-plegable > summary::before { content: '▸'; color: var(--gold-2); }
+.zim-plegable[open] > summary::before { content: '▾'; }
+.zim-plegable > summary .zl-sub { margin: 0; }
+.zc-tag.is-dosmanos { border-style: dashed; opacity: .75; }
+.zc-tag.is-dosmanos.is-on { border-color: #f87171; }
+.zc-ico-dosmanos { width: 22px; height: 13px; vertical-align: -2px; margin-right: 4px; fill: none; stroke: var(--gold-2, #E8C468); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.zc-warn .zc-ico-dosmanos { stroke: currentColor; }

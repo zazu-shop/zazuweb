@@ -785,7 +785,7 @@ const sumarFijo = (dmg, n) => {
   const total = (Number(m[2]) || 0) + n;
   return `${m[1]}${total ? fmt(total) : ''}`;
 };
-function opcionesArma(a, d) {
+function opcionesArma(a, d, escudo = false) {
   const w = a.w;
   const cuerpo = !w.ranged || w.thrown;
   const duelo = d.fightingStyle === 'duelo' && !w.ranged && !w.two;
@@ -794,7 +794,8 @@ function opcionesArma(a, d) {
   if (a.vers) {
     op.push({ label: 'Una mano', dmg: a.dmg });
     if (duelo) op.push({ label: 'Una mano + Duelo', dmg: sumarFijo(a.dmg, 2), nota: 'sin otra arma en la otra mano' });
-    op.push({ label: 'Dos manos', dmg: a.vers, gwf });
+    // Con escudo la otra mano está ocupada: la versátil solo se usa a una mano
+    if (!escudo) op.push({ label: 'Dos manos', dmg: a.vers, gwf });
   } else {
     op.push({ label: duelo ? 'Normal' : 'Ataque', dmg: a.dmg, gwf: gwf && w.two });
     if (duelo) op.push({ label: 'Duelo (+2)', dmg: sumarFijo(a.dmg, 2), nota: 'sin otra arma en la otra mano' });
@@ -1068,7 +1069,7 @@ export function buildDeck(ch) {
     cards.push({
       key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon', en: w.en || '', rango: `${w.props || ''}${/alcance/i.test(w.props || '') ? '' : ''}`, aDistancia: !!(w.ranged && !w.thrown),
       cost: '1A', costSub: 'Ataque', tag: `Arma${a.magic ? ` +${a.magic}` : ''}${w.cat ? ` ${w.cat}` : w.custom ? ' propia' : ''}${w.type ? ` · ${w.type}` : ''}`, name: w.name,
-      desc: `Ataque <b>${a.hit}</b> (${a.ab}${a.prof ? '' : ', sin competencia'}) · Daño <b>${a.dmg}</b>${w.type ? ` ${w.type}` : ''}${a.vers ? ` (<b>${a.vers}</b> a dos manos)` : ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${notas}${extra}`,
+      desc: `Ataque <b>${a.hit}</b> (${a.ab}${a.prof ? '' : ', sin competencia'}) · Daño <b>${a.dmg}</b>${w.type ? ` ${w.type}` : ''}${a.vers ? (ch.shield ? ' (con escudo, solo a una mano)' : ` (<b>${a.vers}</b> a dos manos)`) : ''}${ch.shield && w.two ? ' <b>A dos manos:</b> no puedes usarla mientras lleves escudo.' : ''}.${w.props ? `<br><i>${w.props}.</i>` : ''}${mastery}${notas}${extra}`,
       req: a.mastery ? `Para usar ${w.mastery} debes atacar con esta arma.` : '',
       left: a.mastery ? `Maestría: ${w.mastery}` : (w.props || '').split(',')[0] || 'Arma', right: `${a.hit} · ${a.dmg}`,
       prompt: artPrompt(`${w.name} ornamentada sobre una mesa de taller arcano, detalle de metal y cuero`),
@@ -1089,10 +1090,14 @@ export function buildDeck(ch) {
   // Tiradas que usa el personaje (para el modo mazo): armas, sin armas y magia
   const rolls = [];
   ataques.forEach((a) => {
-    const op = opcionesArma(a, d);
-    rolls.push({ key: `wpn_${a.w.id}`, grupo: 'Armas', name: a.w.name, hit: a.hit, desglose: a.desglose, dmg: a.dmg + (a.vers ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
+    const escudo = !!ch.shield;
+    const op = opcionesArma(a, d, escudo);
+    rolls.push({ key: `wpn_${a.w.id}`, grupo: 'Armas', name: a.w.name, hit: a.hit, desglose: a.desglose, dmg: a.dmg + (a.vers && !escudo ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
       opciones: op.length > 1 ? op : undefined, gwf: op.length === 1 && op[0].gwf ? true : undefined,
-      nota: [a.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.cd})` : ''}` : '', a.vers ? 'una mano / dos manos' : '', a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
+      nota: [a.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.cd})` : ''}` : '',
+        a.vers ? (escudo ? 'solo a una mano (llevas escudo)' : 'una mano / dos manos') : '',
+        escudo && a.w.two ? 'a dos manos: quítate el escudo para usarla' : '',
+        a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
   });
   if (d.nv('monje')) {
     const ab = d.m.DES >= d.m.FUE ? 'DES' : 'FUE';
