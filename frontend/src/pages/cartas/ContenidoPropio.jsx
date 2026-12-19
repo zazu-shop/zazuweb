@@ -84,7 +84,7 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
       {lista.map((s) => (
         <div key={s.id} className="zc-custom-row">
           <span>{s.name} <small className="zc-muted">{Number(s.lvl) ? `Nv ${s.lvl}` : 'Truco'}{libroDe(s.libro)?.abrev ? ` · ${libroDe(s.libro).abrev}` : ''}{s.conc ? ' · conc.' : ''}</small>
-            {ligaOn && prohibidoLiga(s, 'conjuro') ? <small className="zc-warn"> · prohibido en la Liga</small> : null}
+            {ligaOn && prohibidoLiga(s, 'conjuro') ? <small className="zc-warn"> · prohibido en la Liga</small> : null}{s.libro && d.libros && !d.libros.has(s.libro) ? <small className="zc-fuera"> · fuera de tus libros</small> : null}
           </span>
           <ClubDeItem tipo={TIPO_CONJURO} def={s} userId={userId} aplicar={guardarClub} setMsg={setMsg} />
           <button className="zc-link" onClick={() => setDraft({ ...VACIO, ...s, dur: s.dur ?? s.d ?? '', tipo: s.tipo || 'auto' })}>Editar</button>

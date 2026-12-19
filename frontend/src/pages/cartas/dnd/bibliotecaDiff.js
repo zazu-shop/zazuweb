@@ -20,8 +20,8 @@ export function claveNombre(t) {
 
 // Un rasgo por nivel, solo con sus campos
 export const normRasgo = (r) => ({
-  id: r.id, level: Number(r.level) || 1, name: r.name || '', cost: r.cost || 'Pasiva', desc: r.desc || '',
-  left: r.left || '', right: r.right || '', uses: r.uses?.n ? { n: Number(r.uses.n), rest: r.uses.rest || 'DL' } : null, sub: !!r.sub,
+  id: r.id || `r${Number(r.level) || 1}_${claveNombre(r.name).replace(/ /g, '-')}`, level: Number(r.level) || 1, name: r.name || '', cost: r.cost || 'Pasiva', desc: r.desc || '',
+  left: r.left || '', right: r.right || '', uses: r.uses?.n ? { n: Number.isFinite(Number(r.uses.n)) ? Number(r.uses.n) : r.uses.n, rest: r.uses.rest || 'DL' } : null, sub: !!r.sub,
   ...(r.efectos?.length ? { efectos: r.efectos } : {}),
 });
 

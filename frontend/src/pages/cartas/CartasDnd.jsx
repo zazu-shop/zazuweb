@@ -10,7 +10,11 @@ import PanelEspeciePropia from './PanelEspeciePropia';
 import PanelSubclasePropia from './PanelSubclasePropia';
 import { BarraBiblioteca, BuscarEnClub, ClubDeItem } from './BibliotecaDnd';
 import { TIPO_DOTE, TIPO_TRASFONDO } from './dnd/bibliotecaTipos';
-import EditorEfectos from './EditorEfectos';
+import EditorEfectos, { EleccionesEfectos } from './EditorEfectos';
+import { SelectorUsos } from './EditorRasgos';
+import PanelLibros from './PanelLibros';
+import Biblioteca, { LibrosCtx } from './BibliotecaDnd';
+import { obtenerDeBiblioteca } from '../../lib/cartasService';
 import { textoEfecto } from './dnd/dndEfectos';
 import { flushSync } from 'react-dom';
 import { useCelular } from './useCelular';
@@ -108,6 +112,7 @@ export default function CartasDnd() {
   // Imprimir a doble cara: '' = solo frentes · 'mixto' = reverso con arte y cuadrícula · 'arte' = reverso con arte · 'cuadricula' = solo cuadrícula
   const [imprimirReverso, setImprimirReverso] = useState('');
   const [notice, setNotice] = useState('');
+  const [buscarDote, setBuscarDote] = useState(null); // { clave, nivel } de la mejora que busca una dote del club
   const [draft, setDraft] = useState(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -361,6 +366,8 @@ export default function CartasDnd() {
   };
   const removeListItem = (field, id) => update((c) => ({ [field]: (c[field] || []).filter((x) => x.id !== id) }));
   const chooseBackground = (id) => update((c) => ({ backgroundId: id, bgBonus: { ...(c.bgBonus || {}), mode: c.bgBonus?.mode === 'included' ? 'included' : '2-1', plus2: '', plus1: '' } }));
+  // Dotes de otros libros (cartas personalizadas con etiqueta de dote) para Mejoras por nivel y dote de origen
+  const dotesClub = (ch.customCards || []).filter((c) => /dote|feat/i.test(c.tag || '') || c.requisito);
   // Carta que llega de la biblioteca (o que se acaba de publicar): reemplaza a la suya o se agrega
   const guardarCartaClub = (n) => update((c) => {
     const l = c.customCards || [];
@@ -368,6 +375,29 @@ export default function CartasDnd() {
     const carta = { ...n, id: i >= 0 ? l[i].id : n.id || `cc${Date.now()}` };
     return { customCards: i >= 0 ? l.map((x, j) => (j === i ? carta : x)) : [...l, carta] };
   });
+  // Trasfondo propio para la biblioteca: si su dote de origen es una dote del club, va por nombre y enlace
+  const cbAhora = { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '', ...(ch.customBg || {}) };
+  const cartaOrigen = String(cbAhora.feat).startsWith('club:') ? (ch.customCards || []).find((c) => `club:${c.id}` === cbAhora.feat) : null;
+  const trasfondoDef = {
+    name: ch.customBackground || '', libro: cbAhora.libro || '', abilities: cbAhora.abilities, skills: cbAhora.skills, tool: cbAhora.tool, feat: cbAhora.feat,
+    ...(cartaOrigen ? { featClub: { nombre: cartaOrigen.name, bib: cartaOrigen.bib?.id || '' } } : {}),
+    ...(cbAhora.bib ? { bib: cbAhora.bib } : {}),
+  };
+  const aplicarTrasfondo = (n) => {
+    // Su dote de origen del club: la que ya tengas (por enlace o nombre) o se trae de la biblioteca
+    const fc = n.featClub;
+    const yaEsta = fc ? (ch.customCards || []).find((c) => (fc.bib && c.bib?.id === fc.bib) || c.name?.trim().toLowerCase() === fc.nombre.trim().toLowerCase()) : null;
+    const featNuevo = yaEsta ? `club:${yaEsta.id}` : n.feat || '';
+    update(() => ({ customBackground: n.name || '', customBg: { abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', feat: featNuevo, libro: n.libro || '', ...(n.bib ? { bib: n.bib } : {}) } }));
+    if (fc && !yaEsta && fc.bib) {
+      obtenerDeBiblioteca(fc.bib).then((item) => {
+        if (!item) return;
+        const id = `cc${Date.now()}`;
+        guardarCartaClub({ ...TIPO_DOTE.importar(item), id });
+        update((c) => ({ customBg: { ...(c.customBg || {}), feat: `club:${id}` } }));
+      }).catch(() => setNotice(`No se pudo traer la dote «${fc.nombre}» de la biblioteca: búscala en «Buscar dotes y cartas del club».`));
+    }
+  };
   const setCb = (patch) => update((c) => ({ customBg: { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '', ...(c.customBg || {}), ...patch } }));
   const setBb = (patch) => update((c) => ({ bgBonus: { mode: '2-1', plus2: '', plus1: '', ...(c.bgBonus || {}), ...patch } }));
 
@@ -388,6 +418,8 @@ export default function CartasDnd() {
 
   // Conjuros disponibles
   // Otorgados por dotes/especie (✦) y siempre preparados por la clase o subclase (●): ninguno cuenta
+  // Conjuros marcados a mano que no vienen de ningún lado (para avisar a quien no lanza conjuros)
+  const sinFuente = (ch.spells || []).filter((id) => !d.granted.has(id) && !d.siempre.has(id)).map((id) => SPELLS.find((s) => s.id === id)).filter(Boolean);
   const grantedIds = new Map([...d.granted, ...[...d.siempre].map(([id, f]) => [id, `${f} (siempre preparado)`])]);
   const ligaOn = !!ch.liga?.activa;
   // Celular: el mazo en vivo no se dibuja hasta pedirlo (ni al imprimir se pierde: se fuerza antes)
@@ -411,7 +443,12 @@ export default function CartasDnd() {
   const filtroConjuro = (s) => !spellQ.trim() || normalizar(`${s.name} ${s.en || ''} ${s.school} ${s.desc}`).includes(normalizar(spellQ.trim()));
   const spellsByLevel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => availableSpells.filter((s) => s.lvl === l && filtroConjuro(s))).filter((g) => g.length);
 
+  // Libros de la partida: los usa la biblioteca para filtrar y para ofrecer «Agregar ese libro»
+  const otrosLibros = [...d.libros].some((l) => l !== 'phb');
+  const librosCtx = { libros: d.libros, otros: otrosLibros, activar: (id) => update(() => ({ libros: [...new Set([...[...d.libros].filter((x) => x !== 'phb'), id])] })) };
+
   return (
+    <LibrosCtx.Provider value={librosCtx}>
     <div className="zc-page">
       <header className="zc-header no-print">
         <div className="zt-juegos" role="tablist" aria-label="Juego">
@@ -521,10 +558,11 @@ export default function CartasDnd() {
 
           <div className="zc-panel">
 
+            {step === 0 && <PanelLibros ch={ch} d={d} update={update} userId={userId} />}
             {step === 0 && <PanelLiga ch={ch} d={d} metodo={metodo} update={update} />}
             {step === 0 && (
               <div className="zc-choice-grid">
-                {Object.entries(SPECIES).map(([id, s]) => (
+                {Object.entries(SPECIES).filter(([id]) => id !== 'propia' || otrosLibros || ch.speciesId === 'propia').map(([id, s]) => (
                   <button key={id} className={`zc-choice ${ch.speciesId === id ? 'is-on' : ''}`} onClick={() => update({ speciesId: id })}>
                     <b>{s.name}</b>
                     <small>{s.size} · {s.speed} pies{s.darkvision ? ` · Visión ${s.darkvision}` : ''}</small>
@@ -623,8 +661,8 @@ export default function CartasDnd() {
                   ) : (
                     <div className="zc-bg-custom">
                       <BarraBiblioteca tipo={TIPO_TRASFONDO} userId={userId} setMsg={setNotice}
-                        def={{ name: ch.customBackground || '', libro: cb.libro || '', abilities: cb.abilities, skills: cb.skills, tool: cb.tool, feat: cb.feat, ...(cb.bib ? { bib: cb.bib } : {}) }}
-                        aplicar={(n) => update(() => ({ customBackground: n.name || '', customBg: { abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', feat: n.feat || '', libro: n.libro || '', ...(n.bib ? { bib: n.bib } : {}) } }))}
+                        def={trasfondoDef}
+                        aplicar={aplicarTrasfondo}
                         sugerir="¿Es de otro libro? Busca si alguien del club ya lo publicó." />
                       <div className="zc-row">
                         <label className="zc-field"><span>Nombre</span>
@@ -665,6 +703,11 @@ export default function CartasDnd() {
                           <select value={cb.feat} onChange={(e) => setCb({ feat: e.target.value })}>
                             <option value="">Ninguna / otra</option>
                             {ORIGIN_FEATS.map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
+                            {(otrosLibros || String(cb.feat || '').startsWith('club:')) && dotesClub.length > 0 && (
+                              <optgroup label="Dotes de otros libros (tus cartas)">
+                                {dotesClub.map((c) => <option key={c.id} value={`club:${c.id}`}>{c.name}{libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}</option>)}
+                              </optgroup>
+                            )}
                           </select>
                         </label>
                       </div>
@@ -746,7 +789,7 @@ export default function CartasDnd() {
             {step === 1 && (
               <>
                 <div className="zc-choice-grid">
-                  {Object.entries(CLASSES).map(([id, c]) => (
+                  {Object.entries(CLASSES).filter(([id]) => id !== 'propia' || otrosLibros || ch.classId === 'propia').map(([id, c]) => (
                     <button key={id} className={`zc-choice ${ch.classId === id ? 'is-on' : ''}`} onClick={() => update({ classId: id, spells: [], subclassId: '' })}>
                       <b>{c.name}</b>
                       <small>d{c.hitDie} · Salv. {c.saves.join('/')}</small>
@@ -889,9 +932,11 @@ export default function CartasDnd() {
                                 return { scores: { ...c.scores, [a]: v, ...(otra ? { [otra]: Number(c.scores[a]) } : {}) } };
                               })} />
                           ) : metodo === 'compra' ? (
-                            <SelectorPuntos valor={ch.scores[a]} etiqueta={`${nombres[a]} base`} opciones={[15, 14, 13, 12, 11, 10, 9, 8]}
-                              texto={(n) => (COSTO_PUNTOS[n] != null ? `${n} · ${COSTO_PUNTOS[n]} pt` : `${n}`)}
-                              onCambio={(v) => update((c) => ({ scores: { ...c.scores, [a]: v } }))} />
+                            <span className="zc-score-compra">
+                              <SelectorPuntos valor={ch.scores[a]} etiqueta={`${nombres[a]} base (${COSTO_PUNTOS[Number(ch.scores[a])] ?? '?'} puntos)`} opciones={[15, 14, 13, 12, 11, 10, 9, 8]}
+                                onCambio={(v) => update((c) => ({ scores: { ...c.scores, [a]: v } }))} />
+                              <small>{COSTO_PUNTOS[Number(ch.scores[a])] != null ? `${COSTO_PUNTOS[Number(ch.scores[a])]} pt` : '—'}</small>
+                            </span>
                           ) : (
                             <SelectorPuntos valor={ch.scores[a]} min={3} max={18} etiqueta={`${nombres[a]} base`}
                               opciones={Array.from({ length: 16 }, (_, i) => 18 - i)}
@@ -924,6 +969,7 @@ export default function CartasDnd() {
                   </p>
                 )}
 
+                <EleccionesEfectos ch={ch} d={d} update={update} />
                 {d.feats.length > 0 ? (
                   <div className="zc-box">
                     <h4>Mejoras por nivel</h4>
@@ -938,10 +984,23 @@ export default function CartasDnd() {
                       return (
                         <div key={clave} className="zc-feat-row">
                           <span className="zc-feat-lvl">{etiqueta || (d.multi ? `${d.cl.name} ${L}` : `Nv ${L}`)}</span>
-                          <select value={entry.id || ''} onChange={(e) => setEntry({ id: e.target.value, abilities: [], spell: '' })}>
+                          <select value={entry.id || ''} onChange={(e) => (e.target.value === '__club' ? setBuscarDote({ clave, nivel: L }) : setEntry({ id: e.target.value, abilities: [], spell: '' }))}>
                             <option value="">— Sin elegir —</option>
                             {opciones.map((x) => <option key={x.id} value={x.id}>{x.name}{x.type === 'epic' ? ' (don épico)' : ''}</option>)}
+                            {(otrosLibros || String(entry.id || '').startsWith('club:')) && dotesClub.length > 0 && (
+                              <optgroup label="Dotes de otros libros (tus cartas)">
+                                {dotesClub.map((c) => <option key={c.id} value={`club:${c.id}`}>{c.name}{libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}</option>)}
+                              </optgroup>
+                            )}
+                            {userId && otrosLibros && <option value="__club">Buscar en la biblioteca del club…</option>}
                           </select>
+                          {(() => {
+                            // Dote del club: requisito de nivel y libro
+                            const cc = String(entry.id || '').startsWith('club:') ? (ch.customCards || []).find((c) => `club:${c.id}` === entry.id) : null;
+                            if (!cc) return null;
+                            const req = cc.requisito?.nivel || 0;
+                            return <small className={`zc-feat-desc ${req > L || (cc.libro && !d.libros.has(cc.libro)) ? 'zc-warn' : 'zc-muted'}`}>{req > L ? `Requiere nivel ${req}+ (esta mejora es de nivel ${L}). ` : ''}{cc.libro && !d.libros.has(cc.libro) ? 'Fuera de tus libros. ' : ''}{(cc.efectos || []).length ? 'Sus beneficios se eligen más arriba si son a elegir.' : ''}</small>;
+                          })()}
                           {feat?.asi && [0, 1].map((i) => (
                             <select key={i} value={(entry.abilities || [])[i] || ''} onChange={(e) => { const a = [...(entry.abilities || [])]; a[i] = e.target.value; setEntry({ abilities: a }); }}>
                               <option value="">+1 a…</option>
@@ -1121,12 +1180,15 @@ export default function CartasDnd() {
                       {d.caster === 'pact' ? ` · Pacto: ${d.pactSlots}` : d.slots.length ? ` · Espacios: ${d.slots.map((n, i) => `${n}×Nv${i + 1}`).join(', ')}` : ''}
                     </p>
                   ) : (
-                    <p className="zc-hint">Tu clase no lanza conjuros a este nivel. Puedes mostrar todos si tienes una dote mágica.</p>
+                    <p className="zc-hint">Tu clase no lanza conjuros a este nivel. Los que te dan tu especie, tu trasfondo o tus dotes ya salen solos (aparecen marcados). «Todos» es solo para casos que el sistema no cubre: lo que marques ahí no tiene límite.</p>
                   )}
                   <div className="zc-seg">
                     <button className={spellScope === 'mine' ? 'is-on' : ''} onClick={() => setSpellScope('mine')}>Mi lista</button>
                     <button className={spellScope === 'all' ? 'is-on' : ''} onClick={() => setSpellScope('all')}>Todos (dotes, rasgos)</button>
                   </div>
+                  {!d.caster && !d.lanzadores.length && sinFuente.length > 0 && (
+                    <p className="zc-hint zc-warn">Tienes {sinFuente.length === 1 ? '1 conjuro marcado' : `${sinFuente.length} conjuros marcados`} que ni tu clase, ni tu especie, ni tus dotes te dan: {sinFuente.map((s) => s.name).join(', ')}. Quítalos si no corresponden.</p>
+                  )}
                   <input className="zc-spell-search" type="search" value={spellQ} onChange={(e) => setSpellQ(e.target.value)} placeholder="Buscar en español o inglés: fuego, Fire Bolt, curar…" aria-label="Buscar conjuro" />
                   {d.conjurosCuenta && (
                     <p className="zc-hint">
@@ -1326,7 +1388,7 @@ export default function CartasDnd() {
                   <p className="zc-hint">Para dotes, objetos mágicos, rasgos de una subclase propia o contenido de otros libros. Si la dote cambia números (características, CA, velocidad…), anótalo también en «Bonos de otras fuentes» (paso 3).</p>
                   {ch.customCards.map((c) => (
                     <div key={c.id} className={`zc-custom-row ${repetidas[c.id] ? 'is-dup' : ''}`}>
-                      <span>{c.name}{libroDe(c.libro)?.abrev ? <small className="zc-muted"> · {libroDe(c.libro).abrev}</small> : null}{repetidas[c.id] && <small className="zc-dup"> · repite «{repetidas[c.id]}», que ya se genera sola</small>}{ligaOn && prohibidoLiga(c, 'carta') ? <small className="zc-warn"> · prohibida en la Liga</small> : null}</span>
+                      <span>{c.name}{libroDe(c.libro)?.abrev ? <small className="zc-muted"> · {libroDe(c.libro).abrev}</small> : null}{repetidas[c.id] && <small className="zc-dup"> · repite «{repetidas[c.id]}», que ya se genera sola</small>}{ligaOn && prohibidoLiga(c, 'carta') ? <small className="zc-warn"> · prohibida en la Liga</small> : null}{c.libro && !d.libros.has(c.libro) ? <small className="zc-fuera"> · fuera de tus libros</small> : null}{Object.entries(ch.feats || {}).some(([, v]) => v?.id === `club:${c.id}`) ? <small className="zc-muted"> · en Mejoras por nivel{d.cartasInactivas.has(c.id) ? ' (aún no llegas)' : ''}</small> : null}</span>
                       <ClubDeItem tipo={TIPO_DOTE} def={c} userId={userId} aplicar={guardarCartaClub} setMsg={setNotice} />
                       <button className="zc-link" onClick={() => setDraft({ ...c })}>Editar</button>
                       <button className="zc-link zc-danger" onClick={() => update((x) => ({ customCards: x.customCards.filter((y) => y.id !== c.id) }))}>Quitar</button>
@@ -1351,12 +1413,9 @@ export default function CartasDnd() {
                       <label className="zc-field"><span>Descripción (admite &lt;b&gt;negrita&lt;/b&gt;)</span><textarea rows="4" value={draft.desc} onChange={(e) => setDraft({ ...draft, desc: e.target.value })} /></label>
                       <label className="zc-field"><span>Requisitos para usarla (opcional)</span><input value={draft.req || ''} placeholder="Ej: Usa tu Reacción; ver al atacante" onChange={(e) => setDraft({ ...draft, req: e.target.value })} /></label>
                       <div className="zc-row">
-                        <label className="zc-field zc-narrow"><span>Usos limitados</span><input type="number" min="0" value={draft.usesN || ''} placeholder="—" onChange={(e) => setDraft({ ...draft, usesN: e.target.value })} /></label>
-                        <label className="zc-field"><span>Se recuperan en</span>
-                          <select value={draft.usesRest || 'DL'} onChange={(e) => setDraft({ ...draft, usesRest: e.target.value })}>
-                            <option value="DL">Descanso largo</option>
-                            <option value="DC">Descanso corto</option>
-                          </select>
+                        <SelectorUsos value={draft.usesN ? { n: draft.usesN, rest: draft.usesRest || 'DL' } : null} onChange={(u) => setDraft({ ...draft, usesN: u?.n ?? '', usesRest: u?.rest || 'DL' })} />
+                        <label className="zc-field zc-narrow"><span>Nivel mínimo</span>
+                          <input type="number" min="0" max="20" value={draft.requisito?.nivel || ''} placeholder="—" onChange={(e) => { const n = Number(e.target.value) || 0; const { requisito, ...resto } = draft; setDraft(n > 0 ? { ...resto, requisito: { nivel: n } } : resto); }} />
                         </label>
                       </div>
                       <div className="zc-row">
@@ -1663,7 +1722,7 @@ export default function CartasDnd() {
               } : null}
               onPreparar={prepararEnMesa}
               stats={{
-                senses: [...d.senses, ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
+                senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
                 hpMax: d.hp, ac: d.ac, slots: d.slots, pact: d.pact,
                 subtitle: `${d.sp.name} · ${d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''}`} · Nivel ${d.lvlTotal}${ligaOn && faccionLiga(ch.liga.faccion) ? ` · ${faccionLiga(ch.liga.faccion).name}` : ''}`,
                 portrait: ch.art?.hero || null,
@@ -1685,6 +1744,16 @@ export default function CartasDnd() {
             />
           )}
       </div>
+      {buscarDote && (
+        <Biblioteca tipo={TIPO_DOTE} modo="buscar" def={null}
+          aplicar={(n) => {
+            const id = `cc${Date.now()}`;
+            guardarCartaClub({ ...n, id });
+            update((c) => ({ feats: { ...(c.feats || {}), [buscarDote.clave]: { id: `club:${id}`, abilities: [], spell: '' } } }));
+          }}
+          onClose={(t) => { setBuscarDote(null); if (t) setNotice(t); }} />
+      )}
     </div>
+    </LibrosCtx.Provider>
   );
 }

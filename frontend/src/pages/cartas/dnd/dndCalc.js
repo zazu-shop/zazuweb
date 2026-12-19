@@ -3,11 +3,20 @@ import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY
 import { CLASS_SKILLS } from './dndClases';
 import { eleccionesDe } from './dndElecciones';
 import { SKILLS_EN } from './dndIngles';
-import { cartasLiga, libroDe } from './ligaT3';
+import { cartasLiga, libroDe, librosActivos, librosUsadosTexto } from './ligaT3';
 import { SIEMPRE_PREPARADOS } from './dndSiempre';
 import { registrarDe, subclasePropia } from './clasePropia';
 import { registrarEspecieDe } from './especiePropia';
-import { efectosActivos, deTipo, numEfecto, esHabilidad } from './dndEfectos';
+import { efectosActivos, deTipo, numEfecto, esHabilidad, usosDe, textoEfecto } from './dndEfectos';
+
+// Carta personalizada sin texto: sus efectos en palabras (con lo que eligió el jugador)
+function textoEfectosCarta(c, d) {
+  const l = (c.efectos || []).map((e, i) => {
+    const el = d.eleccionesEf.find((x) => x.clave === `cc:${c.id}:${i}`);
+    return textoEfecto(el?.valor ? { ...e, elegir: undefined, [el.campo]: el.valor } : e);
+  });
+  return l.length ? `<b>${l.join(' · ')}</b>` : '';
+}
 
 // Multiclase (PHB 2024): lo que se gana al entrar en otra clase que no sea la inicial
 const MC_ARMADURA = { barbaro: ['escudo'], bardo: ['Ligera'], clerigo: ['Ligera', 'Media', 'escudo'], druida: ['Ligera', 'Media', 'escudo'], explorador: ['Ligera', 'Media', 'escudo'],
@@ -190,7 +199,12 @@ export function derive(ch) {
   if (nv('barbaro') >= 20) { bump('FUE', 4, 25, 'Campeón Primigenio'); bump('CON', 4, 25, 'Campeón Primigenio'); }
   if (nv('monje') >= 20) { bump('DES', 4, 25, 'Cuerpo y Mente'); bump('SAB', 4, 25, 'Cuerpo y Mente'); }
   // Efectos de rasgos de la clase propia y de cartas personalizadas (ver dndEfectos.js)
-  const efectos = efectosActivos(ch, nv('propia'), lvlTotal, lvl);
+  // Dotes del club asignadas a una mejora por nivel: solo valen si ya llegaste a ese nivel
+  const mejorasAlcanzadas = new Set(feats.map((x) => String(x.clave || x.level)));
+  const cartasInactivas = new Set(Object.entries(ch.feats || {})
+    .filter(([k, v]) => String(v?.id || '').startsWith('club:') && !mejorasAlcanzadas.has(String(k)))
+    .map(([, v]) => v.id.slice(5)));
+  const { activos: efectos, elecciones: eleccionesEf } = efectosActivos(ch, nv('propia'), lvlTotal, lvl, cartasInactivas);
   deTipo(efectos, 'car').forEach((x) => bump(x.e.ab, numEfecto(x.e.n, 1), numEfecto(x.e.max, 20) || 20, x.label));
   const efDesglose = { ca: [], pg: [], vel: [], init: [] };
   // Bonos de otras fuentes (dotes u objetos de libros que no están cargados): se suman sin tope
@@ -299,7 +313,8 @@ export function derive(ch) {
   }
 
   // Lista de conjuros para la subclase manual
-  const spellList = cl.list || sub?.spellList || (castAbility === 'INT' ? 'mago' : castAbility === 'SAB' ? 'clerigo' : castAbility === 'CAR' ? 'bardo' : null);
+  // (sin clase lanzadora no hay lista: la magia de la especie o de una dote ya sale sola, no abre la lista del Mago)
+  const spellList = cl.list || sub?.spellList || (!caster ? null : castAbility === 'INT' ? 'mago' : castAbility === 'SAB' ? 'clerigo' : castAbility === 'CAR' ? 'bardo' : null);
 
   // PG
   const conM = m.CON;
@@ -367,6 +382,12 @@ export function derive(ch) {
 
   deTipo(efectos, 'vel').forEach((x) => efDesglose.vel.push([x.label, numEfecto(x.e.n)]));
   const speed = sp.speed + (nv('monje') >= 2 ? 10 : 0) + (nv('barbaro') >= 5 ? 10 : 0) + dotesFlag('speedBonus') + (Number(bonos.vel) || 0) + efDesglose.vel.reduce((t, x) => t + x[1], 0);
+  // Trepar, volar, nadar, excavar: si dos efectos dan la misma, vale la mayor
+  const velocidades = {};
+  deTipo(efectos, 'velEsp').forEach((x) => {
+    const pies = x.e.igualVelocidad ? speed : numEfecto(x.e.n);
+    if (x.e.modo && pies > (velocidades[x.e.modo] || 0)) velocidades[x.e.modo] = pies;
+  });
 
   // Habilidades: competencia (las marcadas + las del trasfondo) y Pericia (solo si ya eres competente)
   const profSkills = new Set([...(ch.skills || []), ...bgInfo.skills]);
@@ -545,7 +566,17 @@ export function derive(ch) {
   // Datos de cada clase (para multiclase): nivel, subclase, valores de sus cartas y su magia
   const clasesMc = [{ classId: ch.classId, cl, level: lvl, sub, principal: true }, ...extrasMc.map((x) => ({ classId: x.classId, cl: CLASSES[x.classId], level: x.level, sub: subDeExtra(x) }))];
   const magiaDe = (id) => lanzadores.find((x) => x.classId === id) || null;
-  return { efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  // Libros de esta partida y lo que el personaje usa de otros libros
+  const libros = librosActivos(ch);
+  const fueraDeLibros = [];
+  const revisar = (nombre, libro, donde) => { if (libro && !libros.has(libro)) fueraDeLibros.push({ nombre, libro, donde }); };
+  if (ch.classId === 'propia' || nv('propia')) revisar(cl.propia ? cl.name : CLASSES.propia?.name, CLASSES.propia?.libro, 'clase');
+  if (ch.speciesId === 'propia') revisar(sp.name, sp.libro, 'especie');
+  if (ch.useCustomSubclass && sub?.propia) revisar(sub.name, sub.libro, 'subclase');
+  if (!ch.backgroundId) revisar(bgInfo.name || 'Trasfondo propio', ch.customBg?.libro, 'trasfondo');
+  (ch.customCards || []).filter((c) => !cartasInactivas.has(c.id)).forEach((c) => revisar(c.name, c.libro, 'carta'));
+  (ch.customSpells || []).forEach((c) => revisar(c.name, c.libro, 'conjuro'));
+  return { libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -1021,9 +1052,10 @@ export function buildDeck(ch) {
   cartasLiga(ch).forEach((c) => cards.push(c));
 
   // 7. Cartas personalizadas
-  ch.customCards.forEach((c) => cards.push({
+  // (las dotes del club asignadas a una mejora que aún no alcanzas no salen) · sin texto: muestra sus efectos en palabras
+  ch.customCards.filter((c) => !d.cartasInactivas.has(c.id)).forEach((c) => cards.push({
     key: `custom_${c.id}`, kind: 'custom', theme: 'custom', ...c, costSub: libroDe(c.libro)?.abrev || '', tag: c.tag,
-    name: fill(c.name, d), desc: fill(c.desc, d), req: fill(c.req || '', d), uses: Number(c.usesN) > 0 ? { n: Number(c.usesN), rest: c.usesRest || 'DL' } : null, left: fill(c.left, d), right: fill(c.right, d),
+    name: fill(c.name, d), desc: fill(c.desc || textoEfectosCarta(c, d), d), req: fill(c.req || (c.requisito?.nivel ? `Requiere nivel ${c.requisito.nivel}+` : ''), d), uses: c.usesN ? { n: c.usesN, rest: c.usesRest || 'DL' } : null, left: fill(c.left, d), right: fill(c.right, d),
     prompt: artPrompt(`${subjectBase(ch, d)}, representando "${c.name}"`),
   }));
 
@@ -1129,6 +1161,18 @@ export function buildDeck(ch) {
     c.edited = true;
   });
 
+  // Libro de cada carta (lo cargado de base es del PHB 2024) y usos que dependen de la competencia o un modificador
+  const libroPropia = CLASSES.propia?.libro || '';
+  cards.forEach((c) => {
+    if (c.kind === 'hero' || c.kind === 'liga') c.libro = '';
+    else if (c.kind === 'custom' || (c.kind === 'spell' && c.custom)) c.libro = c.libro || '';
+    else if (c.kind === 'species') c.libro = d.sp.propia ? d.sp.libro || '' : 'phb';
+    else if (c.kind === 'class') c.libro = (c.clase || ch.classId) === 'propia' ? libroPropia : 'phb';
+    else if (c.kind === 'subclass') c.libro = c.clase && c.clase !== ch.classId ? (c.clase === 'propia' ? libroPropia : 'phb') : d.sub?.propia ? d.sub.libro || '' : ch.classId === 'propia' ? libroPropia : 'phb';
+    else c.libro = c.libro || 'phb';
+    c.fueraDeLibros = !!c.libro && !d.libros.has(c.libro);
+    if (c.uses && typeof c.uses.n === 'string') c.uses = usosDe(c.uses, d);
+  });
   const hidden = ch.hidden || [];
   cards.forEach((c) => { c.hidden = hidden.includes(c.key); });
   // Reacciones: se usan también fuera de tu turno (1 por ronda; vuelve al empezar tu turno)
@@ -1172,6 +1216,8 @@ export function resumenTexto(ch) {
     ? `${d.sp.name} · Nivel ${d.lvlTotal} (multiclase: ${d.clasesMc.map((x) => `${x.cl.name} ${x.level}${x.principal ? (sub ? ` · ${sub}` : '') : x.sub ? ` · ${x.sub.name}` : ''}`).join(' / ')}) · Trasfondo: ${d.bgInfo.name || '—'}`
     : `${d.sp.name} · ${d.cl.name} nivel ${d.lvl}${sub ? ` (${sub})` : ''} · Trasfondo: ${d.bgInfo.name || '—'}`);
   if (d.lineage) L.push(`${d.sp.lineageLabel || 'Linaje'}: ${d.lineage.name}`);
+  const librosTxt = librosUsadosTexto(cards, d);
+  if (librosTxt) L.push(`Libros: ${librosTxt}`);
   if (d.speciesFeat) L.push(`Dote de especie (Versátil): ${d.speciesFeat.name}`);
   d.elecciones.forEach(({ e, elegidas, cuantas }) => L.push(`${e.titulo}${e.unica ? '' : ` (${elegidas.length}/${cuantas})`}: ${elegidas.map((x) => x.name).join(', ') || '—'}`));
   L.push(`Exportado desde Zazu · Taller de cartas · ${new Date().toLocaleString('es')}`);

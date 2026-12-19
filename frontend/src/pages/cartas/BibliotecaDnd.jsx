@@ -2,7 +2,7 @@
 // Biblioteca del club (clases, subclases, especies, trasfondos, dotes y conjuros de otros libros).
 // Buscar y usar lo publicado, publicar sin crear copias (antes busca nombres parecidos), actualizar lo publicado,
 // ver el historial y volver atrás. Cada tipo dice cómo se limpia, se compara y se resume (dnd/bibliotecaTipos.js).
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LIBROS } from './dnd/ligaT3';
 import { parecidas } from './dnd/bibliotecaDiff';
@@ -10,6 +10,9 @@ import {
   actualizarEnBiblioteca, listarBiblioteca, obtenerDeBiblioteca, publicarEnBiblioteca,
   retirarDeBiblioteca, revertirEnBiblioteca, versionesDeBiblioteca,
 } from '../../lib/cartasService';
+
+// Libros de la partida del personaje: { libros: Set, activar(id) }. Sin proveedor, se muestra todo.
+export const LibrosCtx = createContext(null);
 
 const nombreLibro = (id) => LIBROS.find((l) => l.id === id)?.name || id || 'Sin libro';
 export function hace(fecha) {
@@ -67,6 +70,9 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
   const [ocupado, setOcupado] = useState(false);
   const [nota, setNota] = useState('');
   const [seguro, setSeguro] = useState(null);
+  const ctxLibros = useContext(LibrosCtx);
+  const [verTodos, setVerTodos] = useState(false);
+  const permitido = (libro) => !ctxLibros || !libro || ctxLibros.libros.has(libro);
   const local = def ? tipo.limpiar(def) : null;
   const vinculo = def?.bib || null;
   const cambiosLocales = !!vinculo && tipo.firma(def) !== vinculo.firma;
@@ -123,7 +129,10 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
     return () => { vivo = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const usar = (item) => { aplicar(tipo.importar(item)); onClose(`Usando «${item.nombre}» (versión ${item.version}) de la biblioteca.`); };
+  const usar = (item) => {
+    aplicar(tipo.importar(item));
+    onClose(`Usando «${item.nombre}» (versión ${item.version}) de la biblioteca.${permitido(item.libro) ? '' : ` Ojo: es de ${nombreLibro(item.libro)}, que no está en los libros de esta partida.`}`);
+  };
 
   const publicarNueva = () => intentar(async () => {
     const r = await publicarEnBiblioteca({ tipo: tipo.tipo, nombre, libro: tipo.libro(local), paraClase: tipo.paraClase, datos: local });
@@ -159,7 +168,9 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
   });
 
   const q = filtro.trim().toLowerCase();
-  const filtrada = lista.filter((x) => !q || x.nombre.toLowerCase().includes(q) || nombreLibro(x.libro).toLowerCase().includes(q));
+  const deTusLibros = lista.filter((x) => verTodos || permitido(x.libro));
+  const ocultas = lista.length - deTusLibros.length;
+  const filtrada = deTusLibros.filter((x) => !q || x.nombre.toLowerCase().includes(q) || nombreLibro(x.libro).toLowerCase().includes(q));
   const sinLocal = !local || tipo.vacia(def);
 
   let cuerpo = null;
@@ -170,12 +181,15 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
       <>
         <p className="zc-hint">Escrito por el club desde otros libros. Al usarlo, tu personaje guarda su propia copia: si alguien lo cambia después, te avisamos y decides si actualizas.</p>
         <input className="zc-spell-search" placeholder="Buscar por nombre o libro…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
+        {ctxLibros && (ocultas > 0 || verTodos) && (
+          <label className="zl-check"><input type="checkbox" checked={verTodos} onChange={(e) => setVerTodos(e.target.checked)} /><span>Ver de todos los libros{ocultas ? ` (${ocultas} de otros libros)` : ''}</span></label>
+        )}
         {!filtrada.length && <p className="zc-hint">{lista.length ? 'Nada con ese nombre.' : `Todavía no hay ${tipo.titulo.toLowerCase()} publicadas. Arma ${tipo.una} y publícala.`}</p>}
         <div className="zb-lista">
           {filtrada.map((x) => (
             <button key={x.id} type="button" className={`zb-item ${vinculo?.id === x.id ? 'is-on' : ''}`} onClick={() => abrirDetalle(x.id)} disabled={ocupado}>
               <b>{x.nombre}</b>
-              <small>{nombreLibro(x.libro)} · v{x.version} · {x.autor_alias} · {hace(x.updated_at)}{vinculo?.id === x.id ? ' · la usas' : ''}</small>
+              <small>{nombreLibro(x.libro)}{permitido(x.libro) ? '' : ' (no está en tus libros)'} · v{x.version} · {x.autor_alias} · {hace(x.updated_at)}{vinculo?.id === x.id ? ' · la usas' : ''}</small>
             </button>
           ))}
         </div>
@@ -188,7 +202,11 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
     cuerpo = (
       <>
         <Cabecera item={item} />
-        <p className="zc-hint">{tipo.resumen(item.datos)}</p>
+        <p className="zc-hint">{tipo.resumen(item.datos)}{item.datos?.pagina ? ` · pág. ${item.datos.pagina}` : ''}</p>
+        {!permitido(item.libro) && (
+          <p className="zb-aviso">Es de {nombreLibro(item.libro)}, que no está en los libros de esta partida.{' '}
+            <button className="zc-link" onClick={() => ctxLibros.activar(item.libro)}>Agregar ese libro</button></p>
+        )}
         {sinLocal ? null : alDia ? (
           <p className="zc-hint">Tu personaje ya usa esta versión.</p>
         ) : (
@@ -332,9 +350,14 @@ function useRemota(bib, userId) {
 }
 
 // Recuadro completo para una sola cosa del personaje (clase, especie, subclase, trasfondo)
+// ¿Mostrar lo del club? Solo si la partida usa otros libros además del PHB, o si esto ya viene del club
+const conClub = (ctx, def) => !ctx || ctx.otros || !!def?.bib;
+
 export function BarraBiblioteca({ tipo, def, userId, aplicar, setMsg, sugerir }) {
   const [modo, setModo] = useState(null);
   const remota = useRemota(def?.bib, userId);
+  const ctx = useContext(LibrosCtx);
+  if (!conClub(ctx, def)) return null;
   const vacia = tipo.vacia(def);
   const cambios = !!def?.bib && tipo.firma(def) !== def.bib.firma;
   return (
@@ -367,7 +390,8 @@ export function BarraBiblioteca({ tipo, def, userId, aplicar, setMsg, sugerir })
 // Para listas (cartas personalizadas, conjuros propios): botón «Del club» que agrega uno nuevo
 export function BuscarEnClub({ tipo, userId, agregar, setMsg, texto }) {
   const [abierto, setAbierto] = useState(false);
-  if (!userId) return null;
+  const ctx = useContext(LibrosCtx);
+  if (!userId || !conClub(ctx, null)) return null;
   return (
     <>
       <button className="zc-btn" onClick={() => setAbierto(true)}>{texto || `Buscar ${tipo.titulo.toLowerCase()} del club`}</button>
@@ -380,7 +404,8 @@ export function BuscarEnClub({ tipo, userId, agregar, setMsg, texto }) {
 export function ClubDeItem({ tipo, def, userId, aplicar, setMsg }) {
   const [modo, setModo] = useState(null);
   const remota = useRemota(def?.bib, userId);
-  if (!userId) return null;
+  const ctx = useContext(LibrosCtx);
+  if (!userId || !conClub(ctx, def)) return null;
   const nueva = remota && def?.bib && remota.version > def.bib.version;
   const cambios = !!def?.bib && tipo.firma(def) !== def.bib.firma;
   const etiqueta = !def?.bib ? 'Publicar' : nueva ? `Club: v${remota.version} nueva` : cambios ? 'Club: actualizar' : `Club v${def.bib.version}`;

@@ -56,6 +56,7 @@ export const LIGA = {
 export const LIBROS = [
   { id: 'phb', name: "Player's Handbook (2024)", abrev: 'PHB' },
   { id: 'hof', name: 'Heroes of Faerún', abrev: 'HoF' },
+  { id: 'aif', name: 'Adventures in Faerûn', abrev: 'AiF' },
   { id: 'abh', name: "Astarion's Book of Hungers", abrev: 'ABH' },
   { id: 'efa', name: 'Eberron: Forge of the Artificer', abrev: 'EFA' },
   { id: 'lfl', name: 'Lorwyn: First Light', abrev: 'LFL' },
@@ -67,6 +68,32 @@ export const LIBROS = [
   { id: 'otro', name: 'Otro / casero', abrev: '' },
 ];
 export const libroDe = (id) => LIBROS.find((l) => l.id === id) || null;
+
+// Libros que ya usa un personaje (para los que se crearon antes de elegir libros: no se les oculta nada)
+export function librosUsados(ch) {
+  const s = new Set();
+  const add = (l) => { if (l && l !== 'phb' && libroDe(l)) s.add(l); };
+  const mc = ch?.multiclaseOn && (ch.multiclase || []).some((x) => x?.classId === 'propia');
+  if (ch?.classId === 'propia' || mc) add(ch.clasePropia?.libro);
+  if (ch?.speciesId === 'propia') add(ch.especiePropia?.libro);
+  if (ch?.useCustomSubclass) add(ch.customSubclass?.libro);
+  if (!ch?.backgroundId) add(ch?.customBg?.libro);
+  (ch?.customCards || []).forEach((c) => add(c.libro));
+  (ch?.customSpells || []).forEach((c) => add(c.libro));
+  return s;
+}
+// «PHB · ABH (Dhampir, Bloodlust)»: de qué libros salen las cartas (para que el DM lo revise)
+export function librosUsadosTexto(cards, d) {
+  const por = new Map();
+  cards.filter((c) => c.libro && !c.hidden).forEach((c) => { if (!por.has(c.libro)) por.set(c.libro, new Set()); if (c.libro !== 'phb') por.get(c.libro).add(c.name); });
+  if ([...por.keys()].every((l) => l === 'phb')) return '';
+  return [...por.entries()].map(([l, n]) => `${libroDe(l)?.abrev || l}${n.size ? ` (${[...n].slice(0, 8).join(', ')}${n.size > 8 ? '…' : ''})` : ''}${d.libros && !d.libros.has(l) ? ' [no está en los libros de la partida]' : ''}`).join(' · ');
+}
+
+// Libros de esta partida: el PHB 2024 siempre; los demás, los que marcó el jugador (o los que ya usa)
+export function librosActivos(ch) {
+  return new Set(['phb', ...(Array.isArray(ch?.libros) ? ch.libros : [...librosUsados(ch)])]);
+}
 
 // Contenido propio que la Liga prohíbe (solo avisa; el DM decide)
 export function prohibidoLiga(item, tipo) {

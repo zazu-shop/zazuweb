@@ -2,6 +2,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { vectorArt, dibujo, esVectorial } from './arteVectorial';
 import { alcanceDe, dibujoArea, dibujoAlcance, textosReverso, PIES_CASILLA } from './dnd/dndAlcance';
+import { libroDe } from './dnd/ligaT3';
 
 // Multiclase: abreviatura, color y nombre de cada clase
 export const SELLO_CLASE = {
@@ -150,6 +151,10 @@ function CartaFrente({ card, art, onClick, completa = null }) {
           {card.costSub ? <span className="zc-gem-sub">{card.costSub}</span> : null}
         </div>
         <div className="zc-pill">{card.tag}</div>
+        {card.libro && libroDe(card.libro)?.abrev && (
+          // Libro del que sale la carta (PHB = lo cargado de base) · en rojo si no está en los libros de la partida
+          <span className={`zc-sello-libro ${card.fueraDeLibros ? 'is-fuera' : ''}`} title={`${libroDe(card.libro).name}${card.fueraDeLibros ? ' · no está en los libros de esta partida' : ''}`}>{libroDe(card.libro).abrev}</span>
+        )}
         {card.clase && SELLO_CLASE[card.clase] && (
           // Multiclase: sello de color de la clase a la que pertenece la carta
           <span className="zc-sello-clase" style={{ '--sc': SELLO_CLASE[card.clase][1] }} title={SELLO_CLASE[card.clase][2]}>{SELLO_CLASE[card.clase][0]}</span>

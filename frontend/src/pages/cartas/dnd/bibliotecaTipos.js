@@ -15,7 +15,9 @@ const nombreConjuro = (id) => SPELLS.find((s) => s.id === id)?.name || id;
 const NOM_LANZ = { full: 'completo', half: 'medio', third: 'tercio' };
 
 // Común a todos: firma (para saber si hay cambios sin publicar) y lo que queda en el personaje al usarla
-function armar(a) {
+function armar(a0) {
+  // La página del libro se conserva en todos los tipos (para comprobar la entrada)
+  const a = { ...a0, limpiar: (d) => ({ ...a0.limpiar(d), ...(Number(d?.pagina) > 0 ? { pagina: Math.trunc(Number(d.pagina)) } : {}) }) };
   const base = {
     nombre: (d) => String(d?.name || '').trim(),
     libro: (d) => d?.libro || '',
@@ -35,7 +37,7 @@ export const TIPO_CLASE = armar({
   resumen: resumenClase,
   vacia: claseVacia,
   importar: (item) => {
-    const datos = limpiarClase(item.datos);
+    const datos = { ...limpiarClase(item.datos), ...(Number(item.datos?.pagina) > 0 ? { pagina: Number(item.datos.pagina) } : {}) };
     return { ...CLASE_PROPIA_VACIA, ...datos, conjuros: (datos.conjuros || []).filter((id) => SPELLS.some((s) => s.id === id)), bib: { id: item.id, version: item.version, firma: firmaDatos(datos) } };
   },
 });
@@ -81,25 +83,28 @@ export function tipoSubclase(classId) {
 
 // --- Trasfondo ------------------------------------------------------------------------------------
 const nombreDote = (id) => ORIGIN_FEATS.find((f) => f.id === id)?.name || id || '—';
+// La dote de origen puede ser del PHB (feat) o una dote del club (featClub: { nombre, bib })
 const limpiarTrasfondo = (d) => ({
   name: txt(d?.name, 40).trim(), libro: d?.libro || '',
   abilities: (d?.abilities || []).filter(Boolean).slice(0, 3), skills: (d?.skills || []).filter(Boolean).slice(0, 2),
-  tool: txt(d?.tool, 80), feat: d?.feat || '',
+  tool: txt(d?.tool, 80), feat: String(d?.feat || '').startsWith('club:') ? '' : d?.feat || '',
+  ...(d?.featClub?.nombre ? { featClub: { nombre: txt(d.featClub.nombre, 60), bib: d.featClub.bib || '' } } : {}),
 });
 export const TIPO_TRASFONDO = armar({
   tipo: 'trasfondo', titulo: 'Trasfondos', una: 'un trasfondo', vacio: { name: '', libro: '', abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '' },
   limpiar: limpiarTrasfondo,
   diff: (a, b) => diffCampos(limpiarTrasfondo(a), limpiarTrasfondo(b), [
     { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'abilities', label: 'Características', tipo: 'lista' },
-    { k: 'skills', label: 'Habilidades', tipo: 'lista' }, { k: 'tool', label: 'Herramienta' }, { k: 'feat', label: 'Dote de origen', fmt: nombreDote },
+    { k: 'skills', label: 'Habilidades', tipo: 'lista' }, { k: 'tool', label: 'Herramienta' }, { k: 'feat', label: 'Dote de origen', fmt: nombreDote }, { k: 'featClub', label: 'Dote de origen del club', fmt: (v) => v?.nombre || '' },
   ]),
-  resumen: (d) => { const x = limpiarTrasfondo(d); return [x.abilities.join('/'), x.skills.join(' y '), x.tool, x.feat ? `dote ${nombreDote(x.feat)}` : ''].filter(Boolean).join(' · '); },
+  resumen: (d) => { const x = limpiarTrasfondo(d); return [x.abilities.join('/'), x.skills.join(' y '), x.tool, x.feat ? `dote ${nombreDote(x.feat)}` : x.featClub ? `dote ${x.featClub.nombre} (del club)` : ''].filter(Boolean).join(' · '); },
 });
 
 // --- Dote (o cualquier carta personalizada) ----------------------------------------------------------
 const limpiarDote = (d) => ({
   name: txt(d?.name, 60).trim(), libro: d?.libro || '', cost: txt(d?.cost, 20), tag: txt(d?.tag, 60), desc: txt(d?.desc),
-  req: txt(d?.req, 300), usesN: d?.usesN ? num(d.usesN) : '', usesRest: d?.usesN ? d?.usesRest || 'DL' : '',
+  req: txt(d?.req, 300), usesN: !d?.usesN ? '' : Number.isFinite(Number(d.usesN)) ? num(d.usesN) : String(d.usesN), usesRest: d?.usesN ? d?.usesRest || 'DL' : '',
+  ...(Number(d?.requisito?.nivel) > 0 ? { requisito: { nivel: Math.trunc(Number(d.requisito.nivel)) } } : {}),
   left: txt(d?.left, 60), right: txt(d?.right, 60), efectos: efectos(d?.efectos),
 });
 export const TIPO_DOTE = armar({
@@ -108,10 +113,11 @@ export const TIPO_DOTE = armar({
   diff: (a, b) => diffCampos(limpiarDote(a), limpiarDote(b), [
     { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'tag', label: 'Etiqueta' }, { k: 'cost', label: 'Coste' },
     { k: 'desc', label: 'Texto', tipo: 'texto' }, { k: 'req', label: 'Requisito', tipo: 'texto' },
-    { k: 'usesN', label: 'Usos', fmt: (v, x) => (v ? `${v}/${x.usesRest}` : 'sin límite') },
+    { k: 'usesN', label: 'Usos', fmt: (v, x) => (v ? `${v === 'prof' ? 'competencia' : v}/${x.usesRest}` : 'sin límite') },
+    { k: 'requisito', label: 'Requisito', fmt: (v) => (v?.nivel ? `nivel ${v.nivel}+` : 'ninguno') },
     { k: 'left', label: 'Pie izquierdo' }, { k: 'right', label: 'Pie derecho' }, { k: 'efectos', label: 'Efectos', tipo: 'efectos' },
   ]),
-  resumen: (d) => { const x = limpiarDote(d); return [x.tag, x.cost, x.efectos.length ? x.efectos.map(textoEfecto).join(', ') : ''].filter(Boolean).join(' · '); },
+  resumen: (d) => { const x = limpiarDote(d); return [x.tag, x.requisito ? `nivel ${x.requisito.nivel}+` : '', x.cost, x.efectos.length ? x.efectos.map(textoEfecto).join(', ') : ''].filter(Boolean).join(' · '); },
 });
 
 // --- Conjuro --------------------------------------------------------------------------------------
@@ -135,3 +141,14 @@ export const TIPO_CONJURO = armar({
 });
 
 export { nombreConjuro, NOM_LANZ };
+
+// Para el importador: el adaptador de cada tipo (las subclases necesitan su clase)
+export function tipoDe(tipo, paraClase) {
+  if (tipo === 'clase') return TIPO_CLASE;
+  if (tipo === 'especie') return TIPO_ESPECIE;
+  if (tipo === 'subclase') return CLASSES[paraClase] && paraClase !== 'propia' ? tipoSubclase(paraClase) : null;
+  if (tipo === 'trasfondo') return TIPO_TRASFONDO;
+  if (tipo === 'dote') return TIPO_DOTE;
+  if (tipo === 'conjuro') return TIPO_CONJURO;
+  return null;
+}

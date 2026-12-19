@@ -1,18 +1,22 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\dndEfectos.js
-// Efectos que suman a los cálculos: los traen los rasgos de la clase propia (al llegar a su nivel) y las cartas
-// personalizadas (siempre). Cada efecto es un objeto pequeño { t: tipo, ...datos } elegido de un menú fijo.
+// Efectos que suman a los cálculos: los traen los rasgos de la clase, subclase o especie propia (al llegar a su nivel)
+// y las cartas personalizadas (dotes). Cada efecto es un objeto pequeño { t: tipo, ...datos } elegido de un menú fijo.
+// Un efecto puede ser «a elegir» (e.elegir): el libro da opciones y cada jugador escoge la suya en su personaje.
 import { SKILLS, SPELLS } from './dndData';
 
 export const ABS = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
 export const DANOS = ['ácido', 'contundente', 'cortante', 'perforante', 'frío', 'fuego', 'fuerza', 'necrótico', 'psíquico', 'radiante', 'relámpago', 'trueno', 'veneno'];
 export const SENTIDOS = ['Visión en la oscuridad', 'Vista ciega', 'Sentido de temblores', 'Visión verdadera'];
 export const ARMADURAS_EF = [['Ligera', 'armadura ligera'], ['Media', 'armadura media'], ['Pesada', 'armadura pesada'], ['escudo', 'escudos']];
+export const ESCUELAS = ['Abjuración', 'Adivinación', 'Conjuración', 'Encantamiento', 'Evocación', 'Ilusión', 'Nigromancia', 'Transmutación'];
+export const MODOS_VEL = [['trepar', 'Trepar'], ['volar', 'Volar'], ['nadar', 'Nadar'], ['excavar', 'Excavar']];
 
 // Menú de efectos (en el orden en que se muestra)
 export const TIPOS_EFECTO = [
   { t: 'car', nombre: 'Sube una característica', base: { ab: 'INT', n: 1, max: 20 } },
   { t: 'ca', nombre: 'Suma a la CA', base: { n: 1, cuando: 'siempre' } },
   { t: 'vel', nombre: 'Suma a la velocidad', base: { n: 5 } },
+  { t: 'velEsp', nombre: 'Velocidad de trepar, volar o nadar', base: { modo: 'trepar', n: 30, igualVelocidad: true } },
   { t: 'init', nombre: 'Suma a la iniciativa', base: { n: 0, prof: true } },
   { t: 'pg', nombre: 'PG extra', base: { n: 1, porNivel: true } },
   { t: 'salv', nombre: 'Competencia en una salvación', base: { ab: 'SAB' } },
@@ -29,16 +33,69 @@ export const TIPOS_EFECTO = [
 ];
 export const nuevoEfecto = (t) => ({ t, ...(TIPOS_EFECTO.find((x) => x.t === t)?.base || {}) });
 
+// Qué campo se elige en cada tipo, y si las opciones son una lista cerrada
+export const CAMPO_ELEGIBLE = { car: 'ab', salv: 'ab', hab: 'skill', pericia: 'skill', armadura: 'a', resist: 'texto', herr: 'texto', idioma: 'texto', conjuro: 'spell' };
+const TODAS = {
+  car: () => ABS, salv: () => ABS, hab: () => SKILLS.map(([n]) => n), pericia: () => SKILLS.map(([n]) => n),
+  armadura: () => ARMADURAS_EF.map(([k]) => k), resist: () => DANOS,
+};
+
+// Opciones de un efecto a elegir: [[valor, etiqueta]] · null = texto libre (herramienta o idioma a elegir)
+export function opcionesDe(e) {
+  if (!e?.elegir) return [];
+  if (e.t === 'conjuro') {
+    const f = Array.isArray(e.elegir) ? { ids: e.elegir } : e.elegir;
+    return SPELLS.filter((s) => (f.ids ? f.ids.includes(s.id) : true)
+      && (f.nivel == null || f.nivel === '' || s.lvl === Number(f.nivel))
+      && (!f.escuelas?.length || f.escuelas.includes(s.school))
+      && (!f.clase || s.cls.includes(f.clase)))
+      .sort((a, b) => a.lvl - b.lvl || a.name.localeCompare(b.name, 'es'))
+      .map((s) => [s.id, s.name]);
+  }
+  if ((e.t === 'herr' || e.t === 'idioma') && !Array.isArray(e.elegir)) return null;
+  const lista = Array.isArray(e.elegir) && e.elegir.length ? e.elegir : TODAS[e.t]?.() || [];
+  return lista.map((v) => [v, e.t === 'armadura' ? ARMADURAS_EF.find((x) => x[0] === v)?.[1] || v : v]);
+}
+
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : d);
 const signo = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const nombreConjuro = (id) => SPELLS.find((s) => s.id === id)?.name || id || '(sin elegir)';
+const o = (l) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} o ${l[l.length - 1]}`);
 
-// El efecto en palabras: «+1 CA sin armadura», «Pericia en Arcanos», «Visión en la oscuridad 60 p»
+function textoEleccion(e) {
+  if (e.t === 'conjuro') {
+    const f = Array.isArray(e.elegir) ? { ids: e.elegir } : e.elegir || {};
+    if (f.ids) return `un conjuro entre ${o(f.ids.map(nombreConjuro))}`;
+    return `un conjuro${f.nivel === 0 || f.nivel === '0' ? ' (truco)' : f.nivel ? ` de nivel ${f.nivel}` : ''}${f.escuelas?.length ? ` de ${o(f.escuelas)}` : ''}${f.clase ? ` de la lista de ${f.clase}` : ''}`;
+  }
+  const ops = opcionesDe(e);
+  if (ops === null) return e.t === 'idioma' ? 'un idioma' : 'una herramienta';
+  const todas = (TODAS[e.t]?.() || []).length === ops.length;
+  return todas ? 'la que elijas' : o(ops.map((x) => x[1]));
+}
+
+// El efecto en palabras: «+1 CA sin armadura», «Pericia en Arcanos», «+1 a FUE, DES o CON (a elegir)»
 export function textoEfecto(e) {
+  if (e?.elegir && e[CAMPO_ELEGIBLE[e.t]] === undefined) {
+    const que = textoEleccion(e);
+    switch (e.t) {
+      case 'car': return `${signo(num(e.n, 1))} a ${que} (a elegir)`;
+      case 'salv': return `Competencia en salvación: ${que} (a elegir)`;
+      case 'hab': return `Competencia en ${que} (a elegir)`;
+      case 'pericia': return `Pericia en ${que} (a elegir)`;
+      case 'armadura': return `Competencia con ${que} (a elegir)`;
+      case 'resist': return `Resistencia a ${que} (a elegir)`;
+      case 'herr': return `Herramientas: ${que} (a elegir)`;
+      case 'idioma': return `Idioma: ${que} (a elegir)`;
+      case 'conjuro': return `${que[0].toUpperCase()}${que.slice(1)} ${e.modo === 'gratis' ? '(1 vez gratis por descanso largo)' : '(siempre preparado)'} (a elegir)`;
+      default: break;
+    }
+  }
   switch (e?.t) {
     case 'car': return `${signo(num(e.n, 1))} ${e.ab}${num(e.max, 20) !== 20 ? ` (máx. ${num(e.max, 20)})` : ''}`;
     case 'ca': return `${signo(num(e.n, 1))} CA${e.cuando === 'armadura' ? ' con armadura' : e.cuando === 'sinArmadura' ? ' sin armadura' : ''}`;
     case 'vel': return `${signo(num(e.n))} pies de velocidad`;
+    case 'velEsp': return `Velocidad de ${(MODOS_VEL.find((x) => x[0] === e.modo)?.[1] || e.modo).toLowerCase()} ${e.igualVelocidad ? 'igual a tu velocidad' : `${num(e.n)} pies`}`;
     case 'init': return `Iniciativa${num(e.n) ? ` ${signo(num(e.n))}` : ''}${e.prof ? ' + competencia' : ''}`;
     case 'pg': return `${signo(num(e.n, 1))} PG${e.porNivel ? ' por nivel' : ''}`;
     case 'salv': return `Competencia en salvación de ${e.ab}`;
@@ -56,25 +113,46 @@ export function textoEfecto(e) {
   }
 }
 
-// Efectos que valen ahora: { e, label, nivel } · nivel = cuánto vale «por nivel» para ese efecto
-// lvl = nivel en la clase inicial (para la subclase escrita a mano)
-export function efectosActivos(ch, nvPropia, lvlTotal, lvl = lvlTotal) {
-  const out = [];
-  const rasgosDe = (lista, nivelActual, nombre) => (lista || []).forEach((r) => {
+// Usos de una carta: un número, tu competencia ('prof') o el modificador de una característica (mín. 1)
+export function usosDe(u, d) {
+  if (!u) return null;
+  const n = u.n === 'prof' ? d.prof : ABS.includes(u.n) ? Math.max(1, d.m[u.n]) : Number(u.n);
+  if (!(n > 0)) return null;
+  return { ...u, n, ...(u.n === 'prof' || ABS.includes(u.n) ? { segun: u.n } : {}) };
+}
+export const textoUsos = (u) => (!u?.n ? 'sin límite' : `${u.n === 'prof' ? 'competencia' : ABS.includes(u.n) ? `mod. ${u.n}` : u.n}/${u.rest || 'DL'}`);
+
+// Efectos que valen ahora. Devuelve:
+//  activos: [{ e, label, nivel }] (nivel = cuánto vale «por nivel» para ese efecto) · solo los ya resueltos
+//  elecciones: [{ clave, label, e, campo, opciones, valor }] · los efectos a elegir (elegidos o no)
+// lvl = nivel en la clase inicial (para la subclase escrita a mano) · inactivas = cartas asignadas a una mejora aún no alcanzada
+export function efectosActivos(ch, nvPropia, lvlTotal, lvl = lvlTotal, inactivas = new Set()) {
+  const crudos = [];
+  const rasgosDe = (pref, lista, nivelActual, nombre) => (lista || []).forEach((r) => {
     if (nivelActual < (Number(r.level) || 1)) return;
-    (r.efectos || []).forEach((e) => out.push({ e, label: `${r.name} (${nombre}${Number(r.level) > 1 ? ` ${r.level}` : ''})`, nivel: nivelActual }));
+    (r.efectos || []).forEach((e, i) => crudos.push({ e, clave: `${pref}:${r.id}:${i}`, label: `${r.name} (${nombre}${Number(r.level) > 1 ? ` ${r.level}` : ''})`, nivel: nivelActual }));
   });
-  if (ch.speciesId === 'propia' && ch.especiePropia) rasgosDe(ch.especiePropia.rasgos, lvlTotal, ch.especiePropia.name || 'Especie propia');
-  if (ch.useCustomSubclass && lvl >= 3 && ch.customSubclass) rasgosDe(ch.customSubclass.rasgos, lvl, ch.customSubclass.name || 'Subclase');
+  if (ch.speciesId === 'propia' && ch.especiePropia) rasgosDe('ep', ch.especiePropia.rasgos, lvlTotal, ch.especiePropia.name || 'Especie propia');
+  if (ch.useCustomSubclass && lvl >= 3 && ch.customSubclass) rasgosDe('sc', ch.customSubclass.rasgos, lvl, ch.customSubclass.name || 'Subclase');
   const cp = ch.clasePropia;
-  if (cp && nvPropia > 0) {
-    (cp.rasgos || []).forEach((r) => {
-      if (nvPropia < (Number(r.level) || 1)) return;
-      (r.efectos || []).forEach((e) => out.push({ e, label: `${r.name} (${cp.name || 'Clase propia'} ${r.level})`, nivel: nvPropia }));
-    });
-  }
-  (ch.customCards || []).forEach((c) => (c.efectos || []).forEach((e) => out.push({ e, label: c.name || 'Carta personalizada', nivel: lvlTotal })));
-  return out.filter((x) => x.e && TIPOS_EFECTO.some((t) => t.t === x.e.t));
+  if (cp && nvPropia > 0) rasgosDe('cp', cp.rasgos, nvPropia, cp.name || 'Clase propia');
+  (ch.customCards || []).filter((c) => !inactivas.has(c.id)).forEach((c) => (c.efectos || []).forEach((e, i) => crudos.push({ e, clave: `cc:${c.id}:${i}`, label: c.name || 'Carta personalizada', nivel: lvlTotal })));
+
+  const activos = [];
+  const elecciones = [];
+  crudos.filter((x) => x.e && TIPOS_EFECTO.some((t) => t.t === x.e.t)).forEach((x) => {
+    const campo = CAMPO_ELEGIBLE[x.e.t];
+    if (!x.e.elegir || !campo) { activos.push(x); return; }
+    const opciones = opcionesDe(x.e);
+    const elegido = ch.elecEf?.[x.clave];
+    const valido = opciones === null ? typeof elegido === 'string' && elegido.trim() !== '' : opciones.some((op) => op[0] === elegido);
+    elecciones.push({ clave: x.clave, label: x.label, e: x.e, campo, opciones, valor: valido ? elegido : '' });
+    if (valido) {
+      const { elegir, ...resto } = x.e;
+      activos.push({ ...x, e: { ...resto, [campo]: opciones === null ? elegido.trim() : elegido } });
+    }
+  });
+  return { activos, elecciones };
 }
 
 // Ayudas para el motor de cálculo

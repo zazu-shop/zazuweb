@@ -4,7 +4,8 @@
 import { SKILLS, WEAPONS } from './dndData';
 import { SKILLS_EN } from './dndIngles';
 import { buildDeck, fmt, masteryCount, masteredIds } from './dndCalc';
-import { LIGA, faccionLiga } from './ligaT3';
+import { LIGA, faccionLiga, librosUsadosTexto } from './ligaT3';
+
 
 const ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
 const NOMBRE = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
@@ -89,6 +90,8 @@ export function fichaHtml(ch) {
       <p class="txt"><b>Tamaño</b> ${esc(d.sp.size)}${d.senses.length ? ` · <b>Sentidos</b> ${esc(d.senses.join(', '))}` : ''}${d.resist.length ? ` · <b>Resistencias</b> ${esc(d.resist.join(', '))}` : ''}</p>
       ${d.bgInfo.tool || d.herramientasExtra?.length ? `<p class="txt"><b>Herramientas</b> ${esc([d.bgInfo.tool ? `${d.bgInfo.tool} (trasfondo)` : '', ...(d.herramientasExtra || [])].filter(Boolean).join(', '))}</p>` : ''}
       ${d.idiomasExtra?.length ? `<p class="txt"><b>Idiomas extra</b> ${esc(d.idiomasExtra.join(', '))}</p>` : ''}
+      ${Object.keys(d.velocidades || {}).length ? `<p class="txt"><b>Otras velocidades</b> ${esc(Object.entries(d.velocidades).map(([m, p]) => `${m} ${p} pies`).join(', '))}</p>` : ''}
+      ${librosUsadosTexto(cards, d) ? `<p class="txt"><b>Libros usados</b> ${esc(librosUsadosTexto(cards, d))}</p>` : ''}
       ${maestrias.length ? `<p class="txt"><b>Maestrías</b> ${esc(maestrias.join(', '))}</p>` : ''}
       ${d.bgInfo.feat || d.feats.some((x) => x.feat) ? `<p class="txt"><b>Dotes</b> ${esc([d.bgInfo.feat ? `${d.bgInfo.feat.name} (origen)` : '', ...d.feats.filter((x) => x.feat).map((x) => `${x.feat.name} (nv ${x.level})`)].filter(Boolean).join(', '))}</p>` : ''}
     </section>`;
