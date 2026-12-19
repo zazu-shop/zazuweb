@@ -56,23 +56,46 @@ export const LIGA = {
 export const LIBROS = [
   { id: 'phb', name: "Player's Handbook (2024)", abrev: 'PHB' },
   { id: 'hof', name: 'Heroes of Faerún', abrev: 'HoF' },
-  { id: 'aif', name: 'Adventures in Faerûn', abrev: 'AiF' },
   { id: 'abh', name: "Astarion's Book of Hungers", abrev: 'ABH' },
   { id: 'efa', name: 'Eberron: Forge of the Artificer', abrev: 'EFA' },
   { id: 'lfl', name: 'Lorwyn: First Light', abrev: 'LFL' },
-  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' },
   { id: 'rhw', name: 'Ravenloft: The Horrors Within', abrev: 'RHW' },
   { id: 'au', name: 'Arcana Unleashed', abrev: 'AU' },
   { id: 'wow', name: 'Libro de WoW', abrev: 'WoW' },
-  { id: '2014', name: 'Libro de 2014 (sin versión 2024)', abrev: '2014' },
   { id: 'otro', name: 'Otro / casero', abrev: '' },
 ];
-export const libroDe = (id) => LIBROS.find((l) => l.id === id) || null;
+// No permitidos en ninguna partida (ni con la Liga ni en modo general): no se ofrecen para elegir.
+// Lo que ya estaba marcado así sigue reconociéndose, y queda en rojo como «fuera de tus libros».
+export const LIBROS_NO_PERMITIDOS = [
+  { id: '2014', name: 'Libro de 2014 (no permitido)', abrev: '2014' },
+];
+// Libros solo para el DM (aventuras, lugares, monstruos): sin opciones de personaje, así que no se ofrecen para marcar.
+// Se reconocen por si algo viejo los nombra.
+export const LIBROS_DM = [
+  { id: 'aif', name: 'Adventures in Faerûn', abrev: 'AiF' },
+  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' },
+];
+// Una entrada puede ser de varios libros a la vez («abh,rhw»: el Dhampir sale en los dos). Basta con marcar uno.
+export const partesLibro = (id) => String(id || '').split(',').map((x) => x.trim()).filter(Boolean);
+const unLibro = (id) => LIBROS.find((l) => l.id === id) || LIBROS_DM.find((l) => l.id === id) || LIBROS_NO_PERMITIDOS.find((l) => l.id === id) || null;
+export const libroDe = (id) => {
+  const p = partesLibro(id);
+  if (p.length < 2) return unLibro(p[0]);
+  const ls = p.map(unLibro);
+  if (ls.some((l) => !l)) return null;
+  return { id: p.join(','), name: ls.map((l) => l.name).join(' / '), abrev: ls.map((l) => l.abrev).filter(Boolean).join('/') };
+};
+// ¿Está en los libros de la partida? (con uno de sus libros basta)
+export const libroEn = (id, libros) => partesLibro(id).some((l) => libros?.has(l));
+// Primer libro de la entrada que se puede marcar (para «Agregar ese libro»)
+export const libroParaMarcar = (id) => partesLibro(id).find((l) => LIBROS.some((x) => x.id === l)) || '';
+// Opciones de un selector de libro: los marcables, más el valor actual si es uno compartido
+export const opcionesLibro = (actual) => (actual && !LIBROS.some((l) => l.id === actual) && libroDe(actual) ? [...LIBROS, libroDe(actual)] : LIBROS);
 
 // Libros que ya usa un personaje (para los que se crearon antes de elegir libros: no se les oculta nada)
 export function librosUsados(ch) {
   const s = new Set();
-  const add = (l) => { if (l && l !== 'phb' && libroDe(l)) s.add(l); };
+  const add = (l) => partesLibro(l).forEach((x) => { if (x !== 'phb' && LIBROS.some((y) => y.id === x)) s.add(x); });
   const mc = ch?.multiclaseOn && (ch.multiclase || []).some((x) => x?.classId === 'propia');
   if (ch?.classId === 'propia' || mc) add(ch.clasePropia?.libro);
   if (ch?.speciesId === 'propia') add(ch.especiePropia?.libro);
@@ -87,12 +110,12 @@ export function librosUsadosTexto(cards, d) {
   const por = new Map();
   cards.filter((c) => c.libro && !c.hidden).forEach((c) => { if (!por.has(c.libro)) por.set(c.libro, new Set()); if (c.libro !== 'phb') por.get(c.libro).add(c.name); });
   if ([...por.keys()].every((l) => l === 'phb')) return '';
-  return [...por.entries()].map(([l, n]) => `${libroDe(l)?.abrev || l}${n.size ? ` (${[...n].slice(0, 8).join(', ')}${n.size > 8 ? '…' : ''})` : ''}${d.libros && !d.libros.has(l) ? ' [no está en los libros de la partida]' : ''}`).join(' · ');
+  return [...por.entries()].map(([l, n]) => `${libroDe(l)?.abrev || l}${n.size ? ` (${[...n].slice(0, 8).join(', ')}${n.size > 8 ? '…' : ''})` : ''}${d.libros && !libroEn(l, d.libros) ? ' [no está en los libros de la partida]' : ''}`).join(' · ');
 }
 
 // Libros de esta partida: el PHB 2024 siempre; los demás, los que marcó el jugador (o los que ya usa)
 export function librosActivos(ch) {
-  return new Set(['phb', ...(Array.isArray(ch?.libros) ? ch.libros : [...librosUsados(ch)])]);
+  return new Set(['phb', ...(Array.isArray(ch?.libros) ? ch.libros : [...librosUsados(ch)])].filter((l) => !LIBROS_NO_PERMITIDOS.some((x) => x.id === l)));
 }
 
 // Contenido propio que la Liga prohíbe (solo avisa; el DM decide)

@@ -13,12 +13,16 @@ import { TIPO_DOTE, TIPO_TRASFONDO } from './dnd/bibliotecaTipos';
 import EditorEfectos, { EleccionesEfectos } from './EditorEfectos';
 import { SelectorUsos } from './EditorRasgos';
 import PanelLibros from './PanelLibros';
-import Biblioteca, { LibrosCtx } from './BibliotecaDnd';
+import Biblioteca, { LibrosCtx, useListaClub } from './BibliotecaDnd';
+import { TIPO_CLASE, TIPO_ESPECIE, tipoSubclase } from './dnd/bibliotecaTipos';
+import { CLASE_PROPIA_VACIA } from './dnd/clasePropia';
+import { claveNombre } from './dnd/bibliotecaDiff';
+import { ESPECIE_PROPIA_VACIA } from './dnd/especiePropia';
 import { obtenerDeBiblioteca } from '../../lib/cartasService';
 import { textoEfecto } from './dnd/dndEfectos';
 import { flushSync } from 'react-dom';
 import { useCelular } from './useCelular';
-import { LIGA, faccionLiga, LIBROS, libroDe, prohibidoLiga } from './dnd/ligaT3';
+import { LIGA, faccionLiga, libroDe, libroEn, opcionesLibro, prohibidoLiga } from './dnd/ligaT3';
 import { BonosOtrasFuentes, ConjurosPropios } from './ContenidoPropio';
 
 const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
@@ -141,6 +145,17 @@ export default function CartasDnd() {
   const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
   const usarImagen = (key, src) => { update((x) => ({ art: { ...x.art, [key]: src } })); setMisImg(null); };
   const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
+  // Lo de la biblioteca del club que es de los libros de esta partida: sale directo en cada lista de elección
+  const clubOn = !!userId && [...d.libros].some((l) => l !== 'phb');
+  const deMisLibros = (l) => l.filter((x) => x.libro && libroEn(x.libro, d.libros));
+  const clasesClub = deMisLibros(useListaClub('clase', clubOn));
+  const especiesClub = deMisLibros(useListaClub('especie', clubOn));
+  // Subclases de la clase elegida (para una clase del club: «club:<su nombre>»)
+  const paraClaseSub = ch.classId === 'propia' ? (claveNombre(ch.clasePropia?.name || '') ? `club:${claveNombre(ch.clasePropia.name)}` : '') : ch.classId;
+  const subclasesClub = deMisLibros(useListaClub('subclase', clubOn)).filter((x) => x.para_clase === paraClaseSub);
+  const trasfondosClub = deMisLibros(useListaClub('trasfondo', clubOn));
+  const dotesBib = deMisLibros(useListaClub('dote', clubOn)).filter((x) => !(ch.customCards || []).some((c) => c.bib?.id === x.id));
+  const abrevDe = (l) => libroDe(l)?.abrev || '';
   // ¿Los números escritos son los totales de la hoja o la base sin bonos? (se guarda en el personaje)
   const scoreMode = ch.scoresAre === 'total' ? 'total' : 'base';
   const setScoreMode = (modo) => {
@@ -398,6 +413,38 @@ export default function CartasDnd() {
       }).catch(() => setNotice(`No se pudo traer la dote «${fc.nombre}» de la biblioteca: búscala en «Buscar dotes y cartas del club».`));
     }
   };
+  // Elegir algo de la biblioteca directo en una lista (clase, especie, subclase, trasfondo, dote)
+  const traerDelClub = async (id, usar) => {
+    try {
+      const item = await obtenerDeBiblioteca(id);
+      if (!item) throw new Error('no está');
+      usar(item);
+    } catch {
+      setNotice('No se pudo traer eso de la biblioteca. Prueba de nuevo.');
+    }
+  };
+  const reemplazaPropia = (actual, nuevoId, que) => !actual?.name || actual.bib?.id === nuevoId || !((actual.rasgos || []).length)
+    || window.confirm(`Tu ${que} propia «${actual.name}» se reemplaza. ¿Seguir?`);
+  const usarClaseClub = (x) => {
+    if (ch.clasePropia?.bib?.id === x.id) { update({ classId: 'propia', spells: [], subclassId: '' }); return; }
+    if (!reemplazaPropia(ch.clasePropia, x.id, 'clase')) return;
+    traerDelClub(x.id, (item) => update({ classId: 'propia', spells: [], subclassId: '', clasePropia: TIPO_CLASE.importar(item) }));
+  };
+  const usarEspecieClub = (x) => {
+    if (ch.especiePropia?.bib?.id === x.id) { update({ speciesId: 'propia' }); return; }
+    if (!reemplazaPropia(ch.especiePropia, x.id, 'especie')) return;
+    traerDelClub(x.id, (item) => update({ speciesId: 'propia', especiePropia: TIPO_ESPECIE.importar(item) }));
+  };
+  const usarSubclaseClub = (x) => {
+    if (ch.customSubclass?.bib?.id === x.id) { update({ useCustomSubclass: true }); return; }
+    traerDelClub(x.id, (item) => update({ useCustomSubclass: true, customSubclass: tipoSubclase(paraClaseSub, d.cl.name).importar(item) }));
+  };
+  // Dote de la biblioteca: se agrega como carta y queda puesta donde se eligió (mejora o dote de origen)
+  const usarDoteClub = (x, poner) => traerDelClub(x.id, (item) => {
+    const id = `cc${Date.now()}`;
+    guardarCartaClub({ ...TIPO_DOTE.importar(item), id });
+    poner(`club:${id}`);
+  });
   const setCb = (patch) => update((c) => ({ customBg: { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '', ...(c.customBg || {}), ...patch } }));
   const setBb = (patch) => update((c) => ({ bgBonus: { mode: '2-1', plus2: '', plus1: '', ...(c.bgBonus || {}), ...patch } }));
 
@@ -434,6 +481,8 @@ export default function CartasDnd() {
   const availableSpells = SPELLS.filter((s) => {
     if (ligaOn && LIGA.conjurosProhibidos.includes(s.id)) return false;
     if (spellScope === 'all' || grantedIds.has(s.id)) return true;
+    // Conjuros que un rasgo o dote suma a tu lista (si lanzas conjuros)
+    if (d.listaExtra.has(s.id) && (d.caster || d.lanzadores.length) && (s.lvl === 0 || s.lvl <= (d.maxSpellLevel || 0))) return true;
     // Multiclase: la lista de cada clase lanzadora, hasta el nivel que esa clase puede preparar
     if (d.multi && d.lanzadores.length) return d.lanzadores.some((x) => x.list && s.cls.includes(x.list) && (s.lvl === 0 || s.lvl <= x.max));
     if (!d.spellList) return false;
@@ -562,11 +611,28 @@ export default function CartasDnd() {
             {step === 0 && <PanelLiga ch={ch} d={d} metodo={metodo} update={update} />}
             {step === 0 && (
               <div className="zc-choice-grid">
-                {Object.entries(SPECIES).filter(([id]) => id !== 'propia' || otrosLibros || ch.speciesId === 'propia').map(([id, s]) => (
+                {Object.entries(SPECIES).filter(([id]) => id !== 'propia' || otrosLibros || ch.speciesId === 'propia').map(([id, s]) => {
+                  // La especie propia enlazada a la biblioteca ya sale abajo con su nombre: aquí queda para escribir otra
+                  const enlazada = id === 'propia' && ch.especiePropia?.bib && especiesClub.some((x) => x.id === ch.especiePropia.bib.id);
+                  if (enlazada) {
+                    return (
+                      <button key={id} className="zc-choice" onClick={() => { if (window.confirm(`Tu especie «${s.name}» del club se reemplaza por una en blanco. ¿Seguir?`)) update({ speciesId: 'propia', especiePropia: { ...ESPECIE_PROPIA_VACIA } }); }}>
+                        <b>Escribir otra especie</b><small className="zc-muted">De un libro que aún no está en la biblioteca</small>
+                      </button>
+                    );
+                  }
+                  return (
                   <button key={id} className={`zc-choice ${ch.speciesId === id ? 'is-on' : ''}`} onClick={() => update({ speciesId: id })}>
                     <b>{s.name}</b>
                     <small>{s.size} · {s.speed} pies{s.darkvision ? ` · Visión ${s.darkvision}` : ''}</small>
                     <small className="zc-muted">{s.propia ? (s.traits.length ? s.traits.map((t) => t.name).join(', ') : 'La escribes tú (otros libros)') : s.traits.map((t) => t.name).join(', ')}</small>
+                  </button>
+                  );
+                })}
+                {especiesClub.map((x) => (
+                  <button key={x.id} className={`zc-choice ${ch.speciesId === 'propia' && ch.especiePropia?.bib?.id === x.id ? 'is-on' : ''}`} onClick={() => usarEspecieClub(x)}>
+                    <b>{x.nombre}</b>
+                    <small>{abrevDe(x.libro) && <span className="zc-sello-mini">{abrevDe(x.libro)}</span>} Biblioteca del club · v{x.version}</small>
                   </button>
                 ))}
               </div>
@@ -646,9 +712,20 @@ export default function CartasDnd() {
               return (
                 <div className="zc-box">
                   <h4>Trasfondo</h4>
-                  <select value={ch.backgroundId || ''} onChange={(e) => chooseBackground(e.target.value)}>
+                  <select value={ch.backgroundId || (ch.customBg?.bib && trasfondosClub.some((x) => x.id === ch.customBg.bib.id) ? `bib:${ch.customBg.bib.id}` : '')}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (!v.startsWith('bib:')) { chooseBackground(v); return; }
+                      chooseBackground('');
+                      traerDelClub(v.slice(4), (item) => aplicarTrasfondo(TIPO_TRASFONDO.importar(item)));
+                    }}>
                     <option value="">Otro / lo escribo yo</option>
                     {Object.entries(BACKGROUNDS).map(([id, b]) => <option key={id} value={id}>{b.name}</option>)}
+                    {trasfondosClub.length > 0 && (
+                      <optgroup label="De tus libros (biblioteca del club)">
+                        {trasfondosClub.map((x) => <option key={x.id} value={`bib:${x.id}`}>{x.nombre}{abrevDe(x.libro) ? ` · ${abrevDe(x.libro)}` : ''}</option>)}
+                      </optgroup>
+                    )}
                   </select>
 
                   {ch.backgroundId && BACKGROUNDS[ch.backgroundId] ? (
@@ -671,7 +748,7 @@ export default function CartasDnd() {
                         <label className="zc-field"><span>Libro</span>
                           <select value={cb.libro || ''} onChange={(e) => setCb({ libro: e.target.value })}>
                             <option value="">—</option>
-                            {LIBROS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                            {opcionesLibro(cb.libro).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                           </select>
                         </label>
                       </div>
@@ -700,12 +777,21 @@ export default function CartasDnd() {
                           <input value={cb.tool} placeholder="Herramientas de ladrón" onChange={(e) => setCb({ tool: e.target.value })} />
                         </label>
                         <label className="zc-field"><span>Dote de origen</span>
-                          <select value={cb.feat} onChange={(e) => setCb({ feat: e.target.value })}>
+                          <select value={cb.feat} onChange={(e) => {
+                            const v = e.target.value;
+                            if (v.startsWith('bib:')) { const x = dotesBib.find((y) => `bib:${y.id}` === v); if (x) usarDoteClub(x, (id) => setCb({ feat: id })); return; }
+                            setCb({ feat: v });
+                          }}>
                             <option value="">Ninguna / otra</option>
                             {ORIGIN_FEATS.map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
                             {(otrosLibros || String(cb.feat || '').startsWith('club:')) && dotesClub.length > 0 && (
                               <optgroup label="Dotes de otros libros (tus cartas)">
                                 {dotesClub.map((c) => <option key={c.id} value={`club:${c.id}`}>{c.name}{libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}</option>)}
+                              </optgroup>
+                            )}
+                            {dotesBib.length > 0 && (
+                              <optgroup label="De tus libros (biblioteca del club)">
+                                {dotesBib.map((x) => <option key={x.id} value={`bib:${x.id}`}>{x.nombre}{abrevDe(x.libro) ? ` · ${abrevDe(x.libro)}` : ''}</option>)}
                               </optgroup>
                             )}
                           </select>
@@ -789,11 +875,27 @@ export default function CartasDnd() {
             {step === 1 && (
               <>
                 <div className="zc-choice-grid">
-                  {Object.entries(CLASSES).filter(([id]) => id !== 'propia' || otrosLibros || ch.classId === 'propia').map(([id, c]) => (
+                  {Object.entries(CLASSES).filter(([id]) => id !== 'propia' || otrosLibros || ch.classId === 'propia').map(([id, c]) => {
+                    const enlazada = id === 'propia' && ch.clasePropia?.bib && clasesClub.some((x) => x.id === ch.clasePropia.bib.id);
+                    if (enlazada) {
+                      return (
+                        <button key={id} className="zc-choice" onClick={() => { if (window.confirm(`Tu clase «${c.name}» del club se reemplaza por una en blanco. ¿Seguir?`)) update({ classId: 'propia', spells: [], subclassId: '', clasePropia: { ...CLASE_PROPIA_VACIA } }); }}>
+                          <b>Escribir otra clase</b><small className="zc-muted">De un libro que aún no está en la biblioteca</small>
+                        </button>
+                      );
+                    }
+                    return (
                     <button key={id} className={`zc-choice ${ch.classId === id ? 'is-on' : ''}`} onClick={() => update({ classId: id, spells: [], subclassId: '' })}>
                       <b>{c.name}</b>
                       <small>d{c.hitDie} · Salv. {c.saves.join('/')}</small>
                       <small className="zc-muted">{c.propia ? 'La escribes tú (otros libros)' : `${c.castAbility ? `Conjuros (${c.castAbility})` : 'Sin conjuros'} · ${c.armor}`}</small>
+                    </button>
+                    );
+                  })}
+                  {clasesClub.map((x) => (
+                    <button key={x.id} className={`zc-choice ${ch.classId === 'propia' && ch.clasePropia?.bib?.id === x.id ? 'is-on' : ''}`} onClick={() => usarClaseClub(x)}>
+                      <b>{x.nombre}</b>
+                      <small>{abrevDe(x.libro) && <span className="zc-sello-mini">{abrevDe(x.libro)}</span>} Biblioteca del club · v{x.version}</small>
                     </button>
                   ))}
                 </div>
@@ -806,17 +908,24 @@ export default function CartasDnd() {
                     </p>
                   ) : (
                     <>
-                  {d.cl.subclasses.map((sc, i) => (
+                  {d.cl.subclasses.filter((sc) => !(sc.id === 'propia-sub' && !sc.features.length)).map((sc, i) => (
                     <label key={sc.id} className="zc-radio">
                       <input type="radio" checked={!ch.useCustomSubclass && (ch.subclassId === sc.id || (!ch.subclassId && i === 0))} onChange={() => update({ useCustomSubclass: false, subclassId: sc.id })} />
                       {sc.name} <small className="zc-muted">{sc.features.map((x) => x.name).slice(0, 2).join(', ')}…{sc.caster ? ` · conjuros con ${sc.castAbility}` : ''}</small>
                     </label>
                   ))}
+                  {subclasesClub.map((x) => (
+                    <label key={x.id} className="zc-radio">
+                      <input type="radio" checked={!!ch.useCustomSubclass && ch.customSubclass?.bib?.id === x.id} onChange={() => usarSubclaseClub(x)} />
+                      {x.nombre} <small className="zc-muted">{abrevDe(x.libro) && <span className="zc-sello-mini">{abrevDe(x.libro)}</span>} Biblioteca del club · v{x.version}</small>
+                    </label>
+                  ))}
                   <label className="zc-radio">
-                    <input type="radio" checked={ch.useCustomSubclass} onChange={() => update({ useCustomSubclass: true })} />
+                    <input type="radio" checked={!!ch.useCustomSubclass && !subclasesClub.some((x) => x.id === ch.customSubclass?.bib?.id)}
+                      onChange={() => update(ch.customSubclass?.bib && subclasesClub.some((x) => x.id === ch.customSubclass.bib.id) ? { useCustomSubclass: true, customSubclass: { name: '', libro: '', caster: '', castAbility: '', rasgos: [] } } : { useCustomSubclass: true })} />
                     Otra subclase (la escribo yo)
                   </label>
-                  {ch.useCustomSubclass && <PanelSubclasePropia ch={ch} update={update} userId={userId} nombreClase={d.cl.name} />}
+                  {ch.useCustomSubclass && <PanelSubclasePropia ch={ch} update={update} userId={userId} nombreClase={d.cl.name} paraClase={paraClaseSub} />}
                     </>
                   )}
                 </div>
@@ -984,12 +1093,22 @@ export default function CartasDnd() {
                       return (
                         <div key={clave} className="zc-feat-row">
                           <span className="zc-feat-lvl">{etiqueta || (d.multi ? `${d.cl.name} ${L}` : `Nv ${L}`)}</span>
-                          <select value={entry.id || ''} onChange={(e) => (e.target.value === '__club' ? setBuscarDote({ clave, nivel: L }) : setEntry({ id: e.target.value, abilities: [], spell: '' }))}>
+                          <select value={entry.id || ''} onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === '__club') { setBuscarDote({ clave, nivel: L }); return; }
+                            if (v.startsWith('bib:')) { const x = dotesBib.find((y) => `bib:${y.id}` === v); if (x) usarDoteClub(x, (id) => setEntry({ id, abilities: [], spell: '' })); return; }
+                            setEntry({ id: v, abilities: [], spell: '' });
+                          }}>
                             <option value="">— Sin elegir —</option>
                             {opciones.map((x) => <option key={x.id} value={x.id}>{x.name}{x.type === 'epic' ? ' (don épico)' : ''}</option>)}
                             {(otrosLibros || String(entry.id || '').startsWith('club:')) && dotesClub.length > 0 && (
                               <optgroup label="Dotes de otros libros (tus cartas)">
                                 {dotesClub.map((c) => <option key={c.id} value={`club:${c.id}`}>{c.name}{libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}</option>)}
+                              </optgroup>
+                            )}
+                            {dotesBib.length > 0 && (
+                              <optgroup label="De tus libros (biblioteca del club)">
+                                {dotesBib.map((x) => <option key={x.id} value={`bib:${x.id}`}>{x.nombre}{abrevDe(x.libro) ? ` · ${abrevDe(x.libro)}` : ''}</option>)}
                               </optgroup>
                             )}
                             {userId && otrosLibros && <option value="__club">Buscar en la biblioteca del club…</option>}
@@ -999,7 +1118,7 @@ export default function CartasDnd() {
                             const cc = String(entry.id || '').startsWith('club:') ? (ch.customCards || []).find((c) => `club:${c.id}` === entry.id) : null;
                             if (!cc) return null;
                             const req = cc.requisito?.nivel || 0;
-                            return <small className={`zc-feat-desc ${req > L || (cc.libro && !d.libros.has(cc.libro)) ? 'zc-warn' : 'zc-muted'}`}>{req > L ? `Requiere nivel ${req}+ (esta mejora es de nivel ${L}). ` : ''}{cc.libro && !d.libros.has(cc.libro) ? 'Fuera de tus libros. ' : ''}{(cc.efectos || []).length ? 'Sus beneficios se eligen más arriba si son a elegir.' : ''}</small>;
+                            return <small className={`zc-feat-desc ${req > L || (cc.libro && !libroEn(cc.libro, d.libros)) ? 'zc-warn' : 'zc-muted'}`}>{req > L ? `Requiere nivel ${req}+ (esta mejora es de nivel ${L}). ` : ''}{cc.libro && !libroEn(cc.libro, d.libros) ? 'Fuera de tus libros. ' : ''}{(cc.efectos || []).length ? 'Sus beneficios se eligen más arriba si son a elegir.' : ''}</small>;
                           })()}
                           {feat?.asi && [0, 1].map((i) => (
                             <select key={i} value={(entry.abilities || [])[i] || ''} onChange={(e) => { const a = [...(entry.abilities || [])]; a[i] = e.target.value; setEntry({ abilities: a }); }}>
@@ -1405,7 +1524,7 @@ export default function CartasDnd() {
                         <label className="zc-field"><span>Libro</span>
                           <select value={draft.libro || ''} onChange={(e) => setDraft({ ...draft, libro: e.target.value })}>
                             <option value="">—</option>
-                            {LIBROS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                            {opcionesLibro(draft.libro).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                           </select>
                         </label>
                       </div>

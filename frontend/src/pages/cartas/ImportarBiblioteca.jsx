@@ -2,10 +2,10 @@
 // Importa varias entradas a la biblioteca del club desde un .json (por ejemplo, los esqueletos de un libro):
 // revisa cada una, la compara con lo publicado (sin crear copias) y publica las nuevas o actualiza las que elijas.
 import { useRef, useState } from 'react';
-import { LIBROS, libroDe } from './dnd/ligaT3';
+import { LIBROS, LIBROS_NO_PERMITIDOS, libroDe, partesLibro } from './dnd/ligaT3';
 import { claveNombre, parecidas } from './dnd/bibliotecaDiff';
 import { tipoDe } from './dnd/bibliotecaTipos';
-import { ListaCambios } from './BibliotecaDnd';
+import { ListaCambios, olvidarListasClub } from './BibliotecaDnd';
 import { actualizarEnBiblioteca, listarBiblioteca, obtenerDeBiblioteca, publicarEnBiblioteca } from '../../lib/cartasService';
 
 // Orden de publicación: las dotes primero (un trasfondo puede usar una como dote de origen)
@@ -17,6 +17,7 @@ export const PLANTILLA = {
   version: 1,
   ayuda: [
     'Cada entrada: tipo (clase, subclase, especie, trasfondo, dote, conjuro), libro (id de la lista), pagina y datos.',
+    'Si la entrada sale igual en varios libros, ponlos separados por coma: "libro": "abh,rhw" (aparece con cualquiera de ellos marcado).',
     'Los textos (desc) van vacíos: cada jugador escribe el suyo con su libro. Sin texto, la carta muestra sus efectos.',
     'Usos: "n" puede ser un número, "prof" (tu competencia) o una característica ("CAR": su modificador, mínimo 1).',
     'Efectos a elegir: "elegir": ["FUE","DES","CON"] (opciones), true (herramienta o idioma libre) o {"nivel":1,"escuelas":["Encantamiento"]} en conjuros.',
@@ -75,7 +76,8 @@ export default function ImportarBiblioteca({ userId }) {
         const base = { i, tipo: e?.tipo, paraClase: e?.paraClase || '' };
         if (!adaptador) { out.push({ ...base, nombre: e?.datos?.name || `Entrada ${i + 1}`, estado: 'error', nota: e?.tipo === 'subclase' ? 'Subclase sin "paraClase" válido.' : `Tipo desconocido: «${e?.tipo}».` }); continue; }
         const libro = e.libro ?? e.datos?.libro ?? '';
-        if (libro && !libroDe(libro)) { out.push({ ...base, nombre: e?.datos?.name || '', estado: 'error', nota: `Libro desconocido: «${libro}».` }); continue; }
+        if (LIBROS_NO_PERMITIDOS.some((x) => partesLibro(libro).includes(x.id))) { out.push({ ...base, nombre: e?.datos?.name || '', estado: 'error', nota: `«${LIBROS_NO_PERMITIDOS.find((x) => partesLibro(libro).includes(x.id)).name}»: ese libro no se permite.` }); continue; }
+        if (libro && (!libroDe(libro) || !partesLibro(libro).every((l) => LIBROS.some((x) => x.id === l)))) { out.push({ ...base, nombre: e?.datos?.name || '', estado: 'error', nota: `Libro desconocido: «${libro}».` }); continue; }
         let datos = adaptador.limpiar({ ...(e.datos || {}), libro, pagina: e.pagina ?? e.datos?.pagina });
         // Dote de origen del club ya publicada: se enlaza desde ahora (así se compara bien)
         if (adaptador.tipo === 'trasfondo' && datos.featClub?.nombre && !datos.featClub.bib) {
@@ -131,6 +133,7 @@ export default function ImportarBiblioteca({ userId }) {
       }
       setFilas([...res]);
     }
+    olvidarListasClub();
     setOcupado(false);
   };
 

@@ -30,6 +30,7 @@ export const TIPOS_EFECTO = [
   { t: 'sentido', nombre: 'Sentido', base: { texto: 'Visión en la oscuridad', n: 60 } },
   { t: 'conjuro', nombre: 'Conjuro', base: { spell: '', modo: 'siempre' } },
   { t: 'cupo', nombre: 'Más trucos o preparados', base: { trucos: 1, preparados: 0 } },
+  { t: 'listaExtra', nombre: 'Amplía tu lista de conjuros', base: { spells: [] } },
 ];
 export const nuevoEfecto = (t) => ({ t, ...(TIPOS_EFECTO.find((x) => x.t === t)?.base || {}) });
 
@@ -76,6 +77,12 @@ function textoEleccion(e) {
 
 // El efecto en palabras: «+1 CA sin armadura», «Pericia en Arcanos», «+1 a FUE, DES o CON (a elegir)»
 export function textoEfecto(e) {
+  let t = textoBase(e);
+  if (Number(e?.desdeNivel) > 1) t += ` (desde nivel ${e.desdeNivel})`;
+  if (Number(e?.desdeEspacio) > 0) t += ` (con espacios de nivel ${e.desdeEspacio})`;
+  return t;
+}
+function textoBase(e) {
   if (e?.elegir && e[CAMPO_ELEGIBLE[e.t]] === undefined) {
     const que = textoEleccion(e);
     switch (e.t) {
@@ -108,6 +115,7 @@ export function textoEfecto(e) {
     case 'resist': return `Resistencia a ${e.texto}`;
     case 'sentido': return `${e.texto} ${num(e.n)} p`;
     case 'conjuro': return `${nombreConjuro(e.spell)} ${e.modo === 'gratis' ? '(1 vez gratis por descanso largo)' : '(siempre preparado)'}`;
+    case 'listaExtra': return `Amplía tu lista de conjuros: ${(e.spells || []).map(nombreConjuro).join(', ') || '—'}`;
     case 'cupo': return [num(e.trucos) ? `${signo(num(e.trucos))} trucos` : '', num(e.preparados) ? `${signo(num(e.preparados))} preparados` : ''].filter(Boolean).join(', ') || 'Sin cambio';
     default: return '';
   }
@@ -140,7 +148,9 @@ export function efectosActivos(ch, nvPropia, lvlTotal, lvl = lvlTotal, inactivas
 
   const activos = [];
   const elecciones = [];
-  crudos.filter((x) => x.e && TIPOS_EFECTO.some((t) => t.t === x.e.t)).forEach((x) => {
+  // desdeNivel: el efecto empieza en ese nivel. En rasgos de clase o subclase cuenta el nivel de esa clase
+  // (los conjuros de subclase por nivel); en especies y dotes, el nivel de personaje.
+  crudos.filter((x) => x.e && TIPOS_EFECTO.some((t) => t.t === x.e.t) && !(Number(x.e.desdeNivel) > x.nivel)).forEach((x) => {
     const campo = CAMPO_ELEGIBLE[x.e.t];
     if (!x.e.elegir || !campo) { activos.push(x); return; }
     const opciones = opcionesDe(x.e);

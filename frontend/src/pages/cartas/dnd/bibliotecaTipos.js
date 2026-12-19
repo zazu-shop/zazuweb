@@ -5,7 +5,7 @@ import { CLASSES, SPELLS, ORIGIN_FEATS } from './dndData';
 import { CLASE_PROPIA_VACIA } from './clasePropia';
 import { ESPECIE_PROPIA_VACIA } from './especiePropia';
 import { textoEfecto } from './dndEfectos';
-import { diffCampos, diffClase, esVacia as claseVacia, firmaDatos, limpiarClase, normRasgo, resumenClase } from './bibliotecaDiff';
+import { claveNombre, diffCampos, diffClase, esVacia as claseVacia, firmaDatos, limpiarClase, normRasgo, resumenClase } from './bibliotecaDiff';
 
 const txt = (v, max = 4000) => String(v ?? '').slice(0, max);
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -62,19 +62,20 @@ export const TIPO_ESPECIE = armar({
 // --- Subclase (de una clase cargada) ---------------------------------------------------------------
 const limpiarSub = (d) => ({
   name: txt(d?.name, 40).trim(), libro: d?.libro || '',
-  caster: d?.caster && d?.castAbility ? d.caster : '', castAbility: d?.caster ? d?.castAbility || '' : '',
+  caster: d?.caster && d?.castAbility ? d.caster : '', castAbility: d?.caster ? d?.castAbility || '' : '', lista: d?.caster && d?.lista ? d.lista : '',
   rasgos: rasgos(d?.rasgos),
 });
 const lanzSub = (_v, x) => (x.caster ? `tercio de lanzador (${x.castAbility})` : 'no');
-export function tipoSubclase(classId) {
-  const clase = CLASSES[classId]?.name || classId;
+// classId: una de las 12 clases, o «club:<clave>» para una clase de la biblioteca (nombreClase = su nombre)
+export function tipoSubclase(classId, nombreClase) {
+  const clase = (!String(classId).startsWith('club:') && CLASSES[classId]?.name) || nombreClase || String(classId).replace(/^club:/, '');
   return armar({
     tipo: 'subclase', paraClase: classId, titulo: `Subclases de ${clase}`, una: `una subclase de ${clase}`,
     vacio: { name: '', libro: '', caster: '', castAbility: '', rasgos: [] },
     limpiar: limpiarSub,
     vacia: (d) => !d || (!String(d.name || '').trim() && !(d.rasgos || []).length),
     diff: (a, b) => diffCampos(limpiarSub(a), limpiarSub(b), [
-      { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'caster', label: 'Lanza conjuros', fmt: lanzSub },
+      { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'caster', label: 'Lanza conjuros', fmt: lanzSub }, { k: 'lista', label: 'Lista de conjuros', fmt: (v) => CLASSES[v]?.name || (v ? v : 'según su característica') },
       { k: 'rasgos', tipo: 'rasgos' },
     ]),
     resumen: (d) => { const x = limpiarSub(d); return [`${clase}`, x.caster ? `tercio de lanzador (${x.castAbility})` : '', `${x.rasgos.length} rasgos`].filter(Boolean).join(' · '); },
@@ -146,7 +147,10 @@ export { nombreConjuro, NOM_LANZ };
 export function tipoDe(tipo, paraClase) {
   if (tipo === 'clase') return TIPO_CLASE;
   if (tipo === 'especie') return TIPO_ESPECIE;
-  if (tipo === 'subclase') return CLASSES[paraClase] && paraClase !== 'propia' ? tipoSubclase(paraClase) : null;
+  if (tipo === 'subclase') {
+    if (String(paraClase || '').startsWith('club:') && claveNombre(paraClase.slice(5))) return tipoSubclase(`club:${claveNombre(paraClase.slice(5))}`, paraClase.slice(5).trim());
+    return CLASSES[paraClase] && paraClase !== 'propia' ? tipoSubclase(paraClase) : null;
+  }
   if (tipo === 'trasfondo') return TIPO_TRASFONDO;
   if (tipo === 'dote') return TIPO_DOTE;
   if (tipo === 'conjuro') return TIPO_CONJURO;

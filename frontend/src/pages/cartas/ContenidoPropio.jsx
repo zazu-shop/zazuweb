@@ -3,7 +3,7 @@
 //  · BonosOtrasFuentes: +/− a características, CA, velocidad, iniciativa y PG por nivel (sí cambian los cálculos).
 //  · ConjurosPropios: conjuros escritos por el jugador, con su carta, su tirada y su concentración.
 import { useState } from 'react';
-import { LIBROS, libroDe, prohibidoLiga } from './dnd/ligaT3';
+import { libroDe, libroEn, opcionesLibro, prohibidoLiga } from './dnd/ligaT3';
 import { TIPO_CONJURO } from './dnd/bibliotecaTipos';
 import { BuscarEnClub, ClubDeItem } from './BibliotecaDnd';
 
@@ -84,7 +84,7 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
       {lista.map((s) => (
         <div key={s.id} className="zc-custom-row">
           <span>{s.name} <small className="zc-muted">{Number(s.lvl) ? `Nv ${s.lvl}` : 'Truco'}{libroDe(s.libro)?.abrev ? ` · ${libroDe(s.libro).abrev}` : ''}{s.conc ? ' · conc.' : ''}</small>
-            {ligaOn && prohibidoLiga(s, 'conjuro') ? <small className="zc-warn"> · prohibido en la Liga</small> : null}{s.libro && d.libros && !d.libros.has(s.libro) ? <small className="zc-fuera"> · fuera de tus libros</small> : null}
+            {ligaOn && prohibidoLiga(s, 'conjuro') ? <small className="zc-warn"> · prohibido en la Liga</small> : null}{s.libro && d.libros && !libroEn(s.libro, d.libros) ? <small className="zc-fuera"> · fuera de tus libros</small> : null}
           </span>
           <ClubDeItem tipo={TIPO_CONJURO} def={s} userId={userId} aplicar={guardarClub} setMsg={setMsg} />
           <button className="zc-link" onClick={() => setDraft({ ...VACIO, ...s, dur: s.dur ?? s.d ?? '', tipo: s.tipo || 'auto' })}>Editar</button>
@@ -148,7 +148,7 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
           <label className="zc-field"><span>Libro</span>
             <select value={draft.libro || ''} onChange={(e) => set({ libro: e.target.value })}>
               <option value="">—</option>
-              {LIBROS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              {opcionesLibro(draft.libro).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>
           {aviso && <p className="zc-warn">{aviso}</p>}

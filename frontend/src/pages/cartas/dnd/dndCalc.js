@@ -3,7 +3,7 @@ import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY
 import { CLASS_SKILLS } from './dndClases';
 import { eleccionesDe } from './dndElecciones';
 import { SKILLS_EN } from './dndIngles';
-import { cartasLiga, libroDe, librosActivos, librosUsadosTexto } from './ligaT3';
+import { cartasLiga, libroDe, libroEn, librosActivos, librosUsadosTexto } from './ligaT3';
 import { SIEMPRE_PREPARADOS } from './dndSiempre';
 import { registrarDe, subclasePropia } from './clasePropia';
 import { registrarEspecieDe } from './especiePropia';
@@ -378,7 +378,9 @@ export function derive(ch) {
   [...(spBase.spells || []), ...linSpells].forEach(([id, nivel]) => {
     if (lvlTotal >= nivel && !granted.has(id)) granted.set(id, linSpells.some((x) => x[0] === id) ? `${spBase.name} · ${lin.name}` : spBase.name);
   });
-  deTipo(efectos, 'conjuro').filter((x) => x.e.modo === 'gratis' && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell)) granted.set(x.e.spell, x.label); });
+  // desdeEspacio: el conjuro llega cuando tienes espacios de ese nivel (por ejemplo, las dotes «Adept»)
+  const conEspacio = (x) => !(Number(x.e.desdeEspacio) > maxSpellLevel);
+  deTipo(efectos, 'conjuro').filter((x) => x.e.modo === 'gratis' && conEspacio(x) && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell)) granted.set(x.e.spell, x.label); });
 
   deTipo(efectos, 'vel').forEach((x) => efDesglose.vel.push([x.label, numEfecto(x.e.n)]));
   const speed = sp.speed + (nv('monje') >= 2 ? 10 : 0) + (nv('barbaro') >= 5 ? 10 : 0) + dotesFlag('speedBonus') + (Number(bonos.vel) || 0) + efDesglose.vel.reduce((t, x) => t + x[1], 0);
@@ -532,7 +534,7 @@ export function derive(ch) {
       if (sc.id === 'tierra' && ch.choices?.terrenoTierra) sumarSiempre(`tierra:${ch.choices.terrenoTierra}`, L, sc.name);
     }
   });
-  deTipo(efectos, 'conjuro').filter((x) => x.e.modo !== 'gratis' && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell) && !siempre.has(x.e.spell)) siempre.set(x.e.spell, x.label); });
+  deTipo(efectos, 'conjuro').filter((x) => x.e.modo !== 'gratis' && conEspacio(x) && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell) && !siempre.has(x.e.spell)) siempre.set(x.e.spell, x.label); });
   const propios = (ch.spells || []).filter((id) => !granted.has(id) && !siempre.has(id)).map((id) => SPELLS.find((x) => x.id === id)).filter(Boolean);
   // Clérigo, Druida, Paladín y Mago cambian sus conjuros preparados tras un Descanso Largo:
   // ch.spells es su lista (el libro, en el mago) y ch.prepared los que lleva preparados hoy
@@ -569,14 +571,16 @@ export function derive(ch) {
   // Libros de esta partida y lo que el personaje usa de otros libros
   const libros = librosActivos(ch);
   const fueraDeLibros = [];
-  const revisar = (nombre, libro, donde) => { if (libro && !libros.has(libro)) fueraDeLibros.push({ nombre, libro, donde }); };
+  const revisar = (nombre, libro, donde) => { if (libro && !libroEn(libro, libros)) fueraDeLibros.push({ nombre, libro, donde }); };
   if (ch.classId === 'propia' || nv('propia')) revisar(cl.propia ? cl.name : CLASSES.propia?.name, CLASSES.propia?.libro, 'clase');
   if (ch.speciesId === 'propia') revisar(sp.name, sp.libro, 'especie');
   if (ch.useCustomSubclass && sub?.propia) revisar(sub.name, sub.libro, 'subclase');
   if (!ch.backgroundId) revisar(bgInfo.name || 'Trasfondo propio', ch.customBg?.libro, 'trasfondo');
   (ch.customCards || []).filter((c) => !cartasInactivas.has(c.id)).forEach((c) => revisar(c.name, c.libro, 'carta'));
   (ch.customSpells || []).forEach((c) => revisar(c.name, c.libro, 'conjuro'));
-  return { libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  // Conjuros que se suman a la lista de tu clase (por ejemplo, los de una marca de dragón)
+  const listaExtra = new Set(deTipo(efectos, 'listaExtra').flatMap((x) => x.e.spells || []));
+  return { listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -1170,7 +1174,7 @@ export function buildDeck(ch) {
     else if (c.kind === 'class') c.libro = (c.clase || ch.classId) === 'propia' ? libroPropia : 'phb';
     else if (c.kind === 'subclass') c.libro = c.clase && c.clase !== ch.classId ? (c.clase === 'propia' ? libroPropia : 'phb') : d.sub?.propia ? d.sub.libro || '' : ch.classId === 'propia' ? libroPropia : 'phb';
     else c.libro = c.libro || 'phb';
-    c.fueraDeLibros = !!c.libro && !d.libros.has(c.libro);
+    c.fueraDeLibros = !!c.libro && !libroEn(c.libro, d.libros);
     if (c.uses && typeof c.uses.n === 'string') c.uses = usosDe(c.uses, d);
   });
   const hidden = ch.hidden || [];

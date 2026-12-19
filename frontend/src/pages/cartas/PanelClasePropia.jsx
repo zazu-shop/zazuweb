@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { SPELLS, SKILLS } from './dnd/dndData';
 import { CLASE_PROPIA_VACIA } from './dnd/clasePropia';
-import { LIBROS } from './dnd/ligaT3';
+import { opcionesLibro } from './dnd/ligaT3';
 import { TIPO_CLASE } from './dnd/bibliotecaTipos';
 import { BarraBiblioteca } from './BibliotecaDnd';
 import EditorRasgos from './EditorRasgos';
@@ -66,7 +66,7 @@ export default function PanelClasePropia({ ch, update, userId }) {
         <label className="zc-field"><span>Libro</span>
           <select value={def.libro || ''} onChange={(e) => set({ libro: e.target.value })}>
             <option value="">—</option>
-            {LIBROS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            {opcionesLibro(def.libro).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </label>
       </div>
@@ -134,10 +134,15 @@ export default function PanelClasePropia({ ch, update, userId }) {
             <input type="number" min="0" max="6" value={def.trucos} onChange={(e) => set({ trucos: Math.max(0, Math.min(6, Number(e.target.value) || 0)) })} />
           </label>
         )}
+        {def.caster && (
+          <label className="zc-field zc-narrow"><span>Gana un truco en</span>
+            <input value={(def.trucosSuben || [4, 10]).join(', ')} placeholder="4, 10" onChange={(e) => set({ trucosSuben: e.target.value.split(/[^\d]+/).map(Number).filter((n) => n >= 2 && n <= 20) })} />
+          </label>
+        )}
       </div>
       {def.caster && (
         <>
-          <p className="zc-hint">Los trucos suben +1 en nivel 4 y en nivel 10. Los preparados siguen la tabla de su tipo de lanzador. <b>{elegidos.size}</b> conjuros en su lista.{' '}
+          <p className="zc-hint">Gana un truco más en los niveles {(def.trucosSuben || [4, 10]).join(' y ')}. Los preparados siguen la tabla de su tipo de lanzador. <b>{elegidos.size}</b> conjuros en su lista.{' '}
             <button className="zc-link" onClick={() => setVerLista((v) => !v)}>{verLista ? 'Cerrar lista' : 'Elegir su lista de conjuros'}</button>
           </p>
           {verLista && (

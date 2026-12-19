@@ -106,6 +106,19 @@ function Campos({ e, set, conjurosPorNivel }) {
         <Sel label="Cómo" value={e.modo} onChange={(modo) => set({ modo })} opciones={[['siempre', 'Siempre preparado (no cuenta)'], ['gratis', '1 vez gratis por descanso largo']]} />
       </>
     );
+    case 'listaExtra': return (
+      <div className="zc-field"><span>Conjuros que se suman a tu lista</span>
+        <div className="zc-tags">
+          {(e.spells || []).map((id) => <button key={id} type="button" className="zc-tag is-on" onClick={() => set({ spells: e.spells.filter((x) => x !== id) })}>{conjurosPorNivel.flatMap(([, l]) => l).find((x) => x.id === id)?.name || id} ×</button>)}
+        </div>
+        <select value="" onChange={(ev) => ev.target.value && set({ spells: [...new Set([...(e.spells || []), ev.target.value])] })}>
+          <option value="">+ Agregar conjuro…</option>
+          {conjurosPorNivel.map(([nv, lista]) => (
+            <optgroup key={nv} label={nv === 0 ? 'Trucos' : `Nivel ${nv}`}>{lista.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
+          ))}
+        </select>
+      </div>
+    );
     case 'cupo': return (<><Num label="Trucos" value={e.trucos} min={-5} max={10} onChange={(trucos) => set({ trucos })} /><Num label="Preparados" value={e.preparados} min={-5} max={20} onChange={(preparados) => set({ preparados })} /></>);
     default: return null;
   }
@@ -143,6 +156,16 @@ export default function EditorEfectos({ value, onChange, ayuda }) {
             <>
               <div className="zc-row zef-campos"><Campos e={e} set={(p) => cambiar(i, p)} conjurosPorNivel={conjurosPorNivel} /></div>
               <Eleccion e={e} set={(p, reemplazar) => cambiar(i, p, reemplazar)} />
+              <div className="zc-row">
+                <label className="zc-field zc-narrow"><span>Desde nivel</span>
+                  <input type="number" min="1" max="20" value={e.desdeNivel || ''} placeholder="—" onChange={(ev) => { const n = Number(ev.target.value) || 0; const { desdeNivel, ...resto } = e; cambiar(i, n > 1 ? { ...resto, desdeNivel: n } : resto, true); }} />
+                </label>
+                {e.t === 'conjuro' && (
+                  <label className="zc-field zc-narrow"><span>Con espacios de nivel</span>
+                    <input type="number" min="1" max="9" value={e.desdeEspacio || ''} placeholder="—" onChange={(ev) => { const n = Number(ev.target.value) || 0; const { desdeEspacio, ...resto } = e; cambiar(i, n > 0 ? { ...resto, desdeEspacio: n } : resto, true); }} />
+                  </label>
+                )}
+              </div>
             </>
           )}
         </div>

@@ -113,6 +113,7 @@ export function diffClase(antes, despues, nombreConjuro = (id) => id) {
   if (a.caster || b.caster) {
     cambio('Característica de conjuros', a.castAbility, b.castAbility);
     cambio('Trucos en nivel 1', String(a.trucos), String(b.trucos));
+    cambio('Gana trucos en', (a.trucosSuben || [4, 10]).join(', '), (b.trucosSuben || [4, 10]).join(', '));
     lista('Lista de conjuros', a.conjuros, b.conjuros, nombreConjuro);
   }
   cambio('Subclase', a.subclase, b.subclase);

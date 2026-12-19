@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\PanelEspeciePropia.jsx
 // Editor de la «especie propia» (especies de otros libros): tamaño, velocidad, visión y rasgos por nivel con efectos.
 import { useState } from 'react';
-import { LIBROS } from './dnd/ligaT3';
+import { opcionesLibro } from './dnd/ligaT3';
 import { ESPECIE_PROPIA_VACIA } from './dnd/especiePropia';
 import { TIPO_ESPECIE } from './dnd/bibliotecaTipos';
 import { BarraBiblioteca } from './BibliotecaDnd';
@@ -23,7 +23,7 @@ export default function PanelEspeciePropia({ ch, update, userId }) {
         <label className="zc-field"><span>Libro</span>
           <select value={def.libro || ''} onChange={(e) => set({ libro: e.target.value })}>
             <option value="">—</option>
-            {LIBROS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            {opcionesLibro(def.libro).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </label>
       </div>

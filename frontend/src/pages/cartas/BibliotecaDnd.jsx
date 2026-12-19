@@ -4,7 +4,7 @@
 // ver el historial y volver atrás. Cada tipo dice cómo se limpia, se compara y se resume (dnd/bibliotecaTipos.js).
 import { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LIBROS } from './dnd/ligaT3';
+import { LIBROS_NO_PERMITIDOS, libroDe, libroEn, libroParaMarcar, partesLibro } from './dnd/ligaT3';
 import { parecidas } from './dnd/bibliotecaDiff';
 import {
   actualizarEnBiblioteca, listarBiblioteca, obtenerDeBiblioteca, publicarEnBiblioteca,
@@ -14,7 +14,7 @@ import {
 // Libros de la partida del personaje: { libros: Set, activar(id) }. Sin proveedor, se muestra todo.
 export const LibrosCtx = createContext(null);
 
-const nombreLibro = (id) => LIBROS.find((l) => l.id === id)?.name || id || 'Sin libro';
+const nombreLibro = (id) => libroDe(id)?.name || id || 'Sin libro';
 export function hace(fecha) {
   const s = (Date.now() - new Date(fecha).getTime()) / 1000;
   if (!Number.isFinite(s)) return '';
@@ -72,7 +72,7 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
   const [seguro, setSeguro] = useState(null);
   const ctxLibros = useContext(LibrosCtx);
   const [verTodos, setVerTodos] = useState(false);
-  const permitido = (libro) => !ctxLibros || !libro || ctxLibros.libros.has(libro);
+  const permitido = (libro) => !ctxLibros || !libro || libroEn(libro, ctxLibros.libros);
   const local = def ? tipo.limpiar(def) : null;
   const vinculo = def?.bib || null;
   const cambiosLocales = !!vinculo && tipo.firma(def) !== vinculo.firma;
@@ -134,8 +134,11 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
     onClose(`Usando «${item.nombre}» (versión ${item.version}) de la biblioteca.${permitido(item.libro) ? '' : ` Ojo: es de ${nombreLibro(item.libro)}, que no está en los libros de esta partida.`}`);
   };
 
+  const noPermitido = (l) => LIBROS_NO_PERMITIDOS.find((x) => partesLibro(l).includes(x.id));
   const publicarNueva = () => intentar(async () => {
+    if (noPermitido(tipo.libro(local))) throw new Error(`No se publica contenido de «${noPermitido(tipo.libro(local)).name}». Cambia el libro.`);
     const r = await publicarEnBiblioteca({ tipo: tipo.tipo, nombre, libro: tipo.libro(local), paraClase: tipo.paraClase, datos: local });
+    olvidarListasClub();
     aplicar({ ...def, bib: { id: r.id, version: r.version, firma: tipo.firma(local) } });
     onClose(`«${nombre}» quedó publicada en la biblioteca del club.`);
   });
@@ -143,6 +146,7 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
   const actualizar = (item) => intentar(async () => {
     try {
       const r = await actualizarEnBiblioteca({ id: item.id, versionBase: item.version, nombre, libro: tipo.libro(local), datos: local, nota });
+      olvidarListasClub();
       aplicar({ ...def, bib: { id: r.id, version: r.version, firma: tipo.firma(local) } });
       onClose(`«${nombre}» actualizada a la versión ${r.version}.`);
     } catch (e) {
@@ -163,6 +167,7 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
 
   const retirar = (item) => intentar(async () => {
     await retirarDeBiblioteca(item.id);
+    olvidarListasClub();
     if (def && vinculo?.id === item.id) { const { bib, ...resto } = def; aplicar(resto); }
     onClose(`«${item.nombre}» se retiró de la biblioteca. Tu personaje conserva su copia.`);
   });
@@ -205,7 +210,7 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
         <p className="zc-hint">{tipo.resumen(item.datos)}{item.datos?.pagina ? ` · pág. ${item.datos.pagina}` : ''}</p>
         {!permitido(item.libro) && (
           <p className="zb-aviso">Es de {nombreLibro(item.libro)}, que no está en los libros de esta partida.{' '}
-            <button className="zc-link" onClick={() => ctxLibros.activar(item.libro)}>Agregar ese libro</button></p>
+            <button className="zc-link" onClick={() => ctxLibros.activar(libroParaMarcar(item.libro))}>Agregar ese libro</button></p>
         )}
         {sinLocal ? null : alDia ? (
           <p className="zc-hint">Tu personaje ya usa esta versión.</p>
@@ -335,6 +340,22 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
     </div>,
     document.querySelector('.zc-page') || document.body,
   );
+}
+
+// Lista de la biblioteca de un tipo, para mostrarla directo en las listas de elección (se guarda 1 minuto)
+const cacheListas = new Map();
+export const olvidarListasClub = () => cacheListas.clear();
+export function useListaClub(tipo, activo) {
+  const [lista, setLista] = useState(() => cacheListas.get(tipo)?.lista || []);
+  useEffect(() => {
+    if (!activo) return undefined;
+    let vivo = true;
+    const c = cacheListas.get(tipo);
+    if (c && Date.now() - c.t < 60000) { setLista(c.lista); return undefined; }
+    listarBiblioteca(tipo).then((l) => { cacheListas.set(tipo, { t: Date.now(), lista: l || [] }); if (vivo) setLista(l || []); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [tipo, activo]);
+  return activo ? lista : [];
 }
 
 // Versión publicada de algo que usa el personaje (para avisar si hay una nueva). null = retirada.

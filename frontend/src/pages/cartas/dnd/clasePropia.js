@@ -18,7 +18,8 @@ export const CLASE_PROPIA_VACIA = {
   hab: { n: 2, lista: [] }, // lista vacía = cualquiera
   caster: '', // '' | 'full' | 'half' | 'third'
   castAbility: 'INT',
-  trucos: 0, // trucos en nivel 1 (suben +1 en nivel 4 y en nivel 10)
+  trucos: 0, // trucos en nivel 1
+  trucosSuben: [4, 10], // niveles en los que gana un truco más
   conjuros: [], // ids de conjuros cargados que son de esta clase
   asi: [4, 8, 12, 16, 19],
   subclase: 'Subclase propia',
@@ -62,7 +63,8 @@ export function registrarClasePropia(def) {
   WEAPON_PROF[ID_PROPIA] = x.armas === 'marciales' ? 'simples y marciales' : 'simples';
   ARMOR_PROF[ID_PROPIA] = [...(x.armaduras || [])];
   const trucos = Math.max(0, Number(x.trucos) || 0);
-  const tr = (l) => (trucos ? trucos + (l >= 4 ? 1 : 0) + (l >= 10 ? 1 : 0) : 0);
+  const suben = Array.isArray(x.trucosSuben) ? x.trucosSuben : [4, 10];
+  const tr = (l) => (trucos ? trucos + suben.filter((n) => l >= Number(n)).length : 0);
   if (caster) SPELLS_KNOWN[ID_PROPIA] = (l) => ({ trucos: tr(l), preparados: (caster === 'full' ? PREP_FULL : caster === 'half' ? PREP_HALF : PREP_THIRD)[l - 1] });
   else delete SPELLS_KNOWN[ID_PROPIA];
   // Marca la lista de conjuros: cada conjuro elegido lleva 'propia' en su lista de clases
@@ -79,7 +81,8 @@ export function subclasePropia(cs) {
   if (!cs || !(cs.rasgos || []).length) return null;
   return {
     id: 'propia-sub', propia: true, name: cs.name?.trim() || 'Subclase propia', libro: cs.libro || '',
-    ...(cs.caster && cs.castAbility ? { caster: cs.caster, castAbility: cs.castAbility } : {}),
+    // lista: de qué clase saca sus conjuros (por ejemplo, un Monje que usa la lista del Hechicero)
+    ...(cs.caster && cs.castAbility ? { caster: cs.caster, castAbility: cs.castAbility, ...(cs.lista ? { spellList: cs.lista } : {}) } : {}),
     features: cs.rasgos.map(rasgo).sort((a, b) => a.level - b.level),
   };
 }

@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\PanelLibros.jsx
 // «Libros de esta partida»: el PHB 2024 siempre; el jugador marca los demás que usa su mesa.
 // Lo de otros libros no se borra: queda marcado como «fuera de tus libros». Aquí también se importa a la biblioteca.
-import { LIBROS, libroDe } from './dnd/ligaT3';
+import { LIBROS, libroDe, libroParaMarcar } from './dnd/ligaT3';
 import ImportarBiblioteca from './ImportarBiblioteca';
 
 const DONDE = { clase: 'clase', especie: 'especie', subclase: 'subclase', trasfondo: 'trasfondo', carta: 'carta', conjuro: 'conjuro' };
@@ -13,7 +13,7 @@ export default function PanelLibros({ ch, d, update, userId }) {
     return { libros: actual.includes(id) ? actual.filter((x) => x !== id) : [...actual, id] };
   });
   const fuera = d.fueraDeLibros || [];
-  const librosFuera = [...new Set(fuera.map((x) => x.libro))];
+  const librosFuera = [...new Set(fuera.map((x) => libroParaMarcar(x.libro)).filter(Boolean))];
   return (
     <div className="zc-box">
       <h4>Libros de esta partida</h4>
