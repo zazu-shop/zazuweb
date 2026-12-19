@@ -437,3 +437,28 @@ export function ClubDeItem({ tipo, def, userId, aplicar, setMsg }) {
     </>
   );
 }
+
+// Lo que viene de la biblioteca del club ya está revisado: se muestra plegado, con un resumen,
+// y se abre solo para validarlo con el libro o corregir un número. Lo escrito a mano se ve abierto.
+export function Plegable({ def, resumen, children }) {
+  const id = def?.bib?.id || '';
+  const [abierto, setAbierto] = useState(!id);
+  const [visto, setVisto] = useState(id);
+  if (visto !== id) { setVisto(id); setAbierto(!id); }
+  if (!id) return children;
+  if (!abierto) {
+    return (
+      <div className="zb-plegado">
+        {resumen && <p className="zb-plegado-res"><b>{def.name}</b> · {resumen}</p>}
+        <p className="zc-hint">Viene de la biblioteca del club: no hace falta tocar nada. Ábrelo solo para revisarlo con tu libro o corregir un número.</p>
+        <button type="button" className="zc-btn" onClick={() => setAbierto(true)}>Revisar / validar</button>
+      </div>
+    );
+  }
+  return (
+    <>
+      {children}
+      <div className="zcp-acc"><button type="button" className="zc-btn" onClick={() => setAbierto(false)}>Plegar (ya está revisado)</button></div>
+    </>
+  );
+}

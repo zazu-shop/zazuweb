@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\arteVectorial.js
-import { GLIFOS, GRUPOS_EXTRA, ARMA_DIBUJO, REGLAS, DANO_CONJURO } from './iconosExtra';
+import { GLIFOS, GRUPOS_EXTRA, ARMA_DIBUJO, REGLAS, REGLAS_LIBROS, DANO_CONJURO } from './iconosExtra';
 
 // Arte vectorial para las cartas: no ocupa espacio, se imprime nítido y no necesita subir nada.
 // Los íconos de Zazu vienen del mazo v11 (generador_carta_v11.html); el resto son emblemas por tipo y escuela.
@@ -92,6 +92,7 @@ export function dibujo(id) {
 // Dibujo automático para una carta según su tipo o escuela
 const textoPlano = (t) => String(t || '').replace(/<[^>]+>/g, ' ');
 const porReglas = (texto) => REGLAS.find(([re]) => re.test(texto))?.[1];
+const porLibros = (texto) => REGLAS_LIBROS.find(([re]) => re.test(texto))?.[1];
 
 // Elige el dibujo de una carta: primero los propios de Zazu, luego por arma, tipo de daño o palabras del nombre
 export function idDibujo(card) {
@@ -99,7 +100,7 @@ export function idDibujo(card) {
   if (card.kind === 'hero') {
     // Retrato por clase (el pícaro encapuchado es el de Zazu)
     const porClase = { 'Pícaro': 'zazuHero', 'Bárbaro': 'furia', Guerrero: 'espada', Mago: 'libro', 'Clérigo': 'simbolo', Druida: 'hoja', Bardo: 'musica', 'Paladín': 'escudo-arma', Explorador: 'arco', Monje: 'puno', Hechicero: 'dragon', Brujo: 'espiral' };
-    return porClase[card.costSub] || 'zazuHero';
+    return porClase[card.costSub] || porLibros(card.costSub || '') || 'zazuHero';
   }
   if (card.kind === 'weapon') {
     const id = String(card.key).replace(/^wpn_/, '');
@@ -111,6 +112,11 @@ export function idDibujo(card) {
   if (card.kind === 'spell') {
     const dano = DANO_CONJURO.find(([re]) => re.test(textoPlano(card.desc)))?.[1];
     return dano || card.school || 'Conjuración';
+  }
+  // Otros libros: nombres en inglés; si el nombre no dice nada, se mira su origen (clase, especie, subclase)
+  if (card.libro && card.libro !== 'phb') {
+    const r = porLibros(card.name || '') || porLibros(`${card.costSub || ''} ${card.tag || ''}`);
+    if (r) return r;
   }
   const regla = porReglas(card.name);
   if (regla) return regla;

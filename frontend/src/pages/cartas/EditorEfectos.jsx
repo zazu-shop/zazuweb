@@ -2,7 +2,7 @@
 // Editor de «efectos que suman»: se usa en los rasgos de la clase propia y en las cartas personalizadas.
 import { useMemo, useState } from 'react';
 import { SKILLS, SPELLS } from './dnd/dndData';
-import { ABS, ARMADURAS_EF, CAMPO_ELEGIBLE, DANOS, ESCUELAS, MODOS_VEL, SENTIDOS, TIPOS_EFECTO, nuevoEfecto, opcionesDe, textoEfecto } from './dnd/dndEfectos';
+import { ABS, ARMADURAS_EF, CAMPO_ELEGIBLE, DANOS, ESCUELAS, HERRAMIENTAS, HERRAMIENTAS_ARTESANO, IDIOMAS, MODOS_VEL, SENTIDOS, TIPOS_EFECTO, nuevoEfecto, opcionesDe, textoEfecto } from './dnd/dndEfectos';
 
 function Num({ label, value, onChange, min = -10, max = 120, step = 1 }) {
   return (
@@ -180,6 +180,32 @@ export default function EditorEfectos({ value, onChange, ayuda }) {
   );
 }
 
+// Herramienta o idioma: de la lista del PHB, o «Otra…» para escribirla (por ejemplo, de otro libro)
+function ElegirDeLista({ valor, idioma, onChange }) {
+  const lista = idioma ? IDIOMAS : HERRAMIENTAS;
+  const [escribir, setEscribir] = useState(false);
+  const libre = escribir || (valor && !lista.includes(valor));
+  return (
+    <>
+      <select value={libre ? '__otra' : valor} onChange={(ev) => {
+        const v = ev.target.value;
+        if (v === '__otra') { setEscribir(true); return; }
+        setEscribir(false); onChange(v);
+      }}>
+        <option value="">— Elige —</option>
+        {idioma ? lista.map((h) => <option key={h} value={h}>{h}</option>) : (
+          <>
+            <optgroup label="Herramientas de artesano">{HERRAMIENTAS_ARTESANO.map((h) => <option key={h} value={h}>{h}</option>)}</optgroup>
+            <optgroup label="Otras herramientas, juegos e instrumentos">{lista.filter((h) => !HERRAMIENTAS_ARTESANO.includes(h)).map((h) => <option key={h} value={h}>{h}</option>)}</optgroup>
+          </>
+        )}
+        <option value="__otra">✎ Otra (la escribo)…</option>
+      </select>
+      {libre && <input value={valor} maxLength={60} placeholder={idioma ? 'Idioma' : 'Herramienta'} autoFocus={escribir && !valor} onChange={(ev) => onChange(ev.target.value)} />}
+    </>
+  );
+}
+
 // Lo que el jugador elige de sus rasgos y dotes (efectos «a elegir»): ch.elecEf[clave] = valor
 export function EleccionesEfectos({ ch, d, update }) {
   const lista = d.eleccionesEf || [];
@@ -194,7 +220,7 @@ export function EleccionesEfectos({ ch, d, update }) {
         <label key={x.clave} className="zc-field">
           <span>{x.label} · {textoEfecto(x.e)}</span>
           {x.opciones === null ? (
-            <input value={ch.elecEf?.[x.clave] || ''} maxLength={60} placeholder={x.e.t === 'idioma' ? 'Idioma' : 'Herramienta'} onChange={(ev) => set(x.clave, ev.target.value)} />
+            <ElegirDeLista valor={ch.elecEf?.[x.clave] || ''} idioma={x.e.t === 'idioma'} onChange={(v) => set(x.clave, v)} />
           ) : (
             <select value={x.valor} onChange={(ev) => set(x.clave, ev.target.value)}>
               <option value="">— Elige —</option>

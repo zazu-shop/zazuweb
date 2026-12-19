@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { opcionesLibro } from './dnd/ligaT3';
 import { ESPECIE_PROPIA_VACIA } from './dnd/especiePropia';
 import { TIPO_ESPECIE } from './dnd/bibliotecaTipos';
-import { BarraBiblioteca } from './BibliotecaDnd';
+import { BarraBiblioteca, Plegable } from './BibliotecaDnd';
 import EditorRasgos from './EditorRasgos';
 
 export default function PanelEspeciePropia({ ch, update, userId }) {
@@ -18,6 +18,7 @@ export default function PanelEspeciePropia({ ch, update, userId }) {
       <p className="zc-hint">Para especies de otros libros. Sus rasgos salen como cartas al llegar al nivel de personaje que indiques, y sus efectos (resistencias, conjuros, competencias…) se suman a tu hoja.</p>
       <BarraBiblioteca tipo={TIPO_ESPECIE} def={def} userId={userId} aplicar={aplicar} setMsg={setMsg} />
       {msg && <p className="zc-hint" role="status">{msg}</p>}
+      <Plegable def={def} resumen={TIPO_ESPECIE.resumen(def)}>
       <div className="zc-row">
         <label className="zc-field"><span>Nombre de la especie</span><input value={def.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} /></label>
         <label className="zc-field"><span>Libro</span>
@@ -44,6 +45,7 @@ export default function PanelEspeciePropia({ ch, update, userId }) {
       <p className="zc-hint">Pon 1 en el nivel si lo tiene desde el inicio. Los conjuros de la especie van como efecto «Conjuro» (1 vez gratis por descanso largo).</p>
       <EditorRasgos rasgos={def.rasgos} onChange={(rasgos) => set({ rasgos })} etiquetaNivel="Nivel de personaje"
         ayudaEfectos="Se aplican desde ese nivel de personaje: resistencias, sentidos, competencias, conjuros… Aparecen en el desglose." />
+      </Plegable>
     </div>
   );
 }

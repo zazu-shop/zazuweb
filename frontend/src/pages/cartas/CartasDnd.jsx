@@ -8,7 +8,7 @@ import PanelMulticlase from './PanelMulticlase';
 import PanelClasePropia from './PanelClasePropia';
 import PanelEspeciePropia from './PanelEspeciePropia';
 import PanelSubclasePropia from './PanelSubclasePropia';
-import { BarraBiblioteca, BuscarEnClub, ClubDeItem } from './BibliotecaDnd';
+import { BarraBiblioteca, BuscarEnClub, ClubDeItem, Plegable } from './BibliotecaDnd';
 import { TIPO_DOTE, TIPO_TRASFONDO } from './dnd/bibliotecaTipos';
 import EditorEfectos, { EleccionesEfectos } from './EditorEfectos';
 import { SelectorUsos } from './EditorRasgos';
@@ -394,7 +394,7 @@ export default function CartasDnd() {
   const cbAhora = { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '', ...(ch.customBg || {}) };
   const cartaOrigen = String(cbAhora.feat).startsWith('club:') ? (ch.customCards || []).find((c) => `club:${c.id}` === cbAhora.feat) : null;
   const trasfondoDef = {
-    name: ch.customBackground || '', libro: cbAhora.libro || '', abilities: cbAhora.abilities, skills: cbAhora.skills, tool: cbAhora.tool, feat: cbAhora.feat,
+    name: ch.customBackground || '', libro: cbAhora.libro || '', abilities: cbAhora.abilities, skills: cbAhora.skills, tool: cbAhora.tool, feat: cbAhora.feat, ...(cbAhora.pagina ? { pagina: cbAhora.pagina } : {}),
     ...(cartaOrigen ? { featClub: { nombre: cartaOrigen.name, bib: cartaOrigen.bib?.id || '' } } : {}),
     ...(cbAhora.bib ? { bib: cbAhora.bib } : {}),
   };
@@ -403,7 +403,7 @@ export default function CartasDnd() {
     const fc = n.featClub;
     const yaEsta = fc ? (ch.customCards || []).find((c) => (fc.bib && c.bib?.id === fc.bib) || c.name?.trim().toLowerCase() === fc.nombre.trim().toLowerCase()) : null;
     const featNuevo = yaEsta ? `club:${yaEsta.id}` : n.feat || '';
-    update(() => ({ customBackground: n.name || '', customBg: { abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', feat: featNuevo, libro: n.libro || '', ...(n.bib ? { bib: n.bib } : {}) } }));
+    update(() => ({ customBackground: n.name || '', customBg: { abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', feat: featNuevo, libro: n.libro || '', ...(n.pagina ? { pagina: n.pagina } : {}), ...(n.bib ? { bib: n.bib } : {}) } }));
     if (fc && !yaEsta && fc.bib) {
       obtenerDeBiblioteca(fc.bib).then((item) => {
         if (!item) return;
@@ -741,6 +741,7 @@ export default function CartasDnd() {
                         def={trasfondoDef}
                         aplicar={aplicarTrasfondo}
                         sugerir="¿Es de otro libro? Busca si alguien del club ya lo publicó." />
+                      <Plegable def={trasfondoDef} resumen={TIPO_TRASFONDO.resumen(trasfondoDef)}>
                       <div className="zc-row">
                         <label className="zc-field"><span>Nombre</span>
                           <input value={ch.customBackground || ''} placeholder="Ej: Ladrón de guante blanco" onChange={(e) => update({ customBackground: e.target.value })} />
@@ -797,6 +798,7 @@ export default function CartasDnd() {
                           </select>
                         </label>
                       </div>
+                      </Plegable>
                     </div>
                   )}
 
@@ -929,6 +931,34 @@ export default function CartasDnd() {
                     </>
                   )}
                 </div>
+                {d.clSkills.n > 0 && (() => {
+                  // Habilidades de la clase: aquí, junto a la clase (en el paso 3 está la lista completa con los bonos)
+                  const bgSk = d.bgInfo.skills;
+                  const deClase = ch.skills.filter((x) => d.clSkills.list.includes(x) && !bgSk.includes(x));
+                  const n = d.clSkills.n;
+                  return (
+                    <div className="zc-box">
+                      <h4>Habilidades de {d.cl.name}</h4>
+                      <p className={`zc-hint ${deClase.length < n ? 'zb-aviso' : ''}`}>
+                        Elige <b>{n}</b> de su lista: llevas <b className={deClase.length > n ? 'zc-warn' : ''}>{deClase.length} de {n}</b>.
+                        {bgSk.length ? ` Las de tu trasfondo (${bgSk.join(' y ')}) ya las tienes: elige otras.` : ''}
+                      </p>
+                      <div className="zlb-chips" role="group" aria-label={`Habilidades de ${d.cl.name}`}>
+                        {d.clSkills.list.map((name) => {
+                          const delTrasfondo = bgSk.includes(name);
+                          const on = delTrasfondo || ch.skills.includes(name);
+                          return (
+                            <button key={name} type="button" className={`zlb-chip ${on ? 'is-on' : ''}`} aria-pressed={on} disabled={delTrasfondo}
+                              title={delTrasfondo ? 'Ya la tienes por tu trasfondo' : ''}
+                              onClick={() => { if (!on && deClase.length >= n) return; toggleIn('skills', name); }}>
+                              {name}{delTrasfondo ? ' · trasfondo' : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <PanelMulticlase ch={ch} d={d} update={update} />
                 {d.elecciones.map(({ e, elegidas, cuantas, opciones, clase }) => {
                   const actual = ch.choices?.[e.key];
@@ -1083,6 +1113,17 @@ export default function CartasDnd() {
                   <div className="zc-box">
                     <h4>Mejoras por nivel</h4>
                     <p className="zc-hint">En cada uno de estos niveles eliges subir características o tomar una dote.</p>
+                    {(() => {
+                  // Dotes que ya vienen dadas (trasfondo y especie): se ven junto a las mejoras, pero se cambian en el paso 1
+                  const origen = cartaOrigen ? `${cartaOrigen.name}${libroDe(cartaOrigen.libro)?.abrev ? ` · ${libroDe(cartaOrigen.libro).abrev}` : ''}` : d.bgInfo.feat?.name;
+                  const filas = [origen && ['Origen', origen, 'de tu trasfondo'], d.speciesFeat?.name && ['Especie', d.speciesFeat.name, `de ${d.sp.name}`]].filter(Boolean);
+                  return filas.map(([et, nombre, de]) => (
+                    <div key={et} className="zc-feat-row zc-feat-dada">
+                      <span className="zc-feat-lvl">{et}</span>
+                      <span><b>{nombre}</b> <small className="zc-muted">· {de} (se cambia en el paso 1)</small></span>
+                    </div>
+                  ));
+                })()}
                     {d.feats.map(({ level: L, clave: claveMc, etiqueta }) => {
                       const clave = claveMc || L;
                       const entry = (ch.feats || {})[clave] || {};
@@ -1100,7 +1141,17 @@ export default function CartasDnd() {
                             setEntry({ id: v, abilities: [], spell: '' });
                           }}>
                             <option value="">— Sin elegir —</option>
-                            {opciones.map((x) => <option key={x.id} value={x.id}>{x.name}{x.type === 'epic' ? ' (don épico)' : ''}</option>)}
+                            <optgroup label="Subir características (lo más común)">
+                              {opciones.filter((x) => x.asi).map((x) => <option key={x.id} value={x.id}>{x.name}: +2 a una o +1 a dos</option>)}
+                            </optgroup>
+                            <optgroup label="Dotes generales (PHB)">
+                              {opciones.filter((x) => !x.asi && x.type !== 'epic').map((x) => <option key={x.id} value={x.id}>{x.name}{x.abil?.length ? ` (+1 ${x.abil.length > 2 ? 'a elegir' : x.abil.join('/')})` : ''}</option>)}
+                            </optgroup>
+                            {L === 19 && (
+                              <optgroup label="Dones épicos (nivel 19)">
+                                {opciones.filter((x) => x.type === 'epic').map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                              </optgroup>
+                            )}
                             {(otrosLibros || String(entry.id || '').startsWith('club:')) && dotesClub.length > 0 && (
                               <optgroup label="Dotes de otros libros (tus cartas)">
                                 {dotesClub.map((c) => <option key={c.id} value={`club:${c.id}`}>{c.name}{libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}</option>)}
@@ -1144,7 +1195,20 @@ export default function CartasDnd() {
                     })}
                   </div>
                 ) : (
+                  <>
                   <p className="zc-hint">Las mejoras por nivel (subir características o tomar una dote) llegan en el nivel 4.</p>
+                  {(() => {
+                  // Dotes que ya vienen dadas (trasfondo y especie): se ven junto a las mejoras, pero se cambian en el paso 1
+                  const origen = cartaOrigen ? `${cartaOrigen.name}${libroDe(cartaOrigen.libro)?.abrev ? ` · ${libroDe(cartaOrigen.libro).abrev}` : ''}` : d.bgInfo.feat?.name;
+                  const filas = [origen && ['Origen', origen, 'de tu trasfondo'], d.speciesFeat?.name && ['Especie', d.speciesFeat.name, `de ${d.sp.name}`]].filter(Boolean);
+                  return filas.map(([et, nombre, de]) => (
+                    <div key={et} className="zc-feat-row zc-feat-dada">
+                      <span className="zc-feat-lvl">{et}</span>
+                      <span><b>{nombre}</b> <small className="zc-muted">· {de} (se cambia en el paso 1)</small></span>
+                    </div>
+                  ));
+                })()}
+                  </>
                 )}
                 {(() => {
                   const bgSk = d.bgInfo.skills;
@@ -1789,7 +1853,14 @@ export default function CartasDnd() {
                       <label className="zc-field zc-narrow"><span>Coste</span><input value={editing.cost} onChange={(e) => setEditing({ ...editing, cost: e.target.value })} /></label>
                     </div>
                     <label className="zc-field"><span>Etiqueta</span><input value={editing.tag} onChange={(e) => setEditing({ ...editing, tag: e.target.value })} /></label>
-                    <label className="zc-field"><span>Texto (admite &lt;b&gt;negrita&lt;/b&gt;)</span><textarea rows="6" value={editing.desc} onChange={(e) => setEditing({ ...editing, desc: e.target.value })} /></label>
+                    <label className="zc-field"><span>Texto (admite &lt;b&gt;negrita&lt;/b&gt;)</span><textarea rows="6" value={editing.desc} placeholder={editing.original.sinTexto ? 'Escribe el texto con tu libro. Mientras esté vacío, la carta muestra lo que sale de sus datos.' : ''} onChange={(e) => setEditing({ ...editing, desc: e.target.value })} /></label>
+                    {editing.original.sugerencia && (
+                      <div className="zc-sugerencia">
+                        <p className="zc-hint"><b>Sugerencia con los datos de la carta</b> (efectos, números calculados y página). El resto de la regla está en tu libro: escríbelo con tus palabras.</p>
+                        <p className="zc-sugerencia-txt" dangerouslySetInnerHTML={{ __html: editing.original.sugerenciaVista }} />
+                        <button type="button" className="zc-btn" onClick={() => setEditing({ ...editing, desc: [editing.original.sugerencia, editing.desc].filter((x) => String(x || '').trim()).join('<br>') })}>Usar sugerencia</button>
+                      </div>
+                    )}
                     <label className="zc-field"><span>Requisitos para usarla</span><textarea rows="2" value={editing.req} onChange={(e) => setEditing({ ...editing, req: e.target.value })} /></label>
                     <div className="zc-row">
                       <label className="zc-field zc-narrow"><span>Usos limitados</span><input type="number" min="0" value={editing.usesN} placeholder="—" onChange={(e) => setEditing({ ...editing, usesN: e.target.value })} /></label>

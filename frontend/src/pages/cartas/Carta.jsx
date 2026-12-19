@@ -174,7 +174,7 @@ function CartaFrente({ card, art, onClick, completa = null }) {
           <div
             ref={bodyRef}
             className="zc-body"
-            dangerouslySetInnerHTML={{ __html: reaccionHtml(card) + (card.desc || '') + (card.req ? `<div class="zc-req"><b>Requisitos:</b> ${card.req}</div>` : '') + usosHtml(card.uses) }}
+            dangerouslySetInnerHTML={{ __html: reaccionHtml(card) + (card.desc || (card.sinTexto ? `<span class="zc-sintexto">${card.sinTexto}</span>` : '')) + (card.req ? `<div class="zc-req"><b>Requisitos:</b> ${card.req}</div>` : '') + usosHtml(card.uses) }}
           />
           <div className="zc-footer">
             <span className={`zc-badge-left ${largo(card.left, 22)}`}>{card.left}</span>

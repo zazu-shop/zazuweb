@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { CLASSES } from './dnd/dndData';
 import { opcionesLibro } from './dnd/ligaT3';
 import { tipoSubclase } from './dnd/bibliotecaTipos';
-import { BarraBiblioteca } from './BibliotecaDnd';
+import { BarraBiblioteca, Plegable } from './BibliotecaDnd';
 import EditorRasgos from './EditorRasgos';
 
 const VACIA = { name: '', libro: '', caster: '', castAbility: '', rasgos: [] };
@@ -20,6 +20,7 @@ export default function PanelSubclasePropia({ ch, update, userId, nombreClase, p
     <div className="zcp zcp-sub">
       {(ch.classId !== 'propia' || paraClase) && <BarraBiblioteca tipo={tipo} def={def} userId={userId} aplicar={aplicar} setMsg={setMsg} sugerir={`Antes de escribirla, busca si alguien ya publicó esa subclase de ${nombreClase}.`} />}
       {msg && <p className="zc-hint" role="status">{msg}</p>}
+      <Plegable def={def} resumen={tipo.resumen(def)}>
       <div className="zc-row">
         <label className="zc-field"><span>Nombre</span>
           <input value={def.name} maxLength={40} placeholder="Ej: Embaucador Arcano" onChange={(e) => set({ name: e.target.value })} />
@@ -51,6 +52,7 @@ export default function PanelSubclasePropia({ ch, update, userId, nombreClase, p
       <p className="zc-hint">Cada rasgo sale como carta al llegar a su nivel de {nombreClase}. Los conjuros que siempre tiene preparados van como efecto «Conjuro».</p>
       <EditorRasgos rasgos={def.rasgos} onChange={(rasgos) => set({ rasgos })} nivelMin={3}
         ayudaEfectos="Se aplican al llegar a este nivel de la clase. Aparecen en el desglose." />
+      </Plegable>
     </div>
   );
 }

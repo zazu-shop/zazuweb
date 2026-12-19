@@ -1650,3 +1650,14 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* Selector de características: sin flecha (no cabe en celular); toda la caja se toca */
 .zc-page .zc-score-sel { -webkit-appearance: none; -moz-appearance: none; appearance: none; background-image: none; padding: 4px 2px; }
 .zc-sello-mini { display: inline-block; padding: 0 4px; margin-right: 4px; border-radius: 3px; font: 700 9px/1.5 'JetBrains Mono', monospace; color: var(--gold-2); border: 1px solid rgba(212, 175, 55, .4); vertical-align: 1px; }
+
+/* Bloques cargados de la biblioteca del club: plegados con resumen */
+.zb-plegado { border: 1px solid rgba(212, 175, 55, .25); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; background: rgba(75, 33, 112, .12); }
+.zb-plegado-res { margin: 0; font-size: .95rem; }
+/* Dotes que ya vienen dadas (origen, especie) junto a las mejoras por nivel */
+.zc-feat-dada { opacity: .9; }
+.zc-feat-dada .zc-feat-lvl { color: #c4b5fd; }
+/* Carta de otro libro sin texto: lo que sale de sus datos y la página */
+.zc-sintexto i { opacity: .75; }
+.zc-sugerencia { border: 1px dashed rgba(196, 181, 253, .4); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.zc-sugerencia-txt { margin: 0; font-size: .9rem; }

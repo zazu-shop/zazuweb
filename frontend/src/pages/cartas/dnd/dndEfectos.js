@@ -41,6 +41,24 @@ const TODAS = {
   armadura: () => ARMADURAS_EF.map(([k]) => k), resist: () => DANOS,
 };
 
+// Herramientas e idiomas del PHB 2024 (para elegir de una lista; también se puede escribir otro)
+export const HERRAMIENTAS_ARTESANO = [
+  'Suministros de alquimista', 'Suministros de cervecero', 'Útiles de caligrafía', 'Herramientas de carpintero', 'Herramientas de cartógrafo',
+  'Herramientas de zapatero', 'Utensilios de cocinero', 'Herramientas de soplador de vidrio', 'Herramientas de joyero', 'Herramientas de peletero',
+  'Herramientas de albañil', 'Útiles de pintor', 'Herramientas de alfarero', 'Herramientas de herrero', 'Herramientas de manitas',
+  'Herramientas de tejedor', 'Herramientas de tallista',
+];
+export const HERRAMIENTAS = [
+  ...HERRAMIENTAS_ARTESANO,
+  'Útiles de disfraz', 'Útiles de falsificación', 'Útiles de herborista', 'Herramientas de navegante', 'Útiles de envenenador', 'Herramientas de ladrón',
+  'Juego de dados', 'Juego de ajedrez de dragones', 'Juego de naipes', 'Juego de las tres dragonas',
+  'Gaita', 'Tambor', 'Dulcémele', 'Flauta', 'Cuerno', 'Laúd', 'Lira', 'Flauta de pan', 'Chirimía', 'Viola',
+];
+export const IDIOMAS = [
+  'Común', 'Lenguaje de signos común', 'Dracónico', 'Enano', 'Élfico', 'Gigante', 'Gnómico', 'Goblin', 'Mediano', 'Orco',
+  'Abisal', 'Celestial', 'Habla profunda', 'Druídico', 'Infernal', 'Primordial', 'Silvano', 'Jerga de ladrones', 'Infracomún',
+];
+
 // Opciones de un efecto a elegir: [[valor, etiqueta]] · null = texto libre (herramienta o idioma a elegir)
 export function opcionesDe(e) {
   if (!e?.elegir) return [];

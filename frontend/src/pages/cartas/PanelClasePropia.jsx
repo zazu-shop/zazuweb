@@ -6,7 +6,7 @@ import { SPELLS, SKILLS } from './dnd/dndData';
 import { CLASE_PROPIA_VACIA } from './dnd/clasePropia';
 import { opcionesLibro } from './dnd/ligaT3';
 import { TIPO_CLASE } from './dnd/bibliotecaTipos';
-import { BarraBiblioteca } from './BibliotecaDnd';
+import { BarraBiblioteca, Plegable } from './BibliotecaDnd';
 import EditorRasgos from './EditorRasgos';
 
 const ABS = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
@@ -54,6 +54,7 @@ export default function PanelClasePropia({ ch, update, userId }) {
       <h4>Clase propia</h4>
       <p className="zc-hint">Para clases de otros libros (por ejemplo, el Artificer). Escribe sus datos con el libro en la mano y publícala en la biblioteca del club, o pásala como archivo .json.</p>
       <BarraBiblioteca tipo={TIPO_CLASE} def={def} userId={userId} aplicar={aplicar} setMsg={setMsg} />
+      <Plegable def={def} resumen={TIPO_CLASE.resumen(def)}>
       <div className="zcp-acc">
         <button className="zc-btn" onClick={exportar}>Exportar clase (.json)</button>
         <button className="zc-btn" onClick={() => archivo.current?.click()}>Importar clase</button>
@@ -167,6 +168,7 @@ export default function PanelClasePropia({ ch, update, userId }) {
       <label className="zc-field"><span>Nombre de la subclase</span><input value={def.subclase} maxLength={40} onChange={(e) => set({ subclase: e.target.value })} /></label>
       <EditorRasgos rasgos={def.rasgos} onChange={(rasgos) => set({ rasgos })} conSub
         ayudaEfectos="Se aplican al llegar a este nivel de la clase: +CA, competencias, conjuros siempre preparados… Aparecen en el desglose." />
+      </Plegable>
     </div>
   );
 }

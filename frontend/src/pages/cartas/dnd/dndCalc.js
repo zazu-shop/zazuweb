@@ -18,6 +18,27 @@ function textoEfectosCarta(c, d) {
   return l.length ? `<b>${l.join(' · ')}</b>` : '';
 }
 
+// Página del libro de donde sale una carta de otro libro (la guarda la entrada de la biblioteca)
+function paginaCarta(c, ch, d) {
+  if (c.kind === 'species') return ch.especiePropia?.pagina;
+  if (c.kind === 'class') return ch.clasePropia?.pagina;
+  if (c.kind === 'subclass') return d.sub?.propia ? ch.customSubclass?.pagina : ch.clasePropia?.pagina;
+  return c.pagina;
+}
+// Texto sugerido para una carta de otro libro: solo lo que sale de los datos (efectos, números calculados) y la página.
+// Lo demás lo escribe el jugador con su libro.
+function sugerenciaCarta(c, d, pagina) {
+  const l = [];
+  if (/spellcasting|lanzamiento de conjuros|^magia$/i.test(c.name || '') && d.caster) {
+    l.push(`Lanzas conjuros con <b>${d.castAbility}</b>: CD <b>{spellDC}</b> · ataque <b>{spellAtk}</b>.`); // se recalculan
+  }
+  const efectos = String(c.desc || '').trim();
+  if (efectos && !c.edited) l.push(efectos);
+  const lb = libroDe(c.libro);
+  l.push(`<i>Detalle: ${lb?.abrev || lb?.name || 'su libro'}${Number(pagina) > 0 ? `, pág. ${pagina}` : ''}.</i>`);
+  return l.join('<br>');
+}
+
 // Multiclase (PHB 2024): lo que se gana al entrar en otra clase que no sea la inicial
 const MC_ARMADURA = { barbaro: ['escudo'], bardo: ['Ligera'], clerigo: ['Ligera', 'Media', 'escudo'], druida: ['Ligera', 'Media', 'escudo'], explorador: ['Ligera', 'Media', 'escudo'],
   guerrero: ['Ligera', 'Media', 'escudo'], paladin: ['Ligera', 'Media', 'escudo'], picaro: ['Ligera'], brujo: ['Ligera'] };
@@ -1176,6 +1197,12 @@ export function buildDeck(ch) {
     else c.libro = c.libro || 'phb';
     c.fueraDeLibros = !!c.libro && !libroEn(c.libro, d.libros);
     if (c.uses && typeof c.uses.n === 'string') c.uses = usosDe(c.uses, d);
+    // De otro libro: qué se puede sugerir con los datos (nunca texto del libro) y dónde leer el resto
+    if (c.libro && c.libro !== 'phb' && c.kind !== 'spell') {
+      c.sugerencia = sugerenciaCarta(c, d, paginaCarta(c, ch, d)); // con {spellDC}… para que se recalcule al usarla
+      c.sugerenciaVista = fill(c.sugerencia, d);
+      if (!String(c.desc || '').replace(/<[^>]+>/g, '').trim()) c.sinTexto = c.sugerenciaVista;
+    }
   });
   const hidden = ch.hidden || [];
   cards.forEach((c) => { c.hidden = hidden.includes(c.key); });
@@ -1276,9 +1303,16 @@ export function resumenTexto(ch) {
     if (sinPrep.length) L.push(`En tu lista, sin preparar hoy: ${sinPrep.map((x) => `${x.name} / ${x.en}`).join(', ')}`);
   }
 
-  if (d.bgInfo.feat || d.feats.some((x) => x.feat)) {
+  // Dotes de otros libros (cartas del club) elegidas como dote de origen o en una mejora
+  const cartaClub = (id) => (String(id || '').startsWith('club:') ? (ch.customCards || []).find((c) => `club:${c.id}` === id) : null);
+  const origenClub = !ch.backgroundId ? cartaClub(ch.customBg?.feat) : null;
+  const conLibro = (c) => `${c.name}${libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}`;
+  if (d.bgInfo.feat || origenClub || d.speciesFeat || d.feats.some((x) => x.feat || cartaClub(x.entry?.id))) {
     titulo('Dotes');
-    if (d.bgInfo.feat) L.push(`${d.bgInfo.feat.name} (dote de origen, trasfondo)`);
+    if (d.bgInfo.feat) L.push(`Origen: ${d.bgInfo.feat.name} (trasfondo)`);
+    else if (origenClub) L.push(`Origen: ${conLibro(origenClub)} (trasfondo)`);
+    if (d.speciesFeat) L.push(`Origen: ${d.speciesFeat.name} (especie)`);
+    d.feats.forEach(({ level, entry, etiqueta }) => { const cc = cartaClub(entry?.id); if (cc) L.push(`${etiqueta || `Nivel ${level}`}: ${conLibro(cc)}`); });
     d.feats.forEach(({ level, feat, entry, etiqueta }) => { if (feat) L.push(`${etiqueta || `Nivel ${level}`}: ${feat.name}${entry?.abilities?.filter(Boolean).length ? ` (+1 ${entry.abilities.filter(Boolean).join(', +1 ')})` : ''}${entry?.spell ? ` · conjuro ${entry.spell}` : ''}`); });
   }
 

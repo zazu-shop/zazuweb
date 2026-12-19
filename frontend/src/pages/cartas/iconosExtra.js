@@ -70,12 +70,23 @@ const LISTA = [
   ['estrella', 'Estrellas', 'Rasgos', '#1e3a8a', '#bfdbfe', `<polygon points="60,16 66,36 86,36 70,48 76,68 60,56 44,68 50,48 34,36 54,36" fill="#fef9c3" stroke="${ORO}" stroke-width="1.5"/><g fill="#e0f2fe"><circle cx="26" cy="22" r="2"/><circle cx="94" cy="20" r="2.5"/><circle cx="96" cy="66" r="1.8"/><circle cx="22" cy="64" r="2.2"/></g><path d="M26 22L44 30M94 20L80 30M96 66L76 60" stroke="#93c5fd" stroke-width="1" opacity=".7"/>`],
   ['ola', 'Mar', 'Rasgos', '#0369a1', '#7dd3fc', `<path d="M18 56c10-14 22-14 30-4 4-16 18-24 32-18-8 2-12 8-10 14 6-6 16-6 22 2-12-2-16 8-22 10-10 4-18 0-22-6-8 8-20 8-30 2z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="2"/><path d="M18 70q8-5 16 0t16 0 16 0 16 0 16 0" fill="none" stroke="#7dd3fc" stroke-width="2.5"/>`],
   ['arbol', 'Árbol', 'Rasgos', '#166534', '#bbf7d0', `<path d="M56 78V54c-6 0-10-4-12-8M64 78V54c6 0 10-4 12-8M60 54V40" stroke="#92400e" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="60" cy="30" r="16" fill="#16a34a" stroke="#dcfce7" stroke-width="2"/><circle cx="42" cy="40" r="10" fill="#15803d" stroke="#dcfce7" stroke-width="1.5"/><circle cx="78" cy="40" r="10" fill="#15803d" stroke="#dcfce7" stroke-width="1.5"/><path d="M48 78c-6 2-10 2-14 0M72 78c6 2 10 2 14 0" stroke="#92400e" stroke-width="3" fill="none"/>`],
+  // ---------------- Otros libros (Eberron, Ravenloft, Astarion, Arcana Unleashed, Lorwyn)
+  ['engranaje', 'Artífice', 'Otros libros', '#b45309', '#fcd34d', `<circle cx="54" cy="47" r="22" fill="none" stroke="${ORO}" stroke-width="9" stroke-dasharray="6.5 5"/><circle cx="54" cy="47" r="17" fill="#57534e" stroke="${ORO}" stroke-width="2"/><circle cx="54" cy="47" r="6" fill="${OSCURO}" stroke="${METAL}" stroke-width="2"/><circle cx="84" cy="24" r="10" fill="none" stroke="${METAL}" stroke-width="5" stroke-dasharray="3.6 3.2"/><circle cx="84" cy="24" r="7" fill="#78716c" stroke="${METAL}" stroke-width="1.5"/><circle cx="84" cy="24" r="2.5" fill="${OSCURO}"/>`],
+  ['canon', 'Cañón arcano', 'Otros libros', '#c2410c', '#fdba74', `<path d="M36 56L80 30l6 10-44 26z" fill="#44403c" stroke="${ORO}" stroke-width="2" stroke-linejoin="round"/><path d="M78 29l4-2 8 13-4 3z" fill="${ORO}"/><path d="M46 52l6 10" stroke="${ORO}" stroke-width="2"/><circle cx="44" cy="64" r="11" fill="none" stroke="${MADERA}" stroke-width="4"/><path d="M44 53v22M33 64h22M36 56l16 16M52 56L36 72" stroke="${MADERA}" stroke-width="2"/><circle cx="44" cy="64" r="3" fill="${ORO}"/><g fill="#fb923c"><circle cx="96" cy="26" r="4"/><circle cx="102" cy="34" r="2.5"/><circle cx="92" cy="18" r="2.5"/></g>`],
+  ['constructo', 'Constructo', 'Otros libros', '#0e7490', '#a5f3fc', `<path d="M42 16h36l8 14v24l-10 18H44L34 54V30z" fill="#78716c" stroke="${ORO}" stroke-width="2" stroke-linejoin="round"/><path d="M60 16v56M34 40h52" stroke="#57534e" stroke-width="2"/><rect x="43" y="34" width="12" height="5" rx="2" fill="#38bdf8"/><rect x="65" y="34" width="12" height="5" rx="2" fill="#38bdf8"/><path d="M48 56h24M50 61h20M52 66h16" stroke="#e7e5e4" stroke-width="2" stroke-linecap="round"/><circle cx="60" cy="24" r="3" fill="#38bdf8"/>`],
+  ['marca', 'Marca de dragón', 'Otros libros', '#a21caf', '#f5d0fe', `<g fill="none" stroke="#f0abfc" stroke-width="3.5" stroke-linecap="round"><path d="M60 14c-14 8-14 20 0 28s14 22 0 32"/><path d="M60 42c-10-4-20 0-24 10M60 42c10-4 20 0 24 10M60 28c-8-6-16-4-20 2M60 28c8-6 16-4 20 2"/></g><g fill="#fdf4ff"><circle cx="36" cy="52" r="3"/><circle cx="84" cy="52" r="3"/><circle cx="40" cy="30" r="2.5"/><circle cx="80" cy="30" r="2.5"/><circle cx="60" cy="74" r="3"/></g>`],
+  ['colmillos', 'Vampiro', 'Otros libros', '#991b1b', '#fecaca', `<path d="M28 36c12 8 52 8 64 0-6 20-18 30-32 30S34 56 28 36z" fill="#450a0a" stroke="#fecaca" stroke-width="2"/><path d="M28 36c12 4 52 4 64 0" fill="none" stroke="#7f1d1d" stroke-width="4"/><path d="M44 40l4 16 4-15zM68 41l4 15 4-16z" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/><path d="M74 60c0 0-4 7-4 10a4 4 0 0 0 8 0c0-3-4-10-4-10z" fill="#dc2626"/>`],
+  ['lobo', 'Lobo', 'Otros libros', '#4b5563', '#e5e7eb', `<circle cx="88" cy="22" r="10" fill="#fef9c3" opacity=".85"/><path d="M34 20l14 16h24l14-16 2 26-8 10-10 18-10 4-10-4-10-18-8-10z" fill="#52525b" stroke="#e5e7eb" stroke-width="2" stroke-linejoin="round"/><path d="M40 28l8 10M80 28l-8 10" stroke="#a1a1aa" stroke-width="2"/><path d="M47 47l9 2-9 3zM73 47l-9 2 9 3z" fill="#facc15"/><path d="M55 64h10l-5 5z" fill="${OSCURO}"/><path d="M60 52v12" stroke="#a1a1aa" stroke-width="1.5"/>`],
+  ['fantasma', 'Espíritu', 'Otros libros', '#0f766e', '#ccfbf1', `<path d="M40 74V40a20 20 0 0 1 40 0v34l-7-6-6 6-7-6-7 6-6-6z" fill="#e0f2fe" fill-opacity=".85" stroke="#99f6e4" stroke-width="2" stroke-linejoin="round"/><ellipse cx="52" cy="42" rx="4" ry="6" fill="#0f172a"/><ellipse cx="68" cy="42" rx="4" ry="6" fill="#0f172a"/><ellipse cx="60" cy="56" rx="4" ry="5" fill="#0f172a"/><path d="M28 30c4-4 8-4 10 0M84 60c4-4 8-4 10 0M86 26c3-3 6-3 8 0" fill="none" stroke="#99f6e4" stroke-width="2" stroke-linecap="round"/>`],
+  ['familiar', 'Familiar', 'Otros libros', '#7c3aed', '#ddd6fe', `<path d="M42 32l4-14 8 10h12l8-10 4 14v22c0 12-8 20-18 20s-18-8-18-20z" fill="#92400e" stroke="${ORO}" stroke-width="2" stroke-linejoin="round"/><circle cx="51" cy="38" r="7.5" fill="#fef3c7"/><circle cx="69" cy="38" r="7.5" fill="#fef3c7"/><circle cx="51" cy="38" r="3.5" fill="${OSCURO}"/><circle cx="69" cy="38" r="3.5" fill="${OSCURO}"/><path d="M57 46h6l-3 6z" fill="#f59e0b"/><path d="M52 60l4 3 4-3 4 3 4-3M52 66l4 3 4-3 4 3 4-3" fill="none" stroke="#fcd34d" stroke-width="1.5"/><g fill="#ddd6fe"><circle cx="30" cy="24" r="2"/><circle cx="92" cy="58" r="2"/><circle cx="88" cy="20" r="1.5"/></g>`],
+  ['alambique', 'Alquimia', 'Otros libros', '#15803d', '#bbf7d0', `<path d="M45 56h30l7 14c2 4 0 6-4 6H42c-4 0-6-2-4-6z" fill="#4ade80"/><path d="M52 16h16M55 16v20L38 70c-2 4 0 6 4 6h36c4 0 6-2 4-6L65 36V16" fill="none" stroke="#dcfce7" stroke-width="2.5" stroke-linejoin="round"/><g fill="#dcfce7"><circle cx="56" cy="48" r="2.5"/><circle cx="63" cy="40" r="2"/><circle cx="58" cy="30" r="1.5"/></g><path d="M50 64h8" stroke="#166534" stroke-width="2" stroke-linecap="round"/>`],
+  ['mapa', 'Mapa', 'Otros libros', '#a16207', '#fde68a', `<path d="M26 24l22-6 24 6 22-6v48l-22 6-24-6-22 6z" fill="#fef3c7" stroke="${ORO}" stroke-width="2" stroke-linejoin="round"/><path d="M48 18v48M72 24v48" stroke="#d6b97a" stroke-width="1.5"/><path d="M34 58c8-10 16 4 24-6s14-14 24-10" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="3 3"/><path d="M80 34l6 6M86 34l-6 6" stroke="#b91c1c" stroke-width="2.5" stroke-linecap="round"/><circle cx="36" cy="32" r="5" fill="none" stroke="#1e3a8a" stroke-width="1.5"/><path d="M36 27v10M31 32h10" stroke="#1e3a8a" stroke-width="1"/>`],
 ];
 
 export const GLIFOS = Object.fromEntries(LISTA.map(([id, nombre, grupo, c1, c2, g]) => [id, { nombre, grupo, svg: fondo(c1, c2, g) }]));
 
 // Grupos para la galería
-export const GRUPOS_EXTRA = ['Armas', 'Elementos', 'Rasgos'].map((grupo) => ({
+export const GRUPOS_EXTRA = ['Armas', 'Elementos', 'Rasgos', 'Otros libros'].map((grupo) => ({
   grupo, items: LISTA.filter((x) => x[2] === grupo).map(([id, nombre]) => [id, nombre]),
 }));
 
@@ -165,6 +176,37 @@ export const REGLAS = [
   [/ps[ií]quic|mente|telep/i, 'psiquico'],
   [/radiante|luz|sol\b/i, 'radiante'],
   [/riqueza|oro|monedas|mercader/i, 'monedas'],
+];
+
+// Cartas de otros libros (nombres en inglés, como en el libro). Se prueban antes que las de arriba,
+// con el nombre de la carta y, si no basta, con el de su origen (clase, especie o subclase).
+export const REGLAS_LIBROS = [
+  [/dragonmark|mark of|aberrant mark|siberys/i, 'marca'],
+  [/cannon|firearm|artiller|fortified position/i, 'canon'],
+  [/alchemi|elixir|reagent|chemical/i, 'alambique'],
+  [/cartograph|atlas|mapping|guided precision|ingenious movement/i, 'mapa'],
+  [/familiar/i, 'familiar'],
+  [/reveler|vampir|dhampir|bite|blood|hunger|undeath|delicious pain|plaything|treacherous allure/i, 'colmillos'],
+  [/lupin|werewolf|howl|feral|pounce|shifter|shifting|bestial|wrath of the wild|hungering might/i, 'lobo'],
+  [/warforged|construct|integrated protection|sentry|steel defender|improved defender|reanimat|specialized design|tireless|modifications/i, 'constructo'],
+  [/artificer|tinker|magic item|replicate|spell-storing|artifice|flash of genius|tools of the trade|armorer|arcane armor|armor model|perfected armor|transmuter's stone|battle smith|arcane jolt/i, 'engranaje'],
+  [/phantom|ghost|spirit|wail|whisper|departed|echoing soul|channeler|mystical connection|vestige|watchers|semblance/i, 'fantasma'],
+  [/grave|death|undead|necro|reaper|mortality|reborn|everlasting|thrall|husk|dread|putrefy|rot and|touch of death|past life/i, 'calavera'],
+  [/shadow|umbral|ill omen|hex|eerie|looming/i, 'luna'],
+  [/mist|portal|transposition|teleport|jumper|passage/i, 'espiral'],
+  [/light bringer|blazing dawn|child of the sun|sun\b/i, 'radiante'],
+  [/cold|rime|frost/i, 'frio'],
+  [/storm/i, 'rayo'],
+  [/kalashtar|mind|psionic|dream|telepath/i, 'psiquico'],
+  [/changeling|shape|imitator|disguise|infiltrator|subterfuge|second skin|alter memories|enchant|charm|hypnotic|allure|eloquence|conversationalist/i, 'mascara'],
+  [/khoravar|fey/i, 'hoja'],
+  [/arcane shot|curving|ammunition|ever-ready|archer|sharp eye/i, 'diana'],
+  [/extra attack|battle ready|arcane warrior|mystic fighting|focused strike|bomber/i, 'espada'],
+  [/resist|safeguard|warding|abjuration|dispelling|rebuke|protection|survivor|resilien|endurance/i, 'escudo'],
+  [/healing|restorative|soothing/i, 'pocion'],
+  [/evocation|overload|erupting/i, 'fuego'],
+  [/hospitality|finding|detection|handling|scribing|making/i, 'marca'],
+  [/spellcasting|spells?\b|adept|savant|arcan|magic|omen|spellbook|lore|student|connoisseur|boon|anatomy|artist|focus/i, 'libro'],
 ];
 
 // Tipo de daño de un conjuro, leído de su texto
