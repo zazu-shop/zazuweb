@@ -29,6 +29,7 @@ export default function PanelLiga({ ch, d, metodo, update }) {
                 {Object.entries(LIGA.mesas).map(([k, m]) => <option key={k} value={k}>{m.nombre} · empieza en nivel {m.nivel}</option>)}
               </select>
             </label>
+            {liga.mesa === 'rookies' && <p className="zc-muted zl-info">Rookies: mismas prohibiciones, compra de puntos y reglas de la casa que la sesión regular; solo cambia el nivel de inicio (y no hay rango).</p>}
             {liga.mesa !== 'rookies' && (
               <label className="zc-field"><span>Rango de la temporada anterior · da cartas de beneficio</span>
                 <select value={liga.rango} onChange={(e) => set({ rango: Number(e.target.value) })}>
@@ -102,7 +103,7 @@ export default function PanelLiga({ ch, d, metodo, update }) {
           <details className="zl-mas">
             <summary>Reglas de la casa y prohibiciones</summary>
             <ul>{LIGA.houseRules.map((r) => <li key={r}>{r}</li>)}</ul>
-            <p className="zc-muted"><b>Prohibido:</b> {LIGA.prohibidosTexto} En este generador solo hay contenido del PHB 2024: de esa lista solo aplica <i>Buenas Bayas</i>, que queda oculta.</p>
+            <p className="zc-muted"><b>Prohibido:</b> {LIGA.prohibidosTexto} <i>Buenas Bayas</i> queda oculta; lo prohibido de otros libros (cargado del club o en tus conjuros y cartas propias) se marca en rojo y sale en los avisos de arriba.</p>
           </details>
 
           {avisos.length > 0 && (

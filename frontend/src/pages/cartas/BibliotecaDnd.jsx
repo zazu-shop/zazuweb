@@ -4,7 +4,7 @@
 // ver el historial y volver atrás. Cada tipo dice cómo se limpia, se compara y se resume (dnd/bibliotecaTipos.js).
 import { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LIBROS_NO_PERMITIDOS, libroDe, libroEn, libroParaMarcar, partesLibro } from './dnd/ligaT3';
+import { LIBROS_NO_PERMITIDOS, libroDe, libroEn, libroParaMarcar, partesLibro, prohibidoLiga } from './dnd/ligaT3';
 import { parecidas } from './dnd/bibliotecaDiff';
 import {
   actualizarEnBiblioteca, listarBiblioteca, obtenerDeBiblioteca, publicarEnBiblioteca,
@@ -73,6 +73,8 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
   const ctxLibros = useContext(LibrosCtx);
   const [verTodos, setVerTodos] = useState(false);
   const permitido = (libro) => !ctxLibros || !libro || libroEn(libro, ctxLibros.libros);
+  // Con la Liga activa (también en Rookies) se marca lo prohibido; el DM tiene la última palabra
+  const vetoLiga = (x) => (ctxLibros?.liga ? prohibidoLiga({ name: x?.nombre, libro: x?.libro, tag: x?.datos?.tag }, tipo.tipo) : '');
   const local = def ? tipo.limpiar(def) : null;
   const vinculo = def?.bib || null;
   const cambiosLocales = !!vinculo && tipo.firma(def) !== vinculo.firma;
@@ -194,7 +196,7 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
           {filtrada.map((x) => (
             <button key={x.id} type="button" className={`zb-item ${vinculo?.id === x.id ? 'is-on' : ''}`} onClick={() => abrirDetalle(x.id)} disabled={ocupado}>
               <b>{x.nombre}</b>
-              <small>{nombreLibro(x.libro)}{permitido(x.libro) ? '' : ' (no está en tus libros)'} · v{x.version} · {x.autor_alias} · {hace(x.updated_at)}{vinculo?.id === x.id ? ' · la usas' : ''}</small>
+              <small>{vetoLiga(x) ? <span className="zc-warn">Prohibido en la Liga · </span> : null}{nombreLibro(x.libro)}{permitido(x.libro) ? '' : ' (no está en tus libros)'} · v{x.version} · {x.autor_alias} · {hace(x.updated_at)}{vinculo?.id === x.id ? ' · la usas' : ''}</small>
             </button>
           ))}
         </div>
@@ -208,6 +210,7 @@ export default function Biblioteca({ tipo, modo, def, aplicar, onClose }) {
       <>
         <Cabecera item={item} />
         <p className="zc-hint">{tipo.resumen(item.datos)}{item.datos?.pagina ? ` · pág. ${item.datos.pagina}` : ''}</p>
+        {vetoLiga(item) && <p className="zc-warn">{vetoLiga(item)} Puedes usarlo fuera de la Liga; en la Liga, consúltalo con tu DM.</p>}
         {!permitido(item.libro) && (
           <p className="zb-aviso">Es de {nombreLibro(item.libro)}, que no está en los libros de esta partida.{' '}
             <button className="zc-link" onClick={() => ctxLibros.activar(libroParaMarcar(item.libro))}>Agregar ese libro</button></p>

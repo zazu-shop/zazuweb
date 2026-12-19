@@ -31,6 +31,7 @@ export const TIPOS_EFECTO = [
   { t: 'conjuro', nombre: 'Conjuro', base: { spell: '', modo: 'siempre' } },
   { t: 'cupo', nombre: 'Más trucos o preparados', base: { trucos: 1, preparados: 0 } },
   { t: 'listaExtra', nombre: 'Amplía tu lista de conjuros', base: { spells: [] } },
+  { t: 'reemplaza', nombre: 'Reemplaza un rasgo de la clase', base: { texto: '' } },
 ];
 export const nuevoEfecto = (t) => ({ t, ...(TIPOS_EFECTO.find((x) => x.t === t)?.base || {}) });
 
@@ -134,6 +135,7 @@ function textoBase(e) {
     case 'sentido': return `${e.texto} ${num(e.n)} p`;
     case 'conjuro': return `${nombreConjuro(e.spell)} ${e.modo === 'gratis' ? '(1 vez gratis por descanso largo)' : '(siempre preparado)'}`;
     case 'listaExtra': return `Amplía tu lista de conjuros: ${(e.spells || []).map(nombreConjuro).join(', ') || '—'}`;
+    case 'reemplaza': return `Reemplaza el rasgo «${e.texto || '—'}» de la clase (su carta no sale)`;
     case 'cupo': return [num(e.trucos) ? `${signo(num(e.trucos))} trucos` : '', num(e.preparados) ? `${signo(num(e.preparados))} preparados` : ''].filter(Boolean).join(', ') || 'Sin cambio';
     default: return '';
   }

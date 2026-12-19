@@ -564,7 +564,7 @@ export default function CartasDnd() {
 
   // Libros de la partida: los usa la biblioteca para filtrar y para ofrecer «Agregar ese libro»
   const otrosLibros = [...d.libros].some((l) => l !== 'phb');
-  const librosCtx = { libros: d.libros, otros: otrosLibros, activar: (id) => update(() => ({ libros: [...new Set([...[...d.libros].filter((x) => x !== 'phb'), id])] })) };
+  const librosCtx = { libros: d.libros, otros: otrosLibros, liga: ligaOn, activar: (id) => update(() => ({ libros: [...new Set([...[...d.libros].filter((x) => x !== 'phb'), id])] })) };
 
   return (
     <LibrosCtx.Provider value={librosCtx}>

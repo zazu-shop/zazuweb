@@ -106,6 +106,7 @@ function Campos({ e, set, conjurosPorNivel }) {
         <Sel label="Cómo" value={e.modo} onChange={(modo) => set({ modo })} opciones={[['siempre', 'Siempre preparado (no cuenta)'], ['gratis', '1 vez gratis por descanso largo']]} />
       </>
     );
+    case 'reemplaza': return (<label className="zc-field"><span>Nombre del rasgo de la clase (como sale en su carta)</span><input value={e.texto || ''} onChange={(ev) => set({ texto: ev.target.value })} placeholder="Ej.: Imposición de Manos" /></label>);
     case 'listaExtra': return (
       <div className="zc-field"><span>Conjuros que se suman a tu lista</span>
         <div className="zc-tags">

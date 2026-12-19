@@ -500,7 +500,7 @@ export function derive(ch) {
     bardicDie: ['d6', 'd8', 'd10', 'd12'][tier(lvl, [5, 10, 15])],
     chaUses: Math.max(1, m.CAR),
     secondWind: lvl < 4 ? 2 : lvl < 10 ? 3 : 4,
-    layOnHands: 5 * lvl, level5: 5 * lvl, level30: 30 * lvl, prof4: 4 + prof,
+    layOnHands: 5 * lvl, level5: 5 * lvl, level30: 30 * lvl, prof4: 4 + prof, nivelTotal: lvlTotal,
     favoredFoe: lvl < 5 ? 2 : lvl < 9 ? 3 : lvl < 13 ? 4 : 5,
     breathDC: 8 + m.CON + prof, breathDice: `${1 + tier(lvlTotal, [5, 11, 17])}d10`,
     beams: cantripDice, halfLevelUp: Math.ceil(lvl / 2),
@@ -1222,6 +1222,14 @@ export function buildDeck(ch) {
   });
   const hidden = ch.hidden || [];
   cards.forEach((c) => { c.hidden = hidden.includes(c.key); });
+  // Rasgos de libros que reemplazan uno de la clase (p. ej. Death Coil reemplaza a Imposición de Manos): esa carta no sale
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const reemplazados = new Set(deTipo(d.efectos, 'reemplaza').map((x) => norm(x.e.texto)).filter(Boolean));
+  if (reemplazados.size) {
+    const fuera = new Set(cards.filter((c) => (c.kind === 'class' || c.kind === 'subclass') && reemplazados.has(norm(c.name))).map((c) => c.key));
+    for (let i = cards.length - 1; i >= 0; i--) if (fuera.has(cards[i].key)) cards.splice(i, 1);
+    for (let i = rolls.length - 1; i >= 0; i--) if (fuera.has(rolls[i].key)) rolls.splice(i, 1);
+  }
   // Reacciones: se usan también fuera de tu turno (1 por ronda; vuelve al empezar tu turno)
   cards.forEach((c) => { if (/^1R\b/.test(String(c.cost || ''))) c.reaccion = { cuando: cuandoReaccion(c) }; });
   // Ataques de conjuro: explicar el bonificador (característica de lanzamiento + competencia)
