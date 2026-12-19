@@ -8,6 +8,8 @@ export const LIGA = {
   nombre: 'Liga de Aventureros · T3',
   sede: 'El Café de Javier',
   mundo: 'Meánbhith',
+  // Identidad visual de la Liga (archivos en frontend/public/liga)
+  tema: { logo: '/liga/logo-liga.webp', emblema: '/liga/emblema-liga.webp', fondo: '/liga/fondo-liga.webp' },
   // Nivel de inicio por mesa
   mesas: { regular: { nombre: 'Sesión regular', nivel: 3 }, rookies: { nombre: 'Rookies (niveles 1–4)', nivel: 1 } },
   nivelInicioMax: 5,
@@ -15,13 +17,13 @@ export const LIGA = {
   facciones: [
     { id: 'pravia', name: 'El Dominio de Pravia', lema: 'Por la Luz y la Corona', gobierno: 'Teocracia absolutista gobernada por una Zarina Ilustrada.',
       geografia: 'Accidentada; cruento invierno más allá de la Torre Resonante.', religion: 'Iglesia Ortodoxa de la Revelación Divina mediante la Luz Celestial.',
-      especies: ['humano', 'goliat', 'enano', 'orco'] },
+      especies: ['humano', 'goliat', 'enano', 'orco'], escudo: '/liga/escudo-pravia.webp', color: '#5b2a86', color2: '#d4af37' },
     { id: 'edin', name: 'La Liga de Edín', lema: 'Mérito, Ley y Concordia', gobierno: 'Federación de naciones gobernada por una Asamblea de Representantes.',
       geografia: 'Planicies, valles al norte y desiertos secos hacia el sur.', religion: 'Libertad de culto; varía por región.',
-      especies: ['elfo', 'gnomo', 'humano', 'tiflin'] },
+      especies: ['elfo', 'gnomo', 'humano', 'tiflin'], escudo: '/liga/escudo-edin.webp', color: '#2f6b3a', color2: '#c3c9cc' },
     { id: 'inundadas', name: 'Las Ciudades Inundadas', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval.',
       geografia: 'Islas con ciudades bajo el nivel del mar, cruzadas por canales.', religion: 'Mayoritariamente agnóstica; templos a la Luna y las Mareas.',
-      especies: ['draconido', 'mediano', 'enano'] },
+      especies: ['draconido', 'mediano', 'enano'], escudo: '/liga/escudo-inundadas.webp', color: '#1f5f78', color2: '#d29a50' },
   ],
   alineamientos: ['Legal bueno', 'Neutral bueno', 'Caótico bueno', 'Legal neutral', 'Neutral', 'Caótico neutral'],
   alineamientosMalvados: ['Legal malvado', 'Neutral malvado', 'Caótico malvado'],

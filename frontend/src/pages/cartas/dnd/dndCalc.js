@@ -1261,6 +1261,17 @@ export function resumenTexto(ch) {
   L.push(`Iniciativa ${fmt(d.initiative)} · Velocidad ${d.speed} pies · Tamaño ${d.sp.size} · Competencia +${d.prof}`);
   if (d.senses.length) L.push(`Sentidos: ${d.senses.join(', ')}`);
   if (d.resist.length) L.push(`Resistencias: ${d.resist.join(', ')}`);
+  if (Object.keys(d.velocidades || {}).length) L.push(`Otras velocidades: ${Object.entries(d.velocidades).map(([m, p]) => `${m} ${p} pies`).join(', ')}`);
+  const herr = [d.bgInfo.tool ? `${d.bgInfo.tool} (trasfondo)` : '', ...(d.herramientasExtra || [])].filter(Boolean);
+  if (herr.length) L.push(`Herramientas: ${herr.join(', ')}`);
+  if (d.idiomasExtra?.length) L.push(`Idiomas extra: ${d.idiomasExtra.join(', ')}`);
+
+  // Lo que siempre tienes (para recordarlo cuando te lanzan algo)
+  const pasivas = cards.filter((c) => !c.hidden && ['species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga'].includes(c.kind) && (!c.cost || c.cost === 'Pasiva'));
+  if (pasivas.length) {
+    titulo('Siempre activo');
+    pasivas.forEach((c) => L.push(`- ${c.name}${[c.right, c.left].map(limpio).filter((x) => x && !/^siempre activo$/i.test(x)).length ? `: ${[c.right, c.left].map(limpio).filter((x) => x && !/^siempre activo$/i.test(x)).join(' · ')}` : ''}`));
+  }
 
   titulo('Características');
   ABILITIES_ORDEN.forEach((a) => {
@@ -1321,10 +1332,30 @@ export function resumenTexto(ch) {
   titulo('Rasgos y cartas');
   cards.filter((c) => c.kind !== 'hero' && c.kind !== 'spell').forEach((c) => {
     const usos = c.uses ? ` · usos ${c.uses.n} por ${c.uses.rest === 'DC' ? 'descanso corto' : c.uses.rest === 'T' ? 'temporada' : 'descanso largo'}${c.uses.short ? ` (recupera ${c.uses.short} en corto)` : ''}` : '';
-    L.push(`- ${c.name} [${c.tag || c.kind}] · ${c.cost}${usos}${c.hidden ? ' [oculta]' : ''}`);
-    L.push(`    ${limpio(c.desc)}`);
+    const pies = [c.left, c.right].map(limpio).filter(Boolean).join(' | ');
+    L.push(`- ${c.name} [${c.tag || c.kind}] · ${COSTE_TXT[c.cost] || c.cost || 'Pasiva'}${usos}${c.libro && c.libro !== 'phb' ? ` · ${libroDe(c.libro)?.abrev || c.libro}${c.pagina ? ` pág. ${c.pagina}` : ''}` : ''}${c.hidden ? ' [oculta]' : ''}`);
+    L.push(`    ${limpio(c.desc || c.sinTexto)}`);
+    if (pies) L.push(`    (${pies})`);
   });
 
   return L.join('\n') + '\n';
 }
 const ABILITIES_ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
+const COSTE_TXT = { '1A': 'Acción', BA: 'Acción adicional', '1R': 'Reacción', Gratis: 'Gratis', Pasiva: 'Pasiva', '1/Turno': '1 por turno' };
+
+// Todas las dotes del personaje, con su origen (PHB y de otros libros): para la ficha
+export function dotesDelPersonaje(ch, d) {
+  const cartaClub = (id) => (String(id || '').startsWith('club:') ? (ch.customCards || []).find((c) => `club:${c.id}` === id) : null);
+  const conLibro = (c) => `${c.name}${libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}`;
+  const l = [];
+  const origenClub = !ch.backgroundId ? cartaClub(ch.customBg?.feat) : null;
+  if (d.bgInfo.feat) l.push(`${d.bgInfo.feat.name} (origen)`);
+  else if (origenClub) l.push(`${conLibro(origenClub)} (origen)`);
+  if (d.speciesFeat) l.push(`${d.speciesFeat.name} (especie)`);
+  d.feats.forEach(({ level, feat, entry }) => {
+    const cc = cartaClub(entry?.id);
+    if (feat) l.push(`${feat.name} (nv ${level})`);
+    else if (cc) l.push(`${conLibro(cc)} (nv ${level})`);
+  });
+  return l;
+}

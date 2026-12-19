@@ -6,11 +6,17 @@ import { SPELLS } from './dnd/dndData';
 // El DM te dice «aura de Nigromancia, nivel 3» y aquí ves qué conjuros podrían ser, sin preguntarle cuál es.
 
 // Conjuros (y rasgos) que dan este tipo de conocimiento: al lanzarlos se abre el panel
-export const CONJUROS_SABER = new Set([
-  'detectar-magia', 'identificar', 'saber-leyendas', 'detectar-bien-mal', 'detectar-venenos', 'ver-invisibilidad', 'vision-verdadera',
-  'adivinacion', 'comunion', 'contactar-otro-plano', 'localizar-objeto', 'clarividencia', 'ojo-arcano', 'detectar-pensamientos',
-]);
-export const daSaber = (c) => (c?.kind === 'spell' && CONJUROS_SABER.has(c.spellId)) || /mark of detection|marca de detecci/i.test(c?.name || '');
+// Qué revela cada uno: Detectar Magia solo el aura y su escuela; Identificar y similares, el conjuro concreto
+const REVELA = {
+  'detectar-magia': ['escuelas'],
+  identificar: ['conjuros', 'escuelas'],
+  'saber-leyendas': ['conjuros', 'escuelas'],
+  'vision-verdadera': ['conjuros', 'escuelas', 'criaturas'],
+  'detectar-bien-mal': ['criaturas'],
+};
+export const CONJUROS_SABER = new Set(Object.keys(REVELA));
+const revelaDe = (c) => (c?.kind === 'spell' ? REVELA[c.spellId] : /mark of detection|marca de detecci/i.test(c?.name || '') ? REVELA['detectar-magia'] : null) || [];
+export const daSaber = (c) => revelaDe(c).length > 0;
 
 const ESCUELAS = [
   ['Abjuración', 'Protege, bloquea o destierra: guardas, escudos, disipar y contrarrestar magia.'],
@@ -42,8 +48,11 @@ const DANOS = ['ácido', 'contundente', 'cortante', 'frío', 'fuego', 'fuerza', 
 const plano = (t) => String(t || '').replace(/\{spellDC\}/g, 'del lanzador').replace(/\{spellAtk\}/g, 'del lanzador').replace(/\{[a-zA-Z0-9]+\}/g, '…').replace(/<[^>]+>/g, '');
 const sin = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-export default function SaberArcano({ onCerrar, extras = [], origen = '' }) {
-  const [pest, setPest] = useState('conjuros');
+export default function SaberArcano({ onCerrar, extras = [], origen = '', fuentes = [] }) {
+  // Pestañas según lo que tienes: solo con Identificar (o similar) se busca el conjuro concreto
+  const pestanas = ['conjuros', 'escuelas', 'criaturas'].filter((p) => fuentes.some((c) => revelaDe(c).includes(p)));
+  const [pest, setPest] = useState(pestanas[0] || 'escuelas');
+  const [mostrar, setMostrar] = useState(10);
   const [escuela, setEscuela] = useState('');
   const [nivel, setNivel] = useState('');
   const [dano, setDano] = useState('');
@@ -65,30 +74,31 @@ export default function SaberArcano({ onCerrar, extras = [], origen = '' }) {
         <header className="zsa-head">
           <div>
             <p className="eyebrow">Saber arcano{origen ? ` · ${origen}` : ''}</p>
-            <p className="zm-small">Cuando el DM te diga lo que percibes (escuela, nivel, tipo de criatura…), búscalo aquí: es lo que tu personaje sabe.</p>
+            <p className="zm-small">{pest === 'escuelas' && !pestanas.includes('conjuros')
+              ? 'Detectar Magia te muestra el aura y su escuela, no qué conjuro es. Aquí ves qué significa cada escuela.'
+              : 'Cuando el DM te diga lo que percibes, búscalo aquí: es lo que tu personaje sabe.'}</p>
           </div>
           <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><b>Cerrar</b></button>
         </header>
         <nav className="zlb-chips" aria-label="Qué buscar">
-          {chip(pest === 'conjuros', 'Conjuros', () => setPest('conjuros'))}
-          {chip(pest === 'escuelas', 'Escuelas de magia', () => setPest('escuelas'))}
-          {chip(pest === 'criaturas', 'Tipos de criatura', () => setPest('criaturas'))}
+          {pestanas.length > 1 && pestanas.map((p) => chip(pest === p, { conjuros: 'Conjuros', escuelas: 'Escuelas de magia', criaturas: 'Tipos de criatura' }[p], () => setPest(p)))}
         </nav>
 
         {pest === 'conjuros' && (
           <>
-            <div className="zsa-filtros">
+            <input className="zsa-q" value={q} onChange={(e) => { setQ(e.target.value); setMostrar(10); }} placeholder="Buscar por nombre o efecto (p. ej. «invisible», «hechizado»)" />
+            <details className="zsa-filtros">
+              <summary>Filtros{[escuela, nivel !== '' ? `Nv ${nivel}` : '', dano, conc ? 'concentración' : ''].filter(Boolean).length ? `: ${[escuela, nivel !== '' ? (nivel === '0' ? 'Truco' : `Nv ${nivel}`) : '', dano, conc ? 'concentración' : ''].filter(Boolean).join(' · ')}` : ' (escuela, nivel, daño)'}</summary>
               <p className="zsa-lbl">Escuela</p>
-              <div className="zlb-chips">{chip(!escuela, 'Todas', () => setEscuela(''))}{ESCUELAS.map(([e]) => chip(escuela === e, e, () => setEscuela(escuela === e ? '' : e)))}</div>
+              <div className="zlb-chips">{chip(!escuela, 'Todas', () => setEscuela(''))}{ESCUELAS.map(([e]) => chip(escuela === e, e, () => { setEscuela(escuela === e ? '' : e); setMostrar(10); }))}</div>
               <p className="zsa-lbl">Nivel</p>
-              <div className="zlb-chips">{chip(nivel === '', 'Todos', () => setNivel(''))}{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => chip(nivel === String(n), n ? `Nv ${n}` : 'Truco', () => setNivel(nivel === String(n) ? '' : String(n))))}</div>
+              <div className="zlb-chips">{chip(nivel === '', 'Todos', () => setNivel(''))}{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => chip(nivel === String(n), n ? `Nv ${n}` : 'Truco', () => { setNivel(nivel === String(n) ? '' : String(n)); setMostrar(10); }))}</div>
               <p className="zsa-lbl">Daño o efecto</p>
               <div className="zlb-chips">{chip(!dano, 'Cualquiera', () => setDano(''))}{DANOS.map((t) => chip(dano === t, t, () => setDano(dano === t ? '' : t)))}{chip(conc, 'Con concentración', () => setConc(!conc))}</div>
-              <input className="zsa-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o efecto (p. ej. «invisible», «hechizado»)" />
-            </div>
+            </details>
             <p className="zm-small"><b>{lista.length}</b> conjuro{lista.length === 1 ? '' : 's'} posible{lista.length === 1 ? '' : 's'}{escuela ? ` de ${escuela}` : ''}{nivel !== '' ? ` de nivel ${nivel}` : ''}.</p>
-            <ul className="zsa-lista">
-              {lista.slice(0, 150).map((s) => (
+            <ul className="zsa-lista zsa-scroll">
+              {lista.slice(0, mostrar).map((s) => (
                 <li key={s.id}>
                   <button type="button" className="zsa-item" aria-expanded={abierto === s.id} onClick={() => setAbierto(abierto === s.id ? '' : s.id)}>
                     <b>{s.name}</b> <small>{s.en}</small>
@@ -98,14 +108,16 @@ export default function SaberArcano({ onCerrar, extras = [], origen = '' }) {
                 </li>
               ))}
             </ul>
-            {lista.length > 150 && <p className="zm-small">Hay más: afina con la escuela, el nivel o la búsqueda.</p>}
+            {lista.length > mostrar && <button type="button" className="zd-btn zsa-mas" onClick={() => setMostrar(mostrar + 10)}><b>Ver 10 más</b><span>{lista.length - mostrar} restantes · o afina la búsqueda</span></button>}
           </>
         )}
 
         {pest === 'escuelas' && (
           <ul className="zsa-lista">
             {ESCUELAS.map(([e, t]) => (
-              <li key={e}><button type="button" className="zsa-item" onClick={() => { setEscuela(e); setPest('conjuros'); }}><b>{e}</b><span>{t}</span><small>Ver sus conjuros ›</small></button></li>
+              <li key={e}>{pestanas.includes('conjuros')
+                ? <button type="button" className="zsa-item" onClick={() => { setEscuela(e); setPest('conjuros'); setMostrar(10); }}><b>{e}</b><span>{t}</span><small>Ver sus conjuros ›</small></button>
+                : <div className="zsa-item"><b>{e}</b><span>{t}</span></div>}</li>
             ))}
           </ul>
         )}

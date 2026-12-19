@@ -75,13 +75,14 @@ function textoFab(op) {
   return { chico: 'no disponible', grande: L };
 }
 
-export default function ModoMazo({ cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar }) {
+export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [drawer, setDrawer] = useState(false);
   const [girada, setGirada] = useState(null);
   const [verPreparar, setVerPreparar] = useState(false); // panel para cambiar los conjuros preparados
   const [hojaPreparar, setHojaPreparar] = useState(false); // ventana que aparece tras el Descanso largo
-  const [saber, setSaber] = useState(null); // panel de Saber arcano abierto (nombre de lo que lo abrió)
+  const [saber, setSaber] = useState(null);
+  const [siempreAbierto, setSiempreAbierto] = useState(false); // panel de Saber arcano abierto (nombre de lo que lo abrió)
   const [tirada, setTirada] = useState(null); // dados animados en pantalla // carta mostrando el reverso (cuadrícula)
   const [q, setQ] = useState('');
   const [tipo, setTipo] = useState('all');
@@ -351,6 +352,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
             <h2>{title}</h2>
             <p>{stats?.subtitle}</p>
           </div>
+          {liga?.faccion?.escudo && <img className="zm-liga-escudo" src={liga.faccion.escudo} alt={liga.faccion.name} title={`«${liga.faccion.lema}»`} />}
         </section>
       )}
 
@@ -467,35 +469,41 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
         // Lo que te beneficia siempre (resistencias, ventajas, no dormir…): para recordarlo cuando te lanzan algo
         const pasivas = cards.filter((c) => !c.hidden && ['species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga'].includes(c.kind)
           && (!c.cost || c.cost === 'Pasiva'));
-        if (!stats?.senses?.length && !pasivas.length) return null;
+        // Un sentido que ya es una carta pasiva (Visión en la Oscuridad) no se repite
+        const norm = (t) => sinTildes(String(t || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+        const sentidos = (stats?.senses || []).filter((x) => !pasivas.some((c) => norm(x).startsWith(norm(c.name))));
+        if (!sentidos.length && !pasivas.length) return null;
         const plano = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         return (
-          <section className="zm-panel zm-senses">
-            <p className="eyebrow">Siempre activo</p>
-            {(stats?.senses || []).map((x) => <p key={x} className="zm-small">{x}</p>)}
+          <details className="zm-panel zm-util zm-siempre" open={siempreAbierto} onToggle={(e) => setSiempreAbierto(e.currentTarget.open)}>
+            <summary>
+              <span><span className="eyebrow">Siempre activo</span><small>{sentidos.length + pasivas.length} protecciones, sentidos y rasgos que ya tienes</small></span>
+              <span className="zm-util-flecha" aria-hidden="true">▾</span>
+            </summary>
+            {sentidos.length > 0 && <p className="zm-siempre-sent">{sentidos.join(' · ')}</p>}
             {pasivas.length > 0 && (
-              <>
-                <p className="zm-small zm-pasivas-tit">Rasgos y dotes pasivos: tócalos para ver el detalle cuando te lancen algo.</p>
-                <ul className="zm-pasivas">
-                  {pasivas.map((c) => (
-                    <li key={c.key}>
-                      <button className="zm-reac-nom" onClick={() => abrirCarta(c.key)}>{c.name} ›</button>
-                      <span>{[c.right, c.left].map(plano).filter((x) => x && !/^siempre activo$/i.test(x)).join(' · ')}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <ul>
+                {pasivas.map((c) => (
+                  <li key={c.key}>
+                    <button className="zm-util-item" onClick={() => abrirCarta(c.key)}>
+                      <b>{c.name}<span className="zm-ir" aria-hidden="true"> ›</span></b>
+                      {[c.right, c.left].map(plano).filter((x) => x && !/^siempre activo$/i.test(x)).length > 0 && (
+                        <span className="zm-util-tags">{[c.right, c.left].map(plano).filter((x) => x && !/^siempre activo$/i.test(x)).map((x) => <small key={x}>{x}</small>)}</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-          </section>
+          </details>
         );
       })()}
 
       {cards.some((c) => !c.hidden && daSaber(c)) && (
-        <section className="zm-panel zm-saber">
-          <p className="eyebrow">Saber arcano</p>
-          <p className="zm-small">Tienes {cards.filter((c) => !c.hidden && daSaber(c)).map((c) => c.name).join(', ')}. Cuando el DM te diga qué percibes (escuela, nivel, tipo de criatura), búscalo aquí.</p>
-          <button className="zm-init-tirar" onClick={() => setSaber('Buscar')}>Abrir saber arcano 🔎</button>
-        </section>
+        <button className="zm-panel zm-saber" onClick={() => setSaber('Buscar')}>
+          <span className="eyebrow">Saber arcano 🔎</span>
+          <small>{cards.filter((c) => !c.hidden && daSaber(c)).map((c) => c.name).join(' · ')}</small>
+        </button>
       )}
 
       {stats?.rolls?.length > 0 && (
@@ -849,7 +857,8 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
   );
 
   return createPortal(
-    <div className="zm-overlay" role="dialog" aria-modal="true" aria-label="Modo mazo">
+    <div className={`zm-overlay${liga ? ' zm-liga' : ''}`} role="dialog" aria-modal="true" aria-label="Modo mazo"
+      style={liga?.faccion ? { '--fac': liga.faccion.color, '--fac2': liga.faccion.color2 } : undefined}>
       <header className="zm-head">
         <button className="zm-close" onClick={onClose} aria-label="Salir del modo mazo">×</button>
         <div className="zm-title">
@@ -876,6 +885,7 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
 
       {saber && (
         <SaberArcano origen={saber === 'Buscar' ? '' : saber} onCerrar={() => setSaber(null)}
+          fuentes={saber === 'Buscar' ? cards.filter((c) => !c.hidden && daSaber(c)) : cards.filter((c) => c.name === saber)}
           extras={cards.filter((c) => c.kind === 'spell' && c.custom).map((c) => ({ id: c.spellId, name: c.name, en: c.en || '', lvl: c.spellLevel || 0, school: c.school || '', d: c.conc ? `Conc., ${c.conc.dur}` : '', desc: c.desc || '', right: c.right || '', r: c.rango || '' }))} />
       )}
       {tirada && <Dados key={JSON.stringify(tirada)} tirada={tirada} onCerrar={() => setTirada(null)} onAplicar={(n, tipo) => { if (tipo === 'PG temporales') ponerTemp(n, tirada.titulo); else set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) })); }} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar').map((r) => ({ id: r.name, name: r.name, dmg: r.dmg, tipo: r.tipo, tipos: r.tipos }))} />}

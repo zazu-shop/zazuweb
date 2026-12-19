@@ -17,6 +17,7 @@ export default function PanelLiga({ ch, d, metodo, update }) {
   return (
     <div className="zc-box zl-liga is-on">
       <div className="zl-cab">
+        {LIGA.tema?.emblema && <img className="zl-emblema" src={LIGA.tema.emblema} alt="" />}
         <b>Reglas de la {LIGA.nombre}</b>
         <small>{LIGA.sede} · se activan o quitan desde «Reglas» en la barra de arriba</small>
       </div>
@@ -46,7 +47,8 @@ export default function PanelLiga({ ch, d, metodo, update }) {
           <p className="zl-sub">Facción de origen <em>(obligatoria)</em></p>
           <div className="zl-facciones">
             {LIGA.facciones.map((x) => (
-              <button key={x.id} className={`zl-faccion ${liga.faccion === x.id ? 'is-on' : ''}`} onClick={() => set({ faccion: x.id })}>
+              <button key={x.id} className={`zl-faccion ${liga.faccion === x.id ? 'is-on' : ''}`} style={{ '--fac': x.color, '--fac2': x.color2 }} onClick={() => set({ faccion: x.id })}>
+                {x.escudo && <img className="zl-escudo" src={x.escudo} alt="" loading="lazy" />}
                 <b>{x.name}</b>
                 <i>«{x.lema}»</i>
                 <small>Suele verse: {x.especies.map((e) => SPECIES[e]?.name || e).join(', ')}</small>

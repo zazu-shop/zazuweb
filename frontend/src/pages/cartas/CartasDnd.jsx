@@ -561,8 +561,14 @@ export default function CartasDnd() {
 
   return (
     <LibrosCtx.Provider value={librosCtx}>
-    <div className="zc-page">
+    <div className={`zc-page${ligaOn ? ' zc-liga' : ''}`} style={ligaOn && faccionLiga(ch.liga?.faccion) ? { '--fac': faccionLiga(ch.liga.faccion).color, '--fac2': faccionLiga(ch.liga.faccion).color2 } : undefined}>
       <header className="zc-header no-print">
+        {ligaOn && LIGA.tema?.logo && (
+          <div className="zc-liga-marca">
+            <img className="zc-liga-logo" src={LIGA.tema.logo} alt={`${LIGA.nombre} · ${LIGA.sede}`} />
+            {faccionLiga(ch.liga?.faccion)?.escudo && <img className="zc-liga-escudo" src={faccionLiga(ch.liga.faccion).escudo} alt={faccionLiga(ch.liga.faccion).name} title={`${faccionLiga(ch.liga.faccion).name} · «${faccionLiga(ch.liga.faccion).lema}»`} />}
+          </div>
+        )}
         <div className="zt-juegos" role="tablist" aria-label="Juego">
           <span role="tab" aria-selected="true" className="is-on">D&amp;D 2024</span>
           <Link to="/bitacora/cartas/trench" role="tab" aria-selected="false">Trench Crusade</Link>
@@ -1967,6 +1973,7 @@ export default function CartasDnd() {
           )}
           {mazoOpen && (
             <ModoMazo
+              liga={ligaOn ? { faccion: faccionLiga(ch.liga?.faccion) || null } : null}
               cards={cards}
               artFor={artFor}
               completaFor={completaFor}

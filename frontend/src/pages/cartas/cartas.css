@@ -1,4 +1,5 @@
 /* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\cartas.css */
+@import url("https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap");
 /* Paleta Zazu (también para el modo mazo, que se abre fuera de .zc-page) */
 .zc-page, .zm-overlay {
   --void: #0B0710;
@@ -1683,3 +1684,81 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zsa-item span { flex-basis: 100%; font-size: .85rem; opacity: .8; }
 .zsa-item small { opacity: .6; }
 .zsa-desc { margin: 4px 10px 8px; font-size: .9rem; }
+
+/* Siempre activo (plegable) y Saber arcano compacto */
+.zm-siempre .zm-siempre-sent { margin: 0 16px 8px; font-family: 'EB Garamond', serif; font-size: 15px; color: #a7f3d0; }
+.zm-siempre .zm-util-item { border-color: rgba(52, 211, 153, .22); border-left-color: rgba(52, 211, 153, .7); background: rgba(16, 185, 129, .06); }
+.zm-siempre .zm-util-item b { color: #6ee7b7; }
+.zm-siempre .zm-util-tags small { color: #d1fae5; }
+.zm-saber { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 16px; text-align: left; cursor: pointer; color: inherit; }
+.zm-saber .eyebrow { margin: 0; white-space: nowrap; }
+.zm-saber small { font-family: 'EB Garamond', serif; font-size: 14px; color: var(--zz-parchment-dim, #b9ae95); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zsa-filtros summary { cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #e8c468; padding: 4px 0; }
+.zsa-scroll { max-height: 46vh; overflow-y: auto; padding-right: 4px; }
+.zsa-mas { align-self: center; }
+
+
+/* ================================================================
+   Tema de la Liga de Aventureros (El Café de Javier)
+   Verde bosque, cobre y crema; títulos en Cormorant cursiva, texto en Raleway.
+   Las cartas y los chips de acción conservan el pergamino del Taller.
+   ================================================================ */
+.zc-page.zc-liga, .zm-overlay.zm-liga {
+  --void: #0C1E18; --void-2: #11271f; --void-3: #173328;
+  --parch: #ECEFE9; --parch-dim: #C9D3C4;
+  --gold: #D29A50; --gold-2: #E9BE7A;
+  --purple: #2C5530; --purple-2: #578C46;
+  --line: rgba(210, 154, 80, .32);
+  --zz-parchment: #ECEFE9; --zz-parchment-dim: #C9D3C4; --zz-gold: #D29A50; --zz-gold-bright: #E9BE7A;
+  --verde-liga: #91BE69;
+  --fac: #578C46; --fac2: #D29A50;
+}
+.zc-page.zc-liga {
+  background: #0C1E18;
+  background-image: linear-gradient(180deg, rgba(12, 30, 24, .80), rgba(12, 30, 24, .93)), url('/liga/fondo-liga.webp');
+  background-size: cover; background-attachment: fixed; background-position: center;
+  font-family: 'Raleway', 'EB Garamond', sans-serif; font-size: 15px;
+}
+.zc-liga h1, .zc-liga h2, .zc-liga h3, .zc-liga .zc-box > h4, .zc-liga .zc-brand h1,
+.zm-liga h2, .zm-liga h3 { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; letter-spacing: .01em; }
+.zc-liga .zc-box > h4, .zc-liga .zc-box > h3 { font-size: 1.45em; color: #fff; }
+.zc-liga .eyebrow, .zm-liga .eyebrow, .zc-liga .zl-sub, .zc-liga .zc-field > span {
+  font-family: 'Raleway', sans-serif; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--gold);
+}
+.zm-liga .eyebrow { color: var(--verde-liga); }
+.zc-liga .zc-box, .zc-liga .zb-panel, .zm-liga .zm-panel {
+  background: rgba(9, 24, 19, .86); border-color: rgba(210, 154, 80, .38); border-radius: 4px;
+}
+.zc-liga .zc-choice { background: rgba(9, 24, 19, .8); }
+.zc-liga .zc-choice.is-on { border-color: var(--gold); background: linear-gradient(160deg, rgba(87, 140, 70, .42), rgba(12, 30, 24, .92)); box-shadow: inset 0 0 0 1px var(--gold); }
+.zc-liga .zc-steps button.is-on, .zc-liga .zc-steps button[aria-current="step"] { border-color: var(--gold); color: var(--gold-2); }
+.zc-liga .zc-btn { background: #1f3f2a; border-color: var(--purple-2); }
+.zc-liga .zc-btn-gold, .zm-liga .zc-btn-gold { background: var(--gold); color: #0C1E18; border-color: var(--gold-2); }
+.zc-liga .zc-header { background: linear-gradient(180deg, rgba(12, 30, 24, .95), rgba(12, 30, 24, .75)); border-bottom-color: rgba(210, 154, 80, .45); }
+/* Línea con rombo, como en la guía de la Liga */
+.zc-liga .zc-box > h4::after, .zc-liga .zc-box > h3::after {
+  content: ''; display: block; width: 120px; height: 9px; margin-top: 6px;
+  background: linear-gradient(90deg, var(--purple-2), var(--purple-2)) left center / 48px 1px no-repeat,
+              linear-gradient(90deg, var(--purple-2), var(--purple-2)) right center / 48px 1px no-repeat,
+              linear-gradient(45deg, transparent 35%, var(--gold) 35% 65%, transparent 65%) center / 9px 9px no-repeat;
+}
+.zc-liga-marca { display: flex; align-items: center; gap: 10px; }
+.zc-liga-logo { height: 60px; width: auto; display: block; }
+.zc-liga-escudo { height: 60px; width: auto; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.zl-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.zl-emblema { width: 34px; height: auto; }
+.zl-faccion { position: relative; }
+.zl-escudo { display: block; height: 72px; width: auto; margin: 0 auto 6px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
+.zc-liga .zl-faccion { border-top: 3px solid var(--fac, var(--gold)); }
+.zc-liga .zl-faccion.is-on { box-shadow: inset 0 0 0 1px var(--fac2, var(--gold)), 0 0 18px -6px var(--fac2, var(--gold)); }
+.zc-liga .zl-faccion i { color: var(--gold-2); font-family: 'Raleway', sans-serif; }
+.zm-liga .zm-hero { position: relative; }
+.zm-liga-escudo { height: 64px; width: auto; margin-left: auto; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .5)); }
+.zm-overlay.zm-liga { background-color: #0C1E18; background-image: linear-gradient(180deg, rgba(12, 30, 24, .82), rgba(12, 30, 24, .94)), url('/liga/fondo-liga.webp'); background-size: cover; }
+.zm-liga .zm-tabs { border-top-color: rgba(210, 154, 80, .4); }
+/* Chips de acción y filtros: se quedan con el pergamino y el oro del Taller */
+.zc-liga .zlb-chip, .zm-liga .zlb-chip, .zm-liga .zm-coste, .zm-liga .zm-util-tags small {
+  font-family: 'EB Garamond', Georgia, serif; color: #ECE3CE; border-color: rgba(201, 162, 39, .45);
+}
+.zc-liga .zlb-chip.is-on, .zm-liga .zlb-chip.is-on { background: rgba(201, 162, 39, .2); border-color: #C9A227; }
+.zm-liga .zm-util-tags small, .zm-liga .zm-coste { font-family: 'JetBrains Mono', monospace; }
