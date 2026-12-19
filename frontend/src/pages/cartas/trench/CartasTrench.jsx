@@ -92,7 +92,7 @@ export default function CartasTrench() {
   const [mazoStart, setMazoStart] = useState(null);
   const [params, setParams] = useSearchParams();
   const mazoOpen = params.get('mazo') === '1';
-  const openMazo = (key = null) => { setMazoStart(key); setParams((p) => { p.set('mazo', '1'); return p; }); };
+  const openMazo = (key = null) => { setMazoStart(key); if (params.get('mazo') === '1') return; setParams((p) => { p.set('mazo', '1'); return p; }); };
   const closeMazo = () => { if (window.history.length > 1) window.history.back(); else setParams((p) => { p.delete('mazo'); return p; }, { replace: true }); };
   const { session, cargando: cargandoAuth } = useAuth();
   const userId = session?.user?.id || null;
@@ -735,6 +735,10 @@ export default function CartasTrench() {
               </div>
             );
           })()}
+          <p className="zc-legal no-print">Trench Crusade es un juego de Trench Crusade Ltd. Herramienta no oficial hecha por fans: textos resumidos por el club para las cartas.</p>
+        </main>
+        )}
+        {/* Encuadre de arte y modo mazo: fuera del mazo en vivo, para que funcionen aunque en celular esté oculto */}
           {encuadre && (
             <EditorArte src={encuadre.src} titulo={encuadre.titulo} alto={encuadre.alto || 320} onCancelar={() => setEncuadre(null)}
               onGuardar={(url) => { update((b) => ({ art: { ...b.art, [encuadre.key]: url } })); setEncuadre(null); }} />
@@ -743,9 +747,6 @@ export default function CartasTrench() {
             <ModoMazoTrench banda={banda} cards={cards} rolls={rolls} artFor={artFor} completaFor={completaFor} startKey={mazoStart} onClose={closeMazo}
               marcaEnemiga={marcaDe(banda)} faccion={f} reglas={reglasDe(banda)} />
           )}
-          <p className="zc-legal no-print">Trench Crusade es un juego de Trench Crusade Ltd. Herramienta no oficial hecha por fans: textos resumidos por el club para las cartas.</p>
-        </main>
-        )}
       </div>
     </div>
   );

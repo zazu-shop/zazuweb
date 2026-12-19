@@ -109,8 +109,10 @@ export async function borrarMazo(mazoId, userId) {
 async function rpc(nombre, args) {
   const { data, error } = await supabase.rpc(nombre, args);
   if (error) {
-    // Si todavía no se corrió la migración del club, un aviso claro en vez del error técnico
-    if (/function .* does not exist|Could not find the function/i.test(error.message)) throw new Error("El club aún no está activado en la base de datos.");
+    // Si todavía no se corrió la migración, un aviso claro en vez del error técnico
+    if (/function .* does not exist|Could not find the function/i.test(error.message)) {
+      throw new Error(nombre.startsWith("bib_") ? "La biblioteca del club aún no está activada en la base de datos." : "El club aún no está activado en la base de datos.");
+    }
     throw new Error(error.message);
   }
   return data;
@@ -169,3 +171,17 @@ export async function aceptarEnvio(envio, userId, nombreLibre) {
   await rpc("club_responder_envio", { p_id: envio.id, p_aceptar: true });
   return { guardado, sinArte };
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Biblioteca del club: clases (y luego subclases, especies, trasfondos, dotes, conjuros) de otros libros,
+// una sola por nombre, que cualquiera puede actualizar con historial. Ver supabase/migrations_biblioteca.sql.
+const primera = (data) => (Array.isArray(data) ? data[0] : data) || null;
+export const listarBiblioteca = (tipo) => rpc("bib_listar", { p_tipo: tipo ?? null });
+export const obtenerDeBiblioteca = async (id) => primera(await rpc("bib_obtener", { p_id: id }));
+export const publicarEnBiblioteca = async ({ tipo, nombre, libro, paraClase, datos }) =>
+  primera(await rpc("bib_publicar", { p_tipo: tipo, p_nombre: nombre, p_libro: libro || "", p_para_clase: paraClase || "", p_datos: datos }));
+export const actualizarEnBiblioteca = async ({ id, versionBase, nombre, libro, datos, nota }) =>
+  primera(await rpc("bib_actualizar", { p_id: id, p_version_base: versionBase, p_nombre: nombre, p_libro: libro || "", p_datos: datos, p_nota: nota || "" }));
+export const versionesDeBiblioteca = (id) => rpc("bib_versiones", { p_id: id });
+export const revertirEnBiblioteca = async (id, version) => primera(await rpc("bib_revertir", { p_id: id, p_version: version }));
+export const retirarDeBiblioteca = (id) => rpc("bib_retirar", { p_id: id });

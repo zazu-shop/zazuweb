@@ -1,0 +1,137 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\bibliotecaTipos.js
+// Cómo se guarda, se compara y se resume cada tipo de la biblioteca del club:
+// clase, subclase (de una clase cargada), especie, trasfondo, dote (carta personalizada) y conjuro.
+import { CLASSES, SPELLS, ORIGIN_FEATS } from './dndData';
+import { CLASE_PROPIA_VACIA } from './clasePropia';
+import { ESPECIE_PROPIA_VACIA } from './especiePropia';
+import { textoEfecto } from './dndEfectos';
+import { diffCampos, diffClase, esVacia as claseVacia, firmaDatos, limpiarClase, normRasgo, resumenClase } from './bibliotecaDiff';
+
+const txt = (v, max = 4000) => String(v ?? '').slice(0, max);
+const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+const efectos = (l) => (Array.isArray(l) ? l.filter((e) => e && e.t) : []);
+const rasgos = (l) => (Array.isArray(l) ? l.map(normRasgo) : []);
+const nombreConjuro = (id) => SPELLS.find((s) => s.id === id)?.name || id;
+const NOM_LANZ = { full: 'completo', half: 'medio', third: 'tercio' };
+
+// Común a todos: firma (para saber si hay cambios sin publicar) y lo que queda en el personaje al usarla
+function armar(a) {
+  const base = {
+    nombre: (d) => String(d?.name || '').trim(),
+    libro: (d) => d?.libro || '',
+    paraClase: '',
+    firma: (d) => firmaDatos(a.limpiar(d)),
+    importar: (item) => ({ ...a.vacio, ...a.limpiar(item.datos), bib: { id: item.id, version: item.version, firma: firmaDatos(a.limpiar(item.datos)) } }),
+    vacia: (d) => !d || !String(d.name || '').trim(),
+  };
+  return { ...base, ...a };
+}
+
+// --- Clase ------------------------------------------------------------------------------------------
+export const TIPO_CLASE = armar({
+  tipo: 'clase', titulo: 'Clases', una: 'una clase', vacio: CLASE_PROPIA_VACIA,
+  limpiar: limpiarClase,
+  diff: diffClase,
+  resumen: resumenClase,
+  vacia: claseVacia,
+  importar: (item) => {
+    const datos = limpiarClase(item.datos);
+    return { ...CLASE_PROPIA_VACIA, ...datos, conjuros: (datos.conjuros || []).filter((id) => SPELLS.some((s) => s.id === id)), bib: { id: item.id, version: item.version, firma: firmaDatos(datos) } };
+  },
+});
+
+// --- Especie ----------------------------------------------------------------------------------------
+const limpiarEspecie = (d) => {
+  const x = { ...ESPECIE_PROPIA_VACIA, ...(d || {}) };
+  return { name: txt(x.name, 40).trim(), libro: x.libro || '', size: x.size || 'Mediano', speed: num(x.speed, 30), darkvision: num(x.darkvision), art: x.art?.startsWith?.('data:') ? '' : txt(x.art, 300), rasgos: rasgos(x.rasgos) };
+};
+export const TIPO_ESPECIE = armar({
+  tipo: 'especie', titulo: 'Especies', una: 'una especie', vacio: ESPECIE_PROPIA_VACIA,
+  limpiar: limpiarEspecie,
+  vacia: (d) => !d || (!(d.rasgos || []).length && (!d.name || d.name === ESPECIE_PROPIA_VACIA.name)),
+  diff: (a, b) => diffCampos(limpiarEspecie(a), limpiarEspecie(b), [
+    { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'size', label: 'Tamaño' },
+    { k: 'speed', label: 'Velocidad', fmt: (v) => `${v} pies` }, { k: 'darkvision', label: 'Visión en la oscuridad', fmt: (v) => (v ? `${v} pies` : 'no') },
+    { k: 'rasgos', tipo: 'rasgos' },
+  ]),
+  resumen: (d) => { const x = limpiarEspecie(d); return [x.size, `${x.speed} pies`, x.darkvision ? `visión ${x.darkvision} p` : '', `${x.rasgos.length} rasgos`].filter(Boolean).join(' · '); },
+});
+
+// --- Subclase (de una clase cargada) ---------------------------------------------------------------
+const limpiarSub = (d) => ({
+  name: txt(d?.name, 40).trim(), libro: d?.libro || '',
+  caster: d?.caster && d?.castAbility ? d.caster : '', castAbility: d?.caster ? d?.castAbility || '' : '',
+  rasgos: rasgos(d?.rasgos),
+});
+const lanzSub = (_v, x) => (x.caster ? `tercio de lanzador (${x.castAbility})` : 'no');
+export function tipoSubclase(classId) {
+  const clase = CLASSES[classId]?.name || classId;
+  return armar({
+    tipo: 'subclase', paraClase: classId, titulo: `Subclases de ${clase}`, una: `una subclase de ${clase}`,
+    vacio: { name: '', libro: '', caster: '', castAbility: '', rasgos: [] },
+    limpiar: limpiarSub,
+    vacia: (d) => !d || (!String(d.name || '').trim() && !(d.rasgos || []).length),
+    diff: (a, b) => diffCampos(limpiarSub(a), limpiarSub(b), [
+      { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'caster', label: 'Lanza conjuros', fmt: lanzSub },
+      { k: 'rasgos', tipo: 'rasgos' },
+    ]),
+    resumen: (d) => { const x = limpiarSub(d); return [`${clase}`, x.caster ? `tercio de lanzador (${x.castAbility})` : '', `${x.rasgos.length} rasgos`].filter(Boolean).join(' · '); },
+  });
+}
+
+// --- Trasfondo ------------------------------------------------------------------------------------
+const nombreDote = (id) => ORIGIN_FEATS.find((f) => f.id === id)?.name || id || '—';
+const limpiarTrasfondo = (d) => ({
+  name: txt(d?.name, 40).trim(), libro: d?.libro || '',
+  abilities: (d?.abilities || []).filter(Boolean).slice(0, 3), skills: (d?.skills || []).filter(Boolean).slice(0, 2),
+  tool: txt(d?.tool, 80), feat: d?.feat || '',
+});
+export const TIPO_TRASFONDO = armar({
+  tipo: 'trasfondo', titulo: 'Trasfondos', una: 'un trasfondo', vacio: { name: '', libro: '', abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '' },
+  limpiar: limpiarTrasfondo,
+  diff: (a, b) => diffCampos(limpiarTrasfondo(a), limpiarTrasfondo(b), [
+    { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'abilities', label: 'Características', tipo: 'lista' },
+    { k: 'skills', label: 'Habilidades', tipo: 'lista' }, { k: 'tool', label: 'Herramienta' }, { k: 'feat', label: 'Dote de origen', fmt: nombreDote },
+  ]),
+  resumen: (d) => { const x = limpiarTrasfondo(d); return [x.abilities.join('/'), x.skills.join(' y '), x.tool, x.feat ? `dote ${nombreDote(x.feat)}` : ''].filter(Boolean).join(' · '); },
+});
+
+// --- Dote (o cualquier carta personalizada) ----------------------------------------------------------
+const limpiarDote = (d) => ({
+  name: txt(d?.name, 60).trim(), libro: d?.libro || '', cost: txt(d?.cost, 20), tag: txt(d?.tag, 60), desc: txt(d?.desc),
+  req: txt(d?.req, 300), usesN: d?.usesN ? num(d.usesN) : '', usesRest: d?.usesN ? d?.usesRest || 'DL' : '',
+  left: txt(d?.left, 60), right: txt(d?.right, 60), efectos: efectos(d?.efectos),
+});
+export const TIPO_DOTE = armar({
+  tipo: 'dote', titulo: 'Dotes y cartas', una: 'una dote o carta', vacio: { name: '', cost: 'Pasiva', tag: 'Dote', desc: '', left: '', right: '' },
+  limpiar: limpiarDote,
+  diff: (a, b) => diffCampos(limpiarDote(a), limpiarDote(b), [
+    { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'tag', label: 'Etiqueta' }, { k: 'cost', label: 'Coste' },
+    { k: 'desc', label: 'Texto', tipo: 'texto' }, { k: 'req', label: 'Requisito', tipo: 'texto' },
+    { k: 'usesN', label: 'Usos', fmt: (v, x) => (v ? `${v}/${x.usesRest}` : 'sin límite') },
+    { k: 'left', label: 'Pie izquierdo' }, { k: 'right', label: 'Pie derecho' }, { k: 'efectos', label: 'Efectos', tipo: 'efectos' },
+  ]),
+  resumen: (d) => { const x = limpiarDote(d); return [x.tag, x.cost, x.efectos.length ? x.efectos.map(textoEfecto).join(', ') : ''].filter(Boolean).join(' · '); },
+});
+
+// --- Conjuro --------------------------------------------------------------------------------------
+const limpiarConjuro = (d) => ({
+  name: txt(d?.name, 60).trim(), libro: d?.libro || '', lvl: Math.max(0, Math.min(9, num(d?.lvl))), t: txt(d?.t, 20), r: txt(d?.r, 40),
+  dur: txt(d?.dur ?? d?.d, 40), conc: !!d?.conc, ritual: !!d?.ritual, tipo: d?.tipo || 'auto', salva: d?.salva || 'DES',
+  dmg: txt(d?.dmg, 40), tipoDano: txt(d?.tipoDano, 30), desc: txt(d?.desc), ...(d?.right ? { right: txt(d.right, 60) } : {}),
+});
+const NOM_TIPO = { ataque: 'ataque de conjuro', salvacion: 'salvación', curacion: 'curación', utilidad: 'utilidad', auto: 'leída del texto' };
+export const TIPO_CONJURO = armar({
+  tipo: 'conjuro', titulo: 'Conjuros', una: 'un conjuro', vacio: { name: '', lvl: 1, t: '1A', r: '60 pies', dur: 'Instantáneo', conc: false, ritual: false, tipo: 'ataque', salva: 'DES', dmg: '', tipoDano: '', desc: '', libro: '' },
+  limpiar: limpiarConjuro,
+  diff: (a, b) => diffCampos(limpiarConjuro(a), limpiarConjuro(b), [
+    { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'lvl', label: 'Nivel', fmt: (v) => (v ? `nivel ${v}` : 'truco') },
+    { k: 't', label: 'Tiempo' }, { k: 'r', label: 'Alcance' }, { k: 'dur', label: 'Duración' },
+    { k: 'conc', label: 'Concentración', fmt: (v) => (v ? 'sí' : 'no') }, { k: 'ritual', label: 'Ritual', fmt: (v) => (v ? 'sí' : 'no') },
+    { k: 'tipo', label: 'Cómo funciona', fmt: (v) => NOM_TIPO[v] || v }, { k: 'salva', label: 'Salvación' },
+    { k: 'dmg', label: 'Daño o curación' }, { k: 'tipoDano', label: 'Tipo de daño' }, { k: 'desc', label: 'Texto', tipo: 'texto' },
+  ]),
+  resumen: (d) => { const x = limpiarConjuro(d); return [x.lvl ? `Nivel ${x.lvl}` : 'Truco', x.t, x.r, NOM_TIPO[x.tipo], x.dmg ? `${x.dmg} ${x.tipoDano}` : '', x.conc ? 'conc.' : ''].filter(Boolean).join(' · '); },
+});
+
+export { nombreConjuro, NOM_LANZ };

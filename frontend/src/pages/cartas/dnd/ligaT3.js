@@ -52,6 +52,33 @@ export const LIGA = {
   ],
 };
 
+// Libros de D&D 2024 (para marcar de dónde sale una carta o conjuro propio). abrev = lo que se ve en la carta.
+export const LIBROS = [
+  { id: 'phb', name: "Player's Handbook (2024)", abrev: 'PHB' },
+  { id: 'hof', name: 'Heroes of Faerún', abrev: 'HoF' },
+  { id: 'abh', name: "Astarion's Book of Hungers", abrev: 'ABH' },
+  { id: 'efa', name: 'Eberron: Forge of the Artificer', abrev: 'EFA' },
+  { id: 'lfl', name: 'Lorwyn: First Light', abrev: 'LFL' },
+  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' },
+  { id: 'rhw', name: 'Ravenloft: The Horrors Within', abrev: 'RHW' },
+  { id: 'au', name: 'Arcana Unleashed', abrev: 'AU' },
+  { id: 'wow', name: 'Libro de WoW', abrev: 'WoW' },
+  { id: '2014', name: 'Libro de 2014 (sin versión 2024)', abrev: '2014' },
+  { id: 'otro', name: 'Otro / casero', abrev: '' },
+];
+export const libroDe = (id) => LIBROS.find((l) => l.id === id) || null;
+
+// Contenido propio que la Liga prohíbe (solo avisa; el DM decide)
+export function prohibidoLiga(item, tipo) {
+  const l = item?.libro;
+  if (/hot\s*streak/i.test(item?.name || '')) return 'La dote Hot Streak (libro de WoW) está prohibida.';
+  if (tipo === 'carta' && l === 'au' && /dote|feat/i.test(item.tag || '')) return `«${item.name}»: las dotes de Arcana Unleashed están prohibidas.`;
+  if (tipo === 'carta' && /trasfondo|background/i.test(item.tag || '') && l === 'au') return `«${item.name}»: los trasfondos que dan dotes de Arcana Unleashed están prohibidos.`;
+  if (tipo === 'conjuro' && l === '2014') return `«${item.name}»: los conjuros de 2014 sin versión 2024 están prohibidos.`;
+  if (tipo === 'conjuro' && /silvery barbs|goodberry|aura of evasion|buenas bayas|p[uú]as plateadas/i.test(item.name || '')) return `«${item.name}» está prohibido en la Liga.`;
+  return '';
+}
+
 export const faccionLiga = (id) => LIGA.facciones.find((f) => f.id === id) || null;
 
 // Nivel de inicio permitido según mesa y rango (no se suman: vale el más alto)
@@ -129,6 +156,9 @@ export function avisosLiga(ch, d) {
   if ((ch.scoreMethod || '') !== 'compra') a.push(`Las características deben hacerse con compra de ${LIGA.puntos} puntos.`);
   const prohibidos = (ch.spells || []).filter((id) => LIGA.conjurosProhibidos.includes(id));
   if (prohibidos.length) a.push('Tienes un conjuro prohibido en la Liga (Buenas Bayas): quítalo de tu lista.');
+  (ch.customCards || []).forEach((c) => { const x = prohibidoLiga(c, 'carta'); if (x) a.push(x); });
+  (ch.customSpells || []).forEach((c) => { const x = prohibidoLiga(c, 'conjuro'); if (x) a.push(x); });
+  if ((ch.customSpells || []).some((c) => c.libro === 'wow')) a.push('Conjuros del libro de WoW: permitidos, salvo los propios de Death Knight, Demon Hunter y Evoker.');
   const f = faccionLiga(liga.faccion);
   if (f && d && !f.especies.includes(ch.speciesId)) a.push(`Tu especie no es de las más comunes en ${f.name} (es solo una sugerencia).`);
   return a;

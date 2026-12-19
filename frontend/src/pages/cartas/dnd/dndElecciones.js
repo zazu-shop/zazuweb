@@ -14,6 +14,14 @@ export const ELECCIONES = {
     ],
   }],
   druida: [{
+    key: 'terrenoTierra', titulo: 'Terreno del Círculo', unica: true, sub: 'tierra', cuantas: (l) => (l >= 3 ? 1 : 0),
+    opciones: [
+      o('arido', 'Terreno árido', 'Pasiva', 'Siempre preparados: <i>Borrosidad, Manos Ardientes, Descarga de Fuego</i>; nivel 5 <i>Bola de Fuego</i>; nivel 7 <i>Marchitar</i>; nivel 9 <i>Muro de Piedra</i>.', 'Conjuros del Círculo'),
+      o('polar', 'Terreno polar', 'Pasiva', 'Siempre preparados: <i>Nube de Niebla, Inmovilizar Persona, Rayo de Escarcha</i>; nivel 5 <i>Tormenta de Aguanieve</i>; nivel 7 <i>Tormenta de Hielo</i>; nivel 9 <i>Cono de Frío</i>.', 'Conjuros del Círculo'),
+      o('templado', 'Terreno templado', 'Pasiva', 'Siempre preparados: <i>Paso Brumoso, Agarre Electrizante, Dormir</i>; nivel 5 <i>Relámpago</i>; nivel 7 <i>Libertad de Movimiento</i>; nivel 9 <i>Zancada Arbórea</i>.', 'Conjuros del Círculo'),
+      o('tropical', 'Terreno tropical', 'Pasiva', 'Siempre preparados: <i>Salpicadura de Ácido, Rayo Nauseabundo, Telaraña</i>; nivel 5 <i>Nube Apestosa</i>; nivel 7 <i>Polimorfar</i>; nivel 9 <i>Plaga de Insectos</i>.', 'Conjuros del Círculo'),
+    ],
+  }, {
     key: 'ordenPrimigenia', titulo: 'Orden Primigenia', unica: true, cuantas: () => 1,
     opciones: [
       o('mago', 'Mago', 'Pasiva', 'Conoces <b>un truco extra</b> de Druida y sumas tu <b>mod. de SAB ({SABn})</b> a las pruebas de Arcanos y Naturaleza (ya incluido).', '+{SABn} Arcanos/Naturaleza', { skillBonus: ['Arcanos', 'Naturaleza'] }),

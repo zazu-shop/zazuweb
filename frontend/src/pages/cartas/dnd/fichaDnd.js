@@ -87,7 +87,8 @@ export function fichaHtml(ch) {
     <section class="caja">
       <h2>Rasgos fijos</h2>
       <p class="txt"><b>Tamaño</b> ${esc(d.sp.size)}${d.senses.length ? ` · <b>Sentidos</b> ${esc(d.senses.join(', '))}` : ''}${d.resist.length ? ` · <b>Resistencias</b> ${esc(d.resist.join(', '))}` : ''}</p>
-      ${d.bgInfo.tool ? `<p class="txt"><b>Herramientas</b> ${esc(d.bgInfo.tool)} (trasfondo)</p>` : ''}
+      ${d.bgInfo.tool || d.herramientasExtra?.length ? `<p class="txt"><b>Herramientas</b> ${esc([d.bgInfo.tool ? `${d.bgInfo.tool} (trasfondo)` : '', ...(d.herramientasExtra || [])].filter(Boolean).join(', '))}</p>` : ''}
+      ${d.idiomasExtra?.length ? `<p class="txt"><b>Idiomas extra</b> ${esc(d.idiomasExtra.join(', '))}</p>` : ''}
       ${maestrias.length ? `<p class="txt"><b>Maestrías</b> ${esc(maestrias.join(', '))}</p>` : ''}
       ${d.bgInfo.feat || d.feats.some((x) => x.feat) ? `<p class="txt"><b>Dotes</b> ${esc([d.bgInfo.feat ? `${d.bgInfo.feat.name} (origen)` : '', ...d.feats.filter((x) => x.feat).map((x) => `${x.feat.name} (nv ${x.level})`)].filter(Boolean).join(', '))}</p>` : ''}
     </section>`;

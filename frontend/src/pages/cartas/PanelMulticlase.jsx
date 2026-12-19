@@ -73,7 +73,7 @@ export default function PanelMulticlase({ ch, d, update }) {
                   ) : <small className="zc-muted">desde {c.name} 3</small>}
                 </label>
                 <button className="zc-btn zc-btn-ghost zmc-quitar" onClick={() => { const l = lista.filter((_, j) => j !== i); update({ multiclase: l, multiclaseOn: l.length > 0 }); }} aria-label={`Quitar ${c.name}`}>Quitar</button>
-                <small className="zc-muted zmc-gana">Al entrar ganas: {GANA[x.classId]}. Dado de golpe d{c.hitDie}{c.caster ? ` · conjuros con ${c.castAbility}` : ''}.</small>
+                <small className="zc-muted zmc-gana">Al entrar ganas: {GANA[x.classId] || 'lo que diga su libro (anótalo como carta personalizada)'}. Dado de golpe d{c.hitDie}{c.caster ? ` · conjuros con ${c.castAbility}` : ''}.</small>
               </div>
             );
           })}

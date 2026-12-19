@@ -5,9 +5,17 @@ import ClubCartas from './ClubCartas';
 import { abrirFicha } from './dnd/fichaDnd';
 import PanelLiga from './PanelLiga';
 import PanelMulticlase from './PanelMulticlase';
+import PanelClasePropia from './PanelClasePropia';
+import PanelEspeciePropia from './PanelEspeciePropia';
+import PanelSubclasePropia from './PanelSubclasePropia';
+import { BarraBiblioteca, BuscarEnClub, ClubDeItem } from './BibliotecaDnd';
+import { TIPO_DOTE, TIPO_TRASFONDO } from './dnd/bibliotecaTipos';
+import EditorEfectos from './EditorEfectos';
+import { textoEfecto } from './dnd/dndEfectos';
 import { flushSync } from 'react-dom';
 import { useCelular } from './useCelular';
-import { LIGA, faccionLiga } from './dnd/ligaT3';
+import { LIGA, faccionLiga, LIBROS, libroDe, prohibidoLiga } from './dnd/ligaT3';
+import { BonosOtrasFuentes, ConjurosPropios } from './ContenidoPropio';
 
 const NOMBRE_CAR = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
 import MisImagenes from './MisImagenes';
@@ -111,7 +119,8 @@ export default function CartasDnd() {
   const [params, setParams] = useSearchParams();
   const mazoOpen = params.get('mazo') === '1';
   // Abrir/cerrar el modo mazo usa la URL, así el botón "atrás" del celular lo cierra
-  const openMazo = (key = null) => { setMazoStart(key); setParams((p) => { p.set('mazo', '1'); return p; }); };
+  // Si ya está abierto no se apila otra entrada en el historial (cada toque extra obligaba a volver varias veces)
+  const openMazo = (key = null) => { setMazoStart(key); if (params.get('mazo') === '1') return; setParams((p) => { p.set('mazo', '1'); return p; }); };
   const closeMazo = () => { if (window.history.length > 1) window.history.back(); else setParams((p) => { p.delete('mazo'); return p; }, { replace: true }); };
   const { session, cargando: cargandoAuth } = useAuth();
   const userId = session?.user?.id || null;
@@ -352,6 +361,13 @@ export default function CartasDnd() {
   };
   const removeListItem = (field, id) => update((c) => ({ [field]: (c[field] || []).filter((x) => x.id !== id) }));
   const chooseBackground = (id) => update((c) => ({ backgroundId: id, bgBonus: { ...(c.bgBonus || {}), mode: c.bgBonus?.mode === 'included' ? 'included' : '2-1', plus2: '', plus1: '' } }));
+  // Carta que llega de la biblioteca (o que se acaba de publicar): reemplaza a la suya o se agrega
+  const guardarCartaClub = (n) => update((c) => {
+    const l = c.customCards || [];
+    const i = l.findIndex((x) => (n.id && x.id === n.id) || (n.bib && x.bib?.id === n.bib.id));
+    const carta = { ...n, id: i >= 0 ? l[i].id : n.id || `cc${Date.now()}` };
+    return { customCards: i >= 0 ? l.map((x, j) => (j === i ? carta : x)) : [...l, carta] };
+  });
   const setCb = (patch) => update((c) => ({ customBg: { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '', ...(c.customBg || {}), ...patch } }));
   const setBb = (patch) => update((c) => ({ bgBonus: { mode: '2-1', plus2: '', plus1: '', ...(c.bgBonus || {}), ...patch } }));
 
@@ -371,7 +387,8 @@ export default function CartasDnd() {
   const artFor = (card) => ch.art[card.key] || (ch.artDefault === 'retrato' && card.kind !== 'hero' ? portrait : null);
 
   // Conjuros disponibles
-  const grantedIds = d.granted;
+  // Otorgados por dotes/especie (✦) y siempre preparados por la clase o subclase (●): ninguno cuenta
+  const grantedIds = new Map([...d.granted, ...[...d.siempre].map(([id, f]) => [id, `${f} (siempre preparado)`])]);
   const ligaOn = !!ch.liga?.activa;
   // Celular: el mazo en vivo no se dibuja hasta pedirlo (ni al imprimir se pierde: se fuerza antes)
   const esCelular = useCelular();
@@ -511,11 +528,12 @@ export default function CartasDnd() {
                   <button key={id} className={`zc-choice ${ch.speciesId === id ? 'is-on' : ''}`} onClick={() => update({ speciesId: id })}>
                     <b>{s.name}</b>
                     <small>{s.size} · {s.speed} pies{s.darkvision ? ` · Visión ${s.darkvision}` : ''}</small>
-                    <small className="zc-muted">{s.traits.map((t) => t.name).join(', ')}</small>
+                    <small className="zc-muted">{s.propia ? (s.traits.length ? s.traits.map((t) => t.name).join(', ') : 'La escribes tú (otros libros)') : s.traits.map((t) => t.name).join(', ')}</small>
                   </button>
                 ))}
               </div>
             )}
+            {step === 0 && ch.speciesId === 'propia' && <PanelEspeciePropia ch={ch} update={update} userId={userId} />}
             {step === 0 && (() => {
               // Linaje de la especie y dote extra del humano
               const sp = SPECIES[ch.speciesId];
@@ -604,9 +622,21 @@ export default function CartasDnd() {
                     </dl>
                   ) : (
                     <div className="zc-bg-custom">
-                      <label className="zc-field"><span>Nombre</span>
-                        <input value={ch.customBackground || ''} placeholder="Ej: Ladrón de guante blanco" onChange={(e) => update({ customBackground: e.target.value })} />
-                      </label>
+                      <BarraBiblioteca tipo={TIPO_TRASFONDO} userId={userId} setMsg={setNotice}
+                        def={{ name: ch.customBackground || '', libro: cb.libro || '', abilities: cb.abilities, skills: cb.skills, tool: cb.tool, feat: cb.feat, ...(cb.bib ? { bib: cb.bib } : {}) }}
+                        aplicar={(n) => update(() => ({ customBackground: n.name || '', customBg: { abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', feat: n.feat || '', libro: n.libro || '', ...(n.bib ? { bib: n.bib } : {}) } }))}
+                        sugerir="¿Es de otro libro? Busca si alguien del club ya lo publicó." />
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Nombre</span>
+                          <input value={ch.customBackground || ''} placeholder="Ej: Ladrón de guante blanco" onChange={(e) => update({ customBackground: e.target.value })} />
+                        </label>
+                        <label className="zc-field"><span>Libro</span>
+                          <select value={cb.libro || ''} onChange={(e) => setCb({ libro: e.target.value })}>
+                            <option value="">—</option>
+                            {LIBROS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                          </select>
+                        </label>
+                      </div>
                       <div className="zc-row">
                         {[0, 1, 2].map((i) => (
                           <label key={i} className="zc-field"><span>Caract. {i + 1}</span>
@@ -720,10 +750,11 @@ export default function CartasDnd() {
                     <button key={id} className={`zc-choice ${ch.classId === id ? 'is-on' : ''}`} onClick={() => update({ classId: id, spells: [], subclassId: '' })}>
                       <b>{c.name}</b>
                       <small>d{c.hitDie} · Salv. {c.saves.join('/')}</small>
-                      <small className="zc-muted">{c.castAbility ? `Conjuros (${c.castAbility})` : 'Sin conjuros'} · {c.armor}</small>
+                      <small className="zc-muted">{c.propia ? 'La escribes tú (otros libros)' : `${c.castAbility ? `Conjuros (${c.castAbility})` : 'Sin conjuros'} · ${c.armor}`}</small>
                     </button>
                   ))}
                 </div>
+                {(ch.classId === 'propia' || (ch.multiclaseOn && (ch.multiclase || []).some((x) => x.classId === 'propia'))) && <PanelClasePropia ch={ch} update={update} userId={userId} />}
                 <div className="zc-box">
                   <h4>Subclase</h4>
                   {d.lvl < 3 ? (
@@ -742,22 +773,7 @@ export default function CartasDnd() {
                     <input type="radio" checked={ch.useCustomSubclass} onChange={() => update({ useCustomSubclass: true })} />
                     Otra subclase (la escribo yo)
                   </label>
-                  {ch.useCustomSubclass && (
-                    <div className="zc-row">
-                      <label className="zc-field"><span>Nombre</span>
-                        <input value={ch.customSubclass.name} placeholder="Ej: Embaucador Arcano" onChange={(e) => update((c) => ({ customSubclass: { ...c.customSubclass, name: e.target.value } }))} />
-                      </label>
-                      <label className="zc-field"><span>¿Lanza conjuros?</span>
-                        <select value={ch.customSubclass.caster ? ch.customSubclass.castAbility : ''} onChange={(e) => update((c) => ({ customSubclass: { ...c.customSubclass, castAbility: e.target.value, caster: e.target.value ? 'third' : '' } }))}>
-                          <option value="">No</option>
-                          <option value="INT">Sí, 1/3 lanzador con INT</option>
-                          <option value="SAB">Sí, 1/3 lanzador con SAB</option>
-                          <option value="CAR">Sí, 1/3 lanzador con CAR</option>
-                        </select>
-                      </label>
-                    </div>
-                  )}
-                  {ch.useCustomSubclass && <p className="zc-hint">Sus rasgos agrégalos como cartas personalizadas en el paso 4.</p>}
+                  {ch.useCustomSubclass && <PanelSubclasePropia ch={ch} update={update} userId={userId} nombreClase={d.cl.name} />}
                     </>
                   )}
                 </div>
@@ -804,6 +820,7 @@ export default function CartasDnd() {
                     <input value={ch.hpOverride} placeholder={`Calculado: ${buildDeck({ ...ch, hpOverride: '' }).d.hp}`} onChange={(e) => update({ hpOverride: e.target.value.replace(/\D/g, '') })} />
                   </label>
                 </div>
+                <BonosOtrasFuentes ch={ch} d={d} update={update} />
                 <h4>Puntuaciones de característica</h4>
                 <details className="zc-help zc-help-scores">
                   <summary>¿Cómo funcionan? (para principiantes)</summary>
@@ -989,13 +1006,14 @@ export default function CartasDnd() {
                       </div>
                       <div className={`zc-skills ${faltan > 0 ? 'is-pend' : ''}`}>
                         {SKILLS.map(([name, ab]) => {
-                          const deTrasfondo = bgSk.includes(name);
+                          const deRasgo = d.efSkills.has(name) && !bgSk.includes(name) && !ch.skills.includes(name);
+                          const deTrasfondo = bgSk.includes(name) || deRasgo;
                           const comp = d.profSkills.has(name);
                           const deClase = d.clSkills.list.includes(name);
                           return (
                             <div key={name} className={`zc-skill ${deClase ? 'is-class' : ''}`}>
                               <label>
-                                <input type="checkbox" checked={comp} disabled={deTrasfondo} title={deTrasfondo ? 'Por tu trasfondo' : ''} onChange={() => toggleIn('skills', name)} />
+                                <input type="checkbox" checked={comp} disabled={deTrasfondo} title={deRasgo ? 'Por un rasgo o carta con efectos' : deTrasfondo ? 'Por tu trasfondo' : ''} onChange={() => toggleIn('skills', name)} />
                                 <span className="zc-skill-txt">{name} <small className="zc-muted">{ab}</small>{deClase && <span className="zc-skill-mark" title={`Opción de ${d.cl.name}`}>◆</span>}</span>
                               </label>
                               {verEstrella ? (
@@ -1053,11 +1071,11 @@ export default function CartasDnd() {
                   const caManual = ch.acOverride !== '' && ch.acOverride != null;
                   const caCalc = caManual
                     ? 'escrita a mano'
-                    : [`${d.armor.name} ${d.armor.base}`, d.armor.dexMax !== 0 ? `DES ${fmt(dexAc)}` : '', ch.shield ? 'escudo +2' : ''].filter(Boolean).join(' + ');
+                    : [`${d.armor.name} ${d.armor.base}`, d.armor.dexMax !== 0 ? `DES ${fmt(dexAc)}` : '', ch.shield ? 'escudo +2' : '', ...d.efDesglose.ca.map(([l, n]) => `${l} ${fmt(n)}`)].filter(Boolean).join(' + ');
                   const tiles = [
                     { v: d.ac, t: 'Clase de Armadura (CA)', q: 'Lo que un enemigo debe sacar (o más) en su ataque para golpearte.', c: caCalc },
-                    { v: d.hp, t: 'Puntos de Golpe (PG)', q: 'Tu vida. Si llegas a 0 caes inconsciente.', c: ch.hpOverride ? 'escritos a mano' : `d${d.cl.hitDie} por nivel + CON ${fmt(d.m.CON)} por nivel` },
-                    { v: fmt(d.initiative), t: 'Iniciativa', q: 'Se suma al d20 al empezar un combate para ver quién actúa primero.', c: `DES ${fmt(d.m.DES)}${d.initiative !== d.m.DES ? ` + competencia +${d.prof}` : ''}` },
+                    { v: d.hp, t: 'Puntos de Golpe (PG)', q: 'Tu vida. Si llegas a 0 caes inconsciente.', c: ch.hpOverride ? 'escritos a mano' : `d${d.cl.hitDie} por nivel + CON ${fmt(d.m.CON)} por nivel${d.efDesglose.pg.map(([l, n]) => ` + ${l} ${fmt(n)}`).join('')}` },
+                    { v: fmt(d.initiative), t: 'Iniciativa', q: 'Se suma al d20 al empezar un combate para ver quién actúa primero.', c: d.initDesglose.map(([l, n], i) => (i === 0 ? `DES ${fmt(n)}` : `${l} ${fmt(n)}`)).join(' + ') },
                     { v: `+${d.prof}`, t: 'Bonificador de competencia', q: 'Se suma a todo lo que dominas: ataques, habilidades, salvaciones y conjuros. Sube con el nivel.', c: `nivel ${d.lvl}` },
                   ];
                   if (d.caster) {
@@ -1081,6 +1099,12 @@ export default function CartasDnd() {
                           </div>
                         ))}
                       </div>
+                      {d.efectos.length > 0 && (
+                        <div className="zef-activos">
+                          <strong>Efectos de rasgos y cartas</strong>
+                          <ul>{d.efectos.map((x, i) => <li key={i}>{textoEfecto(x.e)} <small className="zc-muted">· {x.label}</small></li>)}</ul>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
@@ -1112,6 +1136,7 @@ export default function CartasDnd() {
                         : d.preparaEnDL ? <>En tu lista: <b>{d.conjurosCuenta.enLista}</b> · </> : null}
                       Preparados: <b className={d.conjurosCuenta.preparadosElegidos > d.conjurosCuenta.preparados ? 'zc-warn' : ''}>{d.conjurosCuenta.preparadosElegidos} de {d.conjurosCuenta.preparados}</b>
                       {d.granted.size ? ` · además ${d.granted.size} de dotes o especie (✦, no cuentan)` : ''}
+                      {d.siempre.size ? ` · ${d.siempre.size} siempre preparados por tu clase o subclase (✦, no cuentan)` : ''}
                     </p>
                   )}
                   {!d.conjurosCuenta && ch.spells.length > 0 && <p className="zc-hint">Elegidos: <b>{ch.spells.length}</b></p>}
@@ -1134,6 +1159,8 @@ export default function CartasDnd() {
                   ))}
                 </div>
 
+                <ConjurosPropios ch={ch} d={d} update={update} ligaOn={ligaOn} userId={userId} setMsg={setNotice} />
+
                 {d.preparaEnDL && (
                   <div className="zc-box">
                     <h4>Preparados hoy</h4>
@@ -1144,7 +1171,7 @@ export default function CartasDnd() {
                       {' '}Puedes cambiarlos tras cada Descanso Largo, también desde el modo mazo. Los tachados arriba están en tu lista pero no preparados.
                     </p>
                     <PrepararConjuros
-                      pool={ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id))}
+                      pool={ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id) && !d.siempre.has(x.id))}
                       preparados={[...d.preparados]}
                       max={d.conjurosCuenta.preparados}
                       esMago={ch.classId === 'mago'}
@@ -1152,53 +1179,6 @@ export default function CartasDnd() {
                     />
                   </div>
                 )}
-
-                <div className="zc-box">
-                  <h4>Conjuros propios</h4>
-                  <p className="zc-hint">Para conjuros que no están en la lista. Usa {'{spellDC}'} o {'{spellAtk}'} en el texto y se recalculan solos.</p>
-                  {(ch.customSpells || []).map((x) => (
-                    <div key={x.id} className="zc-custom-row">
-                      <span>{x.name} <small className="zc-muted">{Number(x.lvl) ? `Nv ${x.lvl}` : 'Truco'}</small></span>
-                      <button className="zc-link" onClick={() => setSDraft({ ...x })}>Editar</button>
-                      <button className="zc-link zc-danger" onClick={() => removeListItem('customSpells', x.id)}>Quitar</button>
-                    </div>
-                  ))}
-                  {sDraft ? (
-                    <div className="zc-draft">
-                      <div className="zc-row">
-                        <label className="zc-field"><span>Nombre</span><input value={sDraft.name} onChange={(e) => setSDraft({ ...sDraft, name: e.target.value })} /></label>
-                        <label className="zc-field zc-narrow"><span>Nivel</span>
-                          <select value={sDraft.lvl} onChange={(e) => setSDraft({ ...sDraft, lvl: e.target.value })}>
-                            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n === 0 ? 'Truco' : n}</option>)}
-                          </select>
-                        </label>
-                      </div>
-                      <div className="zc-row">
-                        <label className="zc-field"><span>Escuela</span><input value={sDraft.school} placeholder="Evocación" onChange={(e) => setSDraft({ ...sDraft, school: e.target.value })} /></label>
-                        <label className="zc-field zc-narrow"><span>Tiempo</span>
-                          <select value={sDraft.t} onChange={(e) => setSDraft({ ...sDraft, t: e.target.value })}>
-                            <option value="1A">Acción</option><option value="BA">Adicional</option><option value="1R">Reacción</option><option value="1 min">1 minuto</option><option value="10 min">10 minutos</option><option value="1 h">1 hora</option>
-                          </select>
-                        </label>
-                      </div>
-                      <div className="zc-row">
-                        <label className="zc-field"><span>Alcance</span><input value={sDraft.r} placeholder="60 pies" onChange={(e) => setSDraft({ ...sDraft, r: e.target.value })} /></label>
-                        <label className="zc-field"><span>Duración</span><input value={sDraft.d} placeholder="Instant." onChange={(e) => setSDraft({ ...sDraft, d: e.target.value })} /></label>
-                      </div>
-                      <label className="zc-field"><span>Descripción</span><textarea rows="4" value={sDraft.desc} placeholder="Salvación de SAB CD {spellDC} o queda Asustado…" onChange={(e) => setSDraft({ ...sDraft, desc: e.target.value })} /></label>
-                      <div className="zc-row">
-                        <label className="zc-field"><span>Pie derecho</span><input value={sDraft.right} placeholder="CD {spellDC}" onChange={(e) => setSDraft({ ...sDraft, right: e.target.value })} /></label>
-                        <label className="zc-check"><input type="checkbox" checked={!!sDraft.ritual} onChange={(e) => setSDraft({ ...sDraft, ritual: e.target.checked })} /> Ritual</label>
-                      </div>
-                      <div className="zc-row-end">
-                        <button className="zc-btn zc-btn-ghost" onClick={() => setSDraft(null)}>Cancelar</button>
-                        <button className="zc-btn zc-btn-gold" onClick={() => saveListItem('customSpells', sDraft, setSDraft)}>Guardar conjuro</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button className="zc-btn" onClick={() => setSDraft({ id: 'cs' + Date.now(), name: '', lvl: 1, school: '', t: '1A', r: '', d: 'Instant.', desc: '', right: '', ritual: false })}>+ Conjuro propio</button>
-                  )}
-                </div>
 
                 <div className="zc-box">
                   <h4>Armas</h4>
@@ -1343,10 +1323,11 @@ export default function CartasDnd() {
 
                 <div className="zc-box">
                   <h4>Cartas personalizadas</h4>
-                  <p className="zc-hint">Para dotes, objetos mágicos o rasgos de una subclase propia.</p>
+                  <p className="zc-hint">Para dotes, objetos mágicos, rasgos de una subclase propia o contenido de otros libros. Si la dote cambia números (características, CA, velocidad…), anótalo también en «Bonos de otras fuentes» (paso 3).</p>
                   {ch.customCards.map((c) => (
                     <div key={c.id} className={`zc-custom-row ${repetidas[c.id] ? 'is-dup' : ''}`}>
-                      <span>{c.name}{repetidas[c.id] && <small className="zc-dup"> · repite «{repetidas[c.id]}», que ya se genera sola</small>}</span>
+                      <span>{c.name}{libroDe(c.libro)?.abrev ? <small className="zc-muted"> · {libroDe(c.libro).abrev}</small> : null}{repetidas[c.id] && <small className="zc-dup"> · repite «{repetidas[c.id]}», que ya se genera sola</small>}{ligaOn && prohibidoLiga(c, 'carta') ? <small className="zc-warn"> · prohibida en la Liga</small> : null}</span>
+                      <ClubDeItem tipo={TIPO_DOTE} def={c} userId={userId} aplicar={guardarCartaClub} setMsg={setNotice} />
                       <button className="zc-link" onClick={() => setDraft({ ...c })}>Editar</button>
                       <button className="zc-link zc-danger" onClick={() => update((x) => ({ customCards: x.customCards.filter((y) => y.id !== c.id) }))}>Quitar</button>
                     </div>
@@ -1357,7 +1338,16 @@ export default function CartasDnd() {
                         <label className="zc-field"><span>Nombre</span><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
                         <label className="zc-field zc-narrow"><span>Coste</span><input value={draft.cost} placeholder="1A, BA, Pasiva" onChange={(e) => setDraft({ ...draft, cost: e.target.value })} /></label>
                       </div>
-                      <label className="zc-field"><span>Etiqueta</span><input value={draft.tag} onChange={(e) => setDraft({ ...draft, tag: e.target.value })} /></label>
+                      <div className="zc-row">
+                        <label className="zc-field"><span>Etiqueta</span><input value={draft.tag} placeholder="Dote, Rasgo de subclase, Objeto…" onChange={(e) => setDraft({ ...draft, tag: e.target.value })} /></label>
+                        <label className="zc-field"><span>Libro</span>
+                          <select value={draft.libro || ''} onChange={(e) => setDraft({ ...draft, libro: e.target.value })}>
+                            <option value="">—</option>
+                            {LIBROS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      {ligaOn && prohibidoLiga(draft, 'carta') && <p className="zc-warn">{prohibidoLiga(draft, 'carta')}</p>}
                       <label className="zc-field"><span>Descripción (admite &lt;b&gt;negrita&lt;/b&gt;)</span><textarea rows="4" value={draft.desc} onChange={(e) => setDraft({ ...draft, desc: e.target.value })} /></label>
                       <label className="zc-field"><span>Requisitos para usarla (opcional)</span><input value={draft.req || ''} placeholder="Ej: Usa tu Reacción; ver al atacante" onChange={(e) => setDraft({ ...draft, req: e.target.value })} /></label>
                       <div className="zc-row">
@@ -1373,13 +1363,17 @@ export default function CartasDnd() {
                         <label className="zc-field"><span>Pie izquierdo</span><input value={draft.left} onChange={(e) => setDraft({ ...draft, left: e.target.value })} /></label>
                         <label className="zc-field"><span>Pie derecho</span><input value={draft.right} onChange={(e) => setDraft({ ...draft, right: e.target.value })} /></label>
                       </div>
+                      <EditorEfectos value={draft.efectos} onChange={(efectos) => setDraft({ ...draft, efectos })} ayuda="Para dotes, especies u objetos de otros libros: lo que marques aquí se suma a tu hoja mientras tengas la carta." />
                       <div className="zc-row-end">
                         <button className="zc-btn zc-btn-ghost" onClick={() => setDraft(null)}>Cancelar</button>
                         <button className="zc-btn zc-btn-gold" onClick={saveCustom}>Guardar carta</button>
                       </div>
                     </div>
                   ) : (
-                    <button className="zc-btn" onClick={() => setDraft({ id: 'cc' + Date.now(), name: '', cost: 'Pasiva', tag: 'Dote', desc: '', left: '', right: '' })}>+ Carta personalizada</button>
+                    <div className="zcp-acc">
+                      <button className="zc-btn" onClick={() => setDraft({ id: 'cc' + Date.now(), name: '', cost: 'Pasiva', tag: 'Dote', desc: '', left: '', right: '' })}>+ Carta personalizada</button>
+                      <BuscarEnClub tipo={TIPO_DOTE} userId={userId} agregar={guardarCartaClub} setMsg={setNotice} texto="Buscar dotes y cartas del club" />
+                    </div>
                   )}
                 </div>
               </>
@@ -1591,6 +1585,11 @@ export default function CartasDnd() {
               </div>
             );
           })()}
+          <p className="zc-legal no-print">
+            Reglas basadas en el SRD 5.2 de Wizards of the Coast, bajo licencia CC-BY-4.0. Textos resumidos para las cartas.
+          </p>
+        </main>
+        )}
           {encuadre && (
             <EditorArte
               src={encuadre.src}
@@ -1600,6 +1599,7 @@ export default function CartasDnd() {
               onGuardar={(url) => { update((c) => ({ art: { ...c.art, [encuadre.key]: url } })); setEncuadre(null); }}
             />
           )}
+        {/* Editor de carta y modo mazo: fuera del mazo en vivo, para que funcionen aunque en celular esté oculto */}
           {editing && (
             <div className="zc-modal no-print" role="dialog" aria-modal="true" aria-label="Editar carta" onClick={(e) => e.target === e.currentTarget && setEditing(null)}>
               <div className="zc-modal-box">
@@ -1658,7 +1658,7 @@ export default function CartasDnd() {
               title={ch.name}
               charId={ch.id}
               preparar={d.preparaEnDL ? {
-                pool: ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id)),
+                pool: ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id) && !d.siempre.has(x.id)),
                 preparados: [...d.preparados], max: d.conjurosCuenta.preparados, esMago: ch.classId === 'mago',
               } : null}
               onPreparar={prepararEnMesa}
@@ -1684,11 +1684,6 @@ export default function CartasDnd() {
               }}
             />
           )}
-          <p className="zc-legal no-print">
-            Reglas basadas en el SRD 5.2 de Wizards of the Coast, bajo licencia CC-BY-4.0. Textos resumidos para las cartas.
-          </p>
-        </main>
-        )}
       </div>
     </div>
   );

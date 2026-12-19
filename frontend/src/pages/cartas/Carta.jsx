@@ -8,6 +8,7 @@ export const SELLO_CLASE = {
   barbaro: ['BÁR', '#b91c1c', 'Bárbaro'], bardo: ['BAR', '#db2777', 'Bardo'], clerigo: ['CLÉ', '#ca8a04', 'Clérigo'], druida: ['DRU', '#15803d', 'Druida'],
   guerrero: ['GUE', '#78716c', 'Guerrero'], monje: ['MON', '#0891b2', 'Monje'], paladin: ['PAL', '#d97706', 'Paladín'], explorador: ['EXP', '#4d7c0f', 'Explorador'],
   picaro: ['PÍC', '#334155', 'Pícaro'], hechicero: ['HEC', '#dc2626', 'Hechicero'], brujo: ['BRU', '#7e22ce', 'Brujo'], mago: ['MAG', '#1d4ed8', 'Mago'],
+  propia: ['PRO', '#0f766e', 'Clase propia'],
 };
 
 // Casillas de usos para marcar a lápiz en la carta impresa
