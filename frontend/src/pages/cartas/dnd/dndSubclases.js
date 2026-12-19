@@ -100,7 +100,7 @@ export const EXTRA_SUBCLASSES = {
   // ------------------------------------------------------------ GUERRERO
   guerrero: [
     { id: 'maestro-batalla', name: 'Maestro de Batalla', features: [
-      f(3, 'Superioridad en Combate', 'Gratis', 'Tienes <b>{supDice} dados de superioridad ({supDie})</b> y conoces maniobras (Ataque de Precisión, Derribo, Desarmar…). CD de maniobra <b>{dcMarcial}</b>.', '{supDice}/DC', '{supDie}'),
+      f(3, 'Superioridad en Combate', 'Gratis', 'Tienes <b>{supDice} dados de superioridad ({supDie})</b> y conoces maniobras (cada una es una carta aparte; elígelas en «Elige lo que dan tus rasgos»). Recuperas los dados en Descanso Corto o Largo. CD de maniobra <b>{dcMarcial}</b>.', '{supDice}/DC', '{supDie}'),
       f(3, 'Estudiante de la Guerra', 'Pasiva', 'Competencia con una herramienta de artesano y una habilidad de guerrero.', 'Competencias', '+1'),
       f(7, 'Conoce a tu Enemigo', 'BA', 'Estudias a una criatura a 30 pies: conoces sus inmunidades, resistencias y vulnerabilidades. 1/DL o un dado de superioridad.', '1/DL', 'Información'),
       f(15, 'Implacable', 'Pasiva', 'Una vez por turno, al usar una maniobra puedes tirar <b>1d8</b> en vez de gastar un dado de superioridad.', '1/turno', 'Maniobra gratis'),
@@ -117,7 +117,7 @@ export const EXTRA_SUBCLASSES = {
       f(3, 'Campo Protector', '1R', 'Gasta un dado: reduces el daño que recibe una criatura a 30 pies en <b>{psiDie} + INT</b>.', 'Reacción', 'Reduce daño'),
       f(3, 'Golpe Psiónico', '1/Turno', 'Tras impactar, gasta un dado: <b>+{psiDie} + INT</b> de daño de fuerza.', '1/turno', '+{psiDie}'),
       f(3, 'Movimiento Telequinético', '1A', 'Mueves un objeto o criatura voluntaria hasta 30 pies. 1/DC o un dado.', '1/DC', '30 pies'),
-      f(7, 'Adepto Telequinético', 'BA', '<b>Salto Psiónico</b> (vuelo un turno) y <b>Empuje Telequinético</b> al usar Golpe Psiónico (FUE o derribado/empujado).', 'Dado', 'Salto/Empuje'),
+      f(7, 'Adepto Telequinético', 'BA', '<b>Salto Psiónico</b> (Acción Adicional, 1/DC o gasta un dado): hasta el final del turno tienes vuelo igual al doble de tu velocidad. <b>Empuje Telequinético</b>: cuando dañas con Golpe Psiónico, el objetivo hace salvación de FUE o cae Derribado o lo empujas 10 pies.', 'Dado', 'Salto/Empuje'),
       f(10, 'Mente Protegida', 'Pasiva', 'Resistencia al daño psíquico; gasta un dado para terminar Hechizado o Asustado.', 'Siempre activo', 'Resistencia'),
       f(15, 'Baluarte de Fuerza', 'BA', 'Hasta {INTn} criaturas a 30 pies tienen cobertura media 1 min. 1/DL o un dado.', '1/DL', 'Cobertura'),
       f(18, 'Maestro Telequinético', 'Pasiva', 'Siempre preparas <i>Telequinesis</i> (1/DL gratis) y, mientras te concentras en ella, atacas como BA.', '1/DL', 'Telequinesis'),
@@ -156,11 +156,11 @@ export const EXTRA_SUBCLASSES = {
       f(3, 'Atleta Sin Par', 'Canalizar', 'Durante 1 h: Ventaja en Atletismo y Acrobacias y saltas 10 pies más.', 'Canalizar Div.', '1 hora'),
       f(7, 'Aura de Presteza', 'Pasiva', 'Tu velocidad aumenta 10 pies; los aliados que empiezan o entran en tu aura ganan +10 pies ese turno.', 'Aura', '+10 pies'),
       f(15, 'Defensa Gloriosa', '1R', 'Cuando te atacan a ti o a un aliado a 10 pies, sumas <b>+{CARn}</b> a su CA; si falla, atacas al atacante. Usos = CAR por DL.', 'CAR usos/DL', '+{CARn} CA'),
-      f(20, 'Leyenda Viviente', 'BA', 'Durante 10 min: Ventaja en Carisma, conviertes un fallo en impacto por turno y repites salvaciones falladas. 1/DL.', '1/DL', 'Leyenda'),
+      f(20, 'Leyenda Viviente', 'BA', 'Durante 10 min: Ventaja en pruebas de Carisma; una vez por turno, si fallas un ataque con arma puedes hacer que impacte; y si fallas una salvación, puedes usar tu reacción para repetirla. 1/DL (o gasta un espacio de nivel 5).', '1/DL', 'Leyenda'),
     ] },
     { id: 'antiguos', name: 'Juramento de los Antiguos', features: [
       f(3, 'Ira de la Naturaleza', 'Canalizar', 'Enredaderas: criaturas a 15 pies hacen FUE <b>CD {spellDC}</b> o quedan <b>Apresadas</b> 1 min.', 'Canalizar Div.', 'Apresado'),
-      f(7, 'Aura de Protección Antigua', 'Pasiva', 'Tú y tus aliados en el aura tenéis <b>Resistencia</b> a daño necrótico, psíquico y radiante.', 'Aura', 'Resistencia'),
+      f(7, 'Aura de Protección Antigua', 'Pasiva', 'Tú y tus aliados en el aura tienen <b>Resistencia</b> a daño necrótico, psíquico y radiante.', 'Aura', 'Resistencia'),
       f(15, 'Centinela Imperecedero', 'Pasiva', 'Si bajas a 0 PG sin morir, quedas a <b>1 PG</b> (1/DL). No envejeces.', '1/DL', 'Quedar a 1'),
       f(20, 'Campeón Ancestral', 'BA', 'Durante 1 min: recuperas 10 PG por turno, lanzas conjuros como BA y los enemigos a 10 pies tienen Desventaja contra tus conjuros. 1/DL.', '1/DL', 'Campeón'),
     ] },
@@ -190,7 +190,7 @@ export const EXTRA_SUBCLASSES = {
     { id: 'acechador-sombrio', name: 'Acechador Sombrío', features: [
       f(3, 'Emboscador Temible', 'Pasiva', '+SAB a la Iniciativa; en tu primer turno +10 pies de velocidad. <b>Golpe Temible</b>: +2d6 psíquico, SAB veces por DL.', 'SAB usos/DL', '+2d6'),
       f(3, 'Visión Umbría', 'Pasiva', 'Visión en la oscuridad 60; eres invisible para quien ve en la oscuridad mientras estés en ella.', 'Oscuridad', 'Invisible'),
-      f(7, 'Mente de Hierro', 'Pasiva', 'Competencia en salvaciones de Sabiduría (o INT/CAR si ya la tenías).', 'Salvaciones', '+1'),
+      f(7, 'Mente de Hierro', 'Pasiva', 'Competencia en salvaciones de Sabiduría (si ya la tenías, eliges INT o CAR).', 'Salvaciones', 'Salv. SAB'),
       f(11, 'Ráfaga del Acechador', 'Pasiva', 'Golpe Temible sube a <b>2d8</b> y puede dar un ataque extra o asustar a enemigos cercanos.', 'Golpe Temible', '2d8'),
       f(15, 'Esquiva Sombría', '1R', 'Impones Desventaja a un ataque contra ti y te teletransportas 30 pies.', 'Reacción', 'Desventaja'),
     ] },
@@ -208,7 +208,7 @@ export const EXTRA_SUBCLASSES = {
     { id: 'cuchilla-psiquica', name: 'Cuchilla Psíquica', features: [
       f(3, 'Poder Psiónico', 'Gratis', 'Tienes <b>{psiDice} dados psiónicos ({psiDie})</b>: súmalos a una prueba fallada o habla telepáticamente.', '{psiDice}/DL', '{psiDie}'),
       f(3, 'Cuchillas Psíquicas', '1A', 'Creas una cuchilla: <b>1d6</b> psíquico, Sutil, arrojadiza 60 pies; como BA una segunda de <b>1d4</b>.', 'Ataque', '1d6 + 1d4'),
-      f(9, 'Cuchillas del Alma', 'Pasiva', '<b>Golpe Certero</b>: suma un dado a un ataque fallado. <b>Teletransporte</b>: lanzas una cuchilla y te teletransportas.', 'Dado', 'Certero'),
+      f(9, 'Cuchillas del Alma', 'Pasiva', '<b>Golpe Certero</b>: si fallas un ataque con tu Cuchilla Psíquica, tiras un dado de energía y lo sumas (si aun así falla, no lo gastas). <b>Teletransporte</b> (Acción Adicional, gasta un dado): lanzas una cuchilla a un espacio a 10 × el dado pies y te teletransportas allí.', 'Dado', 'Certero'),
       f(13, 'Velo Psíquico', '1A', 'Te vuelves <b>Invisible</b> 1 h o hasta que dañes. 1/DL o un dado.', '1/DL', 'Invisible'),
       f(17, 'Desgarrar Mente', 'Pasiva', 'Con Ataque Furtivo de cuchilla: salvación de SAB <b>CD {dcDES}</b> o queda <b>Aturdido</b> 1 min. 1/DL.', '1/DL', 'Aturdido'),
     ] },
@@ -217,11 +217,11 @@ export const EXTRA_SUBCLASSES = {
   // ------------------------------------------------------------ HECHICERO
   hechicero: [
     { id: 'aberrante', name: 'Hechicería Aberrante', features: [
-      f(3, 'Habla Telepática', 'BA', 'Conectas telepáticamente con una criatura a 30 pies durante {CARn} min (hasta {CARn} millas).', 'BA', 'Telepatía'),
+      f(3, 'Habla Telepática', 'BA', 'Conectas telepáticamente con una criatura que veas a 30 pies: hablan mente a mente mientras estén a {CARn} millas o menos, durante <b>{level} min</b>.', 'BA', 'Telepatía'),
       f(3, 'Conjuros Psiónicos', 'Pasiva', 'Siempre preparas conjuros como <i>Brazos de Hadar</i>, <i>Susurros Disonantes</i>, <i>Detectar Pensamientos</i> y <i>Astilla Mental</i>.', 'Conjuros', 'Extra'),
       f(6, 'Hechicería Psiónica', 'Puntos', 'Lanzas tus conjuros psiónicos gastando puntos de hechicería, sin componentes V/S/M.', 'Puntos', 'Sutil'),
       f(6, 'Defensas Psíquicas', 'Pasiva', 'Resistencia psíquica y Ventaja contra Hechizado y Asustado.', 'Siempre activo', 'Resistencia'),
-      f(14, 'Revelación en la Carne', 'BA', 'Gasta puntos para ver lo invisible, volar, nadar o escurrirte por huecos durante 10 min.', 'Puntos', 'Mutación'),
+      f(14, 'Revelación en la Carne', 'BA', 'Gastas 1 o más puntos de hechicería; por cada punto eliges un cambio que dura 10 min: <b>ver lo invisible</b> a 60 pies, <b>vuelo</b> igual a tu velocidad, <b>nadar</b> al doble y respirar bajo el agua, o <b>escurrirte</b> por huecos de 1 pulgada.', 'Puntos', 'Mutación'),
       f(18, 'Implosión Deformante', '1A', 'Te teletransportas 120 pies; criaturas a 30 pies del origen: FUE CD {spellDC}, <b>3d10</b> de fuerza y atraídas. 1/DL o 5 puntos.', '1/DL', '3d10'),
     ] },
     { id: 'mecanica', name: 'Hechicería Mecánica', features: [
@@ -249,17 +249,17 @@ export const EXTRA_SUBCLASSES = {
       f(14, 'Magia Hechizante', 'Pasiva', 'Tras lanzar un conjuro de encantamiento o ilusión con espacio, lanzas <i>Paso Brumoso</i> gratis.', 'Tras conjuro', 'Paso Brumoso'),
     ] },
     { id: 'celestial', name: 'Patrón Celestial', features: [
-      f(3, 'Luz Sanadora', 'BA', 'Tienes <b>{healPool} d6</b> por DL; gasta hasta {CARn} para curar a una criatura a 60 pies.', '{healPool}d6/DL', 'Curación'),
+      f(3, 'Luz Sanadora', 'BA', 'Tienes <b>{healPool} d6</b> por Descanso Largo. Como Acción Adicional curas a una criatura a 60 pies: gastas hasta <b>{CARn}</b> de esos dados y recupera la suma.', '{healPool}d6/DL', 'Curación'),
       f(6, 'Alma Radiante', 'Pasiva', 'Resistencia radiante; una vez por turno sumas <b>+{CARn}</b> a un daño radiante o de fuego.', '1/turno', '+{CARn}'),
       f(10, 'Resiliencia Celestial', 'Pasiva', 'Tras un descanso ganas <b>{level} + CAR</b> PG temporales, y hasta 5 aliados la mitad.', 'Tras descanso', 'PG temp'),
       f(14, 'Venganza Abrasadora', 'Gratis', 'Cuando tú o un aliado tira salvación de muerte, recupera la mitad de sus PG y los enemigos a 30 pies reciben <b>2d8 + CAR</b> radiante y quedan Cegados. 1/DL.', '1/DL', 'Revivir'),
     ] },
     { id: 'gran-antiguo', name: 'Patrón Gran Antiguo', features: [
-      f(3, 'Mente Despierta', 'BA', 'Conectas telepáticamente con una criatura a 30 pies durante {CARn} min.', 'BA', 'Telepatía'),
+      f(3, 'Mente Despierta', 'BA', 'Conectas telepáticamente con una criatura que veas a 30 pies: hablan mente a mente mientras estén a {CARn} millas o menos, durante <b>{level} min</b>.', 'BA', 'Telepatía'),
       f(3, 'Conjuros Psíquicos', 'Pasiva', 'Puedes cambiar el daño de tus conjuros de Brujo a <b>psíquico</b> y lanzar encantamientos e ilusiones sin V/S.', 'Conjuros', 'Psíquico'),
       f(6, 'Combatiente Clarividente', 'Gratis', 'Al conectar con Mente Despierta: SAB CD {spellDC} o tiene Desventaja contra ti y tú Ventaja contra él, 1 min. 1/DC.', '1/DC', 'Ventaja'),
       f(10, 'Maleficio Sobrenatural', 'Pasiva', 'Siempre preparas <i>Maleficio</i>; su objetivo tiene Desventaja en salvaciones de la característica elegida.', 'Maleficio', 'Desventaja'),
-      f(10, 'Escudo Mental', 'Pasiva', 'Tus pensamientos no se pueden leer; Resistencia psíquica y el atacante recibe el mismo daño psíquico.', 'Siempre activo', 'Reflejar'),
+      f(10, 'Escudo Mental', 'Pasiva', 'Nadie puede leer tus pensamientos sin tu permiso. Tienes Resistencia al daño psíquico, y quien te haga daño psíquico recibe el mismo daño.', 'Siempre activo', 'Reflejar'),
       f(14, 'Crear Siervo', 'Pasiva', 'Siempre preparas <i>Invocar Aberración</i>; sin Concentración y con PG temporales para ti.', 'Invocación', 'Siervo'),
     ] },
   ],

@@ -1360,8 +1360,34 @@ export default function CartasDnd() {
                   </label>
                   )}
                   {d.armorProf.has('escudo') || ch.shield
-                    ? <label className="zc-check"><input type="checkbox" checked={ch.shield} onChange={(e) => update({ shield: e.target.checked })} /> Escudo (+2){!d.armorProf.has('escudo') ? ' ⚠ sin competencia' : ''}</label>
+                    ? (
+                      <div className="zc-escudo">
+                        <label className="zc-check"><input type="checkbox" checked={ch.shield} onChange={(e) => update({ shield: e.target.checked })} /> Escudo (+{2 + (ch.shield ? Number(ch.shieldBonus) || 0 : 0)}){!d.armorProf.has('escudo') ? ' ⚠ sin competencia' : ''}</label>
+                        {ch.shield && (
+                          <select value={ch.shieldBonus || 0} aria-label="Tipo de escudo" onChange={(e) => update({ shieldBonus: Number(e.target.value) })}>
+                            <option value={0}>Escudo normal (+2)</option>
+                            <option value={1}>Escudo +1 mágico (+3) · con permiso del DM</option>
+                            <option value={2}>Escudo +2 mágico (+4) · con permiso del DM</option>
+                            <option value={3}>Escudo +3 mágico (+5) · con permiso del DM</option>
+                          </select>
+                        )}
+                        {ch.shield && Number(ch.shieldBonus) > 0 && (
+                          <p className="zc-hint zb-aviso" style={{ flexBasis: '100%', margin: 0 }}>
+                            ✦ Objeto mágico: márcalo solo si tu DM te lo dio en la partida. El equipo mágico no se elige al crear el personaje.
+                          </p>
+                        )}
+                      </div>
+                    )
                     : <div className="zc-field"><span>Escudo</span><p className="zc-noarmor">No disponible para {d.cl.name}</p></div>}
+                  {(() => {
+                    // Lo que necesita escudo o armadura y no lo llevas
+                    const avisos = [];
+                    if (!ch.shield && d.fightingStyle === 'proteccion') avisos.push('El estilo Protección solo funciona si llevas escudo.');
+                    if (!ch.shield && d.feats.some((x) => x.feat?.id === 'maestro-escudo')) avisos.push('Maestro del Escudo necesita que lleves escudo (el empujón y la protección contra salvaciones de DES).');
+                    if (ch.armorId === 'ninguna' && d.fightingStyle === 'defensa') avisos.push('El estilo Defensa solo da +1 CA si llevas armadura.');
+                    if (!ch.shield) cards.filter((c) => !c.hidden && c.kind !== 'spell' && /escudo|shield/i.test(`${c.req || ''} ${c.left || ''}`)).forEach((c) => avisos.push(`«${c.name}» pide escudo${c.req ? `: ${String(c.req).replace(/<[^>]+>/g, '')}` : ''}.`));
+                    return avisos.length ? <div className="zc-hint zc-warn">{avisos.map((t) => <p key={t} style={{ margin: 0 }}>🛡 {t}</p>)}</div> : null;
+                  })()}
                 </div>
                 {d.armorProf.size > 0 && (
                   <p className="zc-hint">Armaduras de {d.cl.name}: <b>{[...d.armorProf].filter((x) => x !== 'escudo').map((x) => x.toLowerCase()).join(', ')}</b>{d.armorProf.has('escudo') ? ' y escudo' : ''}. Las que no domina no aparecen.</p>
@@ -1389,7 +1415,7 @@ export default function CartasDnd() {
                   const caManual = ch.acOverride !== '' && ch.acOverride != null;
                   const caCalc = caManual
                     ? 'escrita a mano'
-                    : [`${d.armor.name} ${d.armor.base}`, d.armor.dexMax !== 0 ? `DES ${fmt(dexAc)}` : '', ch.shield ? 'escudo +2' : '', ...d.efDesglose.ca.map(([l, n]) => `${l} ${fmt(n)}`)].filter(Boolean).join(' + ');
+                    : [`${d.armor.name} ${d.armor.base}`, d.armor.dexMax !== 0 ? `DES ${fmt(dexAc)}` : '', ch.shield ? `escudo +${2 + (Number(ch.shieldBonus) || 0)}` : '', ...d.efDesglose.ca.map(([l, n]) => `${l} ${fmt(n)}`)].filter(Boolean).join(' + ');
                   const tiles = [
                     { v: d.ac, t: 'Clase de Armadura (CA)', q: 'Lo que un enemigo debe sacar (o más) en su ataque para golpearte.', c: caCalc },
                     { v: d.hp, t: 'Puntos de Golpe (PG)', q: 'Tu vida. Si llegas a 0 caes inconsciente.', c: ch.hpOverride ? 'escritos a mano' : `d${d.cl.hitDie} por nivel + CON ${fmt(d.m.CON)} por nivel${d.efDesglose.pg.map(([l, n]) => ` + ${l} ${fmt(n)}`).join('')}` },

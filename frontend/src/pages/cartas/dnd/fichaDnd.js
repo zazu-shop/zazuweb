@@ -66,7 +66,7 @@ export function fichaHtml(ch) {
   const combate = `
     <section class="combate">
       ${[
-        ['ca', 'CA', d.ac, `${d.armor.name}${ch.shield ? ' + escudo' : ''}`],
+        ['ca', 'CA', d.ac, `${d.armor.name}${ch.shield ? ` + escudo${Number(ch.shieldBonus) ? ` +${ch.shieldBonus}` : ''}` : ''}`],
         ['pg', 'Puntos de golpe', d.hp, 'actuales ____'],
         ['dg', 'Dados de golpe', d.multi ? d.clasesMc.map((x) => `${x.level}d${x.cl.hitDie}`).join('+') : `${d.lvl}d${d.cl.hitDie}`, 'gastados ____'],
         ['ini', 'Iniciativa', fmt(d.initiative), ''],

@@ -363,7 +363,8 @@ export function derive(ch) {
   }
   // Armadura de Mago (13 + DES) solo mejora si no llevas armadura: cuánto subiría la CA (para el modo mazo)
   const acMagoDelta = ch.armorId === 'ninguna' ? Math.max(0, 13 + m.DES - ac) : 0;
-  if (ch.shield) ac += 2;
+  // Escudo: +2, más su bonificador si es mágico (+1, +2 o +3)
+  if (ch.shield) ac += 2 + (Math.min(3, Math.max(0, Number(ch.shieldBonus) || 0)));
   // Estilo de combate (Guerrero nv 1, Paladín y Explorador nv 2)
   const daEstilo = (id, L) => fightingStyleLevel(id) && L >= fightingStyleLevel(id);
   const fightingStyle = daEstilo(ch.classId, lvl) || extrasMc.some((x) => daEstilo(x.classId, x.level)) ? ch.fightingStyle || '' : '';
@@ -499,7 +500,7 @@ export function derive(ch) {
     bardicDie: ['d6', 'd8', 'd10', 'd12'][tier(lvl, [5, 10, 15])],
     chaUses: Math.max(1, m.CAR),
     secondWind: lvl < 4 ? 2 : lvl < 10 ? 3 : 4,
-    layOnHands: 5 * lvl, level5: 5 * lvl,
+    layOnHands: 5 * lvl, level5: 5 * lvl, level30: 30 * lvl, prof4: 4 + prof,
     favoredFoe: lvl < 5 ? 2 : lvl < 9 ? 3 : lvl < 13 ? 4 : 5,
     breathDC: 8 + m.CON + prof, breathDice: `${1 + tier(lvlTotal, [5, 11, 17])}d10`,
     beams: cantripDice, halfLevelUp: Math.ceil(lvl / 2),
@@ -613,7 +614,15 @@ export function fill(text, d) {
     .replace(/\+\s*\{spellAtk\}/g, '{spellAtk}')
     .replace(/\s*\+\s*\{castMod\}/g, () => fmt(d.castMod))
     .replace(/\{cantrip:(d\d+)\}/g, (_, die) => `${d.cantripDice}${die}`)
-    .replace(/\{(\w+)\}/g, (all, k) => (d.vals[k] !== undefined ? d.vals[k] : all));
+    .replace(/\{castMod0\}/g, () => Math.max(0, d.castMod))
+    .replace(/\{(\w+)\}/g, (all, k) => (d.vals[k] !== undefined ? d.vals[k] : all))
+    // Pulido de números ya rellenados, para que la carta se lea limpia:
+    .replace(/(\d+d\d+)\s*\+\s*0(?![\d.,])/g, '$1') // «1d8 + 0» → «1d8»
+    .replace(/\+\s*-\s*(\d)/g, '−$1') // «+-1» → «−1»
+    .replace(/(^|[^\w.])(\d+) ?\+ ?(\d+) ?[×x] ?(\d+)(?![\w×])/g, (_, p, a, b, c) => `${p}${Number(a) + Number(b) * Number(c)}`) // «4 + 4 × 3» → «16»
+    .replace(/(^|[^\w.+−-])(\d+(?: ?\+ ?\d+)+)(?![\w×.]|\s?[×x]\s?\d)/g, (_, p, suma) => `${p}${suma.split('+').reduce((t, n) => t + Number(n), 0)}`) // «CD 13+2» → «CD 15»
+    .replace(/\b1((?:<\/b>)?) (criatura|dado|uso|milla|objetivo|aliado|punto|rayo)s\b/g, '1$1 $2')
+    .replace(/\b(\d+) (\p{L}+)\(s\)/gu, (_, n, w) => `${n} ${w}${Number(n) === 1 ? '' : 's'}`);
 }
 
 // Maestría con armas: cuántas armas pueden usar su maestría según clase y nivel
@@ -897,7 +906,7 @@ export function buildDeck(ch) {
       <div class="hc-sec"><b>Inic:</b> ${fmt(d.initiative)} · <b>Comp:</b> +${d.prof} · <b>Perc. pasiva:</b> ${passive} · <b>Vel:</b> ${d.speed} p</div>
       <div class="hc-sec"><b>Habilidades:</b> ${skillTxt}</div>
       ${d.senses.length || d.resist.length ? `<div class="hc-sec">${[d.sp.darkvision ? `<b>Visión osc.:</b> ${d.sp.darkvision} p` : '', d.resist.length ? `<b>Resist.:</b> ${d.resist.join(', ')}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
-      <div class="hc-sec"><b>Salvaciones:</b> ${[...d.saves].map((s) => `${s} ${fmt(d.m[s] + d.prof)}`).join(', ')} · <b>DG:</b> ${dadosGolpe} · <b>Armadura:</b> ${d.armor.name}${ch.shield ? ' + escudo' : ''}</div>
+      <div class="hc-sec"><b>Salvaciones:</b> ${[...d.saves].map((s) => `${s} ${fmt(d.m[s] + d.prof)}`).join(', ')} · <b>DG:</b> ${dadosGolpe} · <b>Armadura:</b> ${d.armor.name}${ch.shield ? ` + escudo${Number(ch.shieldBonus) ? ` +${ch.shieldBonus}` : ''}` : ''}</div>
       ${d.multi ? `<div class="hc-sec"><b>Clases:</b> ${clasesTxt}</div>` : ''}${magic}${featNames.length ? `<div class="hc-sec"><b>Dotes:</b> ${featNames.join(', ')}</div>` : ''}`,
     left: `CA ${d.ac} · ${d.speed}p`, right: `${d.hp} PG`,
     tag: `${d.sp.name}${subclassName ? ' · ' + subclassName : ''}${bgName ? ' · ' + bgName : ''}`,
@@ -993,7 +1002,7 @@ export function buildDeck(ch) {
   // 4b. Dotes de los niveles de mejora
   d.feats.forEach(({ level, feat, entry, etiqueta }) => {
     if (!feat || !feat.card) return;
-    const abil = entry?.abilities?.[0] || '';
+    const abil = (entry?.abilities || []).find((a) => !Array.isArray(feat.abil) || feat.abil.includes(a)) || (Array.isArray(feat.abil) ? feat.abil.join(' o ') : '');
     const sub = (t) => fill(String(t || '').replace(/\{abil\}/g, abil), d);
     cards.push({
       key: `feat_${feat.id}`, aliases: feat.aliases || [], kind: 'feat', theme: feat.type === 'epic' ? 'subclass' : 'custom',
@@ -1048,7 +1057,7 @@ export function buildDeck(ch) {
       tag: `${lvl === 0 ? 'Truco' : 'Nivel ' + lvl} · ${libro?.abrev || s.school || 'propio'}`, name: s.name.trim(), en: s.en || '',
       desc: fill(s.desc || '', d), req: '', uses: null,
       left: [s.r, s.conc && !/^Conc/i.test(dur) ? `Conc. ${dur || '1 min'}` : dur].filter(Boolean).join(' · '),
-      right: auto ? fill(s.right || '', d) : dmg ? `${dmg}${s.tipoDano ? ` ${s.tipoDano}` : ''}` : s.tipo === 'salvacion' ? `CD ${d.spellDC}` : '',
+      right: auto ? fill(s.right || '', d) : dmg ? `${dmg}${s.tipoDano ? ` ${s.tipoDano}` : ''}` : s.tipo === 'salvacion' ? `CD ${d.spellDC}` : fill(s.right || '', d),
       ...(auto ? {} : { conjuroPropio: { tipo: s.tipo, salva: s.salva || 'DES', dmg, tipoDano: s.tipoDano || '' } }),
       prompt: artPrompt(`${ch.name}, ${d.sp.art}, lanzando el conjuro "${s.name}", efectos mágicos visibles`),
     });
@@ -1131,7 +1140,7 @@ export function buildDeck(ch) {
       rolls.push({ key: c.key, grupo: 'Trucos', name: c.name, hit: fmt(d.prof + dS.castMod), dmg: `dado del arma ${fmt(dS.castMod)}`, tipo: 'radiante o del arma', nota: 'ataque con arma usando INT' });
       return;
     }
-    const ataque = /ataque (?:cuerpo a cuerpo |a distancia )?de conjuro/i.test(texto) || /con ataque\s*\+/i.test(texto);
+    const ataque = /ataques? (?:cuerpo a cuerpo |a distancia )?de conjuro/i.test(texto) || /con ataque\s*\+/i.test(texto) || /(?:^|[\s(:.])ataque\s*[+−-]\s*\d/i.test(texto);
     const salvM = texto.match(/salvaci[oó]n de (FUE|DES|CON|INT|SAB|CAR|fuerza|destreza|constituci[oó]n|inteligencia|sabidur[ií]a|carisma)\b/i);
     const salv = salvM && [salvM[0], ({ fuerza: 'FUE', destreza: 'DES', constitución: 'CON', constitucion: 'CON', inteligencia: 'INT', sabiduría: 'SAB', sabiduria: 'SAB', carisma: 'CAR' })[salvM[1].toLowerCase()] || salvM[1]];
     const right = String(c.right || '').trim();
@@ -1261,7 +1270,7 @@ export function resumenTexto(ch) {
   L.push(`Exportado desde Zazu · Taller de cartas · ${new Date().toLocaleString('es')}`);
 
   titulo('Combate');
-  L.push(`CA ${d.ac} (${d.armor.name}${ch.shield ? ' + escudo' : ''}${d.fightingStyle === 'defensa' ? ' + Defensa' : ''}${ch.acOverride !== '' && ch.acOverride != null ? ', escrita a mano' : ''})`);
+  L.push(`CA ${d.ac} (${d.armor.name}${ch.shield ? ` + escudo${Number(ch.shieldBonus) ? ` +${ch.shieldBonus}` : ''}` : ''}${d.fightingStyle === 'defensa' ? ' + Defensa' : ''}${ch.acOverride !== '' && ch.acOverride != null ? ', escrita a mano' : ''})`);
   L.push(`Puntos de Golpe ${d.hp}${ch.hpOverride ? ' (escritos a mano)' : ' (calculados)'} · Dados de golpe ${d.multi ? d.clasesMc.map((x) => `${x.level}d${x.cl.hitDie}`).join(' + ') : `${d.lvl}d${d.cl.hitDie}`}`);
   L.push(`Iniciativa ${fmt(d.initiative)} · Velocidad ${d.speed} pies · Tamaño ${d.sp.size} · Competencia +${d.prof}`);
   if (d.senses.length) L.push(`Sentidos: ${d.senses.join(', ')}`);

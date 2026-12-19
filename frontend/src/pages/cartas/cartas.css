@@ -1773,3 +1773,5 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-tag.is-dosmanos.is-on { border-color: #f87171; }
 .zc-ico-dosmanos { width: 22px; height: 13px; vertical-align: -2px; margin-right: 4px; fill: none; stroke: var(--gold-2, #E8C468); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
 .zc-warn .zc-ico-dosmanos { stroke: currentColor; }
+.zc-escudo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.zc-escudo select { width: auto; }
