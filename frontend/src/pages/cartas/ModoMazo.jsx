@@ -474,7 +474,10 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
         const enTiradas = new Set((stats?.rolls || []).map((r) => r.key).filter(Boolean));
         const util = cards.filter((c) => !c.hidden && ['spell', 'species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga'].includes(c.kind)
           && c.cost && c.cost !== 'Pasiva' && !enTiradas.has(c.key));
-        if (!util.length) return null;
+        // Lo que te beneficia siempre (resistencias, ventajas, no dormir…): para recordarlo cuando llega el efecto
+        const pasivas = cards.filter((c) => !c.hidden && ['species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga'].includes(c.kind)
+          && (!c.cost || c.cost === 'Pasiva'));
+        if (!util.length && !pasivas.length) return null;
         const conjuros = util.filter((c) => c.kind === 'spell');
         const rasgos = util.filter((c) => c.kind !== 'spell');
         const COSTE = { '1A': 'Acción', BA: 'Adicional', '1R': 'Reacción', Gratis: 'Gratis', '1/Turno': '1 por turno' };
@@ -497,14 +500,27 @@ export default function ModoMazo({ cards, artFor, completaFor = () => null, star
             </li>
           );
         };
+        const plano = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const filaPasiva = (c) => (
+          <li key={c.key}>
+            <button className="zm-util-item" onClick={() => abrirCarta(c.key)}>
+              <b>{c.name}<span className="zm-ir" aria-hidden="true"> ›</span></b>
+              <span className="zm-util-tags">
+                {c.right && <em className="zm-coste is-libre">{plano(c.right)}</em>}
+                {c.left && !/^siempre activo$/i.test(plano(c.left)) && <small>{plano(c.left)}</small>}
+              </span>
+            </button>
+          </li>
+        );
         return (
           <details className="zm-panel zm-util" open={utilAbierto} onToggle={(e) => setUtilAbierto(e.currentTarget.open)}>
             <summary>
-              <span><span className="eyebrow">Utilidades</span><small>{util.length} carta{util.length > 1 ? 's' : ''} que se usan sin tirar dados</small></span>
+              <span><span className="eyebrow">Utilidades</span><small>{util.length} para usar · {pasivas.length} siempre activas</small></span>
               <span className="zm-util-flecha" aria-hidden="true">▾</span>
             </summary>
             {conjuros.length > 0 && (<><h4>Conjuros</h4><ul>{conjuros.map(fila)}</ul></>)}
             {rasgos.length > 0 && (<><h4>Rasgos y dotes</h4><ul>{rasgos.map(fila)}</ul></>)}
+            {pasivas.length > 0 && (<><h4>Siempre activo</h4><p className="zm-small">Resistencias, ventajas y protecciones que ya tienes: tócalas para ver el detalle cuando te lancen algo.</p><ul>{pasivas.map(filaPasiva)}</ul></>)}
           </details>
         );
       })()}

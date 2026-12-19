@@ -1,8 +1,42 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\PanelLibros.jsx
 // «Libros de esta partida»: el PHB 2024 siempre; el jugador marca los demás que usa su mesa.
 // Lo de otros libros no se borra: queda marcado como «fuera de tus libros». Aquí también se importa a la biblioteca.
+import { useState } from 'react';
 import { LIBROS, libroDe, libroParaMarcar } from './dnd/ligaT3';
+import { tipoDe } from './dnd/bibliotecaTipos';
 import ImportarBiblioteca from './ImportarBiblioteca';
+import { listarBiblioteca, obtenerDeBiblioteca } from '../../lib/cartasService';
+
+// Todo lo que este personaje trae de la biblioteca del club (clase, especie, subclase, trasfondo, cartas, conjuros)
+const vinculados = (ch) => [ch.clasePropia, ch.especiePropia, ch.customSubclass, ch.customBg, ...(ch.customCards || []), ...(ch.customSpells || [])].filter((x) => x?.bib?.id);
+
+// Trae las versiones nuevas del club de todo lo vinculado (reemplaza la copia del personaje)
+async function buscarActualizaciones(ch) {
+  const lista = (await listarBiblioteca(null)) || [];
+  const ver = new Map(lista.map((x) => [x.id, x.version]));
+  const nueva = (def) => !!def?.bib?.id && (ver.get(def.bib.id) || 0) > (Number(def.bib.version) || 0);
+  const traer = async (def) => { const item = await obtenerDeBiblioteca(def.bib.id); return item ? tipoDe(item.tipo, item.para_clase).importar(item) : null; };
+  const patch = {}; const nombres = [];
+  for (const k of ['clasePropia', 'especiePropia', 'customSubclass']) {
+    if (!nueva(ch[k])) continue;
+    const n = await traer(ch[k]);
+    if (n) { patch[k] = n; nombres.push(n.name); }
+  }
+  if (!ch.backgroundId && nueva(ch.customBg)) {
+    const n = await traer(ch.customBg);
+    if (n) {
+      // La dote de origen elegida se mantiene; cambian características, habilidades, herramienta y página
+      patch.customBg = { ...ch.customBg, abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', libro: n.libro || '', ...(n.pagina ? { pagina: n.pagina } : {}), bib: n.bib };
+      patch.customBackground = n.name; nombres.push(n.name);
+    }
+  }
+  for (const k of ['customCards', 'customSpells']) {
+    const l = ch[k] || [];
+    if (!l.some(nueva)) continue;
+    patch[k] = await Promise.all(l.map(async (c) => { if (!nueva(c)) return c; const n = await traer(c); if (!n) return c; nombres.push(n.name); return { ...c, ...n, id: c.id }; }));
+  }
+  return { patch, nombres };
+}
 
 const DONDE = { clase: 'clase', especie: 'especie', subclase: 'subclase', trasfondo: 'trasfondo', carta: 'carta', conjuro: 'conjuro' };
 
@@ -12,6 +46,19 @@ export default function PanelLibros({ ch, d, update, userId }) {
     const actual = [...activos].filter((x) => x !== 'phb');
     return { libros: actual.includes(id) ? actual.filter((x) => x !== id) : [...actual, id] };
   });
+  const [estadoAct, setEstadoAct] = useState('');
+  const conVinculo = userId && vinculados(ch).length > 0;
+  const actualizar = async () => {
+    setEstadoAct('Buscando versiones nuevas en el club…');
+    try {
+      const { patch, nombres } = await buscarActualizaciones(ch);
+      if (!nombres.length) { setEstadoAct('Todo lo que usa este personaje ya está en la última versión del club.'); return; }
+      update(() => patch);
+      setEstadoAct(`Actualizado a la última versión del club: ${nombres.join(', ')}.`);
+    } catch (e) {
+      setEstadoAct(`No se pudo revisar la biblioteca: ${e.message || e}`);
+    }
+  };
   const fuera = d.fueraDeLibros || [];
   const librosFuera = [...new Set(fuera.map((x) => libroParaMarcar(x.libro)).filter(Boolean))];
   return (
@@ -38,6 +85,14 @@ export default function PanelLibros({ ch, d, update, userId }) {
             {librosFuera.map((l) => <button key={l} className="zc-btn" onClick={() => cambiar(l)}>Agregar {libroDe(l)?.abrev || l}</button>)}
           </div>
         </>
+      )}
+      {conVinculo && (
+        <div className="zb-panel">
+          <p className="zl-sub">Actualizar desde el club</p>
+          <p className="zc-hint">Este personaje usa {vinculados(ch).length} cosas de la biblioteca del club. Si alguien las mejoró (textos, pies, efectos…), aquí las traes todas de una vez. Reemplaza la copia del personaje: si le habías cambiado algo a mano, se pierde.</p>
+          <div className="zcp-acc"><button type="button" className="zc-btn zc-btn-gold" onClick={actualizar}>Traer versiones nuevas</button></div>
+          {estadoAct && <p className="zc-hint" role="status">{estadoAct}</p>}
+        </div>
       )}
       {activos.size > 1 && <ImportarBiblioteca userId={userId} />}
     </div>

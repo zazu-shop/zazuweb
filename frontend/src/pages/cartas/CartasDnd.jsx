@@ -8,7 +8,7 @@ import PanelMulticlase from './PanelMulticlase';
 import PanelClasePropia from './PanelClasePropia';
 import PanelEspeciePropia from './PanelEspeciePropia';
 import PanelSubclasePropia from './PanelSubclasePropia';
-import { BarraBiblioteca, BuscarEnClub, ClubDeItem, Plegable } from './BibliotecaDnd';
+import { BarraBiblioteca, BuscarEnClub, ClubDeItem, Plegable, olvidarListasClub } from './BibliotecaDnd';
 import { TIPO_DOTE, TIPO_TRASFONDO } from './dnd/bibliotecaTipos';
 import EditorEfectos, { EleccionesEfectos } from './EditorEfectos';
 import { SelectorUsos } from './EditorRasgos';
@@ -18,7 +18,7 @@ import { TIPO_CLASE, TIPO_ESPECIE, tipoSubclase } from './dnd/bibliotecaTipos';
 import { CLASE_PROPIA_VACIA } from './dnd/clasePropia';
 import { claveNombre } from './dnd/bibliotecaDiff';
 import { ESPECIE_PROPIA_VACIA } from './dnd/especiePropia';
-import { obtenerDeBiblioteca } from '../../lib/cartasService';
+import { actualizarEnBiblioteca, obtenerDeBiblioteca } from '../../lib/cartasService';
 import { textoEfecto } from './dnd/dndEfectos';
 import { flushSync } from 'react-dom';
 import { useCelular } from './useCelular';
@@ -38,7 +38,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../lib/cartasService';
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './dnd/dndData';
-import { buildDeck, fill, resumenTexto, masteryOptions, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
+import { buildDeck, fill, slug, resumenTexto, masteryOptions, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
 import './cartas.css';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -358,12 +358,75 @@ export default function CartasDnd() {
     const h = c.hidden || [];
     return { hidden: h.includes(key) ? h.filter((k) => k !== key) : [...h, key] };
   });
+  // Carta que sale de algo de la biblioteca del club (rasgo de especie, clase o subclase, o una carta del club):
+  // de dónde sale, para poder guardar la edición también en el club
+  const fuenteClub = (c) => {
+    if (!c || !userId) return null;
+    const k = c.key || '';
+    const enRasgos = (def, campo, tipo, filtro = () => true) => {
+      if (!def?.bib?.id) return null;
+      const i = (def.rasgos || []).findIndex((r) => filtro(r) && k.endsWith(`_${slug(r.name || '')}`));
+      return i >= 0 ? { campo, tipo, def, i, raw: def.rasgos[i] } : null;
+    };
+    if (c.kind === 'species' && ch.speciesId === 'propia') return enRasgos(ch.especiePropia, 'especiePropia', TIPO_ESPECIE);
+    if ((c.kind === 'class' || c.kind === 'subclass') && (c.clase || ch.classId) === 'propia') {
+      const r = enRasgos(ch.clasePropia, 'clasePropia', TIPO_CLASE, (x) => !!x.sub === (c.kind === 'subclass'));
+      if (r) return r;
+    }
+    if (c.kind === 'subclass' && ch.useCustomSubclass) return enRasgos(ch.customSubclass, 'customSubclass', tipoSubclase(paraClaseSub, d.cl.name));
+    if (c.kind === 'custom') {
+      const cc = (ch.customCards || []).find((x) => `custom_${x.id}` === k);
+      return cc?.bib?.id ? { campo: 'customCards', tipo: TIPO_DOTE, def: cc, raw: cc } : null;
+    }
+    return null;
+  };
   const openEdit = (c) => {
     const o = (ch.overrides || {})[c.key] || {};
-    setEditing({ key: c.key, original: c, name: o.name ?? c.name, cost: o.cost ?? c.cost, tag: o.tag ?? c.tag, desc: o.desc ?? c.desc, req: o.req ?? c.req ?? '', usesN: o.usesN ?? (c.uses?.n || ''), usesRest: o.usesRest ?? (c.uses?.rest || 'DL'), left: o.left ?? c.left, right: o.right ?? c.right });
+    // De la biblioteca: se edita su texto original (con {spellDC}, {INTn}…), no el ya calculado
+    const f = fuenteClub(c);
+    const base = f ? { desc: f.raw.desc || '', left: f.raw.left || '', right: f.raw.right || '' } : { desc: c.desc, left: c.left, right: c.right };
+    const usesN = o.usesN ?? (c.uses?.n || '');
+    setEditing({ key: c.key, original: c, name: o.name ?? c.name, cost: o.cost ?? c.cost, tag: o.tag ?? c.tag, desc: o.desc ?? base.desc, req: o.req ?? c.req ?? '', usesN, usesN0: usesN, usesRest: o.usesRest ?? (c.uses?.rest || 'DL'), left: o.left ?? base.left, right: o.right ?? base.right });
+  };
+  // Guarda la edición en la carta del personaje y en la biblioteca del club (versión nueva, con historial)
+  const [guardandoClub, setGuardandoClub] = useState(false);
+  const guardarEnClub = async () => {
+    const f = fuenteClub(editing.original);
+    if (!f) return;
+    const usosCambiados = String(editing.usesN) !== String(editing.usesN0);
+    const nUsos = Number(editing.usesN) > 0 ? Number(editing.usesN) : 0;
+    let nuevoDef;
+    if (f.campo === 'customCards') {
+      nuevoDef = { ...f.raw, name: editing.name, cost: editing.cost, tag: editing.tag, desc: editing.desc, req: editing.req, left: editing.left, right: editing.right,
+        ...(usosCambiados ? { usesN: nUsos || '', usesRest: nUsos ? editing.usesRest : '' } : {}) };
+    } else {
+      const rasgo = { ...f.raw, name: editing.name, cost: editing.cost, desc: editing.desc, left: editing.left, right: editing.right,
+        uses: usosCambiados ? (nUsos ? { n: nUsos, rest: editing.usesRest === 'DC' ? 'DC' : 'DL' } : null) : f.raw.uses };
+      nuevoDef = { ...f.def, rasgos: f.def.rasgos.map((r, j) => (j === f.i ? rasgo : r)) };
+    }
+    setGuardandoClub(true);
+    try {
+      const datos = f.tipo.limpiar(nuevoDef);
+      const r = await actualizarEnBiblioteca({ id: f.def.bib.id, versionBase: f.def.bib.version, nombre: f.tipo.nombre(nuevoDef), libro: f.tipo.libro(nuevoDef), datos, nota: `Carta «${editing.name}» editada desde el taller` });
+      olvidarListasClub();
+      const conBib = { ...nuevoDef, bib: { id: f.def.bib.id, version: r.version, firma: f.tipo.firma(nuevoDef) } };
+      update((c) => {
+        const ov = { ...(c.overrides || {}) }; delete ov[editing.key];
+        if (f.campo === 'customCards') return { overrides: ov, customCards: (c.customCards || []).map((x) => (x.id === f.def.id ? { ...conBib, id: x.id } : x)) };
+        return { overrides: ov, [f.campo]: conBib };
+      });
+      setNotice(`«${editing.name}» guardada también en el club (versión ${r.version}). Los demás la traen con «Traer versiones nuevas».`);
+      setEditing(null);
+    } catch (e) {
+      setNotice(/mientras editabas/.test(e.message || '')
+        ? 'Alguien actualizó esa entrada en el club mientras editabas. Pulsa «Traer versiones nuevas» (paso 1) y vuelve a editarla.'
+        : `No se pudo guardar en el club: ${e.message || e}`);
+    } finally {
+      setGuardandoClub(false);
+    }
   };
   const saveEdit = () => {
-    const { key, original, ...vals } = editing;
+    const { key, original, usesN0, ...vals } = editing;
     update((c) => ({ overrides: { ...(c.overrides || {}), [key]: vals } }));
     setEditing(null);
   };
@@ -1891,7 +1954,12 @@ export default function CartasDnd() {
                     : <span />}
                   <div className="zc-row-end">
                     <button className="zc-btn zc-btn-ghost" onClick={() => setEditing(null)}>Cancelar</button>
-                    <button className="zc-btn zc-btn-gold" onClick={saveEdit}>Guardar cambios</button>
+                    {fuenteClub(editing.original) && (
+                      <button className="zc-btn" disabled={guardandoClub} title="Cambia la entrada de la biblioteca para todo el club (queda en su historial)" onClick={guardarEnClub}>
+                        {guardandoClub ? 'Guardando…' : 'Guardar también en el club'}
+                      </button>
+                    )}
+                    <button className="zc-btn zc-btn-gold" onClick={saveEdit}>Guardar solo aquí</button>
                   </div>
                 </div>
               </div>

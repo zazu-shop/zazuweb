@@ -176,10 +176,26 @@ export default function ImportarBiblioteca({ userId }) {
             ))}
           </div>
           <div className="zc-row-end">
+            {(() => {
+              // Seleccionar todo lo que se puede subir (nuevas y con cambios)
+              const subibles = filas.filter((f) => ['nueva', 'distinta'].includes(f.estado));
+              if (!subibles.length) return null;
+              const todas = subibles.every((f) => f.marcada);
+              return (
+                <button className="zc-btn" disabled={ocupado} onClick={() => setFilas(filas.map((f) => (['nueva', 'distinta'].includes(f.estado) ? { ...f, marcada: !todas } : f)))}>
+                  {todas ? 'Quitar selección' : `Seleccionar todo (${subibles.length})`}
+                </button>
+              );
+            })()}
+            {cuenta('distinta') > 0 && (
+              <button className="zc-btn" disabled={ocupado} onClick={() => { const todas = filas.filter((f) => f.estado === 'distinta').every((f) => f.marcada); setFilas(filas.map((f) => (f.estado === 'distinta' ? { ...f, marcada: !todas } : f))); }}>
+                {filas.filter((f) => f.estado === 'distinta').every((f) => f.marcada) ? 'Desmarcar las con cambios' : `Marcar las ${cuenta('distinta')} con cambios`}
+              </button>
+            )}
             <button className="zc-btn zc-btn-ghost" onClick={() => setFilas(null)} disabled={ocupado}>Cerrar</button>
             <button className="zc-btn zc-btn-gold" onClick={procesar} disabled={ocupado || !marcadas}>{ocupado ? 'Subiendo…' : `Subir ${marcadas} marcada${marcadas === 1 ? '' : 's'}`}</button>
           </div>
-          <p className="zc-hint">Las «con cambios» vienen sin marcar: actualizar cambia lo que usa todo el club (queda en el historial).</p>
+          <p className={`zc-hint ${cuenta('distinta') && !filas.some((f) => f.estado === 'distinta' && f.marcada) ? 'zb-aviso' : ''}`}>Las «con cambios» vienen sin marcar: actualizar cambia lo que usa todo el club (queda en el historial). Para subir una versión nueva de un libro, usa «Marcar las … con cambios». Luego cada jugador las trae con «Traer versiones nuevas».</p>
         </>
       )}
     </div>
