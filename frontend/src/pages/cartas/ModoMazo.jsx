@@ -403,7 +403,10 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           onCerrarAviso={() => set({ concAviso: '' })}
           onSalvar={() => {
             const con = stats?.pruebas?.salvaciones?.find((x) => x.ab === 'CON');
-            setTirada({ titulo: `Concentración · ${estado.conc.name}`, tipo: 'golpe', golpe: con?.mod || 0, prueba: `Salvación de Constitución · CD ${estado.concDano.cd}`, desglose: con?.desglose });
+            // Ventaja si un rasgo la da en CON siempre o para mantener la Concentración (Lanzador de Guerra…)
+            const conVent = (con?.ventaja?.length || con?.ventajaSi?.some((v) => /concentraci/i.test(v.cuando))) ? 'ventaja' : 'normal';
+            setTirada({ titulo: `Concentración · ${estado.conc.name}`, tipo: 'golpe', golpe: con?.mod || 0, prueba: `Salvación de Constitución · CD ${estado.concDano.cd}`, desglose: con?.desglose, ventaja: conVent,
+              notasVentaja: [...(con?.ventaja || []).map((f) => `Ventaja por ${f}`), ...(con?.ventajaSi || []).filter((v) => /concentraci/i.test(v.cuando)).map((v) => `Ventaja por ${v.fuente}`)] });
           }}
         />
       )}
@@ -993,7 +996,7 @@ const masMenos = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
 function Pruebas({ pruebas, onTirar }) {
   const [todas, setTodas] = useState(false);
-  const tirar = (titulo, mod, prueba, desglose) => onTirar({ titulo, tipo: 'golpe', golpe: mod, prueba, desglose });
+  const tirar = (titulo, mod, prueba, desglose, ventaja = 'normal', notas = []) => onTirar({ titulo, tipo: 'golpe', golpe: mod, prueba, desglose, ventaja, notasVentaja: notas });
   const suyas = pruebas.habilidades.filter((h) => h.nivel);
   const resto = pruebas.habilidades.filter((h) => !h.nivel);
   const chipHab = (h) => (
@@ -1009,12 +1012,22 @@ function Pruebas({ pruebas, onTirar }) {
       <h4 className="zm-pruebas-tit">Tiradas de salvación</h4>
       <div className="zm-pruebas-salv">
         {pruebas.salvaciones.map((x) => (
-          <button key={x.ab} className={`zm-prueba is-${x.comp ? 'comp' : 'nada'}`} onClick={() => tirar(`Salvación de ${NOMBRE_CAR[x.ab]}`, x.mod, 'Tirada de salvación', x.desglose)} title={x.comp ? 'Competente' : ''}>
-            <span className="zm-prueba-nom">{x.ab}{x.comp && <i aria-label="competente">●</i>}</span>
+          <button key={x.ab} className={`zm-prueba is-${x.comp ? 'comp' : 'nada'}${x.ventaja?.length ? ' has-vent' : x.ventajaSi?.length ? ' has-vent-si' : ''}`}
+            onClick={() => tirar(`Salvación de ${NOMBRE_CAR[x.ab]}`, x.mod, 'Tirada de salvación', x.desglose, x.ventaja?.length ? 'ventaja' : 'normal', [...(x.ventaja || []).map((f) => `Ventaja por ${f}`), ...(x.ventajaSi || []).map((v) => `Ventaja ${v.cuando} (${v.fuente})`)])}
+            title={[x.comp ? 'Competente' : '', ...(x.ventaja || []).map((f) => `Ventaja: ${f}`), ...(x.ventajaSi || []).map((v) => `Ventaja ${v.cuando}: ${v.fuente}`)].filter(Boolean).join(' · ')}>
+            <span className="zm-prueba-nom">{x.ab}{x.comp && <i aria-label="competente">●</i>}{x.ventaja?.length ? <em className="zm-vent" aria-label="con ventaja">V</em> : x.ventajaSi?.length ? <em className="zm-vent is-si" aria-label="ventaja en algunos casos">V*</em> : null}</span>
             <b>{masMenos(x.mod)}</b>
           </button>
         ))}
       </div>
+      {(pruebas.salvaciones.some((x) => x.ventaja?.length || x.ventajaSi?.length) || pruebas.ventajasGenerales?.length > 0) && (
+        <ul className="zm-ventajas">
+          {Object.entries(pruebas.salvaciones.reduce((m, x) => { (x.ventaja || []).forEach((f) => { (m[f] = m[f] || []).push(x.ab); }); return m; }, {}))
+            .map(([f, abs]) => <li key={'a' + f}><em className="zm-vent">V</em> <b>{abs.join(', ').replace(/, ([^,]+)$/, ' y $1')}</b> siempre: {f}</li>)}
+          {pruebas.salvaciones.flatMap((x) => (x.ventajaSi || []).map((v) => <li key={'c' + x.ab + v.fuente}><em className="zm-vent is-si">V*</em> <b>{NOMBRE_CAR[x.ab]}</b> {v.cuando}: {v.fuente}</li>))}
+          {(pruebas.ventajasGenerales || []).map((v) => <li key={'g' + v.fuente}><em className="zm-vent is-si">V*</em> Cualquier salvación {v.cuando}: {v.fuente}</li>)}
+        </ul>
+      )}
       {suyas.length > 0 && (
         <>
           <h4 className="zm-pruebas-tit">Tus habilidades</h4>

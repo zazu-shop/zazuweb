@@ -579,7 +579,15 @@ export function derive(ch) {
   especiales.forEach(({ fuente }, id) => { if (!granted.has(id) && !siempre.has(id)) siempre.set(id, fuente); });
   deTipo(efectos, 'conjuro').filter((x) => !['gratis', 'voluntad', 'rasgo', 'ritual'].includes(x.e.modo) && conEspacio(x) && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell) && !siempre.has(x.e.spell)) siempre.set(x.e.spell, x.label); });
   // Los conjuros propios (de otros libros) cuentan igual: trucos, libro del mago y preparados
-  const propiosCustom = (ch.customSpells || []).filter((x) => x?.name?.trim()).map((x) => ({
+  // Un conjuro propio con el mismo nombre (en español o inglés) que uno que ya tienes no se repite ni cuenta dos veces
+  const normN = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const yaTienes = new Set([...(ch.spells || []), ...granted.keys(), ...siempre.keys()].map((id) => SPELLS.find((x) => x.id === id)).filter(Boolean).flatMap((x) => [normN(x.name), normN(x.en)]).filter(Boolean));
+  const repetidos = new Set();
+  const propiosCustom = (ch.customSpells || []).filter((x) => x?.name?.trim()).filter((x) => {
+    const k = normN(x.name);
+    if (yaTienes.has(k) || (x.en && yaTienes.has(normN(x.en)))) { repetidos.add(x.id); return false; }
+    yaTienes.add(k); return true;
+  }).map((x) => ({
     id: x.id, name: x.name.trim(), en: x.en || '', lvl: Math.max(0, Math.min(9, Number(x.lvl) || 0)), school: x.school || '', ritual: !!x.ritual,
     cls: Array.isArray(x.clases) ? x.clases : [], custom: true,
   }));
@@ -640,7 +648,7 @@ export function derive(ch) {
   (ch.customSpells || []).forEach((c) => revisar(c.name, c.libro, 'conjuro'));
   // Conjuros que se suman a la lista de tu clase (por ejemplo, los de una marca de dragón)
   const listaExtra = new Set(deTipo(efectos, 'listaExtra').flatMap((x) => x.e.spells || []));
-  return { poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  return { conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -732,7 +740,10 @@ const CUANDO_RASGO = {
 export function cuandoReaccion(c) {
   if (c.spellId && CUANDO_CONJURO[c.spellId]) return CUANDO_CONJURO[c.spellId];
   if (CUANDO_RASGO[c.name]) return CUANDO_RASGO[c.name];
-  const t = String(c.desc || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // «Reacción cuando…» / «Reacción al…» al inicio (conjuros de libros): se quita «Reacción» y se lee el resto
+  const t = String(c.desc || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().replace(/^Reacci[oó]n\s+(?=(cuando|al)\b)/i, '');
+  const pre = String(c.desc || '').replace(/<[^>]+>/g, '').trim().match(/^Reacci[oó]n\s+((?:cuando|al)\b[^:]+):/i);
+  if (pre) return pre[1].trim();
   const m = t.match(/(?:^|[.:]\s)((?:cuando|al recibir|al ser|si (?:tú|un|una|alguien|el|la))[^.:;]*?)(?=[,:;.]|$)/i);
   return m ? m[1].charAt(0).toLowerCase() + m[1].slice(1) : '';
 }
@@ -746,7 +757,7 @@ function spellReq(s) {
   else if (s.via) parts.push(`<b>1 vez gratis</b> por Descanso Largo (${s.via}); después, espacio de nivel ${s.lvl}+`);
   else parts.push(`Espacio de nivel ${s.lvl} o superior`);
   if (s.ritual && !s.especial) parts.push('o como Ritual (+10 min, sin espacio)');
-  const comp = SPELL_COMPONENTS[s.id] || (s.c ? { c: s.c } : null);
+  const comp = SPELL_COMPONENTS[s.id] || (s.c ? { c: s.c, m: s.m } : null);
   if (comp) {
     const notas = [];
     if (comp.c.includes('S')) notas.push('una mano libre');
@@ -1080,7 +1091,7 @@ export function buildDeck(ch) {
     }));
 
   // 5b. Conjuros propios (de libros que no están cargados): carta y tirada como los demás
-  (ch.customSpells || []).filter((s) => s?.name?.trim()).forEach((s) => {
+  (ch.customSpells || []).filter((s) => s?.name?.trim() && !d.conjurosRepetidos.has(s.id)).forEach((s) => {
     const lvl = Math.max(0, Math.min(9, Number(s.lvl) || 0));
     // Sin preparar no va al mazo (el mago conserva sus rituales, como con los del PHB)
     const sinPreparar = lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id);
@@ -1096,7 +1107,8 @@ export function buildDeck(ch) {
       spellId: s.id, spellLevel: lvl, via: '', ritual: !!s.ritual, conc, school: s.school || '', rango: s.r || '',
       cost: s.t || '1A', costSub: lvl === 0 ? 'Truco' : s.ritual ? 'Ritual' : `Nivel ${lvl}`,
       tag: `${lvl === 0 ? 'Truco' : 'Nivel ' + lvl} · ${sinPreparar ? 'solo ritual' : libro?.abrev || s.school || 'propio'}`, name: s.name.trim(), en: s.en || '', sinPreparar,
-      desc: fill(s.desc || '', d), req: '', uses: null,
+      // Requisitos como en los conjuros del PHB: acción, espacio, ritual, componentes y concentración
+      desc: fill(s.desc || '', d), req: spellReq({ id: s.id, t: s.t || '1A', lvl, ritual: !!s.ritual, c: s.c || '', m: s.m || '', d: s.conc || /^conc/i.test(dur) ? 'Conc.' : '' }), uses: null,
       left: [s.r, s.conc && !/^Conc/i.test(dur) ? `Conc. ${dur || '1 min'}` : dur].filter(Boolean).join(' · '),
       right: auto ? fill(s.right || '', d) : dmg ? `${dmg}${s.tipoDano ? ` ${s.tipoDano}` : ''}` : s.tipo === 'salvacion' ? `CD ${d.spellDC}` : fill(s.right || '', d),
       ...(auto ? {} : { conjuroPropio: { tipo: s.tipo, salva: s.salva || 'DES', dmg, tipoDano: s.tipoDano || '' } }),
@@ -1345,8 +1357,10 @@ export function resumenTexto(ch) {
   L.push(`(Los números ${ch.scoresAre === 'total' ? 'se copiaron como totales de la hoja' : 'se escribieron como base sin bonos'}.)`);
 
   titulo('Salvaciones');
-  L.push(ABILITIES_ORDEN.map((a) => `${a} ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0))}${d.saves.has(a) ? '*' : ''}`).join('  '));
-  L.push('(* = competente)');
+  const vSalv = ventajasEnSalvaciones(cards);
+  L.push(ABILITIES_ORDEN.map((a) => `${a} ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0))}${d.saves.has(a) ? '*' : ''}${vSalv.porCar[a].auto.length ? ' (V)' : ''}`).join('  '));
+  L.push(`(* = competente${ABILITIES_ORDEN.some((a) => vSalv.porCar[a].auto.length) ? ' · (V) = con Ventaja siempre' : ''})`);
+  lineasVentajaSalv(vSalv).forEach((x) => L.push(`- ${x}`));
 
   titulo('Habilidades');
   SKILLS.forEach(([n, ab]) => {
@@ -1421,4 +1435,47 @@ export function dotesDelPersonaje(ch, d) {
     else if (cc) l.push(`${conLibro(cc)} (nv ${level})`);
   });
   return l;
+}
+
+// Ventajas en tiradas de salvación que te dan tus propias cartas (especie, clase, subclase, dotes, libros…).
+// Lee el texto de cada carta, así sirve también para las del club. Devuelve, por característica, las que
+// aplican siempre (auto) y las que dependen de algo (cond: contra una condición, en Furia, para Concentración…),
+// y aparte las que no nombran característica (general: contra Asustado, salvaciones de muerte…).
+const AB_SALV = [['FUE', /\b(fuerza|fue)\b/], ['DES', /\b(destreza|des)\b/], ['CON', /\b(constituci[oó]n|con)\b/], ['INT', /\b(inteligencia|int)\b/], ['SAB', /\b(sabidur[ií]a|sab)\b/], ['CAR', /\b(carisma|car)\b/]];
+export function ventajasEnSalvaciones(cards) {
+  const porCar = Object.fromEntries(AB_SALV.map(([a]) => [a, { auto: [], cond: [] }]));
+  const general = [];
+  (cards || []).filter((c) => !c.hidden && !['spell', 'weapon', 'hero'].includes(c.kind)).forEach((c) => {
+    const texto = String(c.desc || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+    texto.split(/(?<=[.;])\s+/).forEach((frase) => {
+      const f = frase.toLowerCase();
+      // «Ventaja» propia en salvaciones (no «Desventaja», ni la que das a otras criaturas)
+      if (!/(^|[^a-zñ])ventaja/.test(f) || !/salvaci/.test(f)) return;
+      const iV = f.search(/(^|[^a-zñ])ventaja/);
+      if (/criaturas?|objetivo|enemigos|aliados|montura/.test(f.slice(0, iV + 1)) || /(^|[^a-zñ])ventaja (en (ataques|pruebas de carisma)|contra criaturas)/.test(f) && !/salvaci/.test(f.slice(iV, iV + 40))) return;
+      const tramo = f.slice(iV, iV + 140);
+      const abs = AB_SALV.filter(([, re]) => re.test(tramo.split(/[.;]/)[0])).map(([a]) => a);
+      // Rasgos que se activan (Furia…) solo valen mientras están activos
+      const activa = c.cost && !/^pasiva$/i.test(c.cost) ? `con ${c.name} activa` : '';
+      const m = tramo.match(/(para (?:evitar|mantener)[^,;.]*|contra [^,;.]*?(?= y |[,;.]|$)|mientras [^,;.]*|durante [^,;.]*|de muerte)/);
+      const cuando = m ? m[1].replace(/^de muerte$/, 'en las de muerte') : activa;
+      const ya = (l) => l.some((x) => x.fuente === c.name && x.cuando === cuando);
+      if (!abs.length) { if (cuando && !ya(general)) general.push({ fuente: c.name, cuando }); return; }
+      abs.forEach((a) => { if (cuando) { if (!ya(porCar[a].cond)) porCar[a].cond.push({ fuente: c.name, cuando }); } else if (!porCar[a].auto.includes(c.name)) porCar[a].auto.push(c.name); });
+    });
+  });
+  return { porCar, general };
+}
+
+// Las ventajas en salvaciones en frases cortas (para la ficha y el resumen)
+const NOMBRE_SALV = { FUE: 'Fuerza', DES: 'Destreza', CON: 'Constitución', INT: 'Inteligencia', SAB: 'Sabiduría', CAR: 'Carisma' };
+const yLista = (l) => l.join(', ').replace(/, ([^,]+)$/, ' y $1');
+export function lineasVentajaSalv(v) {
+  const porFuente = {};
+  Object.entries(v.porCar).forEach(([a, x]) => x.auto.forEach((f) => { (porFuente[f] = porFuente[f] || []).push(NOMBRE_SALV[a]); }));
+  return [
+    ...Object.entries(porFuente).map(([f, abs]) => `Ventaja en salvaciones de ${yLista(abs)}: ${f}`),
+    ...Object.entries(v.porCar).flatMap(([a, x]) => x.cond.map((c) => `Ventaja en salvaciones de ${NOMBRE_SALV[a]} ${c.cuando}: ${c.fuente}`)),
+    ...v.general.map((c) => `Ventaja en salvaciones ${c.cuando}: ${c.fuente}`),
+  ];
 }

@@ -1799,3 +1799,17 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
   .zc-header.is-pegado .zc-char-pick, .zc-header.is-pegado .zc-char-reglas { display: none; }
 }
 @media print { .zc-header { position: static; } }
+
+/* Ventaja en salvaciones por rasgos (modo mazo) */
+.zm-vent { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 4px; padding: 0 3px; border-radius: 4px; font: 700 10px/1 'JetBrains Mono', monospace; font-style: normal; color: #1a0f05; background: #e8c468; }
+.zm-vent.is-si { background: transparent; color: #e8c468; border: 1px solid #e8c468; }
+.zm-prueba.has-vent { border-color: #e8c468; box-shadow: inset 0 0 0 1px rgba(232, 196, 104, .35); }
+.zm-ventajas { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 4px; font-size: 13px; color: #cfc4ae; }
+.zm-ventajas b { color: var(--parch, #ECE3CE); }
+.zd-notas-vent { margin: 0 0 6px; text-align: center; font-size: 12.5px; color: #e8c468; }
+
+/* Personaje guardado: sin panel lateral en escritorio; se vuelve a mostrar al tocar «Editar» */
+@media (min-width: 901px) {
+  .zc-layout.is-bloqueado { grid-template-columns: minmax(0, 1fr); }
+  .zc-layout.is-bloqueado > .zc-wizard { display: none; }
+}

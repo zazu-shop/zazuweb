@@ -38,7 +38,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../lib/cartasService';
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './dnd/dndData';
-import { buildDeck, fill, slug, resumenTexto, masteryOptions, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
+import { buildDeck, ventajasEnSalvaciones, fill, slug, resumenTexto, masteryOptions, newCharacter, zazuExample, mod, fmt, masteryCount, masteredIds, duplicatedCustoms } from './dnd/dndCalc';
 import './cartas.css';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -153,6 +153,8 @@ export default function CartasDnd() {
   const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
   const usarImagen = (key, src) => { update((x) => ({ art: { ...x.art, [key]: src } })); setMisImg(null); };
   const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
+  // Ventajas en salvaciones que dan tus propias cartas (Dual Mind, Astucia Gnómica, Sentido del Peligro…)
+  const ventajas = useMemo(() => ventajasEnSalvaciones(cards), [cards]);
   // Lo de la biblioteca del club que es de los libros de esta partida: sale directo en cada lista de elección
   const clubOn = !!userId && [...d.libros].some((l) => l !== 'phb');
   const deMisLibros = (l) => l.filter((x) => x.libro && libroEn(x.libro, d.libros));
@@ -662,7 +664,8 @@ export default function CartasDnd() {
         <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
       )}
 
-      <div className="zc-layout">
+      {/* Personaje guardado: en escritorio las cartas ocupan todo el ancho hasta tocar «Editar» arriba */}
+      <div className={`zc-layout${bloqueado ? ' is-bloqueado' : ''}`}>
         {/* ---------------- Asistente ---------------- */}
         <aside className="zc-wizard no-print">
           {bloqueado ? (
@@ -2053,7 +2056,9 @@ export default function CartasDnd() {
                 reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),
                 // Salvaciones, habilidades y pruebas de característica para tirar d20 desde el modo mazo
                 pruebas: {
+                  ventajasGenerales: ventajas.general,
                   salvaciones: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + (d.saves.has(a) ? d.prof : 0), comp: d.saves.has(a),
+                    ventaja: ventajas.porCar[a].auto, ventajaSi: ventajas.porCar[a].cond,
                     desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.saves.has(a) ? [['Competencia', d.prof]] : [])] })),
                   // Aprendiz de Todo (bardo) también suma a las pruebas de característica pura
                   caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + d.jack + d.bonoGlamur(a), desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.jack ? [['Aprendiz de Todo', d.jack]] : []), ...(d.bonoGlamur(a) ? [['Glamur de Otro Mundo (Sabiduría)', d.bonoGlamur(a)]] : [])] })),

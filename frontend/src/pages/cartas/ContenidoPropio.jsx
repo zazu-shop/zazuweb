@@ -146,6 +146,7 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
         <div key={s.id} className="zc-custom-row">
           <span>{s.name} <small className="zc-muted">{Number(s.lvl) ? `Nv ${s.lvl}` : 'Truco'}{libroDe(s.libro)?.abrev ? ` · ${libroDe(s.libro).abrev}` : ''}{s.conc ? ' · conc.' : ''}</small>
             {ligaOn && prohibidoLiga(s, 'conjuro') ? <small className="zc-warn"> · prohibido en la Liga</small> : null}{s.libro && d.libros && !libroEn(s.libro, d.libros) ? <small className="zc-fuera"> · fuera de tus libros</small> : null}
+            {d.conjurosRepetidos?.has(s.id) ? <small className="zc-warn"> · ya lo tienes: no se repite en el mazo ni cuenta</small> : null}
           </span>
           <ClubDeItem tipo={TIPO_CONJURO} def={s} userId={userId} aplicar={guardarClub} setMsg={setMsg} />
           <button className="zc-link" onClick={() => setDraft({ ...VACIO, ...s, dur: s.dur ?? s.d ?? '', tipo: s.tipo || 'auto' })}>Editar</button>
@@ -180,6 +181,10 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
             <label className="zc-field"><span>Duración</span><input value={draft.dur} placeholder="Instantáneo, 1 min, 1 h…" onChange={(e) => set({ dur: e.target.value })} /></label>
             <label className="zl-check zp-check"><input type="checkbox" checked={!!draft.conc} onChange={(e) => set({ conc: e.target.checked })} /><span>Concentración</span></label>
             <label className="zl-check zp-check"><input type="checkbox" checked={!!draft.ritual} onChange={(e) => set({ ritual: e.target.checked })} /><span>Ritual</span></label>
+          </div>
+          <div className="zc-row">
+            <label className="zc-field"><span>Componentes</span><input value={draft.c || ''} maxLength={12} placeholder="V, S, M" onChange={(e) => set({ c: e.target.value.toUpperCase() })} /></label>
+            <label className="zc-field"><span>Material con costo</span><input value={draft.m || ''} maxLength={120} placeholder="solo si tiene precio o se consume" onChange={(e) => set({ m: e.target.value })} /></label>
           </div>
           <div className="zc-row">
             <label className="zc-field"><span>Cómo funciona</span>

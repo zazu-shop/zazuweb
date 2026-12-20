@@ -3,7 +3,7 @@
 // Se abre en una pestaña propia lista para imprimir; desde el diálogo de impresión se guarda como PDF.
 import { SKILLS, WEAPONS } from './dndData';
 import { SKILLS_EN } from './dndIngles';
-import { buildDeck, dotesDelPersonaje, fmt, masteryCount, masteredIds } from './dndCalc';
+import { buildDeck, ventajasEnSalvaciones, lineasVentajaSalv, dotesDelPersonaje, fmt, masteryCount, masteredIds } from './dndCalc';
 import { LIGA, faccionLiga, libroDe, librosUsadosTexto } from './ligaT3';
 
 
@@ -30,6 +30,7 @@ export function fichaHtml(ch, opciones = {}) {
   const retrato = urlSegura(ch.art?.hero || ch.art?.full_hero);
   const pas = (n) => 10 + d.skillBonus(n);
   const conjuros = cards.filter((c) => c.kind === 'spell' && !c.hidden);
+  const vSalv = ventajasEnSalvaciones(cards); // ventaja en salvaciones por rasgos (Dual Mind, Astucia Gnómica…)
   const rasgos = cards.filter((c) => !['hero', 'spell', 'weapon'].includes(c.kind) && !c.hidden);
   const pasivas = rasgos.filter((c) => !c.cost || c.cost === 'Pasiva');
   const armas = rolls.filter((r) => r.grupo === 'Armas' || r.grupo === 'Extras al impactar');
@@ -87,8 +88,9 @@ export function fichaHtml(ch, opciones = {}) {
           <span>${NOMBRE[a]}</span>
           <b>${fmt(d.m[a])}</b>
           <em>${d.scores[a]}</em>
-          <small class="${d.saves.has(a) ? 'comp' : ''}">salv. ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0))}</small>
+          <small class="${d.saves.has(a) ? 'comp' : ''}">salv. ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0))}${vSalv.porCar[a].auto.length ? '<i class="vent" title="Ventaja">V</i>' : vSalv.porCar[a].cond.length ? '<i class="vent si" title="Ventaja en algunos casos">V*</i>' : ''}</small>
         </div>`).join('')}
+      ${lineasVentajaSalv(vSalv).length ? `<ul class="vent-salv">${lineasVentajaSalv(vSalv).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     </section>`;
 
   const habilidades = `
@@ -280,6 +282,10 @@ h1 { font: 900 22pt/1 'Cinzel', serif; letter-spacing: .03em; color: #fff7df; ma
 .car small { margin-top: .6mm; font-size: 7.3pt; color: var(--tenue); }
 .car small.comp { color: var(--vio); font-weight: 700; }
 .car small.comp::before { content: '● '; }
+.car .vent { display: inline-block; margin-left: 1mm; padding: 0 .8mm; border-radius: .6mm; background: var(--oro2); color: #2a1606; font: 700 5.8pt/1.4 'JetBrains Mono', monospace; font-style: normal; }
+.car .vent.si { background: #fff; color: var(--oro); border: 1px solid var(--oro2); }
+.vent-salv { grid-column: 1 / -1; margin: .5mm 0 0; padding-left: 3.5mm; font-size: 7.6pt; color: var(--tinta); }
+.vent-salv li { margin-bottom: .2mm; }
 
 /* Cajas con banda de color por sección */
 .caja { --c: var(--oro); --c2: var(--oro2); border: 1px solid var(--linea); border-radius: 2mm; padding: 0 2.5mm 2.2mm; background: rgba(255,255,255,.75); break-inside: avoid; overflow: hidden; }

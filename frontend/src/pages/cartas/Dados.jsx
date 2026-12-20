@@ -89,7 +89,7 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
   const opcion = opciones ? opciones[Math.min(opIdx, opciones.length - 1)] : null;
   const danoBase = opcion ? opcion.dmg : tirada.dano;
   const armasGrandes = opcion ? !!opcion.gwf : !!tirada.gwf; // Combate con Armas Grandes: 1 y 2 cuentan como 3
-  const [ventaja, setVentaja] = useState('normal');
+  const [ventaja, setVentaja] = useState(['ventaja', 'desventaja'].includes(tirada.ventaja) ? tirada.ventaja : 'normal'); // un rasgo puede darla de entrada
   // Extras que se suman al daño: los de "al impactar" (Ataque Furtivo, Maleficio, Furia…) y dados libres
   const [sumar, setSumar] = useState([]); // [{ id, name, dmg, tipo }]
   const alternar = (x) => setSumar((l) => (l.some((y) => y.id === x.id) ? l.filter((y) => y.id !== x.id) : [...l, x]));
@@ -349,6 +349,7 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
           </div>
         )}
         <div className="zd-acciones">
+          {modo === 'golpe' && tirada.notasVentaja?.length > 0 && <p className="zd-notas-vent">{tirada.notasVentaja.join(' · ')}</p>}
           {modo === 'golpe' && (
             <div className="zd-ventaja" role="group" aria-label="Ventaja">
               {[['desventaja', 'Desventaja'], ['normal', 'Normal'], ['ventaja', 'Ventaja']].map(([k, l]) => (
