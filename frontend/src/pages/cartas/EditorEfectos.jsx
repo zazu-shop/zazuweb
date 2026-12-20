@@ -2,7 +2,7 @@
 // Editor de «efectos que suman»: se usa en los rasgos de la clase propia y en las cartas personalizadas.
 import { useMemo, useState } from 'react';
 import { SKILLS, SPELLS } from './dnd/dndData';
-import { ABS, ARMADURAS_EF, CAMPO_ELEGIBLE, DANOS, ESCUELAS, HERRAMIENTAS, HERRAMIENTAS_ARTESANO, IDIOMAS, MODOS_VEL, SENTIDOS, TIPOS_EFECTO, nuevoEfecto, opcionesDe, textoEfecto } from './dnd/dndEfectos';
+import { ABS, ARMADURAS_EF, CAMPO_ELEGIBLE, DANOS, ESCUELAS, HERRAMIENTAS, HERRAMIENTAS_ARTESANO, IDIOMAS, MODOS_VEL, MODOS_CONJURO, SENTIDOS, TIPOS_EFECTO, nuevoEfecto, opcionesDe, textoEfecto } from './dnd/dndEfectos';
 
 function Num({ label, value, onChange, min = -10, max = 120, step = 1 }) {
   return (
@@ -74,7 +74,7 @@ function Campos({ e, set, conjurosPorNivel }) {
   const skills = SKILLS.map(([n]) => n);
   if (e.elegir && CAMPO_ELEGIBLE[e.t]) {
     if (e.t === 'car') return (<><Num label="Cuánto" value={e.n} onChange={(n) => set({ n })} /><Num label="Máximo" value={e.max} min={1} max={30} onChange={(max) => set({ max })} /></>);
-    if (e.t === 'conjuro') return <Sel label="Cómo" value={e.modo} onChange={(modo) => set({ modo })} opciones={[['siempre', 'Siempre preparado (no cuenta)'], ['gratis', '1 vez gratis por descanso largo']]} />;
+    if (e.t === 'conjuro') return <Sel label="Cómo" value={e.modo} onChange={(modo) => set({ modo })} opciones={MODOS_CONJURO} />;
     return null;
   }
   switch (e.t) {
@@ -103,7 +103,7 @@ function Campos({ e, set, conjurosPorNivel }) {
             ))}
           </select>
         </label>
-        <Sel label="Cómo" value={e.modo} onChange={(modo) => set({ modo })} opciones={[['siempre', 'Siempre preparado (no cuenta)'], ['gratis', '1 vez gratis por descanso largo']]} />
+        <Sel label="Cómo" value={e.modo} onChange={(modo) => set({ modo })} opciones={MODOS_CONJURO} />
       </>
     );
     case 'reemplaza': return (<label className="zc-field"><span>Nombre del rasgo de la clase (como sale en su carta)</span><input value={e.texto || ''} onChange={(ev) => set({ texto: ev.target.value })} placeholder="Ej.: Imposición de Manos" /></label>);

@@ -9,7 +9,7 @@ export const EXTRA_SUBCLASSES = {
   // ------------------------------------------------------------ BÁRBARO
   barbaro: [
     { id: 'corazon-salvaje', name: 'Senda del Corazón Salvaje', features: [
-      f(3, 'Hablante Animal', 'Ritual', 'Puedes lanzar <i>Sentido Bestial</i> y <i>Hablar con los Animales</i> solo como rituales.', 'Rituales', 'Animales'),
+      f(3, 'Hablante Animal', 'Ritual', 'Puedes lanzar <i>Sentido de Bestia</i> y <i>Hablar con los Animales</i> solo como rituales.', 'Rituales', 'Animales'),
       f(3, 'Furia de lo Salvaje', 'Pasiva', 'Al entrar en Furia eliges: <b>Oso</b> (Resistencia a casi todo el daño), <b>Águila</b> (Correr y Destrabarse como BA) o <b>Lobo</b> (aliados con Ventaja contra enemigos a 5 pies de ti).', 'Al entrar en Furia', 'Oso/Águila/Lobo'),
       f(6, 'Aspecto de lo Salvaje', 'Pasiva', 'Eliges tras un DL: <b>Búho</b> (Visión en la oscuridad 60), <b>Pantera</b> (velocidad de trepar) o <b>Salmón</b> (velocidad de nadar).', 'Tras un DL', 'Aspecto'),
       f(10, 'Hablante de la Naturaleza', 'Ritual', 'Puedes lanzar <i>Comunión con la Naturaleza</i> como ritual.', 'Ritual', 'Comunión'),

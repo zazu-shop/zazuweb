@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\CartasDnd.jsx
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import EstadoGuardado from './EstadoGuardado';
 import ClubCartas from './ClubCartas';
 import { abrirFicha } from './dnd/fichaDnd';
@@ -116,6 +116,7 @@ const NOMBRE_CORTO = { FUE: 'FUE', DES: 'DES', CON: 'CON', INT: 'INT', SAB: 'SAB
 export default function CartasDnd() {
   const [store, setStore] = useState(loadStore);
   const [step, setStep] = useState(0);
+  const cabRef = useRef(null); // cabecera fija al hacer scroll
   const [spellScope, setSpellScope] = useState('mine');
   const [spellQ, setSpellQ] = useState(''); // búsqueda de conjuros
   const [verSinComp, setVerSinComp] = useState(false); // mostrar armas sin competencia
@@ -568,8 +569,9 @@ export default function CartasDnd() {
 
   return (
     <LibrosCtx.Provider value={librosCtx}>
+    <CabeceraFija cabRef={cabRef} />
     <div className={`zc-page${ligaOn ? ' zc-liga' : ''}`} style={ligaOn && faccionLiga(ch.liga?.faccion) ? { '--fac': faccionLiga(ch.liga.faccion).color, '--fac2': faccionLiga(ch.liga.faccion).color2 } : undefined}>
-      <header className="zc-header no-print">
+      <header ref={cabRef} className="zc-header no-print">
         {ligaOn && LIGA.tema?.logo && (
           <div className="zc-liga-marca">
             <img className="zc-liga-logo" src={LIGA.tema.logo} alt={`${LIGA.nombre} · ${LIGA.sede}`} />
@@ -1480,7 +1482,7 @@ export default function CartasDnd() {
                     <p className="zc-hint">
                       {d.conjurosCuenta.trucos > 0 && <>Trucos: <b className={d.conjurosCuenta.trucosElegidos > d.conjurosCuenta.trucos ? 'zc-warn' : ''}>{d.conjurosCuenta.trucosElegidos} de {d.conjurosCuenta.trucos}</b> · </>}
                       {d.conjurosCuenta.libro
-                        ? <>Libro de conjuros: <b className={d.conjurosCuenta.enLista > d.conjurosCuenta.libro ? 'zc-warn' : ''}>{d.conjurosCuenta.enLista} de {d.conjurosCuenta.libro}</b>{d.conjurosCuenta.sabio ? <small className="zc-muted"> (incluye {d.conjurosCuenta.sabio.usados} de {d.conjurosCuenta.sabio.cupo} gratis de {d.conjurosCuenta.sabio.escuela})</small> : null} · </>
+                        ? <>Libro de conjuros: <b className={d.conjurosCuenta.enLista > d.conjurosCuenta.libro ? 'zc-warn' : ''}>{d.conjurosCuenta.enLista} de {d.conjurosCuenta.libro}</b>{d.conjurosCuenta.sabio ? <small className="zc-muted"> (incluye {d.conjurosCuenta.sabio.usados} de {d.conjurosCuenta.sabio.cupo} gratis de {d.conjurosCuenta.sabio.escuela}{d.conjurosCuenta.sabio.usados ? `: ${d.conjurosCuenta.sabio.nombres.join(', ')}, marcados con 🜁` : ', elige conjuros de esa escuela'})</small> : null} · </>
                         : d.preparaEnDL ? <>En tu lista: <b>{d.conjurosCuenta.enLista}</b> · </> : null}
                       Preparados: <b className={d.conjurosCuenta.preparadosElegidos > d.conjurosCuenta.preparados ? 'zc-warn' : ''}>{d.conjurosCuenta.preparadosElegidos} de {d.conjurosCuenta.preparados}</b>
                       {d.granted.size ? ` · además ${d.granted.size} de dotes o especie (✦, no cuentan)` : ''}
@@ -1498,7 +1500,7 @@ export default function CartasDnd() {
                             <span key={s.id} className="zc-tag zc-tag-spell is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦<small className="zc-en">{s.en}</small></span>
                           ) : (
                             <button key={s.id} className={`zc-tag zc-tag-spell ${ch.spells.includes(s.id) ? 'is-on' : ''} ${ch.spells.includes(s.id) && s.lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id) ? 'is-unprep' : ''}`} onClick={() => toggleIn('spells', s.id)} title={`${s.school}${s.en ? ' · ' + s.en : ''}`}>
-                              {s.name}{s.ritual ? ' ®' : ''}<small className="zc-en">{s.en}</small>
+                              {s.name}{s.ritual ? ' ®' : ''}{d.conjurosCuenta?.sabio?.ids?.includes(s.id) && <b className="zc-sabio" title={`Gratis por el Sabio de la ${d.conjurosCuenta.sabio.escuela}: no cuenta en el límite del libro`}> 🜁 gratis</b>}<small className="zc-en">{s.en}</small>
                             </button>
                           )
                         ))}
@@ -2074,4 +2076,42 @@ export default function CartasDnd() {
     </div>
     </LibrosCtx.Provider>
   );
+}
+
+// La cabecera (personaje, nombre, guardar…) queda fija bajo la barra del sitio al hacer scroll.
+// Mide la barra del sitio y la propia cabecera para que el panel de pasos no quede debajo,
+// y la marca «is-pegado» al despegarse para esconder lo secundario (pestañas de juego, logo de la Liga).
+function CabeceraFija({ cabRef }) {
+  useEffect(() => {
+    const cab = cabRef.current;
+    if (!cab) return undefined;
+    const pagina = cab.parentElement;
+    const barraSitio = () => {
+      const nav = document.querySelector('.zz-nav');
+      if (!nav) return 0;
+      const pos = getComputedStyle(nav).position;
+      return pos === 'sticky' || pos === 'fixed' ? nav.offsetHeight : 0;
+    };
+    const medir = () => {
+      pagina.style.setProperty('--zc-nav', `${barraSitio()}px`);
+      pagina.style.setProperty('--zc-cab', `${cab.offsetHeight}px`);
+    };
+    let marco = 0;
+    const alMover = () => {
+      cancelAnimationFrame(marco);
+      marco = requestAnimationFrame(() => {
+        const pegado = pagina.getBoundingClientRect().top < barraSitio() - 4;
+        if (cab.classList.contains('is-pegado') !== pegado) { cab.classList.toggle('is-pegado', pegado); medir(); }
+      });
+    };
+    medir(); alMover();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null;
+    ro?.observe(cab);
+    const nav = document.querySelector('.zz-nav');
+    if (nav) ro?.observe(nav);
+    window.addEventListener('scroll', alMover, { passive: true });
+    window.addEventListener('resize', medir);
+    return () => { ro?.disconnect(); cancelAnimationFrame(marco); window.removeEventListener('scroll', alMover); window.removeEventListener('resize', medir); };
+  }, [cabRef]);
+  return null;
 }

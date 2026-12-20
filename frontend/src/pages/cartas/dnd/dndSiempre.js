@@ -34,3 +34,16 @@ export const SIEMPRE_PREPARADOS = {
   'base:paladin': [[2, ["golpe-divino"]], [5, ["encontrar-corcel"]]],
   'base:druida': [[1, ["hablar-animales"]]],
 };
+
+// Conjuros que da un rasgo de clase o subclase sin ser «siempre preparados» normales. No cuentan en tus límites.
+// [nivel, conjuro, modo, rasgo]. Modos: «truco» (lo conoces), «gratis» (1 vez gratis por Descanso Largo o con espacios),
+// «siempre» (siempre preparado), «voluntad» (sin espacio, cuando quieras), «rasgo» (sin espacio, pagando el recurso
+// del rasgo) y «ritual» (solo como ritual).
+export const CONJUROS_DE_RASGO = {
+  'base:druida': [[2, 'encontrar-familiar', 'rasgo', 'Compañero Salvaje: con un espacio o un uso de Forma Salvaje, sin componentes materiales']],
+  'sombra': [[3, 'ilusion-menor', 'truco', 'Artes Sombrías'], [3, 'oscuridad', 'rasgo', 'Artes Sombrías: 1 punto de Concentración, sin espacio ni componentes']],
+  'elementos': [[3, 'elementalismo', 'truco', 'Manipular Elementos']],
+  'guerrero-psionico': [[18, 'telequinesis', 'gratis', 'Maestro Telequinético']],
+  'corazon-salvaje': [[3, 'sentido-bestia', 'ritual', 'Hablante Animal'], [3, 'hablar-animales', 'ritual', 'Hablante Animal'], [10, 'comunion-naturaleza', 'ritual', 'Hablante de la Naturaleza']],
+  'glamur': [[6, 'orden-imperiosa', 'rasgo', 'Manto de Majestad: como BA cada turno mientras dure, sin espacio']],
+};

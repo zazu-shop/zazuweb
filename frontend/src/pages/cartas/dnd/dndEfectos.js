@@ -113,7 +113,7 @@ function textoBase(e) {
       case 'resist': return `Resistencia a ${que} (a elegir)`;
       case 'herr': return `Herramientas: ${que} (a elegir)`;
       case 'idioma': return `Idioma: ${que} (a elegir)`;
-      case 'conjuro': return `${que[0].toUpperCase()}${que.slice(1)} ${e.modo === 'gratis' ? '(1 vez gratis por descanso largo)' : '(siempre preparado)'} (a elegir)`;
+      case 'conjuro': return `${que[0].toUpperCase()}${que.slice(1)} ${modoConjuroTexto(e.modo)} (a elegir)`;
       default: break;
     }
   }
@@ -133,7 +133,7 @@ function textoBase(e) {
     case 'idioma': return `Idioma: ${e.texto || '—'}`;
     case 'resist': return `Resistencia a ${e.texto}`;
     case 'sentido': return `${e.texto} ${num(e.n)} p`;
-    case 'conjuro': return `${nombreConjuro(e.spell)} ${e.modo === 'gratis' ? '(1 vez gratis por descanso largo)' : '(siempre preparado)'}`;
+    case 'conjuro': return `${nombreConjuro(e.spell)} ${modoConjuroTexto(e.modo)}`;
     case 'listaExtra': return `Amplía tu lista de conjuros: ${(e.spells || []).map(nombreConjuro).join(', ') || '—'}`;
     case 'reemplaza': return `Reemplaza el rasgo «${e.texto || '—'}» de la clase (su carta no sale)`;
     case 'cupo': return [num(e.trucos) ? `${signo(num(e.trucos))} trucos` : '', num(e.preparados) ? `${signo(num(e.preparados))} preparados` : ''].filter(Boolean).join(', ') || 'Sin cambio';
@@ -190,3 +190,15 @@ export const deTipo = (lista, t) => lista.filter((x) => x.e.t === t);
 export const sumaDe = (lista, t, filtro = () => true) => deTipo(lista, t).filter(filtro).reduce((s, x) => s + num(x.e.n), 0);
 export const esHabilidad = (s) => SKILLS.some((x) => x[0] === s);
 export { num as numEfecto };
+
+// Cómo se lanza un conjuro que da un rasgo (ninguno cuenta en tus límites de trucos o preparados)
+export const MODOS_CONJURO = [
+  ['siempre', 'Siempre preparado (no cuenta)'],
+  ['gratis', '1 vez gratis por descanso largo'],
+  ['voluntad', 'A voluntad, sin gastar espacio'],
+  ['rasgo', 'Sin espacio, pagando el recurso del rasgo'],
+  ['ritual', 'Solo como ritual'],
+];
+export function modoConjuroTexto(modo) {
+  return ({ gratis: '(1 vez gratis por descanso largo)', voluntad: '(a voluntad, sin espacio)', rasgo: '(sin espacio, con el recurso del rasgo)', ritual: '(solo como ritual)' })[modo] || '(siempre preparado)';
+}

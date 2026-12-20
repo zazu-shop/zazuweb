@@ -1,5 +1,6 @@
-const CACHE_NAME = "zazu-cache-v1";
-const SHELL = ["/", "/manifest.json", "/favicon.png", "/pwa-icon-192.png", "/pwa-icon-512.png"];
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\public\sw.js
+const CACHE_NAME = "zazu-cache-v2";
+const SHELL = ["/", "/manifest.json", "/favicon.png", "/pwa-icon-192.png", "/pwa-icon-512.png", "/pwa-maskable-192.png", "/pwa-maskable-512.png", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
