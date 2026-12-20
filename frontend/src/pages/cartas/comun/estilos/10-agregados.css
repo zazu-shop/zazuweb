@@ -95,7 +95,7 @@
    Mientras uno está abierto, la cabecera sube por encima de todo para que el panel cubra la pantalla. */
 .zc-header:has(.zk-back) { z-index: 2000; }
 .zc-header.is-pegado { box-shadow: 0 8px 20px rgba(0, 0, 0, .45); }
-.zc-header.is-pegado .zt-juegos, .zc-header.is-pegado .zc-liga-marca { display: none; }
+.zc-header.is-pegado .zt-juegos, .zc-header.is-pegado .zc-liga-marca, .zc-header.is-pegado .zc-cab-top { display: none; }
 .zc-wizard { top: calc(var(--zc-nav, 0px) + var(--zc-cab, 96px) + 12px); max-height: calc(100vh - var(--zc-nav, 0px) - var(--zc-cab, 96px) - 24px); }
 @media (max-width: 820px) {
   /* En el celular, al despegarse queda solo lo esencial en dos filas */
@@ -239,4 +239,19 @@
   .zm-hero-especial .zm-dg-btn b { font-size: 12px; }
   .zm-hero-especial .zm-dg-btn small { font-size: 10.5px; }
   .zm-hero-especial .zm-hp-pie > div > div:has(.zm-dg-btn + .zm-dg-btn) { flex-wrap: wrap; justify-content: flex-end; }
+}
+
+/* Encabezado: chips de juego a la izquierda y logos de la Liga a la derecha, en una sola fila */
+.zc-cab-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.zc-cab-top .zt-juegos { align-self: center; flex: none; }
+.zc-cab-top .zc-liga-marca { margin-left: auto; min-width: 0; }
+@media (max-width: 640px) {
+  /* Celular: chips apilados y logos más bajos para ahorrar alto */
+  .zc-cab-top { gap: 10px; }
+  .zc-cab-top .zt-juegos { display: inline-flex; flex-direction: column; border-radius: 10px; }
+  .zc-cab-top .zt-juegos a, .zc-cab-top .zt-juegos span { padding: 6px 12px; text-align: center; }
+  .zc-cab-top .zt-juegos > * + * { border-top: 1px solid var(--line); }
+  .zc-cab-top .zc-liga-marca { gap: 6px; }
+  .zc-cab-top .zc-liga-logo, .zc-cab-top .zc-liga-escudo { height: clamp(40px, 12.5vw, 56px); }
+  .zc-cab-top .zc-liga-logo { max-width: 100%; object-fit: contain; flex: 0 1 auto; min-width: 0; }
 }
