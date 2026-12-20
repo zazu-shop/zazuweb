@@ -1392,7 +1392,7 @@ export default function CartasDnd() {
                     if (!ch.shield && d.feats.some((x) => x.feat?.id === 'maestro-escudo')) avisos.push('Maestro del Escudo necesita que lleves escudo (el empujón y la protección contra salvaciones de DES).');
                     if (ch.armorId === 'ninguna' && d.fightingStyle === 'defensa') avisos.push('El estilo Defensa solo da +1 CA si llevas armadura.');
                     if (!ch.shield) cards.filter((c) => !c.hidden && c.kind !== 'spell' && /escudo|shield/i.test(`${c.req || ''} ${c.left || ''}`)).forEach((c) => avisos.push(`«${c.name}» pide escudo${c.req ? `: ${String(c.req).replace(/<[^>]+>/g, '')}` : ''}.`));
-                    return avisos.length ? <div className="zc-hint zc-warn">{avisos.map((t) => <p key={t} style={{ margin: 0 }}>🛡 {t}</p>)}</div> : null;
+                    return avisos.length ? <div className="zc-hint zc-warn">{avisos.map((t) => <p key={t} style={{ margin: 0 }}><IconoAviso />{t}</p>)}</div> : null;
                   })()}
                 </div>
                 {d.armorProf.size > 0 && (
@@ -1485,7 +1485,7 @@ export default function CartasDnd() {
                     <p className="zc-hint">
                       {d.conjurosCuenta.trucos > 0 && <>Trucos: <b className={d.conjurosCuenta.trucosElegidos > d.conjurosCuenta.trucos ? 'zc-warn' : ''}>{d.conjurosCuenta.trucosElegidos} de {d.conjurosCuenta.trucos}</b> · </>}
                       {d.conjurosCuenta.libro
-                        ? <>Libro de conjuros: <b className={d.conjurosCuenta.enLista > d.conjurosCuenta.libro ? 'zc-warn' : ''}>{d.conjurosCuenta.enLista} de {d.conjurosCuenta.libro}</b>{d.conjurosCuenta.sabio ? <small className="zc-muted"> (incluye {d.conjurosCuenta.sabio.usados} de {d.conjurosCuenta.sabio.cupo} gratis de {d.conjurosCuenta.sabio.escuela}{d.conjurosCuenta.sabio.usados ? `: ${d.conjurosCuenta.sabio.nombres.join(', ')}, marcados con 🜁` : ', elige conjuros de esa escuela'})</small> : null} · </>
+                        ? <>Libro de conjuros: <b className={d.conjurosCuenta.enLista > d.conjurosCuenta.libro ? 'zc-warn' : ''}>{d.conjurosCuenta.enLista} de {d.conjurosCuenta.libro}</b>{d.conjurosCuenta.sabio ? <small className="zc-muted"> (incluye {d.conjurosCuenta.sabio.usados} de {d.conjurosCuenta.sabio.cupo} gratis de {d.conjurosCuenta.sabio.escuela}{d.conjurosCuenta.sabio.usados ? `: ${d.conjurosCuenta.sabio.nombres.join(', ')}, marcados «gratis»` : ', elige conjuros de esa escuela'})</small> : null} · </>
                         : d.preparaEnDL ? <>En tu lista: <b>{d.conjurosCuenta.enLista}</b> · </> : null}
                       Preparados: <b className={d.conjurosCuenta.preparadosElegidos > d.conjurosCuenta.preparados ? 'zc-warn' : ''}>{d.conjurosCuenta.preparadosElegidos} de {d.conjurosCuenta.preparados}</b>
                       {d.granted.size ? ` · además ${d.granted.size} de dotes o especie (✦, no cuentan)` : ''}
@@ -1503,7 +1503,7 @@ export default function CartasDnd() {
                             <span key={s.id} className="zc-tag zc-tag-spell is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦<small className="zc-en">{s.en}</small></span>
                           ) : (
                             <button key={s.id} className={`zc-tag zc-tag-spell ${ch.spells.includes(s.id) ? 'is-on' : ''} ${ch.spells.includes(s.id) && s.lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id) ? 'is-unprep' : ''}`} onClick={() => toggleIn('spells', s.id)} title={`${s.school}${s.en ? ' · ' + s.en : ''}`}>
-                              {s.name}{s.ritual ? ' ®' : ''}{d.conjurosCuenta?.sabio?.ids?.includes(s.id) && <b className="zc-sabio" title={`Gratis por el Sabio de la ${d.conjurosCuenta.sabio.escuela}: no cuenta en el límite del libro`}> 🜁 gratis</b>}<small className="zc-en">{s.en}</small>
+                              {s.name}{s.ritual ? ' ®' : ''}{d.conjurosCuenta?.sabio?.ids?.includes(s.id) && <b className="zc-sabio" title={`Gratis por el Sabio de la ${d.conjurosCuenta.sabio.escuela}: no cuenta en el límite del libro`}>gratis</b>}<small className="zc-en">{s.en}</small>
                             </button>
                           )
                         ))}
@@ -1541,7 +1541,7 @@ export default function CartasDnd() {
                     const dosManos = WEAPONS.filter((w) => w.two && ch.weapons.includes(w.id)).map((w) => w.name);
                     return (
                       <p className={`zc-hint ${dosManos.length ? 'zc-warn' : ''}`}>
-                        🛡 Llevas escudo: las armas marcadas <DosManos /> son a dos manos y no puedes usarlas mientras lo lleves (las versátiles, solo a una mano).
+                        <IconoAviso />Llevas escudo: las armas marcadas <DosManos /> son a dos manos y no puedes usarlas mientras lo lleves (las versátiles, solo a una mano).
                         {dosManos.length ? ` Tienes elegidas: ${dosManos.join(', ')}. Para usarlas tendrías que quitarte el escudo (una acción).` : ''}
                       </p>
                     );
@@ -1585,7 +1585,7 @@ export default function CartasDnd() {
                   {ch.shield && ['gran-arma', 'dos-armas'].includes(ch.fightingStyle) && (
                     // Con escudo tienes una mano ocupada: estos dos estilos no se aplican
                     <p className="zc-hint zc-warn">
-                      🛡 {FIGHTING_STYLES[ch.fightingStyle]?.name} no se aplica mientras lleves escudo: {ch.fightingStyle === 'gran-arma'
+                      <IconoAviso />{FIGHTING_STYLES[ch.fightingStyle]?.name} no se aplica mientras lleves escudo: {ch.fightingStyle === 'gran-arma'
                         ? 'necesita el arma empuñada a dos manos'
                         : 'necesita un arma ligera en cada mano'}. Con escudo te conviene <b>Duelo</b> (+2 al daño a una mano) o <b>Defensa</b> (+1 CA).
                     </p>
@@ -2047,6 +2047,8 @@ export default function CartasDnd() {
               stats={{
                 senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
                 hpMax: d.hp, ac: d.ac, acMagoDelta: d.acMagoDelta, slots: d.slots, pact: d.pact,
+                // Para los estados del modo mazo (Furia, Arma Sagrada, Forma Salvaje…)
+                mods: d.m, rageDmg: d.nv('barbaro') ? d.valsDe(d.nv('barbaro'), 'barbaro').rageDmg : 0, nivelDruida: d.nv('druida') || 0,
                 subtitle: `${d.sp.name} · ${d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''}`} · Nivel ${d.lvlTotal}${ligaOn && faccionLiga(ch.liga.faccion) ? ` · ${faccionLiga(ch.liga.faccion).name}` : ''}`,
                 portrait: ch.art?.hero || null,
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
@@ -2119,4 +2121,9 @@ function CabeceraFija({ cabRef }) {
     return () => { ro?.disconnect(); cancelAnimationFrame(marco); window.removeEventListener('scroll', alMover); window.removeEventListener('resize', medir); };
   }, [cabRef]);
   return null;
+}
+
+// Escudo pequeño para los avisos (SVG con el color del texto; sin emojis)
+function IconoAviso() {
+  return <svg className="zc-ico-aviso" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.2c0 4.6-3 7.8-7 9.8-4-2-7-5.2-7-9.8V6z" /></svg>;
 }

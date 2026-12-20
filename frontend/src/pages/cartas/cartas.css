@@ -1785,7 +1785,7 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zcp-club-lista .zc-tag.is-vetado { opacity: .55; text-decoration: line-through; }
 
 /* Conjuros gratis del Sabio de una escuela (Mago) */
-.zc-tag-spell .zc-sabio { font-size: .72em; font-weight: 700; color: #e8c468; letter-spacing: .02em; }
+.zc-tag-spell .zc-sabio { margin-left: 5px; padding: 0 5px; border: 1px solid #e8c468; border-radius: 999px; font-size: .7em; font-weight: 700; line-height: 1.5; color: #e8c468; letter-spacing: .04em; text-transform: uppercase; }
 
 /* Cabecera fija: el personaje, el nombre y Guardar siguen a la vista al hacer scroll */
 .zc-header { position: sticky; top: var(--zc-nav, 0px); z-index: 60; background: rgba(15, 10, 21, .96); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -1813,3 +1813,49 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
   .zc-layout.is-bloqueado { grid-template-columns: minmax(0, 1fr); }
   .zc-layout.is-bloqueado > .zc-wizard { display: none; }
 }
+
+/* ---------- Efectos activos (modo mazo): estados, conjuros sobre ti y Concentración ----------
+   Colores con variables rgba (sin color-mix) y animaciones solo de opacidad: livianas en cualquier teléfono. */
+.zm-ac-desde { margin: 4px 0 6px; font-size: 13px; line-height: 1.35; color: #e9dfc6; text-align: center; }
+.zm-efectos .zm-small { color: #cfc4ae; }
+.zm-ef-sum { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.zm-ef-sum::-webkit-details-marker { display: none; }
+.zm-ef-sum .eyebrow { margin: 0; }
+.zm-ef-sum small { color: #9d927c; font-size: 13px; }
+.zm-ef-n { min-width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 999px; background: #e8c468; color: #1a0f05; font: 700 12px/1 'JetBrains Mono', monospace; }
+.zm-ef-chev { width: 18px; height: 18px; margin-left: auto; fill: none; stroke: #e8c468; stroke-width: 2; transition: transform .2s; }
+.zm-efectos[open] .zm-ef-chev { transform: rotate(180deg); }
+.zm-ef-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.zm-ef { border: 1px solid var(--ef-borde); border-left: 4px solid var(--ef); border-radius: 10px; padding: 8px 10px; background: var(--ef-bg); }
+.zm-ef-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.zm-ef-cab b { color: #f4ecd8; font-size: 16px; }
+.zm-ef-cab small { color: #cfc4ae; font-size: 12.5px; }
+.zm-ef-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--ef, #e8c468); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+.zm-ef-x { margin-left: auto; border: 1px solid var(--ef-borde); background: transparent; color: #f4ecd8; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+.zm-ef-txt { margin: 6px 0 0; padding-left: 18px; color: #ece3ce; font-size: 14px; line-height: 1.4; }
+.zm-ef-txt b { color: #fff; }
+.zm-ef-extra, .zm-ef-rec { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: #cfc4ae; }
+.zm-ef-rec { font-style: italic; }
+.zm-ef-link { background: none; border: 0; padding: 0; margin-top: 4px; color: var(--ef, #e8c468); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.zm-ef-aviso { margin: 8px 0 0; color: #ffb4a6; font-size: 13.5px; }
+.zm-ef-activar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.zm-ef-activar > span { color: #cfc4ae; font-size: 13px; }
+.zm-ef-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ef); background: var(--ef-bg); color: #f4ecd8; border-radius: 999px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.zm-ef-btn small { color: #cfc4ae; }
+.zm-ef-btn:disabled { opacity: .45; cursor: not-allowed; }
+/* Señal en la cabecera mientras dura un estado */
+.zm-estados-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 10px; background: rgba(8, 5, 12, .92); border-bottom: 1px solid rgba(232, 196, 104, .25); }
+.zm-estado-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ef); background: var(--ef-bg2); color: #fff; border-radius: 999px; padding: 4px 12px; font: 700 12px/1.2 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.zm-estado-chip .zm-ef-ico { width: 15px; height: 15px; }
+/* Latido de la Furia: solo cambia la opacidad de un brillo fijo (lo hace la GPU, sin repintar) */
+.zm-estado-chip.is-furia::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; box-shadow: 0 0 14px 3px var(--ef-brillo); opacity: 0; animation: zmLatido 1.4s ease-in-out infinite; pointer-events: none; }
+@keyframes zmLatido { 50% { opacity: 1; } }
+.zm-overlay.en-furia { box-shadow: inset 0 0 0 3px rgba(224, 71, 47, .75); }
+.zm-overlay.en-furia .zm-head { background: linear-gradient(180deg, rgba(120, 20, 10, .55), transparent); }
+.zm-fab-estado { border-color: var(--ef) !important; }
+.zm-fab-estado .zm-ef-ico { width: 20px; height: 20px; }
+.zm-fab-estado.is-on { background: var(--ef-bg2) !important; }
+@media (prefers-reduced-motion: reduce) { .zm-estado-chip.is-furia::after { animation: none; opacity: .6; } .zm-ef-chev { transition: none; } }
+.zm-roll.is-estado { border-left: 3px solid #f3c74a; }
+.en-furia .zm-roll.is-estado { border-left-color: #e0472f; }
+.zc-ico-aviso { width: 1em; height: 1em; margin-right: .35em; vertical-align: -.15em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
