@@ -40,3 +40,22 @@ export function guardarEstado(charId, estado) {
 }
 /** Escribe ya lo pendiente (al cerrar el modo mazo). */
 export const guardarEstadoYa = escribir;
+
+// ---------- Copia en la cuenta (si el personaje está guardado): se sube unos segundos después del último
+// cambio, no con cada toque, y también al ocultar la página. «subir» lo da la página (usa Supabase).
+const enNube = new Map(); // id → { estado, subir }
+let esperaNube = 0;
+function subirNube() {
+  esperaNube = 0;
+  enNube.forEach(({ estado, subir }) => { subir(estado).catch(() => { /* sin conexión: queda la copia local */ }); });
+  enNube.clear();
+}
+if (typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && enNube.size) subirNube(); });
+}
+export function guardarEnNube(id, estado, subir) {
+  enNube.set(id, { estado, subir });
+  clearTimeout(esperaNube);
+  esperaNube = setTimeout(subirNube, 4000);
+}
+export const subirNubeYa = () => { clearTimeout(esperaNube); if (enNube.size) subirNube(); };

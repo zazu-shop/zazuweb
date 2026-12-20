@@ -4,7 +4,10 @@
 import { useState } from 'react';
 import { LIBROS, libroDe, libroParaMarcar, librosDelModo } from '../datos/ligaT3';
 import { tipoDe } from '../reglas/bibliotecaTipos';
-import ImportarBiblioteca from '../biblioteca/ImportarBiblioteca';
+import { lazy, Suspense } from 'react';
+import { importarSeguro } from '../../comun/cargaSegura';
+
+const ImportarBiblioteca = lazy(importarSeguro(() => import('../biblioteca/ImportarBiblioteca')));
 import { listarBiblioteca, obtenerDeBiblioteca } from '../../../../lib/cartasService';
 
 // Todo lo que este personaje trae de la biblioteca del club (clase, especie, subclase, trasfondo, cartas, conjuros)
@@ -101,7 +104,7 @@ export default function PanelLibros({ ch, d, update, userId }) {
           {estadoAct && <p className="zc-hint" role="status">{estadoAct}</p>}
         </div>
       )}
-      {activos.size > 1 && <ImportarBiblioteca userId={userId} />}
+      {activos.size > 1 && <Suspense fallback={null}><ImportarBiblioteca userId={userId} /></Suspense>}
     </div>
   );
 }

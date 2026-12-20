@@ -13,6 +13,10 @@ export const MONEDAS = [
   { id: 'pc', abrev: 'pc', nombre: 'Piezas de cobre', po: 0.01 },
 ];
 
+// Oro inicial si se elige «solo oro» (opción B) en el equipo de clase (PHB 2024); el trasfondo da 50 po en su opción B
+export const ORO_CLASE = { barbaro: 75, bardo: 90, clerigo: 110, druida: 50, guerrero: 155, monje: 50, paladin: 150, explorador: 150, picaro: 100, hechicero: 50, brujo: 100, mago: 55 };
+export const ORO_TRASFONDO = 50;
+
 export const baulVacio = () => ({ xp: 0, monedas: { pp: 0, po: 0, pe: 0, pa: 0, pc: 0 }, objetos: [] });
 
 export function nivelPorXp(xp) {
@@ -31,4 +35,14 @@ export function baulTexto(baul) {
   const objetos = (baul.objetos || []).filter((o) => o.nombre).map((o) => `${o.nombre}${o.cant > 1 ? ` ×${o.cant}` : ''}${o.nota ? ` (${o.nota})` : ''}`);
   if (!xp && !monedas.length && !objetos.length) return null;
   return { xp, monedas, objetos };
+}
+
+// ---------- Objetos mágicos
+// Un objeto del baúl puede ser mágico: { magico: true, sintonia: bool, sintonizado: bool, bonos: { ca, salv, conj } }
+// Sus bonos valen si no pide sintonía o si está sintonizado (máximo 3 sintonizados a la vez).
+export const MAX_SINTONIA = 3;
+export const sintonizados = (baul) => (baul?.objetos || []).filter((o) => o.magico && o.sintonia && o.sintonizado).length;
+export function objetosActivos(baul) {
+  return (baul?.objetos || []).filter((o) => o.magico && (!o.sintonia || o.sintonizado))
+    .map((o) => ({ nombre: o.nombre || 'Objeto mágico', ca: Number(o.bonos?.ca) || 0, salv: Number(o.bonos?.salv) || 0, conj: Number(o.bonos?.conj) || 0 }));
 }

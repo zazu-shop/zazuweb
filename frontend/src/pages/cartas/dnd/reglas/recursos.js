@@ -17,6 +17,7 @@ export const RESERVAS = [
   { id: 'forma', re: /^(forma salvaje|wild shape)$/, uno: 'uso de Forma Salvaje', varios: 'usos de Forma Salvaje', corto: 'usos' },
   { id: 'superioridad', re: /^(superioridad en combate|combat superiority)$/, uno: 'dado de superioridad', varios: 'dados de superioridad', corto: 'dados' },
   { id: 'imposicion', re: /^(imposicion de manos|lay on hands)$/, uno: 'PG de la reserva', varios: 'PG de la reserva', corto: 'PG' },
+  { id: 'dioses', re: /^(guerrero de los dioses|warrior of the gods)$/, uno: 'd12 de curación', varios: 'd12 de curación', corto: 'd12' },
 ];
 export const nombreReserva = (r, n) => (n === 1 ? r.uno : r.varios);
 

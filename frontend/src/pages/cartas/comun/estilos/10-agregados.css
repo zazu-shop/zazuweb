@@ -461,3 +461,74 @@ html:has(.zc-page) { overflow-anchor: none; }
   .zmp-more .zc-more-menu button { padding: 14px 14px; font-size: 16px; }
 }
 .zmp-botones .zc-btn { font-size: 13px; letter-spacing: .02em; }
+
+/* Pacto del Tomo: Libro de las Sombras */
+.zc-tomo-grid { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 6px 8px; align-items: center; }
+.zc-tomo-grid > span { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.zc-tomo-grid > span:nth-of-type(2) { grid-column: 1; }
+@media (max-width: 560px) { .zc-tomo-grid { grid-template-columns: minmax(0, 1fr); } .zc-tomo-grid > span:nth-of-type(2) { grid-column: auto; } }
+
+/* Salvaciones contra muerte (panel de vida a 0 PG) */
+.zm-muerte { margin-top: 12px; padding: 10px 12px; border: 1px solid #7f1d1d; background: linear-gradient(180deg, rgba(127, 29, 29, .25), rgba(11, 7, 16, .2)); display: grid; gap: 8px; justify-items: center; text-align: center; }
+.zm-muerte-tit { margin: 0; font: 600 11px 'Cinzel', serif; letter-spacing: .14em; text-transform: uppercase; color: #fca5a5; }
+.zm-muerte.is-estable { border-color: var(--gold); background: rgba(232, 196, 104, .08); }
+.zm-muerte.is-estable .zm-muerte-tit { color: var(--gold-2); }
+.zm-muerte.is-muerto { border-color: #444; background: rgba(0, 0, 0, .4); }
+.zm-muerte.is-muerto .zm-muerte-tit { color: #a8a29e; }
+.zm-muerte-filas { display: grid; grid-template-columns: auto auto; gap: 6px 12px; align-items: center; }
+.zm-muerte-filas > span { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #cfc4ae; text-align: right; }
+.zm-muerte-filas > div { display: flex; gap: 8px; }
+.zm-muerte-c { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #78716c; background: transparent; cursor: pointer; padding: 0; }
+.zm-muerte-c.is-ok.is-on { background: #65a30d; border-color: #bef264; }
+.zm-muerte-c.is-mal.is-on { background: #b91c1c; border-color: #fca5a5; }
+.zm-muerte .zm-small { margin: 0; }
+
+/* Condiciones y cansancio (Efectos activos) */
+.zm-cond { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.zm-cond-tit { margin: 0; font: 600 10.5px 'Cinzel', serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.zm-cond-tit small { margin-left: 6px; font: italic 500 13px 'Cormorant Garamond', serif; letter-spacing: 0; text-transform: none; color: #9d927c; }
+.zm-cond-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.zm-cond-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: #cfc4ae; font: 500 12.5px 'JetBrains Mono', monospace; cursor: pointer; }
+.zm-cond-chip.is-on { border-color: #f87171; background: rgba(185, 28, 28, .25); color: #fecaca; }
+.zm-cond-cansancio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.zm-cond-cansancio > span { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #cfc4ae; }
+.zm-cond-cansancio small { color: #cfc4ae; font-size: 13px; }
+.zm-cond-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.zm-cond-lista li { padding: 6px 8px; border-left: 3px solid #f87171; background: rgba(185, 28, 28, .1); font-size: 13.5px; color: #e9dfc6; }
+.zm-cond-lista li b { color: #fecaca; margin-right: 4px; }
+.zm-cond-lista .zm-link { margin-left: 8px; font-size: 12px; }
+
+/* Asistente de subir de nivel */
+.zsn-caja { width: min(640px, 100%); }
+.zsn-caja h4 { font-size: 22px !important; }
+.zsn-sub { margin: 6px 0 0; font: 600 10.5px 'Cinzel', serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.zsn-gana, .zsn-rasgos, .zsn-elegir { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.zsn-gana li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .2); }
+.zsn-gana span { color: #cfc4ae; font-size: 14px; }
+.zsn-gana b { color: var(--gold-2); font: 600 13px 'JetBrains Mono', monospace; text-align: right; }
+.zsn-rasgos li { display: grid; gap: 2px; padding: 6px 10px; border-left: 3px solid var(--gold); background: rgba(232, 196, 104, .05); }
+.zsn-rasgos li b { color: var(--gold-2); font-family: 'Cinzel', serif; }
+.zsn-rasgos li small { color: #9d927c; font-size: 12px; }
+.zsn-rasgos li span { color: #e9dfc6; font-size: 13.5px; line-height: 1.35; }
+.zsn-elegir li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px dashed var(--gold); }
+.zsn-elegir li div { display: grid; gap: 2px; }
+.zsn-elegir li b { color: #f5ecd6; }
+.zsn-elegir li small { color: #cfc4ae; font-size: 13px; }
+
+/* Objetos mágicos y sintonía (Baúl) */
+.zm-baul-magia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: #cfc4ae; }
+.zm-baul-magia > label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.zm-baul-magia input[type=checkbox] { accent-color: var(--gold); }
+.zm-sinto { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: #cfc4ae; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .06em; cursor: pointer; }
+.zm-sinto.is-on { border-color: var(--gold); background: rgba(232, 196, 104, .15); color: var(--gold-2); }
+.zm-sinto:disabled { opacity: .45; cursor: not-allowed; }
+.zm-baul-bonos { display: flex; flex-wrap: wrap; gap: 6px 10px; width: 100%; }
+.zm-baul-bonos label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.zm-baul-bonos input { width: 44px !important; flex: none !important; text-align: center; border: 1px solid var(--line) !important; border-radius: 0; background: rgba(0, 0, 0, .3) !important; color: var(--gold-2) !important; font: 600 13px 'JetBrains Mono', monospace; appearance: textfield; }
+
+/* ---------- Mis bandas (Trench): emblema de la facción en el sello y ducados ---------- */
+.zmb-emblema b { padding: 14px; }
+.zmb-emblema b svg { width: 100%; height: 100%; display: block; }
+.zmb-ducados b { font-style: normal; color: var(--gold-2); }
+.zmb-ducados b.is-over { color: #e07a6a; }
+@media (max-width: 560px) { .zmb-emblema b { padding: 10px; } }

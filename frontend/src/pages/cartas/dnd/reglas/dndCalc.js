@@ -8,6 +8,7 @@ import { registrarDe, subclasePropia } from './clasePropia';
 import { registrarEspecieDe } from './especiePropia';
 import { efectosActivos, deTipo, numEfecto, esHabilidad, usosDe, textoEfecto } from './dndEfectos';
 import { NOMBRE_CAR } from '../datos/caracteristicas';
+import { objetosActivos } from './baul';
 
 // Carta personalizada sin texto: sus efectos en palabras (con lo que eligió el jugador)
 function textoEfectosCarta(c, d) {
@@ -162,7 +163,8 @@ export function derive(ch) {
   const multi = extrasMc.length > 0;
   const lvlTotal = Math.min(20, lvl + extrasMc.reduce((t, x) => t + x.level, 0));
   const nv = (id) => (id === ch.classId ? lvl : extrasMc.find((x) => x.classId === id)?.level || 0);
-  const subDeExtra = (x) => (x.level >= 3 ? (CLASSES[x.classId].subclasses || []).find((y) => y.id === x.subclassId) || (CLASSES[x.classId].subclasses || [])[0] || null : null);
+  // Segunda clase: su subclase de la lista, o una del club guardada en la entrada (subPropia; Artífice de EFA, por ejemplo)
+  const subDeExtra = (x) => (x.level >= 3 ? (x.subPropia ? subclasePropia(x.subPropia) : null) || (CLASSES[x.classId].subclasses || []).find((y) => y.id === x.subclassId) || (CLASSES[x.classId].subclasses || [])[0] || null : null);
   const prof = 2 + Math.floor((lvlTotal - 1) / 4);
 
   // Dotes y mejoras de característica de los niveles alcanzados
@@ -291,8 +293,12 @@ export function derive(ch) {
     castAbility = spBase.spellAbility || ch.lineageAbility || ['INT', 'SAB', 'CAR'].sort((a, b) => m[b] - m[a])[0];
   }
   let castMod = castAbility ? m[castAbility] : 0;
-  let spellDC = 8 + prof + castMod;
-  let spellAtk = prof + castMod;
+  // Objetos mágicos del baúl (Vara del Pacto, Amuleto…): +CD y +ataque de conjuro, y + a todas las salvaciones
+  const objMagicos = objetosActivos(ch.baul);
+  const bonoConj = objMagicos.reduce((t, o) => t + o.conj, 0);
+  const bonoSalv = { n: objMagicos.reduce((t, o) => t + o.salv, 0), fuentes: objMagicos.filter((o) => o.salv).map((o) => [o.nombre, o.salv]) };
+  let spellDC = 8 + prof + castMod + bonoConj;
+  let spellAtk = prof + castMod + bonoConj;
 
   let slots = [];
   let maxSpellLevel = 0;
@@ -328,7 +334,7 @@ export function derive(ch) {
     maxSpellLevel = Math.max(0, ...lanzadores.map(maxPropio));
     if (!caster && lanzadores.length) {
       caster = lanzadores[0].tipo; castAbility = lanzadores[0].ab;
-      castMod = m[castAbility]; spellDC = 8 + prof + castMod; spellAtk = prof + castMod;
+      castMod = m[castAbility]; spellDC = 8 + prof + castMod + bonoConj; spellAtk = prof + castMod + bonoConj;
     }
   }
 
@@ -373,6 +379,8 @@ export function derive(ch) {
     const vale = x.e.cuando === 'armadura' ? ch.armorId !== 'ninguna' : x.e.cuando === 'sinArmadura' ? ch.armorId === 'ninguna' : true;
     if (vale) efDesglose.ca.push([x.label, numEfecto(x.e.n, 1)]);
   });
+  // Objetos mágicos del baúl (sintonizados o sin sintonía) que suman a la CA
+  objMagicos.filter((o) => o.ca).forEach((o) => efDesglose.ca.push([o.nombre, o.ca]));
   ac += efDesglose.ca.reduce((t, x) => t + x[1], 0);
   // Los bonos temporales o mágicos a la CA se ajustan en el modo mazo (−1 / +1 / +5)
   if (ch.acOverride !== '' && ch.acOverride != null) ac = Number(ch.acOverride);
@@ -392,6 +400,11 @@ export function derive(ch) {
     (feat.spells || []).forEach((id) => granted.set(id, feat.name));
     if (feat.spellChoice && entry?.spell) granted.set(entry.spell, feat.name);
   });
+  // Pacto del Tomo: 3 trucos y 2 rituales de nivel 1 de cualquier clase en el Libro de las Sombras (no cuentan en el límite)
+  if (elegida('pacto-tomo')) {
+    (ch.tomo?.trucos || []).filter(Boolean).slice(0, 3).forEach((id) => { if (!granted.has(id)) granted.set(id, 'Pacto del Tomo'); });
+    (ch.tomo?.rituales || []).filter(Boolean).slice(0, 2).forEach((id) => { if (!granted.has(id)) granted.set(id, 'Pacto del Tomo (ritual)'); });
+  }
   if (bgInfo.feat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.bgSpells?.[k]; if (id) granted.set(id, bgInfo.feat.name); });
   if (speciesFeat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.speciesSpells?.[k]; if (id && !granted.has(id)) granted.set(id, speciesFeat.name); });
   // Conjuros de la especie y del linaje (los de nivel 1+ se lanzan 1 vez gratis por Descanso Largo)
@@ -497,8 +510,8 @@ export function derive(ch) {
   // Valores que usan los textos de las cartas. Con multiclase cada clase los calcula con su propio nivel.
   const valsDe = (lvl, classId = ch.classId, ab = castAbility) => {
     const castMod = ab ? m[ab] : 0;
-    const spellDC = 8 + prof + castMod;
-    const spellAtk = prof + castMod;
+    const spellDC = 8 + prof + castMod + bonoConj;
+    const spellAtk = prof + castMod + bonoConj;
     return {
     level: lvl, prof, prof2: prof * 2, spellDC, spellAtk: fmt(spellAtk), castMod: fmt(castMod).replace('+', ''),
     sneak: `${Math.ceil(lvl / 2)}d6`,
@@ -647,7 +660,7 @@ export function derive(ch) {
   (ch.customSpells || []).forEach((c) => revisar(c.name, c.libro, 'conjuro'));
   // Conjuros que se suman a la lista de tu clase (por ejemplo, los de una marca de dragón)
   const listaExtra = new Set(deTipo(efectos, 'listaExtra').flatMap((x) => x.e.spells || []));
-  return { conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  return { bonoConj, bonoSalv, conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -913,7 +926,7 @@ function dDe(d, classId) {
   const mg = d.magiaDe(classId);
   const ab = mg?.ab || d.castAbility;
   const castMod = ab ? d.m[ab] : 0;
-  return { ...d, lvl: x.level, cl: x.cl, sub: x.sub, castAbility: ab, castMod, spellDC: 8 + d.prof + castMod, spellAtk: d.prof + castMod, vals: d.valsDe(x.level, classId, ab) };
+  return { ...d, lvl: x.level, cl: x.cl, sub: x.sub, castAbility: ab, castMod, spellDC: 8 + d.prof + castMod + (d.bonoConj || 0), spellAtk: d.prof + castMod + (d.bonoConj || 0), vals: d.valsDe(x.level, classId, ab) };
 }
 
 export function buildDeck(ch) {

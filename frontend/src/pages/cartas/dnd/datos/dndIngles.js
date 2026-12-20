@@ -39,7 +39,7 @@ export const SPELLS_EN = {
   'flecha-acida': "Melf's Acid Arrow", 'fuerza-fantasmal': 'Phantasmal Force', 'golpe-brillante': 'Shining Smite', 'hoja-llameante': 'Flame Blade',
   'imagen-multiple': 'Mirror Image', 'inmovilizar-persona': 'Hold Person', invisibilidad: 'Invisibility', 'invocar-bestia': 'Summon Beast',
   levitar: 'Levitate', 'localizar-animales': 'Locate Animals or Plants', 'localizar-objeto': 'Locate Object', 'mensajero-animal': 'Animal Messenger',
-  'nube-dagas': 'Cloud of Daggers', oscuridad: 'Darkness', 'pasar-sin-rastro': 'Pass without Trace', 'paso-brumoso': 'Misty Step',
+  'nube-dagas': 'Cloud of Daggers', oscuridad: 'Darkness', 'llama-continua': 'Continual Flame', 'pasar-sin-rastro': 'Pass without Trace', 'paso-brumoso': 'Misty Step',
   'piel-corteza': 'Barkskin', 'plegaria-curacion': 'Prayer of Healing', 'potenciar-caracteristica': 'Enhance Ability', 'proteccion-veneno': 'Protection from Poison',
   'punzada-mental': 'Mind Spike', quebrar: 'Shatter', 'rafaga-viento': 'Gust of Wind', 'rayo-abrasador': 'Scorching Ray', 'rayo-luna': 'Moonbeam',
   'rayo-debilitante': 'Ray of Enfeeblement', 'reposo-apacible': 'Gentle Repose', 'restauracion-menor': 'Lesser Restoration', 'sentido-bestia': 'Beast Sense',

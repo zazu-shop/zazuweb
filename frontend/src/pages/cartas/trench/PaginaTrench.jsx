@@ -2,28 +2,32 @@
 // Taller de Cartas · Trench Crusade: armas tu banda (facción, unidades, armas y palabras clave),
 // la página genera las cartas de unidad, reglas de facción, glosario [G1]–[G5] y counters [C1]–[C3],
 // y el modo mazo lleva la partida (ronda, moral, marcas) con tiradas de d6.
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { importarSeguro } from '../comun/cargaSegura';
 import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import CartaTrench from './CartaTrench';
 import { DorsoArte } from '../comun/componentes/Carta';
-import EditorArte from '../comun/componentes/EditorArte';
 import ModoMazoTrench from './ModoMazoTrench';
+import MisBandas from './MisBandas';
 import { dibujo, esVectorial, valorVectorial, CATALOGO } from '../comun/arte/arteVectorial';
 import { ARTE_TC, arteTC } from './trenchArte';
 import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../../lib/cartasService';
 import { CATEGORIAS, FACCIONES, GRUPOS_GLOSARIO, PALABRAS_ARMA, formato } from './datos/trenchData';
-import { nuevaBanda, bandaEjemplo, unidadDesde, unidadVacia, nuevaArma, buildBanda, faccionDe, countersDe, keywordsDe, reglasDe, marcaDe, fmtD, varianteDe, catalogoDe, mercenariosDe } from './trenchCalc';
+import { nuevaBanda, unidadDesde, unidadVacia, nuevaArma, buildBanda, faccionDe, countersDe, keywordsDe, reglasDe, marcaDe, fmtD, varianteDe, catalogoDe, mercenariosDe } from './trenchCalc';
 import EstadoGuardado from '../comun/componentes/EstadoGuardado';
 import ClubCartas from '../comun/componentes/ClubCartas';
-import MisImagenes from '../comun/componentes/MisImagenes';
 import { useCelular } from '../comun/useCelular';
 import '../comun/estilos/cartas.css';
 import './trench.css';
 import { FORMATOS, MAX_MB, leerParaEditar } from '../comun/imagenes';
 import { etiqueta } from '../comun/etiquetas';
+
+// Ventanas que se abren a pedido: se descargan la primera vez que se usan
+const MisImagenes = lazy(importarSeguro(() => import('../comun/componentes/MisImagenes')));
+const EditorArte = lazy(importarSeguro(() => import('../comun/componentes/EditorArte')));
 
 const STORE_KEY = 'zazu_cartas_tc_v1';
 const STEPS = ['Banda', 'Unidades', 'Glosario y counters', 'Arte y revisión'];
@@ -32,11 +36,20 @@ const VOLVER = '/bitacora/cartas/trench';
 function loadStore() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (raw?.bandas?.length) return raw;
+    if (raw?.bandas?.length) {
+      // La banda de ejemplo sin tocar ya no se guarda: ahora están las pregeneradas
+      const bandas = raw.bandas.filter((b) => !(b.isExample && !b.dirty));
+      if (bandas.length) return { bandas, currentId: bandas.some((b) => b.id === raw.currentId) ? raw.currentId : bandas[0].id };
+    }
   } catch { /* sin almacenamiento */ }
-  const b = { ...bandaEjemplo(), isExample: true };
+  const b = vaciaNueva();
   return { bandas: [b], currentId: b.id };
 }
+
+// Banda en blanco que nadie tocó: sostiene la página vacía, no se lista ni se guarda
+const vaciaNueva = () => ({ ...nuevaBanda(), nuevo: true });
+const esVacia = (b) => !!b?.nuevo && !b.dirty && !b.cloudId;
+const hayBandas = (lista) => lista.some((b) => !esVacia(b) && !(b.isExample && !b.dirty));
 
 // Valores de dados para los selectores
 const DADOS = [-3, -2, -1, 0, 1, 2, 3];
@@ -74,11 +87,21 @@ export default function CartasTrench() {
   const closeMazo = () => { if (window.history.length > 1) window.history.back(); else setParams((p) => { p.delete('mazo'); return p; }, { replace: true }); };
   const { session, cargando: cargandoAuth } = useAuth();
   const userId = session?.user?.id || null;
+  // «Mis bandas»: inicio al entrar con bandas guardadas, al pedirlo, o siempre que no haya ninguna propia
+  const [inicio, setInicio] = useState(false);
+  const [forzarEditor, setForzarEditor] = useState(false);
+  const inicioVisto = useRef(false);
+  const volverAlInicio = useRef(false); // si jugaste desde el inicio, al cerrar el modo mazo vuelves ahí
+  useEffect(() => {
+    if (!mazoOpen && volverAlInicio.current) { volverAlInicio.current = false; setInicio(true); }
+  }, [mazoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mostrarInicio = !mazoOpen && (inicio || (!hayBandas(store.bandas) && !forzarEditor));
 
   const banda = store.bandas.find((b) => b.id === store.currentId) || store.bandas[0];
   // Una banda guardada en la cuenta queda bloqueada (solo lectura) hasta tocar «Editar»
   const [editando, setEditando] = useState(false);
-  useEffect(() => { setEditando(false); }, [store.currentId]);
+  const editarAlCambiar = useRef(false); // «Editar» desde Mis bandas: la banda elegida se abre ya editable
+  useEffect(() => { setEditando(editarAlCambiar.current); editarAlCambiar.current = false; }, [store.currentId]);
   const bloqueado = !!(userId && banda.cloudId && !banda.dirty && !editando);
   const { cards, grupos, tot, rolls } = useMemo(() => buildBanda(banda), [banda]);
   // Celular: las cartas no se dibujan mientras configuras; se muestran a pedido y siempre al imprimir
@@ -110,7 +133,7 @@ export default function CartasTrench() {
     if (!userId) {
       setStore((s) => {
         const locales = s.bandas.filter((b) => !b.ownerId);
-        const bandas = locales.length ? locales : [{ ...bandaEjemplo(), isExample: true }];
+        const bandas = locales.length ? locales : [vaciaNueva()];
         return { bandas, currentId: bandas.some((b) => b.id === s.currentId) ? s.currentId : bandas[0].id };
       });
       return;
@@ -126,10 +149,16 @@ export default function CartasTrench() {
             if (local?.dirty) return { ...local, id: m.id };
             return { ...m.datos, id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
           });
-          const bandas = [...deCuenta, ...locales.filter((b) => !b.cloudId)];
-          if (!bandas.length) bandas.push({ ...bandaEjemplo(), isExample: true });
+          const bandas = [...deCuenta, ...locales.filter((b) => !b.cloudId && !(b.isExample && !b.dirty) && !(esVacia(b) && deCuenta.length))];
+          if (!bandas.length) bandas.push(vaciaNueva());
           return { bandas, currentId: bandas.some((b) => b.id === s.currentId) ? s.currentId : bandas[0].id };
         });
+        return mazos;
+      })
+      .then((mazos) => {
+        if (!mazos || inicioVisto.current) return;
+        inicioVisto.current = true;
+        if (mazos.some((m) => m.datos?.juego === 'trench') && new URLSearchParams(window.location.search).get('mazo') !== '1') setInicio(true);
       })
       .catch((err) => setNotice('No se pudieron cargar tus bandas guardadas: ' + err.message));
     return () => { activo = false; };
@@ -142,17 +171,25 @@ export default function CartasTrench() {
   const updUnidad = (uid, patch) => update((b) => ({ units: b.units.map((u) => (u.uid === uid ? { ...u, ...(typeof patch === 'function' ? patch(u) : patch) } : u)) }));
   const updArma = (uid, i, patch) => updUnidad(uid, (u) => ({ armas: u.armas.map((a, j) => (j === i ? { ...a, ...patch } : a)) }));
 
-  const crear = (ejemplo = false) => {
-    const b = ejemplo ? { ...bandaEjemplo(), id: 'tc_' + Date.now(), name: 'Culto del Grial Negro (copia)' } : nuevaBanda();
-    setStore((s) => ({ bandas: [...s.bandas, b], currentId: b.id }));
-    setStep(0);
+  // Nueva banda (vacía o pregenerada): reemplaza a la banda en blanco sin tocar, si la había
+  const crear = (desde = null) => {
+    const b = desde || vaciaNueva();
+    setStore((s) => ({ bandas: [...s.bandas.filter((x) => !esVacia(x)), b], currentId: b.id }));
+    setStep(0); setAbierta(null); setInicio(false); setForzarEditor(true);
+    window.scrollTo({ top: 0 });
+  };
+  const borrarBanda = (b) => {
+    if (b.cloudId && userId) borrarMazo(b.cloudId, userId).catch((err) => setNotice('No se pudo borrar de tu cuenta: ' + err.message));
+    setStore((s) => {
+      const rest = s.bandas.filter((x) => x.id !== b.id);
+      const bandas = rest.length ? rest : [vaciaNueva()];
+      return { bandas, currentId: bandas.some((x) => x.id === s.currentId) ? s.currentId : bandas[0].id };
+    });
   };
   const eliminar = () => {
-    if (store.bandas.length <= 1) return;
     if (!confirmDel) { setConfirmDel(true); return; }
     setConfirmDel(false);
-    if (banda.cloudId && userId) borrarMazo(banda.cloudId, userId).catch((err) => setNotice('No se pudo borrar de tu cuenta: ' + err.message));
-    setStore((s) => { const rest = s.bandas.filter((b) => b.id !== banda.id); return { bandas: rest, currentId: rest[0].id }; });
+    borrarBanda(banda);
   };
   const guardar = async () => {
     if (!userId) return;
@@ -223,7 +260,7 @@ export default function CartasTrench() {
   // ======================================================================
   return (
     <div className="zc-page zt-page">
-      <header className="zc-header no-print">
+      <header className={`zc-header no-print${mostrarInicio ? ' en-inicio' : ''}`}>
         <div className="zt-juegos" role="tablist" aria-label="Juego">
           <Link to="/bitacora/cartas" role="tab" aria-selected="false">D&amp;D 2024</Link>
           <span role="tab" aria-selected="true" className="is-on">Trench Crusade</span>
@@ -236,7 +273,10 @@ export default function CartasTrench() {
               )}
               <optgroup label="Solo en este navegador">{store.bandas.filter((b) => !b.cloudId).map((b) => <option key={b.id} value={b.id}>{etiqueta(b)}</option>)}</optgroup>
             </select>
-            <button className="zc-btn zc-btn-ghost zc-btn-icon" onClick={() => crear(false)} title="Nueva banda" aria-label="Nueva banda">+</button>
+            <button className="zc-btn zc-btn-ghost zc-btn-icon" onClick={() => crear()} title="Nueva banda" aria-label="Nueva banda">+</button>
+            <button className="zc-btn zc-btn-ghost zc-btn-icon zc-btn-pregen" onClick={() => { setInicio(true); setForzarEditor(false); window.scrollTo({ top: 0 }); }} title="Mis bandas" aria-label="Mis bandas">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1.2" /><rect x="13.5" y="3" width="7.5" height="9" rx="1.2" /><rect x="3" y="14" width="7.5" height="7" rx="1.2" /><rect x="13.5" y="14" width="7.5" height="7" rx="1.2" /></svg>
+            </button>
           </div>
           <label className="zc-char-name">
             <span>Nombre de la banda</span>
@@ -265,9 +305,9 @@ export default function CartasTrench() {
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; imprimir(); }}>Imprimir mazo (3×3)</button>
-                <button onClick={(e) => { e.currentTarget.closest('details').open = false; crear(false); }}>Nueva banda vacía</button>
-                <button onClick={(e) => { e.currentTarget.closest('details').open = false; crear(true); }}>Nueva desde el ejemplo</button>
-                <button className="zc-more-danger" onClick={eliminar} disabled={store.bandas.length <= 1}>{confirmDel ? `¿Eliminar ${banda.name}? Toca otra vez` : 'Eliminar banda'}</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; crear(); }}>Nueva banda vacía</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; setInicio(true); setForzarEditor(false); }}>Bandas pregeneradas…</button>
+                <button className="zc-more-danger" onClick={eliminar} disabled={!hayBandas(store.bandas)}>{confirmDel ? `¿Eliminar ${banda.name}? Toca otra vez` : 'Eliminar banda'}</button>
               </div>
             </details>
           </div>
@@ -277,7 +317,23 @@ export default function CartasTrench() {
 
       {notice && <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>}
 
-      <div className="zc-layout">
+      {mostrarInicio && (
+        <MisBandas
+          bandas={store.bandas.filter((b) => !esVacia(b) && !(b.isExample && !b.dirty))}
+          actualId={banda.id}
+          onJugar={(id) => { setStore((s) => ({ ...s, currentId: id })); setInicio(false); volverAlInicio.current = true; openMazo(); }}
+          onEditar={(id) => { setStore((s) => ({ ...s, currentId: id })); setInicio(false); setForzarEditor(true); setStep(0); setAbierta(null); if (id === banda.id) setEditando(true); else editarAlCambiar.current = true; window.scrollTo({ top: 0 }); }}
+          onNueva={() => crear()}
+          onPregenerada={(b) => crear(b)}
+          onImprimir={(id) => { setStore((s) => ({ ...s, currentId: id })); setInicio(false); setForzarEditor(true); setTimeout(imprimir, 400); }}
+          onEliminar={(b) => borrarBanda(b)}
+          club={supabase && !cargandoAuth ? (
+            <ClubCartas userId={userId} juego="trench" item={banda}
+              onRecibido={(g) => { setStore((s) => ({ ...s, bandas: [...s.bandas.filter((b) => !b.isExample && !esVacia(b)), { ...g, id: g.cloudId }], currentId: g.cloudId })); setStep(0); setAbierta(null); setInicio(false); }} />
+          ) : null}
+          visitante={!userId} />
+      )}
+      <div className={`zc-layout${mostrarInicio ? ' is-oculto' : ''}`}>
         <aside className="zc-wizard no-print">
           {bloqueado ? (
             <div className="zc-panel zc-bloqueado">
@@ -585,7 +641,7 @@ export default function CartasTrench() {
                         <input type="file" hidden accept={FORMATOS.join(',')} onChange={(e) => { subirArte('reverso', e.target.files?.[0]); e.target.value = ''; }} />
                       </label>
                       <button className="zc-link" style={{ justifySelf: 'start' }} onClick={() => setMisImg(misImg === 'reverso' ? null : 'reverso')}>Usar una de mis imágenes</button>
-                      {misImg === 'reverso' && <MisImagenes clave="reverso" actual={banda.art?.reverso} onElegir={(src) => usarImagen('reverso', src)} onCerrar={() => setMisImg(null)} />}
+                      {misImg === 'reverso' && <Suspense fallback={null}><MisImagenes clave="reverso" actual={banda.art?.reverso} onElegir={(src) => usarImagen('reverso', src)} onCerrar={() => setMisImg(null)} /></Suspense>}
                       {banda.art?.reverso && (
                         <div className="zc-row-end">
                           <button className="zc-link" onClick={() => setEncuadre({ key: 'reverso', src: banda.art.reverso, titulo: 'Reverso de las cartas', alto: 896 })}>Ajustar</button>
@@ -626,8 +682,8 @@ export default function CartasTrench() {
                           );
                         })()}
                       </div>
-                      {misImg === c.key && <MisImagenes clave={c.key} actual={banda.art?.[c.key]} onElegir={(src) => usarImagen(c.key, src)} onCerrar={() => setMisImg(null)} />}
-                      {misImg === `full_${c.key}` && <MisImagenes clave={`full_${c.key}`} actual={banda.art?.[`full_${c.key}`]} onElegir={(src) => usarImagen(`full_${c.key}`, src)} onCerrar={() => setMisImg(null)} />}
+                      {misImg === c.key && <Suspense fallback={null}><MisImagenes clave={c.key} actual={banda.art?.[c.key]} onElegir={(src) => usarImagen(c.key, src)} onCerrar={() => setMisImg(null)} /></Suspense>}
+                      {misImg === `full_${c.key}` && <Suspense fallback={null}><MisImagenes clave={`full_${c.key}`} actual={banda.art?.[`full_${c.key}`]} onElegir={(src) => usarImagen(`full_${c.key}`, src)} onCerrar={() => setMisImg(null)} /></Suspense>}
                       {galeria === c.key && (
                         <div className="zc-galeria">
                           {CATALOGO.filter((g) => !['Héroe', 'Conjuros', 'Escuelas'].includes(g.grupo)).map((g) => (
@@ -718,8 +774,8 @@ export default function CartasTrench() {
         )}
         {/* Encuadre de arte y modo mazo: fuera del mazo en vivo, para que funcionen aunque en celular esté oculto */}
           {encuadre && (
-            <EditorArte src={encuadre.src} titulo={encuadre.titulo} alto={encuadre.alto || 320} onCancelar={() => setEncuadre(null)}
-              onGuardar={(url) => { update((b) => ({ art: { ...b.art, [encuadre.key]: url } })); setEncuadre(null); }} />
+            <Suspense fallback={null}><EditorArte src={encuadre.src} titulo={encuadre.titulo} alto={encuadre.alto || 320} onCancelar={() => setEncuadre(null)}
+              onGuardar={(url) => { update((b) => ({ art: { ...b.art, [encuadre.key]: url } })); setEncuadre(null); }} /></Suspense>
           )}
           {mazoOpen && (
             <ModoMazoTrench banda={banda} cards={cards} rolls={rolls} artFor={artFor} completaFor={completaFor} startKey={mazoStart} onClose={closeMazo}

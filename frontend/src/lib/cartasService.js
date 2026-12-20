@@ -213,3 +213,14 @@ export async function guardarArtePregenerado(id, clave, dataUrl, artActual = {})
   if (error) throw new Error(`Registro: ${error.message}`);
   return art;
 }
+
+// ---------- Estado de partida en la cuenta (tabla partidas_dnd): para seguir jugando en otro dispositivo
+export async function leerPartida(mazoId) {
+  const { data, error } = await supabase.from("partidas_dnd").select("estado, updated_at").eq("mazo_id", mazoId).maybeSingle();
+  lanzar(error);
+  return data || null;
+}
+export async function guardarPartida(mazoId, estado) {
+  const { error } = await supabase.from("partidas_dnd").upsert({ mazo_id: mazoId, estado, updated_at: new Date().toISOString() });
+  lanzar(error);
+}

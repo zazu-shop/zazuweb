@@ -26,6 +26,9 @@ function guardarEstado(id, estado) {
   } catch { /* sin almacenamiento */ }
 }
 
+// Para «Mis bandas»: cómo quedó la partida de cada banda en este dispositivo
+export const leerEstadoTrench = (id) => leerEstado(id);
+
 const CARD_W = 240;
 const CARD_H = 336;
 const GRUPOS = [

@@ -11,9 +11,10 @@ import PanelConc, { tiempoRondas } from './PanelConc';
 import Pruebas from './Pruebas';
 import Baul from './Baul';
 import { recuperacionDe, adivinacionExperta, recuperables, puedeRecuperar } from '../reglas/recuperarEspacios';
+import { CONDICIONES, ajustarTirada, textoCansancio } from '../reglas/condiciones';
 import { reservasDe, costeDe, recargaDe, conversionesDe, alTirarIniciativa, nombreReserva, PUNTOS_POR_ESPACIO } from '../reglas/recursos';
 import IconoEstado from './IconoEstado';
-import { PROPIOS, leerEstado, guardarEstado, guardarEstadoYa } from './estadoPartida';
+import { PROPIOS, leerEstado, guardarEstado, guardarEstadoYa, guardarEnNube, subirNubeYa } from './estadoPartida';
 import Sigil from '../../../../components/Sigil';
 
 // Modo mazo (pensado para el celular en plena partida):
@@ -59,7 +60,7 @@ function textoFab(op) {
   return { chico: 'no disponible', grande: L };
 }
 
-export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, baul = null, onBaul = null, onSubirNivel = null }) {
+export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, baul = null, onBaul = null, onSubirNivel = null, nube = null }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [drawer, setDrawer] = useState(false);
   const [girada, setGirada] = useState(null);
@@ -85,6 +86,19 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const pendingKey = useRef(startKey || null);
 
   useEffect(() => { guardarEstado(charId, estado); }, [charId, estado]);
+  // Cuenta: al abrir se trae la partida guardada si es más nueva que la de este dispositivo; los cambios se suben con espera
+  const [nubeLista, setNubeLista] = useState(!nube);
+  useEffect(() => {
+    if (!nube) return undefined;
+    let vivo = true;
+    nube.leer().then((r) => {
+      if (!vivo) return;
+      if (r?.estado && (Number(r.estado.t) || 0) > (Number(leerEstado(charId).t) || 0)) setEstado((e) => ({ ...e, ...r.estado }));
+    }).catch(() => {}).finally(() => { if (vivo) setNubeLista(true); });
+    return () => { vivo = false; };
+  }, [charId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (nube && nubeLista && estado.t) guardarEnNube(charId, estado, nube.guardar); }, [estado, nubeLista]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => subirNubeYa(), []);
   useEffect(() => () => guardarEstadoYa(), []); // al cerrar el modo mazo, se escribe lo pendiente
 
   // Bloquea el desplazamiento de la página de atrás mientras el modo mazo está abierto
@@ -110,7 +124,12 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const ac = acSinBuffs + buffsCA.reduce((t, b) => t + b.n, 0);
   const slots = stats?.slots || [];
   const pact = stats?.pact || null;
-  const set = (patch) => setEstado((e) => ({ ...e, ...(typeof patch === 'function' ? patch(e) : patch) }));
+  const set = (patch) => setEstado((e) => {
+    const n = { ...e, ...(typeof patch === 'function' ? patch(e) : patch), t: Date.now() }; // t: para saber qué copia es más nueva
+    // Al recuperar PG se terminan las salvaciones contra muerte
+    if (n.muerte && (n.hp == null || n.hp > 0)) n.muerte = null;
+    return n;
+  });
 
   // ---------- Vida, temporales y CA
   const cantidad = () => Math.max(1, Math.floor(Number(hpAmount) || 1));
@@ -122,9 +141,22 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     const patch = { temp: (e.temp || 0) - absorbido, hp: hpNuevo };
     // Concentración: a 0 PG se pierde; si no, cualquier daño pide una salvación de CON (CD 10 o la mitad, máx. 30)
     if (e.conc && hpNuevo === 0) Object.assign(patch, { conc: null, concDano: null, concAviso: `${e.conc.name} terminó: quedaste a 0 PG.` });
+    // A 0 PG: daño masivo (lo que sobra iguala o supera tus PG máximos) = muerte; si ya estabas a 0, cada golpe es un fallo
+    const sobra = n - absorbido - actual;
+    if (hpNuevo === 0 && sobra >= hpMax && hpMax > 0) patch.muerte = { ok: 0, mal: 3, ultima: 'Daño masivo: mueres al instante.' };
+    else if (actual === 0 && n > absorbido) { const m = e.muerte || { ok: 0, mal: 0 }; patch.muerte = { ...m, ok: m.ok >= 3 ? 0 : m.ok, mal: Math.min(3, m.mal + 1), ultima: 'Recibiste daño a 0 PG: un fallo (dos si fue crítico; súmalo tocando un círculo).' }; }
     else if (e.conc) patch.concDano = { dano: n, cd: Math.min(30, Math.max(10, Math.floor(n / 2))) };
     return patch;
   });
+  // Salvación contra muerte: d20 sin modificadores. 10+ éxito, 1 = dos fallos, 20 = recuperas 1 PG
+  const tirarMuerte = () => set((e) => {
+    const r = 1 + Math.floor(Math.random() * 20);
+    const m = e.muerte || { ok: 0, mal: 0 };
+    if (r === 20) return { hp: 1, muerte: null, concAviso: '¡20 natural en la salvación contra muerte! Recuperas 1 PG y te levantas.' };
+    if (r === 1) return { muerte: { ...m, mal: Math.min(3, m.mal + 2), ultima: `Sacaste 1: dos fallos.`, dado: r } };
+    return { muerte: r >= 10 ? { ...m, ok: Math.min(3, m.ok + 1), ultima: `Sacaste ${r}: éxito.`, dado: r } : { ...m, mal: Math.min(3, m.mal + 1), ultima: `Sacaste ${r}: fallo.`, dado: r } };
+  });
+  const marcarMuerte = (campo, i) => set((e) => { const m = e.muerte || { ok: 0, mal: 0 }; return { muerte: { ...m, [campo]: i < m[campo] ? i : i + 1, ultima: '' } }; });
   const curar = () => set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + cantidad()) }));
   const sumarTemp = (n) => set((e) => ({ temp: Math.max(0, (e.temp || 0) + n), ...((e.temp || 0) + n <= 0 ? { tempDe: '' } : {}) }));
   // PG temporales de un conjuro o rasgo: no se suman, te quedas con los más altos
@@ -141,7 +173,19 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   };
   const [avisoEstado, setAvisoEstado] = useState('');
   // Panel «Efectos activos»: plegable; se abre solo cuando se suma un efecto nuevo
-  const nEfectos = activos.length + buffs.length; // la Concentración tiene su propio panel
+  const condiciones = estado.condiciones || [];
+  const cansancio = Math.max(0, Math.min(6, Number(estado.cansancio) || 0));
+  const nEfectos = activos.length + buffs.length + condiciones.length + (cansancio ? 1 : 0); // la Concentración tiene su propio panel
+  const alternarCond = (id) => set((e) => {
+    const l = e.condiciones || [];
+    const on = !l.includes(id);
+    const c = CONDICIONES.find((x) => x.id === id);
+    return {
+      condiciones: on ? [...l, id] : l.filter((x) => x !== id),
+      // Incapacitado (o algo que lo incluye): se pierde la Concentración
+      ...(on && c?.incap && e.conc ? { conc: null, concDano: null, concAviso: `${e.conc.name} terminó: quedaste ${c.nombre}.` } : {}),
+    };
+  });
   const [efAbierto, setEfAbierto] = useState(nEfectos > 0);
   const nPrevio = useRef(nEfectos);
   useEffect(() => { if (nEfectos > nPrevio.current) setEfAbierto(true); nPrevio.current = nEfectos; }, [nEfectos]);
@@ -213,7 +257,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const cambiarEspacio = (L, delta) => set((e) => ({ used: { ...e.used, [L]: (e.used?.[L] || 0) + delta } })); // negativo = espacio creado (dura hasta el Descanso Largo)
 
   // Los usos «por temporada» (Liga) no vuelven con el descanso largo
-  const descansoLargo = () => set((e) => ({ resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
+  const descansoLargo = () => set((e) => ({ cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1), resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
     uses: Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => cards.find((c) => c.key === k)?.uses?.rest === 'T')) }));
   const descansoCorto = () => set((e) => {
     const uses = { ...e.uses };
@@ -500,6 +544,27 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             Curar
           </button>
         </div>
+        {hp === 0 && hpMax > 0 && (() => {
+          const m = estado.muerte || { ok: 0, mal: 0 };
+          const fin = m.mal >= 3 ? 'muerto' : m.ok >= 3 ? 'estable' : '';
+          const circulo = (campo, i) => (
+            <button key={i} className={`zm-muerte-c is-${campo}${i < m[campo] ? ' is-on' : ''}`} onClick={() => marcarMuerte(campo, i)}
+              aria-label={`${campo === 'ok' ? 'Éxito' : 'Fallo'} ${i + 1}${i < m[campo] ? ' (marcado)' : ''}`} />
+          );
+          return (
+            <div className={`zm-muerte${fin ? ` is-${fin}` : ''}`} role="group" aria-label="Salvaciones contra muerte">
+              <p className="zm-muerte-tit">{fin === 'muerto' ? 'Has muerto' : fin === 'estable' ? 'Estable · inconsciente a 0 PG' : 'A 0 PG · salvaciones contra muerte'}</p>
+              <div className="zm-muerte-filas">
+                <span>Éxitos</span><div>{[0, 1, 2].map((i) => circulo('ok', i))}</div>
+                <span>Fallos</span><div>{[0, 1, 2].map((i) => circulo('mal', i))}</div>
+              </div>
+              {!fin && <button className="zm-baul-btn zm-muerte-tirar" onClick={tirarMuerte}>Tirar salvación (d20)</button>}
+              {m.ultima && <p className="zm-small">{m.ultima}</p>}
+              {!fin && <p className="zm-small">10 o más: éxito · 1: dos fallos · 20: recuperas 1 PG. Cualquier curación te levanta.</p>}
+              {fin === 'estable' && <p className="zm-small">Recuperas 1 PG tras 1d4 horas, o al curarte.</p>}
+            </div>
+          );
+        })()}
         <div className="zm-hp-pie">
           {dadosGolpe.length > 0 && (
             <div className="zm-dg" title="En un descanso corto: tira el dado y suma tu CON para recuperar PG. Vuelven todos con el Descanso Largo.">
@@ -610,7 +675,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           {nEfectos > 0 ? <b className="zm-ef-n">{nEfectos}</b> : <small>ninguno</small>}
           <svg className="zm-ef-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </summary>
-        {!activos.length && !buffs.length && <p className="zm-small">Nada activo. Activa un estado aquí o desde su carta.</p>}
+        {!activos.length && !buffs.length && !condiciones.length && !cansancio && <p className="zm-small">Nada activo. Activa un estado aquí o desde su carta.</p>}
         <ul className="zm-ef-lista">
           {activos.map((a) => {
             const def = disponibles.find((x) => x.id === a.id);
@@ -659,6 +724,30 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             ))}
           </div>
         )}
+        <div className="zm-cond">
+          <p className="zm-cond-tit">Condiciones <small>tócalas cuando te las pongan; tus tiradas se ajustan solas</small></p>
+          <div className="zm-cond-chips">
+            {CONDICIONES.map((c) => (
+              <button key={c.id} className={`zm-cond-chip${condiciones.includes(c.id) ? ' is-on' : ''}`} aria-pressed={condiciones.includes(c.id)} onClick={() => alternarCond(c.id)} title={c.efecto}>{c.nombre}</button>
+            ))}
+          </div>
+          <div className="zm-cond-cansancio">
+            <span>Cansancio</span>
+            <div className="zm-baul-cant">
+              <button onClick={() => set((e) => ({ cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1) }))} disabled={!cansancio} aria-label="Quitar un nivel de cansancio">−</button>
+              <b>{cansancio}</b>
+              <button onClick={() => set((e) => ({ cansancio: Math.min(6, (Number(e.cansancio) || 0) + 1) }))} disabled={cansancio >= 6} aria-label="Sumar un nivel de cansancio">+</button>
+            </div>
+            <small>{cansancio ? textoCansancio(cansancio) : 'sin cansancio · un Descanso Largo quita un nivel'}</small>
+          </div>
+          {condiciones.length > 0 && (
+            <ul className="zm-cond-lista">
+              {CONDICIONES.filter((c) => condiciones.includes(c.id)).map((c) => (
+                <li key={c.id}><b>{c.nombre}</b> {c.efecto}<button className="zm-link" onClick={() => alternarCond(c.id)}>Quitar</button></li>
+              ))}
+            </ul>
+          )}
+        </div>
       </details>
 
       {stats?.pruebas && <Pruebas pruebas={stats.pruebas} onTirar={setTirada} estadoVent={{ salv: ef.ventSalv, prueba: ef.ventPrueba }} />}
@@ -697,7 +786,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
         );
       })()}
 
-      {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} />}
+      {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} />}
 
       {cards.some((c) => !c.hidden && daSaber(c)) && (
         <button className="zm-panel zm-saber" onClick={() => setSaber('Buscar')}>
@@ -1058,6 +1147,14 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                 <span className="zm-fab-txt"><small>te quedan {quedanRes(convCarta.reserva)} {reservas[convCarta.reserva].def.corto}</small><b>{convCarta.tipos.includes('puntos-a-espacio') ? 'Convertir' : 'Cambiar espacio'}</b></span>
               </button>
             )}
+            {resPropia?.def.id === 'dioses' && (
+              <button className={`zm-fab ${quedan(actual) <= 0 ? 'is-off' : ''}`} disabled={quedan(actual) <= 0}
+                onClick={() => setCuanto({ carta: actual, reserva: 'dioses', min: 1, max: quedan(actual), valor: 1, titulo: '¿Cuántos d12 gastas para curarte?',
+                  despues: (n) => setTirada({ titulo: `${actual.name} · ${n}d12`, tipo: 'dano', dano: `${n}d12`, tipoDano: 'PG recuperados' }) })}>
+                <span className="zm-fab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 2 }}><path d="M12 4v16M4 12h16" /></svg></span>
+                <span className="zm-fab-txt"><small>reserva {quedan(actual)}/{actual.uses.n} d12</small><b>Curarte</b></span>
+              </button>
+            )}
             {resPropia?.def.id === 'imposicion' && (
               <button className={`zm-fab ${quedan(actual) <= 0 ? 'is-off' : ''}`} disabled={quedan(actual) <= 0}
                 onClick={() => setCuanto({ carta: actual, reserva: 'imposicion', min: 1, max: quedan(actual), valor: Math.min(5, quedan(actual)), titulo: '¿Cuántos PG das?', nota: 'Con 5 PG también quitas el estado Envenenado (y con Toque Restaurador, otros estados).' })}>
@@ -1183,7 +1280,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           fuentes={saber === 'Buscar' ? cards.filter((c) => !c.hidden && daSaber(c)) : cards.filter((c) => c.name === saber)}
           extras={cards.filter((c) => c.kind === 'spell' && c.custom).map((c) => ({ id: c.spellId, name: c.name, en: c.en || '', lvl: c.spellLevel || 0, school: c.school || '', d: c.conc ? `Conc., ${c.conc.dur}` : '', desc: c.desc || '', right: c.right || '', r: c.rango || '' }))} />
       )}
-      {tirada && <Dados key={JSON.stringify(tirada)} tirada={tirada} onCerrar={() => setTirada(null)} onAplicar={(n, tipo) => { if (tipo === 'PG temporales') ponerTemp(n, tirada.titulo); else set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) })); }} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar' && (!esMarca(cards.find((c) => c.key === r.key)) || marcaActiva?.key === r.key))
+      {tirada && <Dados key={JSON.stringify(tirada)} tirada={ajustarTirada(tirada, condiciones, cansancio)} onCerrar={() => setTirada(null)} onAplicar={(n, tipo) => { if (tipo === 'PG temporales') ponerTemp(n, tirada.titulo); else set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) })); }} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar' && (!esMarca(cards.find((c) => c.key === r.key)) || marcaActiva?.key === r.key))
             .map((r) => ({ id: r.name, name: marcaActiva?.key === r.key ? `${r.name} · solo al marcado` : r.name, dmg: r.dmg, tipo: r.tipo, tipos: r.tipos }))} />}
 
       {cuanto && (
@@ -1199,7 +1296,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
               <button onClick={() => setCuanto((x) => ({ ...x, valor: Math.min(x.max, x.valor + 1) }))} disabled={cuanto.valor >= cuanto.max} aria-label="Uno más">+</button>
             </div>
             <div className="zd-botones">
-              <button className="zd-btn zd-btn-main" disabled={cuanto.max < cuanto.min} onClick={() => { const c = cuanto; setCuanto(null); pagar(c.reserva, c.valor, c.carta); }}><span>quedarán {quedanRes(cuanto.reserva) - cuanto.valor}</span><b>Gastar {cuanto.valor}</b></button>
+              <button className="zd-btn zd-btn-main" disabled={cuanto.max < cuanto.min} onClick={() => { const c = cuanto; setCuanto(null); pagar(c.reserva, c.valor, c.carta); if (c.despues) setTimeout(() => c.despues(c.valor), 300); }}><span>quedarán {quedanRes(cuanto.reserva) - cuanto.valor}</span><b>Gastar {cuanto.valor}</b></button>
               <button className="zd-btn zd-btn-ghost" onClick={() => setCuanto(null)}><span>no gasta nada</span><b>Cancelar</b></button>
             </div>
           </section>

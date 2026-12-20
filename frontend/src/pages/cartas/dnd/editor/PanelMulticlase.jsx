@@ -18,7 +18,7 @@ function falta(classId, scores) {
   return malos.map((r) => (Array.isArray(r) ? r.map((a) => NOMBRE[a]).join(' o ') : NOMBRE[r])).join(' y ');
 }
 
-export default function PanelMulticlase({ ch, d, update }) {
+export default function PanelMulticlase({ ch, d, update, subPropiaClub = [], usarSubClub = null }) {
   const lista = Array.isArray(ch.multiclase) ? ch.multiclase : [];
   const on = !!ch.multiclaseOn;
   const usadas = new Set([ch.classId, ...lista.map((x) => x.classId)]);
@@ -67,8 +67,15 @@ export default function PanelMulticlase({ ch, d, update }) {
                 </div>
                 <label className="zc-field"><span>Subclase</span>
                   {L >= 3 ? (
-                    <select value={x.subclassId || c.subclasses[0]?.id || ''} onChange={(e) => cambiar(i, { subclassId: e.target.value })}>
-                      {c.subclasses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    <select value={x.subclassId || c.subclasses[0]?.id || ''} onChange={(e) => {
+                      const v = e.target.value;
+                      if (v.startsWith('club:')) { const it = subPropiaClub.find((y) => `club:${y.id}` === v); if (it && usarSubClub) usarSubClub(i, it); return; }
+                      cambiar(i, { subclassId: v, subPropia: null });
+                    }}>
+                      {/* La clase propia trae una subclase interna solo si se la escribieron; si no, se ofrecen las del club */}
+                      {c.subclasses.filter((s) => x.classId !== 'propia' || s.features.length).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      {x.classId === 'propia' && subPropiaClub.map((y) => <option key={y.id} value={`club:${y.id}`}>{y.nombre} · club</option>)}
+                      {x.classId === 'propia' && x.subPropia && !subPropiaClub.some((y) => `club:${y.id}` === x.subclassId) && <option value={x.subclassId}>{x.subPropia.name}</option>}
                     </select>
                   ) : <small className="zc-muted">desde {c.name} 3</small>}
                 </label>

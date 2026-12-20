@@ -91,7 +91,7 @@ export function fichaHtml(ch, opciones = {}) {
           <span>${NOMBRE[a]}</span>
           <b>${fmt(d.m[a])}</b>
           <em>${d.scores[a]}</em>
-          <small class="${d.saves.has(a) ? 'comp' : ''}">salv. ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0))}${vSalv.porCar[a].auto.length ? '<i class="vent" title="Ventaja">V</i>' : vSalv.porCar[a].cond.length ? '<i class="vent si" title="Ventaja en algunos casos">V*</i>' : ''}</small>
+          <small class="${d.saves.has(a) ? 'comp' : ''}">salv. ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0) + (d.bonoSalv?.n || 0))}${vSalv.porCar[a].auto.length ? '<i class="vent" title="Ventaja">V</i>' : vSalv.porCar[a].cond.length ? '<i class="vent si" title="Ventaja en algunos casos">V*</i>' : ''}</small>
         </div>`).join('')}
       ${lineasVentajaSalv(vSalv).length ? `<ul class="vent-salv">${lineasVentajaSalv(vSalv).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     </section>`;

@@ -141,6 +141,14 @@ const WOW_HEROE = new Set([
 ].map(n_));
 const WOW_CRAFTEO = new Set(['inscription adept'].map(n_));
 const CONJUROS_PROHIBIDOS = /silvery barbs|goodberry|aura of evasion|buenas bayas|p[uú]as plateadas|aura de evasi[oó]n/i;
+// Requisito de ambientación (la guía de la T3 prohíbe los trasfondos que piden un setting):
+// · Eberron: los trasfondos de herederos de casa y Aberrant Heir dan una dote de Marca de Dragón (prerrequisito «Eberron Campaign»).
+// · Ravenloft: Mist Wanderer y Spirit Medium solo dan un Don Oscuro (prerrequisito «Ravenloft Campaign»).
+//   Haunted One e Investigator sí se pueden usar, con su dote normal (Survivor o Sharp Eye), no con el Don Oscuro.
+const TRASFONDOS_AMBIENTACION = /^(house [a-z]+ heir|aberrant heir|mist wanderer|spirit medium)$/;
+// Dotes con prerrequisito de ambientación: Marcas de Dragón (y sus versiones mayores), Boon of Siberys y los Dones Oscuros
+const DOTES_AMBIENTACION = /^(aberrant dragonmark|mark of [a-z]+|greater (aberrant mark|mark of [a-z]+)|boon of siberys)$/;
+const TAG_AMBIENTACION = /marca de drag[oó]n|dragonmark|don oscuro|dark gift/i;
 
 // Contenido propio o del club que la Liga prohíbe (solo avisa; el DM decide). Aplica igual a la mesa de Rookies.
 // tipo: 'carta' | 'dote' | 'conjuro' | 'subclase' | 'especie' | 'trasfondo' | 'clase'
@@ -154,6 +162,8 @@ export function prohibidoLiga(item, tipo) {
   if (WOW_CRAFTEO.has(k)) return `«${nombre}» es de crafteo del libro de WoW: prohibido.`;
   const esDote = tipo === 'dote' || (tipo === 'carta' && /dote|feat/i.test(item.tag || ''));
   if (esDote && /(^|,)au(,|$)/.test(l)) return `«${nombre}»: las dotes de Arcana Unleashed están prohibidas.`;
+  if (esDote && (DOTES_AMBIENTACION.test(k) || TAG_AMBIENTACION.test(item.tag || ''))) return `«${nombre}» pide una ambientación (${/don oscuro|dark gift/i.test(item.tag || '') ? 'Ravenloft' : 'Eberron'}): prohibida en la Liga.`;
+  if ((tipo === 'trasfondo' || (tipo === 'carta' && /trasfondo|background/i.test(item.tag || ''))) && TRASFONDOS_AMBIENTACION.test(k)) return `«${nombre}» pide una ambientación (${/mist|spirit/.test(k) ? 'Ravenloft' : 'Eberron'}): los trasfondos con requisito de ambientación están prohibidos en la Liga.`;
   if ((tipo === 'trasfondo' || (tipo === 'carta' && /trasfondo|background/i.test(item.tag || ''))) && /(^|,)au(,|$)/.test(l)) return `«${nombre}»: los trasfondos que dan dotes de Arcana Unleashed están prohibidos.`;
   if (partesLibro(l).includes('2014')) return `«${nombre}» es de un libro de 2014: no se permite en la Liga.`;
   return '';

@@ -1,13 +1,16 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\Sorteos.jsx
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import BingoSlot from "../components/sorteos/BingoSlot";
 import RuletaMedieval from "../components/sorteos/RuletaMedieval";
 import RaffleEditor from "../components/sorteos/RaffleEditor";
+import { useEditor } from "../lib/useEditor";
 import "./sorteos.css";
 
 export default function Sorteos() {
   const [juego, setJuego] = useState("bingo"); // bingo | ruleta
   const [mostrarEditor, setMostrarEditor] = useState(false);
+  const { esEditor } = useEditor(); // solo editores y administradores cambian las opciones de la ruleta
   const [opcionesRuleta, setOpcionesRuleta] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -47,7 +50,7 @@ export default function Sorteos() {
         {juego === "bingo" ? <BingoSlot /> : <RuletaMedieval opciones={opcionesRuleta} />}
       </div>
 
-      {juego === "ruleta" && (
+      {juego === "ruleta" && esEditor && (
         <div className="zz-sorteos__editor-toggle">
           <button className="btn btn-ghost" onClick={() => setMostrarEditor((v) => !v)}>
             {mostrarEditor ? "Ocultar lista editable" : "Editar opciones de la ruleta"}
@@ -55,7 +58,7 @@ export default function Sorteos() {
         </div>
       )}
 
-      {juego === "ruleta" && mostrarEditor && (
+      {juego === "ruleta" && esEditor && mostrarEditor && (
         <RaffleEditor onCambio={() => setRefreshKey((k) => k + 1)} />
       )}
     </section>

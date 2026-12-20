@@ -55,7 +55,7 @@ export function resumenTexto(ch) {
 
   titulo('Salvaciones');
   const vSalv = ventajasEnSalvaciones(cards);
-  L.push(ABILITIES_ORDEN.map((a) => `${a} ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0))}${d.saves.has(a) ? '*' : ''}${vSalv.porCar[a].auto.length ? ' (V)' : ''}`).join('  '));
+  L.push(ABILITIES_ORDEN.map((a) => `${a} ${fmt(d.m[a] + (d.saves.has(a) ? d.prof : 0) + (d.bonoSalv?.n || 0))}${d.saves.has(a) ? '*' : ''}${vSalv.porCar[a].auto.length ? ' (V)' : ''}`).join('  '));
   L.push(`(* = competente${ABILITIES_ORDEN.some((a) => vSalv.porCar[a].auto.length) ? ' · (V) = con Ventaja siempre' : ''})`);
   lineasVentajaSalv(vSalv).forEach((x) => L.push(`- ${x}`));
 

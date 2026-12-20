@@ -24,16 +24,14 @@ import { useCelular } from '../comun/useCelular';
 import { LIGA, faccionLiga, libroDe, libroEn, opcionesLibro, prohibidoLiga } from './datos/ligaT3';
 import { BonosOtrasFuentes, ConjurosPropios } from './editor/ContenidoPropio';
 
-import MisImagenes from '../comun/componentes/MisImagenes';
 import { Link, useSearchParams } from 'react-router-dom';
 import Carta from '../comun/componentes/Carta';
-import EditorArte from '../comun/componentes/EditorArte';
 import PrepararConjuros from './mazo/PrepararConjuros';
 import { ARMORS_EN } from './datos/dndIngles';
 import { vectorArt, dibujo, esVectorial, valorVectorial, CATALOGO } from '../comun/arte/arteVectorial';
 import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
-import { listarMazos, guardarMazo, borrarMazo } from '../../../lib/cartasService';
+import { listarMazos, guardarMazo, borrarMazo, leerPartida, guardarPartida } from '../../../lib/cartasService';
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
 import { buildDeck, fill, slug, masteryOptions, newCharacter, fmt, masteryCount, masteredIds, duplicatedCustoms } from './reglas/dndCalc';
 import { ventajasEnSalvaciones } from './reglas/ventajas';
@@ -53,6 +51,10 @@ const cargarModoMazo = () => import('./mazo/ModoMazo');
 const ModoMazo = lazy(cargarModoMazo);
 // Galería de pregenerados: se descarga solo al abrirla
 const GaleriaPregenerados = lazy(importarSeguro(() => import('./editor/GaleriaPregenerados')));
+// Ventanas que se abren a pedido: se descargan la primera vez que se usan
+const MisImagenes = lazy(importarSeguro(() => import('../comun/componentes/MisImagenes')));
+const EditorArte = lazy(importarSeguro(() => import('../comun/componentes/EditorArte')));
+const SubirNivel = lazy(importarSeguro(() => import('./editor/SubirNivel')));
 import { NOMBRE_CAR } from './datos/caracteristicas';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -113,6 +115,7 @@ export default function CartasDnd() {
   const closeMazo = () => { if (window.history.length > 1) window.history.back(); else setParams((p) => { p.delete('mazo'); return p; }, { replace: true }); };
   const { session, cargando: cargandoAuth, esAdmin } = useAuth();
   const [pregenAbierta, setPregenAbierta] = useState(false); // personajes pregenerados
+  const [subida, setSubida] = useState(null); // nivel al que acaba de subir (asistente)
   // «Mis personajes»: inicio para quien tiene cuenta y al menos un personaje guardado (se muestra al entrar)
   const [inicio, setInicio] = useState(false);
   const [forzarEditor, setForzarEditor] = useState(false); // tocó «Nuevo personaje» sin tener otros: mostrar el editor
@@ -145,7 +148,11 @@ export default function CartasDnd() {
   const especiesClub = deMisLibros(useListaClub('especie', clubOn));
   // Subclases de la clase elegida (para una clase del club: «club:<su nombre>»)
   const paraClaseSub = ch.classId === 'propia' ? (claveNombre(ch.clasePropia?.name || '') ? `club:${claveNombre(ch.clasePropia.name)}` : '') : ch.classId;
-  const subclasesClub = deMisLibros(useListaClub('subclase', clubOn)).filter((x) => x.para_clase === paraClaseSub);
+  const todasSubClub = deMisLibros(useListaClub('subclase', clubOn));
+  const subclasesClub = todasSubClub.filter((x) => x.para_clase === paraClaseSub);
+  // Multiclase: subclases del club para la clase propia cuando va como segunda clase (Artífice de EFA, por ejemplo)
+  const paraPropiaMc = claveNombre(ch.clasePropia?.name || '') ? `club:${claveNombre(ch.clasePropia.name)}` : '';
+  const subPropiaMc = paraPropiaMc ? todasSubClub.filter((x) => x.para_clase === paraPropiaMc) : [];
   const trasfondosClub = deMisLibros(useListaClub('trasfondo', clubOn));
   const dotesBib = deMisLibros(useListaClub('dote', clubOn)).filter((x) => !(ch.customCards || []).some((c) => c.bib?.id === x.id));
   const abrevDe = (l) => libroDe(l)?.abrev || '';
@@ -292,6 +299,7 @@ export default function CartasDnd() {
     if (userId && ch.cloudId) setEditando(true);
     closeMazo();
     setStep(0);
+    if (nuevo) setSubida(nuevo);
     setNotice(nuevo ? `Subiste a nivel ${nuevo}: revisa lo que da el nivel nuevo y guarda.` : 'Sube de nivel en la clase que quieras y guarda.');
   };
 
@@ -573,6 +581,10 @@ export default function CartasDnd() {
     if (!reemplazaPropia(ch.especiePropia, x.id, 'especie')) return;
     traerDelClub(x.id, (item) => update({ speciesId: 'propia', especiePropia: TIPO_ESPECIE.importar(item) }));
   };
+  // Subclase del club para una clase de la multiclase (se guarda dentro de esa entrada como subPropia)
+  const usarSubclaseClubMc = (i, x) => traerDelClub(x.id, (item) => update((c) => ({
+    multiclase: (c.multiclase || []).map((m, j) => (j === i ? { ...m, subclassId: `club:${x.id}`, subPropia: tipoSubclase(paraPropiaMc, ch.clasePropia?.name || 'Clase propia').importar(item) } : m)),
+  })));
   const usarSubclaseClub = (x) => {
     if (ch.customSubclass?.bib?.id === x.id) { update({ useCustomSubclass: true }); return; }
     traerDelClub(x.id, (item) => update({ useCustomSubclass: true, customSubclass: tipoSubclase(paraClaseSub, d.cl.name).importar(item) }));
@@ -689,7 +701,7 @@ export default function CartasDnd() {
             <div className="zc-stepper">
               <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={bloqueado || d.lvl <= 1} aria-label="Bajar nivel">−</button>
               <input type="number" min="1" max="20" value={ch.level} readOnly={bloqueado} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
-              <button type="button" onClick={() => update({ level: Math.min(20, (Number(ch.level) || 1) + 1) })} disabled={bloqueado || d.lvlTotal >= 20} aria-label="Subir nivel">+</button>
+              <button type="button" onClick={() => { const n = Math.min(20, (Number(ch.level) || 1) + 1); update({ level: n }); if (n > (Number(ch.level) || 1)) setSubida(n); }} disabled={bloqueado || d.lvlTotal >= 20} aria-label="Subir nivel">+</button>
             </div>
           </div>
           <label className="zc-char-reglas">
@@ -1142,7 +1154,7 @@ export default function CartasDnd() {
                     </div>
                   );
                 })()}
-                <PanelMulticlase ch={ch} d={d} update={update} />
+                <PanelMulticlase ch={ch} d={d} update={update} subPropiaClub={subPropiaMc} usarSubClub={usarSubclaseClubMc} />
                 {d.elecciones.map(({ e, elegidas, cuantas, opciones, clase }) => {
                   const actual = ch.choices?.[e.key];
                   const setSel = (v) => update((c) => ({ choices: { ...(c.choices || {}), [e.key]: v } }));
@@ -1613,6 +1625,29 @@ export default function CartasDnd() {
                   ))}
                 </div>
 
+                {d.elegida('pacto-tomo') && (() => {
+                  // Libro de las Sombras: trucos de cualquier clase y rituales de nivel 1 de cualquier clase
+                  const tomo = ch.tomo || {};
+                  const trucos = SPELLS.filter((x) => x.lvl === 0).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+                  const rituales = SPELLS.filter((x) => x.lvl === 1 && x.ritual).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+                  const poner = (campo, i, v) => update((c) => { const l = [...((c.tomo || {})[campo] || [])]; l[i] = v; return { tomo: { ...(c.tomo || {}), [campo]: l } }; });
+                  const fila = (campo, i, lista) => (
+                    <select key={`${campo}${i}`} value={(tomo[campo] || [])[i] || ''} onChange={(e) => poner(campo, i, e.target.value)} aria-label={`${campo === 'trucos' ? 'Truco' : 'Ritual'} ${i + 1} del Libro de las Sombras`}>
+                      <option value="">— elige —</option>
+                      {lista.filter((x) => x.id === (tomo[campo] || [])[i] || !(tomo[campo] || []).includes(x.id)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
+                    </select>
+                  );
+                  return (
+                    <div className="zc-box zc-tomo">
+                      <h4>Libro de las Sombras · Pacto del Tomo</h4>
+                      <p className="zc-hint">3 trucos y 2 rituales de nivel 1 de <b>cualquier clase</b>. No cuentan en tu límite; los rituales los lanzas como ritual.</p>
+                      <div className="zc-tomo-grid">
+                        <span>Trucos</span>{[0, 1, 2].map((i) => fila('trucos', i, trucos))}
+                        <span>Rituales</span>{[0, 1].map((i) => fila('rituales', i, rituales))}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <ConjurosPropios ch={ch} d={d} update={update} ligaOn={ligaOn} userId={userId} setMsg={setNotice} />
 
                 {d.preparaEnDL && (
@@ -1875,7 +1910,7 @@ export default function CartasDnd() {
                         <input type="file" hidden accept={FORMATOS.join(',')} onChange={(e) => { uploadArt('reverso', e.target.files?.[0]); e.target.value = ''; }} />
                       </label>
                       <button className="zc-link" style={{ justifySelf: 'start' }} onClick={() => setMisImg(misImg === 'reverso' ? null : 'reverso')}>Usar una de mis imágenes</button>
-                      {misImg === 'reverso' && <MisImagenes clave="reverso" actual={fondoReverso} onElegir={(src) => usarImagen('reverso', src)} onCerrar={() => setMisImg(null)} />}
+                      {misImg === 'reverso' && <Suspense fallback={null}><MisImagenes clave="reverso" actual={fondoReverso} onElegir={(src) => usarImagen('reverso', src)} onCerrar={() => setMisImg(null)} /></Suspense>}
                       {fondoReverso && (
                         <div className="zc-row-end">
                           <button className="zc-link" onClick={() => setEncuadre({ key: 'reverso', src: fondoReverso, titulo: 'Reverso de las cartas', alto: 896 })}>Ajustar</button>
@@ -1937,8 +1972,8 @@ export default function CartasDnd() {
                           </div>
                         )}
                       </div>
-                      {misImg === c.key && <MisImagenes clave={c.key} actual={ch.art[c.key]} onElegir={(src) => usarImagen(c.key, src)} onCerrar={() => setMisImg(null)} />}
-                      {misImg === `full_${c.key}` && <MisImagenes clave={`full_${c.key}`} actual={ch.art[`full_${c.key}`]} onElegir={(src) => usarImagen(`full_${c.key}`, src)} onCerrar={() => setMisImg(null)} />}
+                      {misImg === c.key && <Suspense fallback={null}><MisImagenes clave={c.key} actual={ch.art[c.key]} onElegir={(src) => usarImagen(c.key, src)} onCerrar={() => setMisImg(null)} /></Suspense>}
+                      {misImg === `full_${c.key}` && <Suspense fallback={null}><MisImagenes clave={`full_${c.key}`} actual={ch.art[`full_${c.key}`]} onElegir={(src) => usarImagen(`full_${c.key}`, src)} onCerrar={() => setMisImg(null)} /></Suspense>}
                       {galeria === c.key && (
                         <div className="zc-galeria">
                           {CATALOGO.map((g) => (
@@ -2061,13 +2096,13 @@ export default function CartasDnd() {
         </main>
         )}
           {encuadre && (
-            <EditorArte
+            <Suspense fallback={null}><EditorArte
               src={encuadre.src}
               titulo={encuadre.titulo}
               alto={encuadre.alto || 320}
               onCancelar={() => setEncuadre(null)}
               onGuardar={(url) => { update((c) => ({ art: { ...c.art, [encuadre.key]: url } })); setEncuadre(null); }}
-            />
+            /></Suspense>
           )}
         {/* Editor de carta y modo mazo: fuera del mazo en vivo, para que funcionen aunque en celular esté oculto */}
           {editing && (
@@ -2149,9 +2184,10 @@ export default function CartasDnd() {
               baul={ch.baul || null}
               onBaul={baulEnMesa}
               onSubirNivel={subirNivelEnMesa}
+              nube={userId && ch.cloudId && !ch.isExample ? { leer: () => leerPartida(ch.cloudId), guardar: (estado) => guardarPartida(ch.cloudId, estado) } : null}
               stats={{
                 senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
-                nivel: d.lvlTotal, puedeSubir: !d.multi,
+                nivel: d.lvlTotal, puedeSubir: !d.multi, claseId: ch.classId,
                 hpMax: d.hp, ac: d.ac, acMagoDelta: d.acMagoDelta, slots: d.slots, pact: d.pact,
                 // Para los estados del modo mazo (Furia, Arma Sagrada, Forma Salvaje…)
                 // Dados de golpe por tamaño (multiclase: se juntan los del mismo dado)
@@ -2160,16 +2196,16 @@ export default function CartasDnd() {
                 subtitle: `${d.sp.name} · ${d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''}`} · Nivel ${d.lvlTotal}${ligaOn && faccionLiga(ch.liga.faccion) ? ` · ${faccionLiga(ch.liga.faccion).name}` : ''}`,
                 portrait: ch.art?.hero || null,
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
-                especie: d.sp.name, clase: d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : d.cl.name, subclase: d.multi ? d.clasesMc.map((x) => x.sub?.name).filter(Boolean).join(' · ') : d.sub?.name || '', nivel: d.lvlTotal,
+                especie: d.sp.name, clase: d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : d.cl.name, subclase: d.multi ? d.clasesMc.map((x) => x.sub?.name).filter(Boolean).join(' · ') : d.sub?.name || '',
                 init: d.initiative, speed: d.speed, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
                 caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls, initDesglose: d.initDesglose,
                 reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),
                 // Salvaciones, habilidades y pruebas de característica para tirar d20 desde el modo mazo
                 pruebas: {
                   ventajasGenerales: ventajas.general,
-                  salvaciones: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + (d.saves.has(a) ? d.prof : 0), comp: d.saves.has(a),
+                  salvaciones: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + (d.saves.has(a) ? d.prof : 0) + d.bonoSalv.n, comp: d.saves.has(a),
                     ventaja: ventajas.porCar[a].auto, ventajaSi: ventajas.porCar[a].cond,
-                    desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.saves.has(a) ? [['Competencia', d.prof]] : [])] })),
+                    desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.saves.has(a) ? [['Competencia', d.prof]] : []), ...d.bonoSalv.fuentes] })),
                   // Aprendiz de Todo (bardo) también suma a las pruebas de característica pura
                   caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + d.jack + d.bonoGlamur(a), desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.jack ? [['Aprendiz de Todo', d.jack]] : []), ...(d.bonoGlamur(a) ? [['Glamur de Otro Mundo (Sabiduría)', d.bonoGlamur(a)]] : [])] })),
                   habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), desglose: d.skillDesglose(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '' }))
@@ -2180,6 +2216,10 @@ export default function CartasDnd() {
             </Suspense>
           )}
       </div>
+      {subida && !mazoOpen && (
+        <Suspense fallback={null}><SubirNivel ch={ch} hasta={subida} onCerrar={() => setSubida(null)}
+          onIr={(paso) => { setSubida(null); setInicio(false); setStep(paso); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); }} /></Suspense>
+      )}
       {pregenAbierta && (
         <Suspense fallback={null}>
           <GaleriaPregenerados ligaOn={ligaOn} mesaRookie={ligaOn && ch.liga?.mesa === 'rookies'} esAdmin={!!esAdmin}
