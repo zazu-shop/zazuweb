@@ -578,7 +578,12 @@ export function derive(ch) {
   deTipo(efectos, 'conjuro').filter((x) => ['voluntad', 'rasgo', 'ritual'].includes(x.e.modo) && conEspacio(x)).forEach((x) => sumarEspecial(x.e.spell, x.label, x.e.modo));
   especiales.forEach(({ fuente }, id) => { if (!granted.has(id) && !siempre.has(id)) siempre.set(id, fuente); });
   deTipo(efectos, 'conjuro').filter((x) => !['gratis', 'voluntad', 'rasgo', 'ritual'].includes(x.e.modo) && conEspacio(x) && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell) && !siempre.has(x.e.spell)) siempre.set(x.e.spell, x.label); });
-  const propios = (ch.spells || []).filter((id) => !granted.has(id) && !siempre.has(id)).map((id) => SPELLS.find((x) => x.id === id)).filter(Boolean);
+  // Los conjuros propios (de otros libros) cuentan igual: trucos, libro del mago y preparados
+  const propiosCustom = (ch.customSpells || []).filter((x) => x?.name?.trim()).map((x) => ({
+    id: x.id, name: x.name.trim(), en: x.en || '', lvl: Math.max(0, Math.min(9, Number(x.lvl) || 0)), school: x.school || '', ritual: !!x.ritual,
+    cls: Array.isArray(x.clases) ? x.clases : [], custom: true,
+  }));
+  const propios = [...(ch.spells || []).filter((id) => !granted.has(id) && !siempre.has(id)).map((id) => SPELLS.find((x) => x.id === id)).filter(Boolean), ...propiosCustom];
   // Clérigo, Druida, Paladín y Mago cambian sus conjuros preparados tras un Descanso Largo:
   // ch.spells es su lista (el libro, en el mago) y ch.prepared los que lleva preparados hoy
   const preparaEnDL = ['clerigo', 'druida', 'paladin', 'mago'].some((id) => nv(id) > 0) && !!tabla;
@@ -595,7 +600,7 @@ export function derive(ch) {
   const escuelaSabio = rasgoSabio ? (rasgoSabio.name.match(/^Sabio de la (\S+)/i)?.[1] || ESC_EN[rasgoSabio.name.replace(/\s*Savant$/i, '')] || '') : '';
   const cupoSabio = escuelaSabio ? 2 + Math.max(0, Math.min(9, Math.ceil(nvMago / 2)) - 2) : 0;
   // Cuáles son los gratis: los primeros de esa escuela que tengas en el libro, hasta el cupo
-  const idsSabio = escuelaSabio ? nivelados.filter((x) => x.cls?.includes('mago') && x.school === escuelaSabio).slice(0, cupoSabio).map((x) => x.id) : [];
+  const idsSabio = escuelaSabio ? nivelados.filter((x) => (x.cls?.includes('mago') || (x.custom && !x.cls?.length)) && x.school === escuelaSabio).slice(0, cupoSabio).map((x) => x.id) : [];
   const gratisSabio = idsSabio.length;
   const conjurosCuenta = tabla ? {
     trucos: tabla.trucos, preparados: tabla.preparados,
@@ -635,7 +640,7 @@ export function derive(ch) {
   (ch.customSpells || []).forEach((c) => revisar(c.name, c.libro, 'conjuro'));
   // Conjuros que se suman a la lista de tu clase (por ejemplo, los de una marca de dragón)
   const listaExtra = new Set(deTipo(efectos, 'listaExtra').flatMap((x) => x.e.spells || []));
-  return { especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  return { poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -1077,6 +1082,9 @@ export function buildDeck(ch) {
   // 5b. Conjuros propios (de libros que no están cargados): carta y tirada como los demás
   (ch.customSpells || []).filter((s) => s?.name?.trim()).forEach((s) => {
     const lvl = Math.max(0, Math.min(9, Number(s.lvl) || 0));
+    // Sin preparar no va al mazo (el mago conserva sus rituales, como con los del PHB)
+    const sinPreparar = lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id);
+    if (sinPreparar && !(ch.classId === 'mago' && s.ritual)) return;
     // Los guardados antes de esta versión traen d (duración) y right (pie derecho) y no tienen «tipo»: su tirada sale del texto
     const dur = String(s.dur ?? s.d ?? '').trim();
     const auto = !s.tipo || s.tipo === 'auto';
@@ -1087,7 +1095,7 @@ export function buildDeck(ch) {
       key: `spell_${s.id}`, kind: 'spell', theme: lvl === 0 ? 'cantrip' : 'spell', custom: true, libro: s.libro || '',
       spellId: s.id, spellLevel: lvl, via: '', ritual: !!s.ritual, conc, school: s.school || '', rango: s.r || '',
       cost: s.t || '1A', costSub: lvl === 0 ? 'Truco' : s.ritual ? 'Ritual' : `Nivel ${lvl}`,
-      tag: `${lvl === 0 ? 'Truco' : 'Nivel ' + lvl} · ${libro?.abrev || s.school || 'propio'}`, name: s.name.trim(), en: s.en || '',
+      tag: `${lvl === 0 ? 'Truco' : 'Nivel ' + lvl} · ${sinPreparar ? 'solo ritual' : libro?.abrev || s.school || 'propio'}`, name: s.name.trim(), en: s.en || '', sinPreparar,
       desc: fill(s.desc || '', d), req: '', uses: null,
       left: [s.r, s.conc && !/^Conc/i.test(dur) ? `Conc. ${dur || '1 min'}` : dur].filter(Boolean).join(' · '),
       right: auto ? fill(s.right || '', d) : dmg ? `${dmg}${s.tipoDano ? ` ${s.tipoDano}` : ''}` : s.tipo === 'salvacion' ? `CD ${d.spellDC}` : fill(s.right || '', d),

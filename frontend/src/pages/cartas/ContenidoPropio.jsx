@@ -5,6 +5,7 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { libroDe, libroEn, opcionesLibro, prohibidoLiga } from './dnd/ligaT3';
 import { TIPO_CONJURO } from './dnd/bibliotecaTipos';
+import { ESCUELAS } from './dnd/dndEfectos';
 import { claveNombre } from './dnd/bibliotecaDiff';
 import { BuscarEnClub, ClubDeItem, LibrosCtx } from './BibliotecaDnd';
 import { listarBibliotecaConDatos } from '../../lib/cartasService';
@@ -169,6 +170,11 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
               </select>
             </label>
             <label className="zc-field"><span>Alcance</span><input value={draft.r} onChange={(e) => set({ r: e.target.value })} /></label>
+            <label className="zc-field"><span>Escuela</span>
+              <select value={draft.school || ''} onChange={(e) => set({ school: e.target.value })}>
+                <option value="">—</option>{ESCUELAS.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </label>
           </div>
           <div className="zc-row">
             <label className="zc-field"><span>Duración</span><input value={draft.dur} placeholder="Instantáneo, 1 min, 1 h…" onChange={(e) => set({ dur: e.target.value })} /></label>

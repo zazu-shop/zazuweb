@@ -1521,7 +1521,7 @@ export default function CartasDnd() {
                       {' '}Puedes cambiarlos tras cada Descanso Largo, también desde el modo mazo. Los tachados arriba están en tu lista pero no preparados.
                     </p>
                     <PrepararConjuros
-                      pool={ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id) && !d.siempre.has(x.id))}
+                      pool={d.poolPreparar}
                       preparados={[...d.preparados]}
                       max={d.conjurosCuenta.preparados}
                       esMago={ch.classId === 'mago'}
@@ -2037,7 +2037,7 @@ export default function CartasDnd() {
               title={ch.name}
               charId={ch.id}
               preparar={d.preparaEnDL ? {
-                pool: ch.spells.map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !d.granted.has(x.id) && !d.siempre.has(x.id)),
+                pool: d.poolPreparar,
                 preparados: [...d.preparados], max: d.conjurosCuenta.preparados, esMago: ch.classId === 'mago',
               } : null}
               onPreparar={prepararEnMesa}

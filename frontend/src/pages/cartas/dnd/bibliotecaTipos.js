@@ -4,7 +4,7 @@
 import { CLASSES, SPELLS, ORIGIN_FEATS } from './dndData';
 import { CLASE_PROPIA_VACIA } from './clasePropia';
 import { ESPECIE_PROPIA_VACIA } from './especiePropia';
-import { textoEfecto } from './dndEfectos';
+import { ESCUELAS, textoEfecto } from './dndEfectos';
 import { claveNombre, diffCampos, diffClase, esVacia as claseVacia, firmaDatos, limpiarClase, normRasgo, resumenClase } from './bibliotecaDiff';
 
 const txt = (v, max = 4000) => String(v ?? '').slice(0, max);
@@ -124,7 +124,7 @@ export const TIPO_DOTE = armar({
 // --- Conjuro --------------------------------------------------------------------------------------
 const limpiarConjuro = (d) => ({
   name: txt(d?.name, 60).trim(), libro: d?.libro || '', lvl: Math.max(0, Math.min(9, num(d?.lvl))), t: txt(d?.t, 20), r: txt(d?.r, 40),
-  dur: txt(d?.dur ?? d?.d, 40), conc: !!d?.conc, ritual: !!d?.ritual, tipo: d?.tipo || 'auto', salva: d?.salva || 'DES',
+  dur: txt(d?.dur ?? d?.d, 40), conc: !!d?.conc, ritual: !!d?.ritual, ...(ESCUELAS.includes(d?.school) ? { school: d.school } : {}), tipo: d?.tipo || 'auto', salva: d?.salva || 'DES',
   dmg: txt(d?.dmg, 40), tipoDano: txt(d?.tipoDano, 30), desc: txt(d?.desc), ...(d?.right ? { right: txt(d.right, 60) } : {}),
   // Clases que tienen el conjuro en su lista (ids del generador: 'mago', 'clerigo'…; 'artificer' para la del club)
   ...(Array.isArray(d?.clases) && d.clases.length ? { clases: d.clases.map((c) => txt(c, 30)).filter(Boolean).slice(0, 15) } : {}),
@@ -136,7 +136,7 @@ export const TIPO_CONJURO = armar({
   diff: (a, b) => diffCampos(limpiarConjuro(a), limpiarConjuro(b), [
     { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'lvl', label: 'Nivel', fmt: (v) => (v ? `nivel ${v}` : 'truco') },
     { k: 't', label: 'Tiempo' }, { k: 'r', label: 'Alcance' }, { k: 'dur', label: 'Duración' },
-    { k: 'conc', label: 'Concentración', fmt: (v) => (v ? 'sí' : 'no') }, { k: 'ritual', label: 'Ritual', fmt: (v) => (v ? 'sí' : 'no') },
+    { k: 'school', label: 'Escuela' }, { k: 'conc', label: 'Concentración', fmt: (v) => (v ? 'sí' : 'no') }, { k: 'ritual', label: 'Ritual', fmt: (v) => (v ? 'sí' : 'no') },
     { k: 'tipo', label: 'Cómo funciona', fmt: (v) => NOM_TIPO[v] || v }, { k: 'salva', label: 'Salvación' },
     { k: 'dmg', label: 'Daño o curación' }, { k: 'tipoDano', label: 'Tipo de daño' }, { k: 'desc', label: 'Texto', tipo: 'texto' },
     { k: 'clases', label: 'Clases', tipo: 'lista' },
