@@ -90,7 +90,8 @@
 .zc-tag-spell .zc-sabio { margin-left: 5px; padding: 0 5px; border: 1px solid #e8c468; border-radius: 999px; font-size: .7em; font-weight: 700; line-height: 1.5; color: #e8c468; letter-spacing: .04em; text-transform: uppercase; }
 
 /* Cabecera fija: el personaje, el nombre y Guardar siguen a la vista al hacer scroll */
-.zc-header { position: sticky; top: var(--zc-nav, 0px); z-index: 60; background: rgb(15, 10, 21); }
+/* z-index por debajo de la barra del sitio (z-index 50): así sus menús (Cuenta, hamburguesa) se ven encima */
+.zc-header { position: sticky; top: var(--zc-nav, 0px); z-index: 45; background: rgb(15, 10, 21); }
 /* Sin backdrop-filter: haría que los paneles fijos de dentro (Club) quedaran atrapados en la cabecera.
    Mientras uno está abierto, la cabecera sube por encima de todo para que el panel cubra la pantalla. */
 .zc-header:has(.zk-back) { z-index: 2000; }
@@ -447,3 +448,16 @@
    (esa corrección volvía a soltar la cabecera y producía el parpadeo) */
 .zc-header { overflow-anchor: none; }
 html:has(.zc-page) { overflow-anchor: none; }
+
+/* Menú ⋯ de cada personaje: la carta ya no lo recorta; en celular se abre como hoja desde abajo */
+.zmp-carta { overflow: visible; }
+.zmp-carta .zpg-arte { border-radius: 11px 11px 0 0; }
+.zmp-more { position: relative; }
+.zmp-more .zc-more-menu { right: 0; width: max-content; max-width: min(300px, 86vw); z-index: 70; }
+.zmp-more .zc-more-menu button { white-space: normal; }
+@media (max-width: 760px) {
+  .zmp-more[open]::before { content: ''; position: fixed; inset: 0; z-index: 1190; background: rgba(5, 3, 8, .6); }
+  .zmp-more .zc-more-menu { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); top: auto; width: auto; max-width: none; z-index: 1200; padding: 8px; border-radius: 14px; }
+  .zmp-more .zc-more-menu button { padding: 14px 14px; font-size: 16px; }
+}
+.zmp-botones .zc-btn { font-size: 13px; letter-spacing: .02em; }

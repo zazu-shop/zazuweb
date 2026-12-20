@@ -62,15 +62,16 @@ const STEPS = ['Especie y trasfondo', 'Clase y subclase', 'Características', 'C
 const vacioNuevo = () => ({ ...newCharacter(), nuevo: true });
 const esVacio = (c) => !!c?.nuevo && !c.dirty && !c.cloudId;
 // ¿Tiene algún personaje de verdad (propio, tocado o guardado)?
-const hayPersonajes = (lista) => lista.some((c) => !esVacio(c) && !(c.isExample && !c.dirty));
+const hayPersonajes = (lista) => lista.some((c) => !esVacio(c) && !(c.isExample && (!c.dirty || (c.name || '').trim() === 'Zazu')));
 
 function loadStore() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY));
     if (raw?.characters?.length) {
       // El ejemplo sin tocar se reemplaza por la versión más reciente
-      // El ejemplo de Zazu ya no se usa (está entre los pregenerados): el que quedó sin tocar se quita
-      raw.characters = raw.characters.filter((c) => !(c.isExample && !c.dirty));
+      // El ejemplo de Zazu ya no se usa (está entre los pregenerados): se quita aunque se haya tocado,
+      // salvo que lo hayan convertido en otro personaje (le cambiaron el nombre)
+      raw.characters = raw.characters.filter((c) => !(c.isExample && !c.cloudId && (!c.dirty || (c.name || '').trim() === 'Zazu')));
       if (raw.characters.length) return { ...raw, currentId: raw.characters.some((c) => c.id === raw.currentId) ? raw.currentId : raw.characters[0].id };
     }
   } catch { /* almacenamiento no disponible */ }
@@ -201,7 +202,7 @@ export default function CartasDnd() {
             return { ...m.datos, id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
           });
           // El ejemplo (Zazu) sin tocar solo se queda si no tienes ningún personaje propio
-          const borradores = locales.filter((c) => !c.cloudId && !(c.isExample && !c.dirty) && !(esVacio(c) && deCuenta.length));
+          const borradores = locales.filter((c) => !c.cloudId && !(c.isExample && (!c.dirty || (c.name || '').trim() === 'Zazu')) && !(esVacio(c) && deCuenta.length));
           const characters = [...deCuenta, ...borradores];
           if (!characters.length) characters.push(vacioNuevo());
           const actual = s.characters.find((c) => c.id === s.currentId);
