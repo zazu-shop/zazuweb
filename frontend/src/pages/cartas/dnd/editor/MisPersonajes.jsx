@@ -1,0 +1,81 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\editor\MisPersonajes.jsx
+// Inicio del Taller para quien ya guardó personajes en su cuenta: cada uno como carta, con su arte,
+// cómo quedó su última partida (en este dispositivo) y los botones Jugar (modo mazo) y Editar.
+import { useMemo } from 'react';
+import { buildDeck } from '../reglas/dndCalc';
+import { SELLO_CLASE } from '../../comun/componentes/Carta';
+import { leerEstado } from '../mazo/estadoPartida';
+
+// «PG 12/31 · 2 espacios gastados · Concentrado en Bendición»
+function lineaPartida(id, hpMax) {
+  const e = leerEstado(id);
+  const gastados = Object.values(e.used || {}).reduce((t, n) => t + Math.max(0, Number(n) || 0), 0) + (e.pactUsed || 0);
+  const partes = [];
+  const hp = e.hp == null ? hpMax : e.hp;
+  if (e.hp != null || e.temp) partes.push(`PG ${hp}/${hpMax}${e.temp ? ` +${e.temp}` : ''}`);
+  if (gastados) partes.push(`${gastados} espacio${gastados > 1 ? 's' : ''} gastado${gastados > 1 ? 's' : ''}`);
+  if (e.conc?.name) partes.push(`concentrado en ${e.conc.name}`);
+  if ((e.activos || []).length) partes.push(`${e.activos.length} efecto${e.activos.length > 1 ? 's' : ''} activo${e.activos.length > 1 ? 's' : ''}`);
+  return partes.length ? { texto: partes.join(' · '), herido: hp < hpMax } : { texto: `PG ${hpMax}/${hpMax} · descansado`, herido: false };
+}
+
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados }) {
+  const lista = useMemo(() => personajes.map((c) => {
+    let d = null;
+    try { d = buildDeck(c).d; } catch { /* personaje a medio armar: se muestra igual */ }
+    const clases = d ? (d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name} ${d.lvl}`) : '';
+    const art = c.art?.full_hero || c.art?.hero || '';
+    return {
+      c, d, clases,
+      especie: d?.sp?.name || '',
+      sub: d?.sub?.name || '',
+      art: art && !String(art).startsWith('vec:') ? art : '',
+      sello: SELLO_CLASE[c.classId] || SELLO_CLASE.propia,
+      estado: c.cloudId ? (c.dirty ? ['Cambios sin guardar', 'aviso'] : ['En tu cuenta', 'ok']) : ['Solo en este navegador', 'local'],
+      partida: d ? lineaPartida(c.id, d.hp) : null,
+    };
+  }), [personajes]);
+
+  return (
+    <section className="zmp no-print" aria-label="Mis personajes">
+      <header className="zmp-cab">
+        <p className="zpg-kicker">Taller de cartas</p>
+        <h2>Mis personajes</h2>
+        <p className="zc-hint">Elige con quién juegas hoy. La partida de cada uno sigue donde la dejaste en este dispositivo.</p>
+      </header>
+      <ul className="zpg-lista zmp-lista">
+        {lista.map((x) => (
+          <li key={x.c.id} className={`zpg-carta zmp-carta${x.c.id === actualId ? ' is-actual' : ''}`} style={{ '--sello': x.sello[1] }}>
+            <button className={`zpg-arte ${x.art ? 'con-imagen' : ''}`} onClick={() => onJugar(x.c.id)} aria-label={`Jugar con ${x.c.name}`}>
+              {x.art ? <img src={x.art} alt="" loading="lazy" decoding="async" /> : (
+                <span className="zpg-sello" aria-hidden="true"><b>{x.sello[0]}</b><small>{x.sello[2]}</small></span>
+              )}
+              <span className={`zpg-dif zmp-estado is-${x.estado[1]}`}>{x.estado[0]}</span>
+            </button>
+            <div className="zpg-txt">
+              <h5>{x.c.name || 'Sin nombre'}</h5>
+              <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}</p>
+              {x.partida && <p className={`zmp-partida${x.partida.herido ? ' is-herido' : ''}`}>{x.partida.texto}</p>}
+              <div className="zmp-botones">
+                <button className="zc-btn zc-btn-gold" onClick={() => onJugar(x.c.id)}>Jugar</button>
+                <button className="zc-btn zc-btn-ghost" onClick={() => onEditar(x.c.id)}>Editar</button>
+              </div>
+            </div>
+          </li>
+        ))}
+        <li className="zpg-carta zmp-extra">
+          <button onClick={onNuevo}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            <b>Nuevo personaje</b><small>desde cero, paso a paso</small>
+          </button>
+        </li>
+        <li className="zpg-carta zmp-extra">
+          <button onClick={onPregenerados}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11" height="15" rx="1.5" /><path d="M8 3h11.5A1.5 1.5 0 0 1 21 4.5V17" /></svg>
+            <b>Pregenerados</b><small>12 listos para jugar</small>
+          </button>
+        </li>
+      </ul>
+    </section>
+  );
+}

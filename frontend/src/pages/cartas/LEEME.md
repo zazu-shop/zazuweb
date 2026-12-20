@@ -51,6 +51,7 @@ cartas/
 - **Un estado del modo mazo** (Furia, Esquivar…) → `dnd/reglas/estadosMazo.js`.
 - **El baúl** (experiencia, monedas, objetos) → datos y cuentas en `dnd/reglas/baul.js`, panel en `dnd/mazo/Baul.jsx`. Se guarda en el personaje como `baul`.
 - **Reservas de clase** (puntos de hechicería y del monje, Canalizar Divinidad, Inspiración Bárdica, Forma Salvaje, dados de superioridad, Imposición de Manos) → `dnd/reglas/recursos.js`: qué carta es la reserva, qué cartas la gastan, recargan o convierten. Los espacios recuperados van en `dnd/reglas/recuperarEspacios.js`.
+- **Pregenerados** → datos en `dnd/datos/pregenerados.js` (cada uno con rol, estilos para los filtros y su personaje; `ajustarANivel` lo baja a Rookie). Galería en `dnd/editor/GaleriaPregenerados.jsx`. El arte lo suben los administradores: tabla `pregenerados_arte` y carpeta `cartas/pregenerados/` (SQL en `supabase/migrations_pregenerados.sql`).
 - **Libros por reglas** → `dnd/datos/ligaT3.js` (`librosActivos`, `librosDelModo`): D&D 2024 libre trae todo marcado; la Liga solo lo permitido.
 - **Estilos** → la parte que corresponda en `comun/estilos/`. No cambiar el orden de `cartas.css`.
 - **Algo que comparten D&D y Trench** → `comun/`.

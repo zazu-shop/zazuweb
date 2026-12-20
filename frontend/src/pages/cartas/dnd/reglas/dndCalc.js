@@ -458,7 +458,7 @@ export function derive(ch) {
   const featIds = [bgInfo.feat?.id, speciesFeat?.id, ...feats.map((x) => x.feat?.id)].filter(Boolean);
   const contar = (id) => featIds.filter((x) => x === id).length;
   const skillBudget = {
-    clase: clSkills.n + (nv('barbaro') >= 3 ? 1 : 0) + (glamur ? 1 : 0) + extrasMc.reduce((t, x) => t + (MC_HABILIDADES[x.classId] || 0), 0),
+    clase: clSkills.n + (nv('barbaro') >= 3 ? 1 : 0) + (glamur ? 1 : 0) + (sub?.id === 'conocimiento' && ch.classId === 'bardo' ? 3 : 0) /* Competencias Adicionales del Colegio del Conocimiento */ + extrasMc.reduce((t, x) => t + (MC_HABILIDADES[x.classId] || 0), 0),
     especie: ch.speciesId === 'humano' || ch.speciesId === 'elfo' ? 1 : 0,
     dotes: contar('habil') * 3 + contar('experto-habilidades'),
   };

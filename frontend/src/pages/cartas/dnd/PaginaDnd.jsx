@@ -44,11 +44,15 @@ import { etiqueta } from '../comun/etiquetas';
 import { DosManos, IconoAviso } from '../comun/componentes/Iconos';
 import SelectorPuntos, { ARRAY_ESTANDAR, COSTO_PUNTOS } from './editor/SelectorPuntos';
 import CabeceraFija from './editor/CabeceraFija';
+import MisPersonajes from './editor/MisPersonajes';
 import CargandoCartas from '../comun/componentes/CargandoCartas';
+import { importarSeguro } from '../comun/cargaSegura';
 
 // Se descargan aparte: el modo mazo (se precarga en un momento libre) y la ficha PDF (al pedirla)
 const cargarModoMazo = () => import('./mazo/ModoMazo');
 const ModoMazo = lazy(cargarModoMazo);
+// Galería de pregenerados: se descarga solo al abrirla
+const GaleriaPregenerados = lazy(importarSeguro(() => import('./editor/GaleriaPregenerados')));
 import { NOMBRE_CAR } from './datos/caracteristicas';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -99,7 +103,15 @@ export default function CartasDnd() {
   // Si ya está abierto no se apila otra entrada en el historial (cada toque extra obligaba a volver varias veces)
   const openMazo = (key = null) => { setMazoStart(key); if (params.get('mazo') === '1') return; setParams((p) => { p.set('mazo', '1'); return p; }); };
   const closeMazo = () => { if (window.history.length > 1) window.history.back(); else setParams((p) => { p.delete('mazo'); return p; }, { replace: true }); };
-  const { session, cargando: cargandoAuth } = useAuth();
+  const { session, cargando: cargandoAuth, esAdmin } = useAuth();
+  const [pregenAbierta, setPregenAbierta] = useState(false); // personajes pregenerados
+  // «Mis personajes»: inicio para quien tiene cuenta y al menos un personaje guardado (se muestra al entrar)
+  const [inicio, setInicio] = useState(false);
+  const inicioVisto = useRef(false);
+  const volverAlInicio = useRef(false); // si jugaste desde el inicio, al cerrar el modo mazo vuelves ahí
+  useEffect(() => {
+    if (!mazoOpen && volverAlInicio.current) { volverAlInicio.current = false; setInicio(true); }
+  }, [mazoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const userId = session?.user?.id || null;
 
   const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
@@ -178,13 +190,21 @@ export default function CartasDnd() {
             // El id del personaje es el de su fila en la cuenta: dos filas nunca comparten id
             return { ...m.datos, id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
           });
-          const borradores = locales.filter((c) => !c.cloudId);
+          // El ejemplo (Zazu) sin tocar solo se queda si no tienes ningún personaje propio
+          const propios = locales.filter((c) => !c.cloudId && !(c.isExample && !c.dirty));
+          const borradores = deCuenta.length || propios.length ? propios : locales.filter((c) => !c.cloudId);
           const characters = [...deCuenta, ...borradores];
           if (!characters.length) characters.push({ ...zazuExample(), isExample: true });
           const actual = s.characters.find((c) => c.id === s.currentId);
           const nuevoId = actual?.cloudId && characters.some((c) => c.id === actual.cloudId) ? actual.cloudId : s.currentId;
           return { characters, currentId: characters.some((c) => c.id === nuevoId) ? nuevoId : characters[0].id };
         });
+        return mazos;
+      })
+      .then((mazos) => {
+        if (!mazos || inicioVisto.current) return;
+        inicioVisto.current = true;
+        if (mazos.some((m) => m.datos?.juego !== 'trench') && new URLSearchParams(window.location.search).get('mazo') !== '1') setInicio(true);
       })
       .catch((err) => setNotice('No se pudieron cargar tus personajes guardados: ' + err.message));
     return () => { activo = false; };
@@ -567,7 +587,7 @@ export default function CartasDnd() {
     <LibrosCtx.Provider value={librosCtx}>
     <CabeceraFija cabRef={cabRef} />
     <div className={`zc-page${ligaOn ? ' zc-liga' : ''}`} style={ligaOn && faccionLiga(ch.liga?.faccion) ? { '--fac': faccionLiga(ch.liga.faccion).color, '--fac2': faccionLiga(ch.liga.faccion).color2 } : undefined}>
-      <header ref={cabRef} className="zc-header no-print">
+      <header ref={cabRef} className={`zc-header no-print${inicio && !mazoOpen ? ' en-inicio' : ''}`}>
         <div className="zc-cab-top">
           <div className="zt-juegos" role="tablist" aria-label="Juego">
             <span role="tab" aria-selected="true" className="is-on">D&amp;D 2024</span>
@@ -594,6 +614,14 @@ export default function CartasDnd() {
               </optgroup>
             </select>
             <button className="zc-btn zc-btn-ghost zc-btn-icon" onClick={createCharacter} title="Nuevo personaje" aria-label="Nuevo personaje">+</button>
+            {userId && store.characters.some((c) => c.cloudId) && (
+              <button className="zc-btn zc-btn-ghost zc-btn-icon zc-btn-pregen" onClick={() => { setInicio(true); window.scrollTo({ top: 0 }); }} title="Mis personajes" aria-label="Mis personajes">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1.2" /><rect x="13.5" y="3" width="7.5" height="9" rx="1.2" /><rect x="3" y="14" width="7.5" height="7" rx="1.2" /><rect x="13.5" y="14" width="7.5" height="7" rx="1.2" /></svg>
+              </button>
+            )}
+            <button className="zc-btn zc-btn-ghost zc-btn-icon zc-btn-pregen" onClick={() => setPregenAbierta(true)} title="Pregenerados: personajes listos para jugar" aria-label="Personajes pregenerados">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11" height="15" rx="1.5" /><path d="M8 3h11.5A1.5 1.5 0 0 1 21 4.5V17" /><path d="M8.5 10.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.3 1.3.4-2.6-1.9-1.8 2.6-.4z" /></svg>
+            </button>
           </div>
           <label className="zc-char-name">
             <span>Nombre</span>
@@ -660,8 +688,17 @@ export default function CartasDnd() {
         <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
       )}
 
+      {inicio && !mazoOpen && (
+        <MisPersonajes
+          personajes={store.characters.filter((c) => !c.isExample)}
+          actualId={ch.id}
+          onJugar={(id) => { setStore((s) => ({ ...s, currentId: id })); setInicio(false); volverAlInicio.current = true; setStep(0); setEditando(false); openMazo(); }}
+          onEditar={(id) => { setStore((s) => ({ ...s, currentId: id })); setInicio(false); setStep(0); setEditando(true); window.scrollTo({ top: 0 }); }}
+          onNuevo={() => { createCharacter(); setInicio(false); }}
+          onPregenerados={() => setPregenAbierta(true)} />
+      )}
       {/* Personaje guardado: en escritorio las cartas ocupan todo el ancho hasta tocar «Editar» arriba */}
-      <div className={`zc-layout${bloqueado ? ' is-bloqueado' : ''}`}>
+      <div className={`zc-layout${bloqueado ? ' is-bloqueado' : ''}${inicio && !mazoOpen ? ' is-oculto' : ''}`}>
         {/* ---------------- Asistente ---------------- */}
         <aside className="zc-wizard no-print">
           {bloqueado ? (
@@ -2075,6 +2112,17 @@ export default function CartasDnd() {
             </Suspense>
           )}
       </div>
+      {pregenAbierta && (
+        <Suspense fallback={null}>
+          <GaleriaPregenerados ligaOn={ligaOn} mesaRookie={ligaOn && ch.liga?.mesa === 'rookies'} esAdmin={!!esAdmin}
+            onCerrar={() => setPregenAbierta(false)}
+            onElegir={(nuevo, nombre) => {
+              setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !(c.isExample && !c.dirty)), { ...nuevo, dirty: true }], currentId: nuevo.id }));
+              setPregenAbierta(false); setEditando(false); setStep(0); setInicio(false);
+              setNotice(`Copiaste a ${nombre}: ya es tu personaje. Cámbialo a tu gusto y guárdalo; sus cartas están listas.`);
+            }} />
+        </Suspense>
+      )}
       {buscarDote && (
         <Biblioteca tipo={TIPO_DOTE} modo="buscar" def={null}
           aplicar={(n) => {

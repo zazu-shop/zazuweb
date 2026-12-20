@@ -187,3 +187,29 @@ export const actualizarEnBiblioteca = async ({ id, versionBase, nombre, libro, d
 export const versionesDeBiblioteca = (id) => rpc("bib_versiones", { p_id: id });
 export const revertirEnBiblioteca = async (id, version) => primera(await rpc("bib_revertir", { p_id: id, p_version: version }));
 export const retirarDeBiblioteca = (id) => rpc("bib_retirar", { p_id: id });
+
+// ---------- Arte de los pregenerados (tabla pregenerados_arte + carpeta cartas/pregenerados/)
+// Todos lo leen; solo los administradores lo cambian (lo controla la base de datos con is_admin()).
+export async function listarArtePregenerados() {
+  const { data, error } = await supabase.from("pregenerados_arte").select("id, art");
+  lanzar(error);
+  return Object.fromEntries((data || []).map((r) => [r.id, r.art || {}]));
+}
+
+// clave: 'full_hero' (carta completa) o 'hero' (retrato). dataUrl = imagen recortada; null la quita
+export async function guardarArtePregenerado(id, clave, dataUrl, artActual = {}) {
+  let url = null;
+  if (dataUrl) {
+    const ext = extension(dataUrl);
+    const ruta = `pregenerados/${id}/${clave}.${ext}`;
+    const { error } = await supabase.storage.from("cartas").upload(ruta, await dataUrlABlob(dataUrl), { contentType: `image/${ext === "jpg" ? "jpeg" : ext}`, upsert: true });
+    lanzar(error);
+    url = `${supabase.storage.from("cartas").getPublicUrl(ruta).data.publicUrl}?v=${Date.now()}`;
+  }
+  const art = { ...artActual };
+  if (url) art[clave] = url; else delete art[clave];
+  const { data: sesion } = await supabase.auth.getUser();
+  const { error } = await supabase.from("pregenerados_arte").upsert({ id, art, updated_at: new Date().toISOString(), updated_by: sesion?.user?.id || null });
+  lanzar(error);
+  return art;
+}
