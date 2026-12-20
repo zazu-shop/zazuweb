@@ -1,0 +1,202 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\comun\estilos\03-carta.css */
+/* La carta: frente, impresión 3×3 en A4 y reverso con alcance */
+/* ---------- Carta ---------- */
+.zc-card {
+  --card-w: 240px; --card-h: 336px; /* = 63.5 × 88.9 mm, igual que impreso */
+  width: var(--card-w); height: var(--card-h);
+  border-radius: 14px; padding: 8px; position: relative; display: flex;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .6), inset 0 1px 1px rgba(255, 255, 255, .3), inset 0 -2px 6px rgba(0, 0, 0, .7);
+  break-inside: avoid; page-break-inside: avoid;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.zc-theme-hero     { background: linear-gradient(155deg, #4B2170 0%, #6b4a12 55%, #0B0710 100%); border: 3px solid var(--gold-2); }
+.zc-theme-species  { background: linear-gradient(155deg, #25593b 0%, #143321 52%, #0b1e13 100%); border: 3px solid #4ade80; }
+.zc-theme-class    { background: linear-gradient(155deg, #7c2d12 0%, #431407 52%, #240a03 100%); border: 3px solid #fbbf24; }
+.zc-theme-subclass { background: linear-gradient(155deg, #6b1d3a 0%, #3a0f22 52%, #1c0712 100%); border: 3px solid #f472b6; }
+.zc-theme-cantrip  { background: linear-gradient(155deg, #2b4c7e 0%, #172844 50%, #0f192b 100%); border: 3px solid #60a5fa; }
+.zc-theme-spell    { background: linear-gradient(155deg, #58287f 0%, #2f1447 52%, #1b0b29 100%); border: 3px solid #c084fc; }
+.zc-theme-weapon   { background: linear-gradient(155deg, #4b4f57 0%, #26282d 52%, #121316 100%); border: 3px solid #d6d3d1; }
+.zc-theme-granted  { background: linear-gradient(155deg, #3f6b2a 0%, #1f3d24 52%, #0d1f14 100%); border: 3px solid #e8c468; box-shadow: 0 12px 26px rgba(0,0,0,.6), 0 0 0 2px rgba(124, 77, 190, .55); }
+.zc-theme-custom   { background: linear-gradient(155deg, #1f5c54 0%, #113430 52%, #081a18 100%); border: 3px solid #2dd4bf; }
+
+.zc-frame {
+  flex: 1; position: relative; display: flex; flex-direction: column; padding: 6px; min-height: 0;
+  border-radius: 10px; border: 2px solid rgba(232, 196, 104, .5);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(0, 0, 0, .3));
+}
+.zc-gem {
+  position: absolute; top: -8px; left: -8px; z-index: 3;
+  min-width: 42px; height: 42px; padding: 0 6px; border-radius: 11px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+  background: radial-gradient(circle at 30% 25%, #a77ce0, var(--purple) 65%, #1a0b29 100%);
+  border: 2px solid var(--gold-2); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .9);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .7), inset 0 2px 4px rgba(255, 255, 255, .45);
+}
+.zc-gem-cost { font-family: 'Cinzel', serif; font-weight: 800; font-size: 12px; white-space: nowrap; }
+.zc-gem-sub { font-family: 'JetBrains Mono', monospace; font-size: 6.5px; text-transform: uppercase; color: var(--gold-2); margin-top: 2px; }
+.zc-pill {
+  position: absolute; top: 4px; right: 6px; z-index: 3; max-width: 170px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: 'JetBrains Mono', monospace; font-size: 7.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  background: rgba(11, 7, 16, .85); color: var(--gold-2); border: 1px solid rgba(232, 196, 104, .5); border-radius: 999px; padding: 2px 7px;
+}
+.zc-art {
+  height: 112px; margin: 14px 4px 0; flex-shrink: 0; overflow: hidden; position: relative;
+  border-radius: 50% 50% 12px 12px / 42% 42% 10px 10px;
+  border: 2.5px solid #b8860b; background: #0d0a12;
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, .85), 0 3px 8px rgba(0, 0, 0, .6);
+}
+.zc-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zc-art-svg, .zc-art-svg svg { width: 100%; height: 100%; display: block; }
+.zc-art-empty { width: 100%; height: 100%; display: grid; place-items: center; color: rgba(232, 196, 104, .45); background: radial-gradient(circle at 50% 45%, rgba(124, 77, 190, .45), rgba(11, 7, 16, 1) 70%); }
+.zc-art-empty svg { height: 88%; }
+.zc-hero .zc-art { height: 96px; }
+
+.zc-ribbon {
+  margin: -10px 2px 4px; position: relative; z-index: 2; text-align: center; padding: 2px 6px;
+  background: linear-gradient(90deg, #2a1b38, var(--purple), #2a1b38);
+  border: 1.5px solid var(--gold-2); border-radius: 6px; box-shadow: 0 3px 6px rgba(0, 0, 0, .7);
+}
+.zc-ribbon h3 { margin: 0; font-family: 'Cinzel', serif; font-weight: 800; font-size: 11px; color: #fffbeb; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.zc-parchment {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between;
+  background: linear-gradient(180deg, #f3ead4 0%, #e3d2ae 100%);
+  border: 1.5px solid #8a5a14; border-radius: 7px; padding: 4px 6px; color: #1c130c;
+  box-shadow: inset 0 1px 4px rgba(120, 53, 15, .25);
+}
+.zc-body { flex: 1; min-height: 0; overflow: hidden; font-family: 'EB Garamond', serif; line-height: 1.16; }
+.zc-body b, .zc-body strong { color: #4B2170; font-weight: 700; }
+.zc-body i { color: #3f2a12; }
+
+.zc-req {
+  margin-top: 4px; padding: 2px 4px; border-radius: 4px;
+  background: rgba(75, 33, 112, .10); border: 1px dashed rgba(75, 33, 112, .45);
+  font-size: .86em; line-height: 1.12; color: #2a1a3a;
+}
+.zc-req b { color: #4B2170; }
+.zc-uses { margin-top: 3px; font-size: .86em; line-height: 1.15; color: #2a1a3a; }
+.zc-uses b { color: #4B2170; }
+.zc-uses i { color: #6b5a44; }
+.zc-uses-boxes { letter-spacing: .05em; font-size: 1.15em; color: #4B2170; }
+.hc-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin-bottom: 3px; }
+.hc-stat { text-align: center; border: 1px solid rgba(138, 90, 20, .45); border-radius: 4px; background: rgba(201, 162, 39, .12); line-height: 1.05; padding: 1px 0; }
+.hc-stat span { display: block; font-family: 'JetBrains Mono', monospace; font-size: 6.5px; font-weight: 700; color: #6b4a12; }
+.hc-stat b { font-size: 1.05em; color: #1c130c !important; }
+.hc-sec { border-top: 1px solid rgba(138, 90, 20, .35); padding-top: 2px; margin-top: 2px; }
+
+.zc-footer { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 3px; }
+.zc-badge-left, .zc-badge-right {
+  font-family: 'JetBrains Mono', monospace; font-size: 7.4px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%;
+  padding: 2px 6px; border-radius: 7px; box-shadow: 0 2px 4px rgba(0, 0, 0, .5);
+}
+.zc-badge-left { background: linear-gradient(135deg, #4B2170, #1f0d33); border: 1.5px solid var(--gold-2); color: var(--parch); }
+.zc-badge-right { background: linear-gradient(135deg, #8a1c1c, #3f0909); border: 1.5px solid #fca5a5; color: #fff; }
+.zc-badge-right.is-passive { background: linear-gradient(135deg, #065f46, #022c22); border-color: #6ee7b7; }
+
+/* ---------- Impresión: 3×3 en A4, tamaño de carta estándar ---------- */
+@media print {
+  @page { size: A4 portrait; margin: 8mm; }
+  .no-print, .zz-nav, .zz-adminbar, .zz-footer, .zz-wa-float, .zz-back-top { display: none !important; }
+  body, main { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+  .zc-page { background: #fff !important; color: #000; }
+  .zc-layout { display: block; padding: 0; }
+  .zc-deck { grid-template-columns: repeat(3, 63.5mm); gap: 1mm; justify-content: center; }
+  .zc-cut { border: 1px dashed #888; padding: 0; }
+  .zc-card { --card-w: 63.5mm; --card-h: 88.9mm; box-shadow: none; }
+}
+
+/* Galería de dibujos vectoriales (paso 5) */
+.zc-art-row { flex-wrap: wrap; }
+.zc-galeria { flex-basis: 100%; display: grid; gap: 10px; padding: 10px; margin-top: 6px; border: 1px dashed var(--zc-line, rgba(201,162,39,.35)); border-radius: 8px; max-height: 360px; overflow: auto; }
+.zc-galeria-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 4px; }
+.zc-galeria-grid button { display: grid; gap: 3px; padding: 4px; background: rgba(0,0,0,.25); border: 1px solid rgba(201,162,39,.25); border-radius: 6px; cursor: pointer; color: inherit; font: inherit; }
+.zc-galeria-grid button:hover, .zc-galeria-grid button.is-on { border-color: #E8C468; box-shadow: 0 0 0 1px #E8C468; }
+.zc-galeria-grid .zc-art-svg { display: block; aspect-ratio: 2 / 1; border-radius: 4px; overflow: hidden; }
+.zc-galeria-grid small { font-size: 11px; text-align: center; line-height: 1.1; }
+
+/* Habilidades: opciones de clase y avisos */
+.zc-skill-mark { color: var(--gold, #E8C468); font-size: .75em; margin-left: 4px; }
+.zc-skill.is-class label { color: inherit; }
+.zc-warn { color: #f87171; }
+.zc-star:disabled { opacity: .25; cursor: not-allowed; }
+.zc-star.is-bad { color: #f87171; opacity: 1; }
+
+/* Editor de encuadre del arte */
+.zc-editor-arte { width: min(620px, 100%); }
+.zc-editor-marco {
+  position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
+  background: radial-gradient(circle at 50% 50%, #3a2156, #0d0a12 70%); border-radius: 8px; outline: none;
+}
+.zc-editor-marco:active { cursor: grabbing; }
+.zc-editor-marco:focus-visible { box-shadow: 0 0 0 2px var(--gold-2, #E8C468); }
+.zc-editor-marco img { position: absolute; max-width: none; pointer-events: none; }
+/* Arco de la carta: fuera de él la imagen queda oscurecida */
+.zc-editor-arco {
+  position: absolute; inset: 0; pointer-events: none;
+  border-radius: 50% 50% 12px 12px / 42% 42% 10px 10px;
+  border: 2.5px solid #b8860b; box-shadow: 0 0 0 999px rgba(5, 3, 8, .55);
+}
+.zc-editor-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.zc-editor-ctrl input[type=range] { flex: 1; min-width: 160px; accent-color: #E8C468; }
+
+.zc-mastery-row { justify-content: space-between; }
+.zc-mastery-acc { display: flex; gap: 10px; flex: none; }
+
+.zc-spell-search { width: 100%; margin: 8px 0 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: inherit; font: inherit; }
+
+.zc-eleccion-lista { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+.zc-mastery-row.is-full { opacity: .55; }
+.zc-eleccion-lista .zc-mastery-row { justify-content: flex-start; }
+.zc-eleccion-lista .zc-mastery-row > span { flex: 1; }
+.zc-eleccion-lista small i { font-family: inherit; font-size: inherit; font-style: italic; color: inherit; }
+
+/* Habilidades: nunca más ancho que el panel; una columna en el celular */
+.zc-skills { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.zc-skill, .zc-skill label { min-width: 0; }
+.zc-skill label { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .zc-skills { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .zc-skill { padding: 4px 0; border-bottom: 1px solid rgba(201, 162, 39, .12); }
+  .zc-star { font-size: 18px; padding: 0 6px; }
+}
+
+.zm-die-heal b { color: #86efac; }
+.zm-die-heal { border-color: rgba(134, 239, 172, .45) !important; }
+
+/* ---------- Reverso: alcance y área en cuadrícula ---------- */
+.zc-back .zc-frame { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px 10px; }
+.zc-back-head { text-align: center; }
+.zc-back-head h3 { margin: 0; font-family: 'Cinzel', serif; font-size: 13px; color: var(--gold-2, #E8C468); line-height: 1.15; }
+.zc-back-head small { font-family: 'JetBrains Mono', monospace; font-size: 7.5px; letter-spacing: .06em; text-transform: uppercase; color: #cfc4ad; }
+.zc-back-datos { margin: 0; display: grid; gap: 3px; }
+.zc-back-datos > div { display: grid; grid-template-columns: 34% 1fr; gap: 6px; align-items: baseline; background: rgba(0, 0, 0, .35); border: 1px solid rgba(232, 196, 104, .3); border-radius: 6px; padding: 3px 6px; }
+.zc-back-datos dt { font-family: 'JetBrains Mono', monospace; font-size: 7px; text-transform: uppercase; letter-spacing: .05em; color: #cfc4ad; }
+.zc-back-datos dd { margin: 0; color: #fff4d6; font-size: 11px; line-height: 1.15; }
+.zc-back-datos dd small { display: block; font-size: 8px; color: #b8ad97; }
+.zc-back-grid { flex: 1; min-height: 0; display: grid; place-items: center; padding: 4px; background: rgba(0, 0, 0, .3); border-radius: 6px; border: 1px solid rgba(232, 196, 104, .25); }
+.zc-back-grid svg { display: block; max-width: 100%; max-height: 100%; }
+.zc-back-ley { margin: 0; font-size: 8.5px; color: #cfc4ad; text-align: center; line-height: 1.3; }
+.zc-ley-yo, .zc-ley-area, .zc-ley-punto { display: inline-block; width: 8px; height: 8px; vertical-align: middle; margin: 0 2px 0 4px; }
+.zc-ley-yo { border-radius: 50%; background: #7c4dbe; border: 1px solid #fff; }
+.zc-ley-area { background: rgba(232, 196, 104, .55); }
+.zc-ley-punto { border-radius: 50%; background: #fff; width: 5px; height: 5px; }
+.zc-back-vacio { flex: 1; display: grid; place-items: center; align-content: center; gap: 6px; color: #b8ad97; font-size: 10px; text-align: center; }
+.zc-back-vacio svg { width: 60%; }
+.zc-flip-toggle.is-on { background: var(--gold, #C9A227); color: #1a0f05; }
+
+/* Impresión a doble cara: una hoja de frentes y otra de reversos espejados */
+.zc-print-dual { display: none; }
+@media print {
+  .zc-print-on .zc-deck { display: none !important; }
+  .zc-print-on .zc-print-dual { display: block; }
+  .zc-print-page { display: grid; grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 88.9mm; gap: 1mm; justify-content: center; break-after: page; page-break-after: always; }
+  .zc-print-page:last-child { break-after: auto; page-break-after: auto; }
+  .zc-print-page .zc-cut { border: 1px dashed #888; }
+  .zc-print-vacia { visibility: hidden; }
+}
+
+.zm-stage { position: relative; }
+.zm-flip { position: absolute; top: 6px; right: 10px; z-index: 3; min-height: 34px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--zz-parchment, #ECE3CE); background: rgba(18, 11, 24, .9); border: 1px solid var(--gold, #C9A227); }
+.zm-flip.is-on { background: var(--gold, #C9A227); color: #1a0f05; }

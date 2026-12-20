@@ -6,12 +6,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CartaTrench from './CartaTrench';
-import { IconoDado } from '../Dados';
+import { IconoDado } from '../comun/componentes/Dados';
 import Sigil from '../../../components/Sigil';
 import DadosTrench from './DadosTrench';
 import { fmtD, varianteDe, keywordsDe } from './trenchCalc';
 import { arteTC } from './trenchArte';
-import { formato } from './trenchData';
+import { formato } from './datos/trenchData';
 
 const ESTADO_KEY = 'zazu_cartas_tc_estado_v1';
 const estadoVacio = () => ({ ronda: 1, modelos: {}, enemigos: [] });

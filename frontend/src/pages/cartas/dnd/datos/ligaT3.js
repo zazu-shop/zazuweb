@@ -1,0 +1,240 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\datos\ligaT3.js
+// Reglas de la Liga de Aventureros Multiversales · Temporada 03 (El Café de Javier).
+// Fuente: «Liga de Aventureros T3 · Guía de Reglas». Para otra temporada, copiar este archivo y cambiar los datos.
+// Solo se incluye lo que afecta a la ficha y a las cartas; los objetos (píldoras, pergaminos, armas, oro) quedan fuera.
+
+export const LIGA = {
+  id: 'liga-t3',
+  nombre: 'Liga de Aventureros · T3',
+  sede: 'El Café de Javier',
+  mundo: 'Meánbhith',
+  // Identidad visual de la Liga (archivos en frontend/public/liga)
+  tema: { logo: '/liga/logo-liga.webp', emblema: '/liga/emblema-liga.webp', fondo: '/liga/fondo-liga.webp' },
+  // Nivel de inicio por mesa
+  mesas: { regular: { nombre: 'Sesión regular', nivel: 3 }, rookies: { nombre: 'Rookies (niveles 1–4)', nivel: 1 } },
+  nivelInicioMax: 5,
+  puntos: 27, // compra de puntos obligatoria
+  facciones: [
+    { id: 'pravia', name: 'El Dominio de Pravia', lema: 'Por la Luz y la Corona', gobierno: 'Teocracia absolutista gobernada por una Zarina Ilustrada.',
+      geografia: 'Accidentada; cruento invierno más allá de la Torre Resonante.', religion: 'Iglesia Ortodoxa de la Revelación Divina mediante la Luz Celestial.',
+      especies: ['humano', 'goliat', 'enano', 'orco'], escudo: '/liga/escudo-pravia.webp', color: '#5b2a86', color2: '#d4af37' },
+    { id: 'edin', name: 'La Liga de Edín', lema: 'Mérito, Ley y Concordia', gobierno: 'Federación de naciones gobernada por una Asamblea de Representantes.',
+      geografia: 'Planicies, valles al norte y desiertos secos hacia el sur.', religion: 'Libertad de culto; varía por región.',
+      especies: ['elfo', 'gnomo', 'humano', 'tiflin'], escudo: '/liga/escudo-edin.webp', color: '#2f6b3a', color2: '#c3c9cc' },
+    { id: 'inundadas', name: 'Las Ciudades Inundadas', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval.',
+      geografia: 'Islas con ciudades bajo el nivel del mar, cruzadas por canales.', religion: 'Mayoritariamente agnóstica; templos a la Luna y las Mareas.',
+      especies: ['draconido', 'mediano', 'enano'], escudo: '/liga/escudo-inundadas.webp', color: '#1f5f78', color2: '#d29a50' },
+  ],
+  alineamientos: ['Legal bueno', 'Neutral bueno', 'Caótico bueno', 'Legal neutral', 'Neutral', 'Caótico neutral'],
+  alineamientosMalvados: ['Legal malvado', 'Neutral malvado', 'Caótico malvado'],
+  // Conjuros prohibidos del PHB (los de otros libros se reconocen por nombre en prohibidoLiga)
+  conjurosProhibidos: ['buenas-bayas'],
+  prohibidosTexto: 'Silvery Barbs, Goodberry y Aura of Evasion; conjuros 2014 no republicados en 2024; dotes y trasfondos de Arcana Unleashed; del libro de WoW, las clases héroe (Death Knight, Demon Hunter y Evoker) con sus conjuros, la dote Hot Streak y el crafteo. Vale igual para la mesa de Rookies.',
+  houseRules: [
+    'No hay flanqueo.',
+    'Poción en uno mismo: Acción adicional; en otro: Acción.',
+    'No se puede tener más de una poción activa en uno mismo.',
+    'Los espacios de sintonía se comparten con familiares e invocaciones.',
+    'Los familiares actúan siempre después de su dueño.',
+    'Se requiere competencia para usar las propiedades mágicas de un objeto.',
+    'El downtime en el Café sucede en tiempo real.',
+  ],
+  // Rangos por XP combinada de la temporada anterior. Los beneficios se acumulan, salvo el nivel de inicio (se usa el más alto).
+  rangos: [
+    { n: 0, nombre: 'Sin rango', xp: 0 },
+    { n: 1, nombre: 'Rango I', xp: 2700, cartas: ['recomendacion'] },
+    { n: 2, nombre: 'Rango II', xp: 6500 },
+    { n: 3, nombre: 'Rango III', xp: 14000, nivelInicio: 4 },
+    { n: 4, nombre: 'Rango IV', xp: 23000, cartas: ['favor'] },
+    { n: 5, nombre: 'Rango V', xp: 34000, nivelInicio: 5, cartas: ['nombre-conocido'] },
+    { n: 6, nombre: 'Rango VI', xp: 48000 },
+    { n: 7, nombre: 'Rango VII', xp: 64000, cartas: ['tablilla'] },
+    { n: 8, nombre: 'Rango VIII', xp: 85000, cartas: ['archivo'] },
+    { n: 9, nombre: 'Rango IX', xp: 100000 },
+  ],
+};
+
+// Libros de D&D 2024 (para marcar de dónde sale una carta o conjuro propio). abrev = lo que se ve en la carta.
+export const LIBROS = [
+  { id: 'phb', name: "Player's Handbook (2024)", abrev: 'PHB' },
+  { id: 'hof', name: 'Heroes of Faerún', abrev: 'HoF' },
+  { id: 'abh', name: "Astarion's Book of Hungers", abrev: 'ABH' },
+  { id: 'efa', name: 'Eberron: Forge of the Artificer', abrev: 'EFA' },
+  { id: 'lfl', name: 'Lorwyn: First Light', abrev: 'LFL' },
+  { id: 'rhw', name: 'Ravenloft: The Horrors Within', abrev: 'RHW' },
+  { id: 'au', name: 'Arcana Unleashed', abrev: 'AU' },
+  { id: 'wow', name: 'Dungeons & Dragons: World of Warcraft', abrev: 'WoW' },
+  { id: 'otro', name: 'Otro / casero', abrev: '' },
+];
+// No permitidos en ninguna partida (ni con la Liga ni en modo general): no se ofrecen para elegir.
+// Lo que ya estaba marcado así sigue reconociéndose, y queda en rojo como «fuera de tus libros».
+export const LIBROS_NO_PERMITIDOS = [
+  { id: '2014', name: 'Libro de 2014 (no permitido)', abrev: '2014' },
+];
+// Libros solo para el DM (aventuras, lugares, monstruos): sin opciones de personaje, así que no se ofrecen para marcar.
+// Se reconocen por si algo viejo los nombra.
+export const LIBROS_DM = [
+  { id: 'aif', name: 'Adventures in Faerûn', abrev: 'AiF' },
+  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' },
+];
+// Una entrada puede ser de varios libros a la vez («abh,rhw»: el Dhampir sale en los dos). Basta con marcar uno.
+export const partesLibro = (id) => String(id || '').split(',').map((x) => x.trim()).filter(Boolean);
+const unLibro = (id) => LIBROS.find((l) => l.id === id) || LIBROS_DM.find((l) => l.id === id) || LIBROS_NO_PERMITIDOS.find((l) => l.id === id) || null;
+export const libroDe = (id) => {
+  const p = partesLibro(id);
+  if (p.length < 2) return unLibro(p[0]);
+  const ls = p.map(unLibro);
+  if (ls.some((l) => !l)) return null;
+  return { id: p.join(','), name: ls.map((l) => l.name).join(' / '), abrev: ls.map((l) => l.abrev).filter(Boolean).join('/') };
+};
+// ¿Está en los libros de la partida? (con uno de sus libros basta)
+export const libroEn = (id, libros) => partesLibro(id).some((l) => libros?.has(l));
+// Primer libro de la entrada que se puede marcar (para «Agregar ese libro»)
+export const libroParaMarcar = (id) => partesLibro(id).find((l) => LIBROS.some((x) => x.id === l)) || '';
+// Opciones de un selector de libro: los marcables, más el valor actual si es uno compartido
+export const opcionesLibro = (actual) => (actual && !LIBROS.some((l) => l.id === actual) && libroDe(actual) ? [...LIBROS, libroDe(actual)] : LIBROS);
+
+// Libros que ya usa un personaje (para los que se crearon antes de elegir libros: no se les oculta nada)
+export function librosUsados(ch) {
+  const s = new Set();
+  const add = (l) => partesLibro(l).forEach((x) => { if (x !== 'phb' && LIBROS.some((y) => y.id === x)) s.add(x); });
+  const mc = ch?.multiclaseOn && (ch.multiclase || []).some((x) => x?.classId === 'propia');
+  if (ch?.classId === 'propia' || mc) add(ch.clasePropia?.libro);
+  if (ch?.speciesId === 'propia') add(ch.especiePropia?.libro);
+  if (ch?.useCustomSubclass) add(ch.customSubclass?.libro);
+  if (!ch?.backgroundId) add(ch?.customBg?.libro);
+  (ch?.customCards || []).forEach((c) => add(c.libro));
+  (ch?.customSpells || []).forEach((c) => add(c.libro));
+  return s;
+}
+// «PHB · ABH (Dhampir, Bloodlust)»: de qué libros salen las cartas (para que el DM lo revise)
+export function librosUsadosTexto(cards, d) {
+  const por = new Map();
+  cards.filter((c) => c.libro && !c.hidden).forEach((c) => { if (!por.has(c.libro)) por.set(c.libro, new Set()); if (c.libro !== 'phb') por.get(c.libro).add(c.name); });
+  if ([...por.keys()].every((l) => l === 'phb')) return '';
+  return [...por.entries()].map(([l, n]) => `${libroDe(l)?.abrev || l}${n.size ? ` (${[...n].slice(0, 8).join(', ')}${n.size > 8 ? '…' : ''})` : ''}${d.libros && !libroEn(l, d.libros) ? ' [no está en los libros de la partida]' : ''}`).join(' · ');
+}
+
+// Libros de esta partida: el PHB 2024 siempre; los demás, los que marcó el jugador (o los que ya usa)
+export function librosActivos(ch) {
+  return new Set(['phb', ...(Array.isArray(ch?.libros) ? ch.libros : [...librosUsados(ch)])].filter((l) => !LIBROS_NO_PERMITIDOS.some((x) => x.id === l)));
+}
+
+// Contenido de los libros que la Liga prohíbe, por nombre (así se reconoce venga de donde venga)
+const n_ = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase().trim();
+const WOW_HEROE = new Set([
+  // Clases héroe: Death Knight (Oath of the Ebon Blade), Demon Hunter y Evoker
+  'oath of the ebon blade', 'demon hunter', 'evoker spells',
+  // Conjuros de Death Knight
+  'bonestorm', 'chains of ice', 'death and decay', 'death grip', 'frostscythe', 'leeching strike', 'remorseless winter', 'rune strike', 'scourge strike', 'vampiric blood',
+  // Conjuros de Demon Hunter
+  'chaos nova', 'collapsing star', 'consume soul', 'demon spikes', 'eye beam', 'fel rush', 'fiery brand', 'infernal strike', 'metamorphosis', 'sigil of chains', 'sigil of flame', 'soul reap', 'throw glaive',
+  // Conjuros de Evoker
+  'azure strike', 'azure sweep', 'blistering scales', 'breath of eons', 'dream breath', 'dream flight', 'ebon might', 'emberstorm', 'emerald blossom', 'eruption', 'lay waste', 'living flame', 'rescue', 'shattering star', 'time dilation', 'upheaval',
+].map(n_));
+const WOW_CRAFTEO = new Set(['inscription adept'].map(n_));
+const CONJUROS_PROHIBIDOS = /silvery barbs|goodberry|aura of evasion|buenas bayas|p[uú]as plateadas|aura de evasi[oó]n/i;
+
+// Contenido propio o del club que la Liga prohíbe (solo avisa; el DM decide). Aplica igual a la mesa de Rookies.
+// tipo: 'carta' | 'dote' | 'conjuro' | 'subclase' | 'especie' | 'trasfondo' | 'clase'
+export function prohibidoLiga(item, tipo) {
+  const l = item?.libro || '';
+  const nombre = item?.name || item?.nombre || '';
+  const k = n_(nombre);
+  if (/hot\s*streak/i.test(nombre)) return 'La dote Hot Streak (libro de WoW) está prohibida.';
+  if (CONJUROS_PROHIBIDOS.test(nombre) && (tipo === 'conjuro' || tipo === 'carta' || tipo === 'dote')) return `«${nombre}» está prohibido en la Liga.`;
+  if (WOW_HEROE.has(k) && (!l || /wow/.test(l))) return tipo === 'conjuro' ? `«${nombre}» es un conjuro de clase héroe del libro de WoW: prohibido.` : `«${nombre}» es de una clase héroe del libro de WoW (Death Knight, Demon Hunter o Evoker): prohibida.`;
+  if (WOW_CRAFTEO.has(k)) return `«${nombre}» es de crafteo del libro de WoW: prohibido.`;
+  const esDote = tipo === 'dote' || (tipo === 'carta' && /dote|feat/i.test(item.tag || ''));
+  if (esDote && /(^|,)au(,|$)/.test(l)) return `«${nombre}»: las dotes de Arcana Unleashed están prohibidas.`;
+  if ((tipo === 'trasfondo' || (tipo === 'carta' && /trasfondo|background/i.test(item.tag || ''))) && /(^|,)au(,|$)/.test(l)) return `«${nombre}»: los trasfondos que dan dotes de Arcana Unleashed están prohibidos.`;
+  if (tipo === 'conjuro' && l === '2014') return `«${nombre}»: los conjuros de 2014 sin versión 2024 están prohibidos.`;
+  return '';
+}
+
+export const faccionLiga = (id) => LIGA.facciones.find((f) => f.id === id) || null;
+
+// Nivel de inicio permitido según mesa y rango (no se suman: vale el más alto)
+export function nivelInicioLiga(liga) {
+  if (liga?.mesa === 'rookies') return LIGA.mesas.rookies.nivel;
+  const porRango = LIGA.rangos.filter((r) => r.n <= (Number(liga?.rango) || 0) && r.nivelInicio).map((r) => r.nivelInicio);
+  return Math.min(LIGA.nivelInicioMax, Math.max(LIGA.mesas.regular.nivel, ...porRango));
+}
+
+// Cartas de beneficio que da el rango (acumuladas)
+export function beneficiosLiga(liga) {
+  if (liga?.mesa === 'rookies') return []; // los rookies no traen rango de la temporada anterior
+  const n = Number(liga?.rango) || 0;
+  return LIGA.rangos.filter((r) => r.n <= n).flatMap((r) => r.cartas || []);
+}
+
+const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Cartas que agrega la Liga al mazo (formato de buildDeck)
+export function cartasLiga(ch) {
+  const liga = ch.liga;
+  if (!liga?.activa) return [];
+  const f = faccionLiga(liga.faccion);
+  const out = [];
+  const base = { kind: 'liga', theme: 'custom', costSub: 'Liga T3', passive: false, prompt: '' };
+  if (f) {
+    out.push({ ...base, key: 'liga_origen', cost: 'Pasiva', passive: true, tag: `Origen · ${LIGA.nombre}`, name: f.name,
+      desc: `<i>«${f.lema}»</i><br><b>Gobierno:</b> ${f.gobierno}<br><b>Religión:</b> ${f.religion}`,
+      left: 'Facción de origen', right: LIGA.mundo });
+  }
+  out.push({ ...base, key: 'liga_pocion', cost: 'BA', tag: `Regla de la casa · ${LIGA.sede}`, name: 'Beber una poción',
+    desc: '<b>En ti:</b> Acción adicional. <b>A otra criatura:</b> Acción.<br>No puedes tener más de <b>una poción activa</b> en ti a la vez.',
+    left: 'En otro: Acción', right: 'Regla de la casa' });
+  const ben = beneficiosLiga(liga);
+  if (ben.includes('recomendacion')) {
+    const patron = liga.recomendacion?.patron?.trim();
+    const cond = liga.recomendacion?.condicion?.trim();
+    out.push({ ...base, key: 'liga_recomendacion', cost: 'Gratis', tag: 'Beneficio · Rango I', name: 'Carta de Recomendación', uses: { n: 1, rest: 'DL' },
+      desc: `${patron ? `Emitida por <b>${esc(patron)}</b>. ` : 'Elige quién te recomendó. '}Una vez al día, <b>Ventaja</b> en una prueba de característica ${cond ? `para <b>${esc(cond)}</b>` : 'relacionada con una condición concreta (el DM la valida)'}.`,
+      left: '1 vez al día', right: 'Validada por el DM' });
+  }
+  if (ben.includes('favor')) {
+    out.push({ ...base, key: 'liga_favor', cost: 'Gratis', tag: 'Beneficio · Rango IV', name: 'Favor de Facción', uses: { n: 1, rest: 'T' },
+      desc: `Una vez en la temporada, preséntalo ante un dirigente de ${f ? `<b>${f.name}</b>` : 'tu facción'} para pedir <b>refugio, salvoconducto, información o ayuda</b>.`,
+      left: '1 por temporada', right: 'Consumible' });
+  }
+  if (ben.includes('nombre-conocido')) {
+    const ciudad = liga.ciudad?.trim();
+    out.push({ ...base, key: 'liga_nombre', cost: 'Pasiva', passive: true, tag: 'Beneficio · Rango V', name: 'Nombre Conocido',
+      desc: `Tu fama te precede en ${ciudad ? `<b>${esc(ciudad)}</b>` : 'una ciudad de Meánbhith a tu elección'}: allí tienes <b>Ventaja en Persuasión</b> para conseguir alojamiento, información o favores.`,
+      left: ciudad || 'Elige la ciudad', right: 'Ventaja en Persuasión' });
+  }
+  if (ben.includes('tablilla')) {
+    out.push({ ...base, key: 'liga_tablilla', cost: 'Gratis', tag: 'Beneficio · Rango VII', name: 'Tablilla de Cera', uses: { n: 1, rest: 'T' },
+      desc: 'Una vez en la temporada, hazle al DM una pregunta de <b>sí o no</b> sobre el lore y recibe una respuesta verdadera.',
+      left: '1 por temporada', right: 'Pregunta al DM' });
+  }
+  if (ben.includes('archivo')) {
+    const secreto = liga.secreto?.trim();
+    out.push({ ...base, key: 'liga_archivo', cost: 'Pasiva', passive: true, tag: 'Beneficio · Rango VIII', name: 'Fragmento del Archivo',
+      desc: secreto ? esc(secreto) : 'Un secreto de lore multiversal de la Torre Resonante que solo tu personaje conoce. El DM te lo entrega en privado: anótalo aquí.',
+      left: 'Secreto', right: 'Torre Resonante' });
+  }
+  return out;
+}
+
+// Avisos de reglas de la Liga para el personaje (no bloquean: el DM tiene la última palabra)
+export function avisosLiga(ch, d) {
+  const liga = ch.liga;
+  if (!liga?.activa) return [];
+  const a = [];
+  if (!liga.faccion) a.push('Elige tu facción de origen (obligatorio en la T3).');
+  if (!liga.alineamiento) a.push('Elige un alineamiento (no se permiten malvados).');
+  else if (LIGA.alineamientosMalvados.includes(liga.alineamiento)) a.push('Los personajes malvados no están permitidos.');
+  if ((ch.scoreMethod || '') !== 'compra') a.push(`Las características deben hacerse con compra de ${LIGA.puntos} puntos.`);
+  const prohibidos = (ch.spells || []).filter((id) => LIGA.conjurosProhibidos.includes(id));
+  if (prohibidos.length) a.push('Tienes un conjuro prohibido en la Liga (Buenas Bayas): quítalo de tu lista.');
+  (ch.customCards || []).forEach((c) => { const x = prohibidoLiga(c, 'carta'); if (x) a.push(x); });
+  (ch.customSpells || []).forEach((c) => { const x = prohibidoLiga(c, 'conjuro'); if (x) a.push(x); });
+  if (ch.useCustomSubclass && ch.customSubclass) { const x = prohibidoLiga(ch.customSubclass, 'subclase'); if (x) a.push(x); }
+  if (ch.speciesId === 'propia' && ch.especiePropia) { const x = prohibidoLiga(ch.especiePropia, 'especie'); if (x) a.push(x); }
+  if (!ch.backgroundId && ch.customBg) { const x = prohibidoLiga({ ...ch.customBg, name: ch.customBackground || ch.customBg.name }, 'trasfondo'); if (x) a.push(x); }
+  const f = faccionLiga(liga.faccion);
+  if (f && d && !f.especies.includes(ch.speciesId)) a.push(`Tu especie no es de las más comunes en ${f.name} (es solo una sugerencia).`);
+  return a;
+}

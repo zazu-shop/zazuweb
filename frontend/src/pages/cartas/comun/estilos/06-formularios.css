@@ -1,0 +1,104 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\comun\estilos\06-formularios.css */
+/* Listas, métodos de la base, pies de carta y selectores varios */
+/* ---------- Listas desplegables: opciones legibles en modo oscuro (antes salían negras sobre negro) ---------- */
+.zc-page select, .zm-root select, .zm-overlay select { color-scheme: dark; }
+.zc-page select option, .zc-page select optgroup, .zm-root select option, .zm-overlay select option {
+  background-color: #1a1222; color: #ECE3CE; font-family: 'EB Garamond', serif; }
+.zc-page select option:checked { background-color: #4B2170; color: #fff4d6; }
+.zc-page select option:disabled { color: #6f6656; }
+.zc-page .zc-score-sel option { color: #ECE3CE; font-size: 16px; }
+
+/* ---------- Método de la base (array / compra / libre) ---------- */
+.zc-metodo { display: grid; gap: 8px; margin-top: 6px; }
+.zc-seg-3 { display: grid !important; grid-template-columns: repeat(3, 1fr); width: 100%; }
+.zc-seg-3 button { padding: 9px 6px !important; font-size: 11px !important; line-height: 1.2; }
+.zc-seg-3 button + button { border-left: 1px solid var(--line); }
+.zc-metodo-estado { margin: 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 4px; font-size: 14px; color: #cfc4ad; }
+.zc-metodo-estado.is-ok { color: #86efac; border-color: rgba(134, 239, 172, .5); background: rgba(34, 197, 94, .08); }
+.zc-metodo-estado.is-pend { color: #fde68a; border-color: rgba(253, 230, 138, .45); }
+.zc-metodo-estado.is-over { color: #fca5a5; border-color: rgba(252, 165, 165, .5); background: rgba(185, 28, 28, .08); }
+
+/* ---------- Pie de carta: el alcance/duración ya no se corta con «…» ---------- */
+.zc-footer .zc-badge-left { flex: 0 1 auto; min-width: 0; max-width: none; }
+.zc-footer .zc-badge-right { flex: 0 0 auto; max-width: 48%; }
+.zc-footer .is-largo { font-size: 6.6px; letter-spacing: -.02em; padding: 2px 5px; }
+.zc-footer .is-muy-largo { font-size: 5.9px; letter-spacing: -.03em; padding: 2px 4px; }
+
+/* ---------- Dados con su forma real (d4, d6, d8, d10, d12, d20, d100) ---------- */
+.zd-dado .zd-cuerpo { fill: var(--dc-fill, #4B2170); stroke: var(--dc-line, #E8C468); stroke-width: 3; stroke-linejoin: round; }
+.zd-dado .zd-cara { fill: none; stroke: var(--dc-line, #E8C468); stroke-opacity: .5; stroke-width: 1.5; stroke-linejoin: round; }
+.zd-d20 .zd-cara { fill: none; }
+.zd-dado text { fill: var(--dc-text, #fff4d6); paint-order: stroke; stroke: rgba(0, 0, 0, .35); stroke-width: 2px; }
+.zd-dado .zd-dado-tipo { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 10px !important; fill: var(--dc-line, #E8C468); stroke: none; opacity: .9; }
+.zd-dado.is-crit .zd-cuerpo { fill: #8a6a12; }
+.zd-dado.is-fail .zd-cuerpo { fill: #5b1212; }
+.zd-mesa { min-height: 140px; height: auto; }
+.zd-bandeja { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: 100%; }
+.zd-bandeja .zd-dado { width: 50px; height: 50px; }
+.zd-bandeja.is-uno .zd-dado { width: 124px; height: 124px; }
+.zd-bandeja.is-pocos .zd-dado { width: 74px; height: 74px; }
+.zd-bandeja.is-muchos .zd-dado { width: 40px; height: 40px; }
+.zd-bandeja .zd-dado.is-rolling { animation: zd-gira .35s linear infinite; }
+.zd-bandeja .zd-dado.is-max { filter: drop-shadow(0 0 8px var(--dc-line, #E8C468)); }
+.zd-bandeja .zd-dado.is-min { opacity: .7; }
+.zd-bandeja-mas { font-family: 'Cinzel', serif; font-size: 18px; color: var(--gold-2, #E8C468); }
+/* Colores por tipo de daño */
+.zd-dado.tono-fuego { --dc-fill: #7c2d12; --dc-line: #fb923c; }
+.zd-dado.tono-frio { --dc-fill: #0c4a6e; --dc-line: #7dd3fc; }
+.zd-dado.tono-necro { --dc-fill: #1f3d2b; --dc-line: #4ade80; --dc-text: #dcfce7; }
+.zd-dado.tono-radiante { --dc-fill: #854d0e; --dc-line: #fde68a; }
+.zd-dado.tono-psiquico { --dc-fill: #701a75; --dc-line: #f0abfc; }
+.zd-dado.tono-fuerza { --dc-fill: #3b0764; --dc-line: #c4b5fd; }
+.zd-dado.tono-rayo { --dc-fill: #1e3a8a; --dc-line: #93c5fd; }
+.zd-dado.tono-trueno { --dc-fill: #134e4a; --dc-line: #5eead4; }
+.zd-dado.tono-veneno { --dc-fill: #14532d; --dc-line: #bef264; }
+.zd-dado.tono-acido { --dc-fill: #365314; --dc-line: #d9f99d; }
+.zd-dado.tono-cura { --dc-fill: #14532d; --dc-line: #4ade80; --dc-text: #f0fdf4; }
+.zm-tray-row button { display: grid; place-items: center; padding: 4px 2px; min-height: 52px; }
+.zm-tray-row button .zd-dado { width: 40px; height: 40px; }
+.zm-tray-row button .zd-dado text { font-size: 30px !important; }
+.zm-tray-row button:active .zd-dado { transform: rotate(25deg) scale(.92); }
+
+/* ---------- ¿Cómo lo usas? (una mano / dos manos, ataque extra, ileso / herido) ---------- */
+.zd-opciones { display: grid; gap: 6px; }
+.zd-opciones > p { margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold, #C9A227); }
+.zd-opciones-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+.zd-opciones-fila button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 6px; border: 0; border-radius: 2px; cursor: pointer;
+  color: var(--zz-parchment-dim, #b9ae95); background: rgba(236, 227, 206, .03); }
+.zd-opciones-fila button::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .4; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zd-opciones-fila button span { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; text-align: center; line-height: 1.2; }
+.zd-opciones-fila button b { font-family: 'Cinzel', serif; font-size: 16px; white-space: nowrap; }
+.zd-opciones-fila button.is-on { color: var(--zz-gold-bright, #e8c468); background: rgba(201, 162, 39, .16); box-shadow: 0 0 12px rgba(232, 196, 104, .3); }
+.zd-opciones-fila button.is-on::before { opacity: .9; }
+.zd-nota-gwf { color: #fde68a; font-style: italic; }
+
+/* ---------- Títulos largos (p. ej. «Glosario [G5]: Injury Roll y Defensas»): la carta nunca se ensancha ---------- */
+.zc-card > .zc-frame, .zc-frame > *, .zc-ribbon, .zc-parchment { min-width: 0; }
+.zc-ribbon.is-largo h3 { font-size: 9.6px; letter-spacing: -.01em; }
+.zc-ribbon.is-muy-largo h3 { font-size: 8.4px; letter-spacing: -.02em; }
+
+/* ---------- Selector de juego (D&D 2024 | Trench Crusade) en la cabecera del taller ---------- */
+.zt-juegos { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; align-self: flex-start; }
+.zt-juegos a, .zt-juegos span { padding: 5px 12px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #b9ae98; text-decoration: none; }
+.zt-juegos a:hover { color: var(--gold-2); background: rgba(201, 162, 39, .08); }
+.zt-juegos .is-on { background: var(--purple); color: var(--parch); }
+
+/* ---------- Elegir el tipo de daño (Orbe Cromático, Estallido Hechicero, Arma Elemental…) ---------- */
+.zd-tipos { display: flex; flex-wrap: wrap; gap: 6px; }
+.zd-tipo-btn { position: relative; padding: 6px 10px; border: 0; border-radius: 2px; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--dc-line, #E8C468); background: rgba(0, 0, 0, .3); }
+.zd-tipo-btn::before { content: ''; position: absolute; inset: 0; border: 1px solid currentColor; opacity: .5; border-radius: 2px; filter: url(#zz-roughen); pointer-events: none; }
+.zd-tipo-btn.is-on { background: var(--dc-fill, #4B2170); color: #fff; box-shadow: 0 0 10px var(--dc-line, #E8C468); }
+.zd-tipo-btn.is-on::before { opacity: .95; border-color: var(--dc-line, #E8C468); }
+.zd-tipo-btn.tono-fuego { --dc-fill: #7c2d12; --dc-line: #fb923c; }
+.zd-tipo-btn.tono-frio { --dc-fill: #0c4a6e; --dc-line: #7dd3fc; }
+.zd-tipo-btn.tono-necro { --dc-fill: #1f3d2b; --dc-line: #4ade80; }
+.zd-tipo-btn.tono-radiante { --dc-fill: #854d0e; --dc-line: #fde68a; }
+.zd-tipo-btn.tono-psiquico { --dc-fill: #701a75; --dc-line: #f0abfc; }
+.zd-tipo-btn.tono-fuerza { --dc-fill: #3b0764; --dc-line: #c4b5fd; }
+.zd-tipo-btn.tono-rayo { --dc-fill: #1e3a8a; --dc-line: #93c5fd; }
+.zd-tipo-btn.tono-trueno { --dc-fill: #134e4a; --dc-line: #5eead4; }
+.zd-tipo-btn.tono-veneno { --dc-fill: #14532d; --dc-line: #bef264; }
+.zd-tipo-btn.tono-acido { --dc-fill: #365314; --dc-line: #d9f99d; }
+.zd-tipo-falta { color: #fca5a5 !important; border-color: rgba(252, 165, 165, .5) !important; }
+.zd-azar { font-family: 'EB Garamond', serif; font-style: italic; color: #fde68a; }

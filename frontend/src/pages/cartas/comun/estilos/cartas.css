@@ -1,0 +1,13 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\comun\estilos\cartas.css */
+/* Estilos del generador de cartas (D&D y Trench), en partes. El orden importa: es el mismo de antes,
+   así la cascada no cambia. Vite junta todo en un solo archivo al compilar. */
+@import './01-editor.css';
+@import './02-modo-mazo.css';
+@import './03-carta.css';
+@import './04-barra-y-tiradas.css';
+@import './05-dados.css';
+@import './06-formularios.css';
+@import './07-carta-especial.css';
+@import './08-mazo-club.css';
+@import './09-editor-extra.css';
+@import './10-agregados.css';

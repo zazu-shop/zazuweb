@@ -1,9 +1,9 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\trench\CartaTrench.jsx
 // Carta de Trench Crusade (63.5 × 88.9 mm, igual que las de D&D). Componente propio: los cambios aquí
 // no tocan las cartas de D&D. El texto se reduce solo si no cabe.
-import { Brillo } from '../Carta';
+import { Brillo } from '../comun/componentes/Carta';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { dibujo, esVectorial } from '../arteVectorial';
+import { dibujo, esVectorial } from '../comun/arte/arteVectorial';
 
 // Etiquetas y títulos largos: letra más compacta en vez de cortarlos
 const largo = (t, n) => (String(t || '').length > n + 8 ? 'is-muy-largo' : String(t || '').length > n ? 'is-largo' : '');

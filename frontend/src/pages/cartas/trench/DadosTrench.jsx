@@ -3,9 +3,9 @@
 // y se suman los 2 más altos (o más bajos). Tirada de éxito: 2–6 fallo · 7–11 éxito · 12+ crítico (el crítico
 // solo cuenta en ataques: +1 Injury Dice). Herida: 2d6 + Injury Dice + armadura → 1- nada · 2–6 sangre · 7–8 Down · 9+ fuera.
 import { useEffect, useRef, useState } from 'react';
-import { CaraDado, IconoDado } from '../Dados';
+import { CaraDado, IconoDado } from '../comun/componentes/Dados';
 import { tirarTC, fmtD, describirD } from './trenchCalc';
-import { resultadoHerida } from './trenchData';
+import { resultadoHerida } from './datos/trenchData';
 
 const azar6 = () => 1 + Math.floor(Math.random() * 6);
 

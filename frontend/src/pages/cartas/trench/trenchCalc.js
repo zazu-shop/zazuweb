@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\trench\trenchCalc.js
 // Lógica de Trench Crusade: banda → cartas (unidades, reglas, glosario, counters) y tiradas de dados.
 // En Trench Crusade solo se usan d6: se tiran 2d6 y cada +D/-D agrega un dado (se suman los 2 más altos o los 2 más bajos).
-import { CATEGORIAS, GRUPOS_GLOSARIO, KEYWORDS, FACCIONES, COUNTERS, REGLAS_BASE, EJEMPLO_GRIAL, INJURY, formato, VARIANTES, MERCENARIOS, SIN_MERCENARIOS, arma } from './trenchData';
+import { CATEGORIAS, GRUPOS_GLOSARIO, KEYWORDS, FACCIONES, COUNTERS, REGLAS_BASE, EJEMPLO_GRIAL, INJURY, formato, VARIANTES, MERCENARIOS, SIN_MERCENARIOS, arma } from './datos/trenchData';
 import { arteTC } from './trenchArte';
 
 export const fmtD = (n) => (n > 0 ? `+${n}D` : n < 0 ? `${n}D` : '0D');
