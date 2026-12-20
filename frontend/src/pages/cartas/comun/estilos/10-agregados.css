@@ -564,3 +564,9 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zm-home.is-muerto .zm-caido-sello { border-color: #78716c; color: #d6d3d1; }
 @media (prefers-reduced-motion: reduce) { .zm-portrait > img, .zm-carta-especial > .zc-full-bg { transition: none; } }
 .zm-muerte .zd-botones { grid-template-columns: minmax(0, 1fr); }
+
+/* Mago 18/20: Maestría en Conjuros y Conjuros Distintivos */
+.zc-alto-grid { display: grid; grid-template-columns: auto repeat(2, minmax(0, 1fr)); gap: 6px 8px; align-items: center; margin: 6px 0; }
+.zc-alto-grid > b { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.zc-alto-grid select { width: 100%; }
+@media (max-width: 560px) { .zc-alto-grid { grid-template-columns: minmax(0, 1fr); } }

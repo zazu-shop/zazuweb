@@ -590,6 +590,13 @@ export function derive(ch) {
   deTipo(efectos, 'conjuro').filter((x) => ['voluntad', 'rasgo', 'ritual'].includes(x.e.modo) && conEspacio(x)).forEach((x) => sumarEspecial(x.e.spell, x.label, x.e.modo));
   especiales.forEach(({ fuente }, id) => { if (!granted.has(id) && !siempre.has(id)) siempre.set(id, fuente); });
   deTipo(efectos, 'conjuro').filter((x) => !['gratis', 'voluntad', 'rasgo', 'ritual'].includes(x.e.modo) && conEspacio(x) && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell) && !siempre.has(x.e.spell)) siempre.set(x.e.spell, x.label); });
+  // Mago 18 (Maestría en Conjuros: uno de nivel 1 y otro de nivel 2) y 20 (Conjuros Distintivos: dos de nivel 3):
+  // conjuros de tu libro que quedan siempre preparados. Siguen en el libro, pero no ocupan preparados.
+  const altoMago = [];
+  const enLibroNv = (id, L) => !!id && (ch.spells || []).includes(id) && SPELLS.find((x) => x.id === id)?.lvl === L;
+  const fijarAlto = (id, L, fuente) => { if (enLibroNv(id, L) && !granted.has(id) && !siempre.has(id)) { siempre.set(id, fuente); altoMago.push(id); } };
+  if (nv('mago') >= 18) { fijarAlto(ch.magoAlto?.maestria1, 1, 'Maestría en Conjuros'); fijarAlto(ch.magoAlto?.maestria2, 2, 'Maestría en Conjuros'); }
+  if (nv('mago') >= 20) (ch.magoAlto?.distintivos || []).slice(0, 2).forEach((id) => fijarAlto(id, 3, 'Conjuros Distintivos'));
   // Los conjuros propios (de otros libros) cuentan igual: trucos, libro del mago y preparados
   // Un conjuro propio con el mismo nombre (en español o inglés) que uno que ya tienes no se repite ni cuenta dos veces
   const normN = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -626,7 +633,7 @@ export function derive(ch) {
     trucos: tabla.trucos, preparados: tabla.preparados,
     trucosElegidos: propios.filter((x) => x.lvl === 0).length,
     preparadosElegidos: preparados.size,
-    enLista: nivelados.length,
+    enLista: nivelados.length + altoMago.length, // los de Maestría y Distintivos siguen ocupando sitio en el libro
     libro: nvMago ? 4 + 2 * nvMago + gratisSabio : null, // 6 en nivel 1, +2 por nivel (+ los gratis del Sabio)
     sabio: escuelaSabio ? { escuela: escuelaSabio, cupo: cupoSabio, usados: gratisSabio, ids: idsSabio, nombres: idsSabio.map((id) => nivelados.find((x) => x.id === id)?.name || id) } : null,
     preparaEnDL,

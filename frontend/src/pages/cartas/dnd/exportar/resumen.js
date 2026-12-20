@@ -82,12 +82,15 @@ export function resumenTexto(ch) {
       L.push(`Trucos: ${k.trucosElegidos} de ${k.trucos} · Conjuros preparados: ${k.preparadosElegidos} de ${k.preparados}${k.libro ? ` · Libro de conjuros: ${k.enLista} de ${k.libro}` : ''} (sin contar los de dotes y especie)`);
     }
   }
-  const conjuros = cards.filter((c) => c.kind === 'spell');
-  if (conjuros.length) {
+  const conjuros = cards.filter((c) => c.kind === 'spell' && !c.sinPreparar);
+  const reserva = conjurosSinPreparar(ch, d, cards);
+  if (conjuros.length || reserva.length) {
     titulo('Conjuros');
-    conjuros.forEach((c) => L.push(`${c.spellLevel === 0 ? 'Truco' : `Nv ${c.spellLevel}`} · ${c.name}${c.en ? ` / ${c.en}` : ''}${c.via ? ` (por ${c.via})` : ''}${c.sinPreparar ? ' [solo ritual]' : ''}${c.hidden ? ' [oculta]' : ''}`));
-    const sinPrep = (ch.spells || []).filter((id) => !d.preparados.has(id)).map((id) => SPELLS.find((x) => x.id === id)).filter((x) => x && x.lvl > 0 && !(ch.classId === 'mago' && x.ritual));
-    if (sinPrep.length) L.push(`En tu lista, sin preparar hoy: ${sinPrep.map((x) => `${x.name} / ${x.en}`).join(', ')}`);
+    conjuros.forEach((c) => L.push(`${c.spellLevel === 0 ? 'Truco' : `Nv ${c.spellLevel}`} · ${c.name}${c.en ? ` / ${c.en}` : ''}${c.via ? ` (por ${c.via})` : ''}${c.hidden ? ' [oculta]' : ''}`));
+    if (reserva.length) {
+      L.push(`${reserva.titulo}:`);
+      reserva.forEach((x) => L.push(`  Nv ${x.lvl} · ${x.name}${x.en ? ` / ${x.en}` : ''}${x.ritual && x.comoRitual ? ' [ritual: lo puedes lanzar sin prepararlo]' : ''}`));
+    }
   }
 
   // Dotes de otros libros (cartas del club) elegidas como dote de origen o en una mejora
@@ -126,6 +129,24 @@ const ABILITIES_ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
 const COSTE_TXT = { '1A': 'Acción', BA: 'Acción adicional', '1R': 'Reacción', Gratis: 'Gratis', Pasiva: 'Pasiva', '1/Turno': '1 por turno' };
 
 // Todas las dotes del personaje, con su origen (PHB y de otros libros): para la ficha
+// Conjuros de tu lista (el libro, en el mago) que hoy no llevas preparados. Solo para quien prepara tras un
+// Descanso Largo (Clérigo, Druida, Paladín, Mago). Nunca repite lo que ya está en la lista principal: quedan fuera
+// los trucos, los siempre preparados (de la clase, la subclase, Maestría en Conjuros, Conjuros Distintivos…),
+// los que da una dote o la especie y cualquiera con el mismo nombre que un conjuro que ya tienes.
+export function conjurosSinPreparar(ch, d, cards) {
+  const vacio = Object.assign([], { titulo: '' });
+  if (!d.preparaEnDL) return vacio;
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const yaListados = new Set(cards.filter((c) => c.kind === 'spell' && !c.sinPreparar).flatMap((c) => [String(c.key).replace(/^spell_/, ''), norm(c.name), norm(c.en)]).filter(Boolean));
+  const esMago = d.nv('mago') > 0;
+  const lista = (d.poolPreparar || [])
+    .filter((x) => x.lvl > 0 && !d.preparados.has(x.id) && !d.siempre.has(x.id) && !d.granted.has(x.id))
+    .filter((x) => !yaListados.has(x.id) && !yaListados.has(norm(x.name)) && !(x.en && yaListados.has(norm(x.en))))
+    .map((x) => ({ ...x, en: x.en || SPELLS.find((s) => s.id === x.id)?.en || '', comoRitual: esMago && x.ritual && (x.custom || (x.cls || []).includes('mago')) }))
+    .sort((a, b) => a.lvl - b.lvl || a.name.localeCompare(b.name, 'es'));
+  return Object.assign(lista, { titulo: esMago ? 'Libro de conjuros, sin preparar hoy' : 'En tu lista, sin preparar hoy' });
+}
+
 export function dotesDelPersonaje(ch, d) {
   const cartaClub = (id) => (String(id || '').startsWith('club:') ? (ch.customCards || []).find((c) => `club:${c.id}` === id) : null);
   const conLibro = (c) => `${c.name}${libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}`;

@@ -4,7 +4,7 @@
 import { SKILLS, WEAPONS } from '../datos/dndData';
 import { buildDeck, fmt, masteryCount, masteredIds } from '../reglas/dndCalc';
 import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
-import { dotesDelPersonaje } from './resumen';
+import { dotesDelPersonaje, conjurosSinPreparar } from './resumen';
 import { baulTexto } from '../reglas/baul';
 import { LIGA, faccionLiga, libroDe, librosUsadosTexto } from '../datos/ligaT3';
 
@@ -31,7 +31,14 @@ export function fichaHtml(ch, opciones = {}) {
   const sub = d.lvl >= 3 ? (ch.useCustomSubclass ? ch.customSubclass?.name : d.sub?.name) : '';
   const retrato = urlSegura(ch.art?.hero || ch.art?.full_hero);
   const pas = (n) => 10 + d.skillBonus(n);
-  const conjuros = cards.filter((c) => c.kind === 'spell' && !c.hidden);
+  // Lista principal: lo que puedes lanzar hoy (trucos, preparados, siempre preparados, los de dotes y especie)
+  const conjuros = cards.filter((c) => c.kind === 'spell' && !c.hidden && !c.sinPreparar);
+  // Aparte, sin repetir: lo que está en tu lista o tu libro pero hoy no llevas preparado
+  const reserva = conjurosSinPreparar(ch, d, cards);
+  // Rituales del libro sin preparar (el mago los lanza igual): su descripción va al detalle con código R1, R2…
+  const cartasRitual = new Map(cards.filter((c) => c.kind === 'spell' && c.sinPreparar && !c.hidden).map((c) => [String(c.key).replace(/^spell_/, ''), c]));
+  const rituales = reserva.filter((x) => x.comoRitual && cartasRitual.has(x.id)).map((x) => cartasRitual.get(x.id));
+  const codRitual = new Map(rituales.map((c, i) => [String(c.key).replace(/^spell_/, ''), `R${i + 1}`]));
   const vSalv = ventajasEnSalvaciones(cards); // ventaja en salvaciones por rasgos (Dual Mind, Astucia Gnómica…)
   const rasgos = cards.filter((c) => !['hero', 'spell', 'weapon'].includes(c.kind) && !c.hidden);
   const pasivas = rasgos.filter((c) => !c.cost || c.cost === 'Pasiva');
@@ -147,7 +154,7 @@ export function fichaHtml(ch, opciones = {}) {
     <div class="nivel" style="--n:${COLOR_NIVEL[nv] || COLOR_NIVEL[1]}"><h3>${Number(nv) === 0 ? 'Trucos' : `Nivel ${nv}`}</h3>
       <ul>${porNivel[nv].map((c, i) => `<li><b>${esc(c.name)}</b><span class="solo-detalle">${marca(nv, i)}</span>${c.conc ? '<i class="tag c" title="Concentración">C</i>' : ''}${c.ritual ? '<i class="tag r" title="Ritual">R</i>' : ''}<small>${esc(COSTE[c.cost] || c.cost)}${c.via ? ` · ${esc(c.via)}` : ''}</small></li>`).join('')}</ul>
     </div>`).join('');
-  const magiaHtml = d.caster || conjuros.length ? `
+  const magiaHtml = d.caster || conjuros.length || reserva.length ? `
     <section class="caja c-mag">
       <h2>Magia</h2>
       ${d.caster ? (d.multi && d.lanzadores.length > 1
@@ -156,22 +163,25 @@ export function fichaHtml(ch, opciones = {}) {
       ${espacios ? `<div class="slots">${espacios}</div>` : ''}
       ${magia.length ? `<table><thead><tr><th>Conjuro</th><th>Golpe</th><th>Efecto</th><th>Tipo</th></tr></thead><tbody>${magia.map(fila).join('')}</tbody></table>` : ''}
       <div class="conjuros">${listaConjuros}</div>
-      <p class="pie">C concentración · R ritual<span class="solo-detalle"> · el código de color te lleva a su descripción, al final de la ficha</span></p>
+      ${reserva.length ? `<div class="reserva"><h3>${esc(reserva.titulo)}</h3><p>${reserva.map((x) => `<span><i class="rnv">${x.lvl}</i>${esc(x.name)}${x.comoRitual ? '<i class="tag r" title="Ritual: lo puedes lanzar sin prepararlo">R</i>' : ''}${codRitual.has(x.id) ? `<i class="cod solo-detalle" style="--n:${COLOR_NIVEL[x.lvl] || COLOR_NIVEL[1]}">${codRitual.get(x.id)}</i>` : ''}</span>`).join('')}</p></div>` : ''}
+      <p class="pie">C concentración · R ritual${reserva.some((x) => x.comoRitual) ? ' (los del libro se lanzan como ritual sin prepararlos)' : ''}<span class="solo-detalle"> · el código de color te lleva a su descripción, al final de la ficha</span></p>
     </section>` : '';
   const sinEtiquetas = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-  const grimorioHtml = conjuros.length ? `
-    <section class="caja c-mag grimorio solo-detalle">
-      <h2>Conjuros y trucos en detalle</h2>
-      <div class="grim-col">
-        ${niveles.map((nv) => porNivel[nv].map((c, i) => `
+  const fichaConjuro = (c, cod, nv) => `
           <article style="--n:${COLOR_NIVEL[nv] || COLOR_NIVEL[1]}">
-            <h4>${marca(nv, i)} ${esc(c.name)}${c.en ? ` <small>${esc(c.en)}</small>` : ''}</h4>
+            <h4>${cod} ${esc(c.name)}${c.en ? ` <small>${esc(c.en)}</small>` : ''}</h4>
             <p class="meta"><i class="coste co-${esc(String(c.cost || '').replace(/[^a-z0-9]/gi, ''))}">${esc(COSTE[c.cost] || c.cost || '')}</i>${c.conc ? '<i class="tag c" title="Concentración">C</i>' : ''}${c.ritual ? '<i class="tag r" title="Ritual">R</i>' : ''}<small>${esc(c.tag || '')}</small></p>
             ${sinEtiquetas(c.left) ? `<p class="dato">${esc(sinEtiquetas(c.left))}</p>` : ''}
             <p>${rico(c.desc || c.sinTexto)}</p>
             ${sinEtiquetas(c.req) ? `<p class="req">${esc(sinEtiquetas(c.req))}</p>` : ''}
             ${sinEtiquetas(c.right) ? `<p class="pies">${esc(sinEtiquetas(c.right))}</p>` : ''}
-          </article>`).join('')).join('')}
+          </article>`;
+  const grimorioHtml = conjuros.length || rituales.length ? `
+    <section class="caja c-mag grimorio solo-detalle">
+      <h2>Conjuros y trucos en detalle</h2>
+      <div class="grim-col">
+        ${niveles.map((nv) => porNivel[nv].map((c, i) => fichaConjuro(c, marca(nv, i), nv)).join('')).join('')}
+        ${rituales.map((c) => fichaConjuro(c, `<i class="cod" style="--n:${COLOR_NIVEL[c.spellLevel] || COLOR_NIVEL[1]}">${codRitual.get(String(c.key).replace(/^spell_/, ''))}</i>`, c.spellLevel)).join('')}
       </div>
     </section>` : '';
 
@@ -346,6 +356,12 @@ td.dmg { color: var(--rojo); }
 .tag { display: inline-grid; place-items: center; width: 3mm; height: 3mm; margin-left: .8mm; border-radius: .6mm; font: 700 5.5pt 'JetBrains Mono', monospace; font-style: normal; color: #fff; vertical-align: middle; }
 .tag.c { background: var(--vio2); } .tag.r { background: var(--oro); }
 .nivel h3 { background: var(--n, var(--vio2)); }
+/* Conjuros de la lista o del libro que hoy no llevas preparados: compactos, sin repetir los de arriba */
+.reserva { margin-top: 1.5mm; padding-top: 1.2mm; border-top: 1px dashed var(--linea); break-inside: avoid; }
+.reserva h3 { margin: 0 0 .6mm; font: 700 7pt 'Cinzel', serif; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+.reserva p { margin: 0; font-size: 8pt; line-height: 1.35; color: var(--tenue); }
+.reserva span { display: inline-block; margin-right: 2.5mm; white-space: nowrap; }
+.reserva .rnv { display: inline-block; min-width: 3mm; margin-right: .6mm; font: 700 6pt 'JetBrains Mono', monospace; font-style: normal; color: var(--vio2); }
 /* Descripción de conjuros (opcional): mismo color y código que en la lista */
 body:not(.detalle) .solo-detalle { display: none; }
 .cod { display: inline-block; min-width: 5mm; margin-left: 1mm; padding: 0 1mm; border-radius: 1mm; background: var(--n); color: #fff; font: 700 5.8pt/1.5 'JetBrains Mono', monospace; font-style: normal; text-align: center; vertical-align: middle; }

@@ -6,6 +6,8 @@ import { ajustarTirada } from '../../src/pages/cartas/dnd/reglas/condiciones';
 import { reservasDe, costeDe } from '../../src/pages/cartas/dnd/reglas/recursos';
 import { nivelPorXp, objetosActivos } from '../../src/pages/cartas/dnd/reglas/baul';
 import { recuperables } from '../../src/pages/cartas/dnd/reglas/recuperarEspacios';
+import { conjurosSinPreparar } from '../../src/pages/cartas/dnd/exportar/resumen';
+import { SPELLS } from '../../src/pages/cartas/dnd/datos/dndData';
 
 export default function probar() {
   let total = 0; const problemas = [];
@@ -37,5 +39,30 @@ export default function probar() {
   igual('Recuperables hasta nivel 2', recuperables([4, 3, 2], { 1: 2, 3: 1 }, 2), [{ nivel: 1, gastados: 2 }]);
   const conAnillo = buildDeck({ ...newCharacter(), classId: 'mago', level: 5, baul: { objetos: [{ nombre: 'Anillo', magico: true, sintonia: true, sintonizado: true, bonos: { ca: 1 } }] } }).d.ac;
   igual('Anillo de Protección +1 CA', conAnillo - buildDeck({ ...newCharacter(), classId: 'mago', level: 5 }).d.ac, 1);
+
+  // Ficha: los conjuros sin preparar van aparte y nunca se repiten con la lista principal
+  const de = (cl, L, n) => SPELLS.filter((x) => x.cls.includes(cl) && x.lvl === L).slice(0, n).map((x) => x.id);
+  const sinRepetir = (ch) => {
+    const { d, cards } = buildDeck(ch);
+    const principal = new Set(cards.filter((c) => c.kind === 'spell' && !c.sinPreparar).map((c) => c.name));
+    return conjurosSinPreparar(ch, d, cards).filter((x) => principal.has(x.name)).length;
+  };
+  for (const [cl, sub] of [['mago', ''], ['clerigo', 'vida'], ['druida', 'tierra'], ['paladin', 'devocion']]) {
+    for (const L of [3, 9, 17, 20]) {
+      const lista = [...de(cl, 1, 8), ...de(cl, 2, 5), ...de(cl, 3, 5), ...de(cl, 5, 3)];
+      igual(`Sin repetir: ${cl} ${L}`, sinRepetir({ ...newCharacter(), classId: cl, subclassId: sub, level: L, spells: lista, prepared: lista.slice(0, 3) }), 0);
+    }
+  }
+  const bardo = buildDeck({ ...newCharacter(), classId: 'bardo', level: 9, spells: de('bardo', 1, 6) });
+  igual('Bardo: sin bloque «sin preparar»', conjurosSinPreparar({ classId: 'bardo' }, bardo.d, bardo.cards).length, 0);
+  const libro20 = [...de('mago', 1, 10), ...de('mago', 2, 6), ...de('mago', 3, 6)];
+  const m1 = libro20.find((id) => SPELLS.find((x) => x.id === id).lvl === 1 && SPELLS.find((x) => x.id === id).t === '1A');
+  const d3 = libro20.filter((id) => SPELLS.find((x) => x.id === id).lvl === 3).slice(0, 2);
+  const mago20 = { ...newCharacter(), classId: 'mago', level: 20, spells: libro20, prepared: [], magoAlto: { maestria1: m1, distintivos: d3 } };
+  const r20 = buildDeck(mago20);
+  igual('Mago 20: Maestría y Distintivos siempre preparados', [m1, ...d3].map((id) => r20.d.siempre.has(id)), [true, true, true]);
+  igual('Mago 20: no salen como «sin preparar»', conjurosSinPreparar(mago20, r20.d, r20.cards).some((x) => [m1, ...d3].includes(x.id)), false);
+  igual('Mago 20: siguen contando en el libro', r20.d.conjurosCuenta.enLista, libro20.length);
+  igual('Mago 17: Maestría todavía no aplica', buildDeck({ ...mago20, level: 17 }).d.siempre.has(m1), false);
   return { nombre: 'Reglas sueltas', total, problemas };
 }
