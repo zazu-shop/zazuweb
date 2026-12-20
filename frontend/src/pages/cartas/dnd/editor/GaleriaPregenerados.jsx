@@ -72,7 +72,10 @@ export default function GaleriaPregenerados({ ligaOn = false, mesaRookie = false
       setArte((a) => ({ ...a, [id]: nuevo }));
       setAviso(dataUrl ? 'Imagen guardada: ya la ven todos los jugadores.' : 'Imagen quitada.');
     } catch (e) {
-      setAviso(/row-level|permission|policy|relation/i.test(e.message) ? 'No se pudo guardar: falta correr migrations_pregenerados.sql en Supabase o tu cuenta no es administradora.' : `No se pudo guardar: ${e.message}`);
+      // Se muestra el detalle de Supabase para saber qué paso falló (la imagen o el registro)
+      const pista = /row-level|permission|policy/i.test(e.message) ? ' · Revisa que corriste la versión 2 de migrations_pregenerados.sql y que tu cuenta está en la tabla admins.'
+        : /relation|does not exist/i.test(e.message) ? ' · Falta crear la tabla: corre migrations_pregenerados.sql.' : '';
+      setAviso(`No se pudo guardar. ${e.message}${pista}`);
     } finally { setSubiendo(''); }
   };
 

@@ -411,7 +411,12 @@
 @media (max-width: 560px) { .zpg-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .zpg-arte { aspect-ratio: 1 / 1; } .zpg-elegir { font-size: 12px; padding-inline: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .zpg-linea { font-size: 13.5px; } .zpg-txt { padding: 9px; } .zpg-txt h5 { font-size: 15px; } .zpg-resumen { font-size: 13px; } .zpg-sello b { width: 64px; height: 64px; font-size: 20px; } .zpg-estilos { display: none; } }
 
 /* ---------- Mis personajes (inicio para quien tiene personajes guardados) ---------- */
+/* En el inicio la barra del personaje se oculta: el Club pasa al encabezado de «Mis personajes»
+   y lo de cada personaje (fichas, imprimir, eliminar) va en el menú ⋯ de su carta */
 .zc-header.en-inicio .zc-charbar { display: none; }
+.zmp-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.zmp-club { flex: none; display: flex; gap: 8px; padding-top: 6px; }
+.zmp-club .zk-boton { height: 40px; }
 .zc-layout.is-oculto { display: none; }
 .zmp { padding: 18px 24px 40px; max-width: 1320px; margin: 0 auto; }
 .zmp-cab h2 { margin: 2px 0 4px; font: 700 28px 'Cinzel', serif; color: var(--gold-2); }
@@ -424,7 +429,7 @@
 .zmp-estado.is-local { border-color: rgba(167, 139, 250, .6); color: #ddd6fe; }
 .zmp-partida { margin: 0; padding: 6px 8px; border-left: 2px solid var(--gold); background: rgba(232, 196, 104, .06); font: 500 12px 'JetBrains Mono', monospace; color: #e9dfc6; line-height: 1.35; }
 .zmp-partida.is-herido { border-left-color: #c0473f; }
-.zmp-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; padding-top: 4px; }
+.zmp-botones { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 6px; margin-top: auto; padding-top: 4px; }
 .zmp-botones .zc-btn { justify-content: center; height: 40px; }
 .zmp-extra { border-style: dashed; background: transparent; }
 .zmp-extra button { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6px; min-height: 200px; padding: 20px; border: 0; background: transparent; color: var(--gold-2); cursor: pointer; text-align: center; }
@@ -433,3 +438,8 @@
 .zmp-extra small { font: italic 500 14px 'Cormorant Garamond', serif; color: #b9ae98; }
 @media (hover: hover) { .zmp-extra:hover { border-color: var(--gold); } }
 @media (max-width: 560px) { .zmp { padding: 12px 12px 32px; } .zmp-cab h2 { font-size: 22px; } .zmp-extra button { min-height: 150px; } .zmp-botones .zc-btn { height: 38px; font-size: 13px; } .zmp-partida { font-size: 11px; } }
+
+.zmp-more summary { height: 40px; width: 36px; min-width: 0; padding: 0; justify-content: center; }
+.zmp-botones .zc-btn { min-width: 0; padding-inline: 6px; }
+.zmp-more .zc-more-menu { bottom: calc(100% + 6px); top: auto; }
+.zc-btn-descartar { white-space: nowrap; }

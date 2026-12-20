@@ -118,7 +118,7 @@ export default function CartasDnd() {
   // Un personaje guardado en la cuenta queda bloqueado (solo lectura) hasta tocar «Editar»:
   // así mover algo sin querer no lo marca como cambiado.
   const [editando, setEditando] = useState(false);
-  useEffect(() => { setEditando(false); }, [store.currentId]);
+  useEffect(() => { setEditando(editarAlCambiar.current); editarAlCambiar.current = false; setConfirmDescartar(false); }, [store.currentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const bloqueado = !!(userId && ch.cloudId && !ch.dirty && !editando);
   const fondoReverso = ch.art?.reverso || null; // arte propio para el dorso de las cartas
   const completaFor = (c) => ch.art?.[`full_${c.key}`] || null; // carta especial: arte en toda la carta
@@ -289,10 +289,50 @@ export default function CartasDnd() {
     [field]: c[field].includes(value) ? c[field].filter((v) => v !== value) : [...c[field], value],
   }));
 
+  // Un «Nuevo personaje» que nunca se tocó (ni se guardó) es un borrador vacío: se descarta al salir de él
+  const vacio = (c) => !!c?.nuevo && !c.dirty && !c.cloudId;
   const createCharacter = () => {
-    const n = newCharacter();
-    setStore((s) => ({ characters: [...s.characters, n], currentId: n.id }));
+    const n = { ...newCharacter(), nuevo: true };
+    setStore((s) => ({ characters: [...s.characters.filter((c) => !vacio(c)), n], currentId: n.id }));
     setStep(0);
+  };
+  // Cambiar de personaje sin dejar borradores vacíos atrás
+  const editarAlCambiar = useRef(false);
+  const cambiarA = (id, { editar = false } = {}) => {
+    editarAlCambiar.current = editar;
+    setStore((s) => ({ ...s, characters: s.characters.filter((c) => c.id === id || !vacio(c)), currentId: id }));
+  };
+  // Eliminar cualquier personaje (el actual o uno de «Mis personajes»)
+  const borrarPersonaje = (pj) => {
+    if (pj.cloudId && userId) borrarMazo(pj.cloudId, userId).catch((err) => setNotice('No se pudo borrar de tu cuenta: ' + err.message));
+    setStore((s) => {
+      const rest = s.characters.filter((c) => c.id !== pj.id);
+      const lista = rest.length ? rest : [{ ...zazuExample(), isExample: true }];
+      return { characters: lista, currentId: s.currentId === pj.id ? lista[0].id : s.currentId };
+    });
+  };
+  // Descartar cambios: lo guardado vuelve de la cuenta; un borrador sin guardar se elimina
+  const [confirmDescartar, setConfirmDescartar] = useState(false);
+  const descartarCambios = async () => {
+    if (!confirmDescartar) { setConfirmDescartar(true); setTimeout(() => setConfirmDescartar(false), 4000); return; }
+    setConfirmDescartar(false);
+    if (!ch.cloudId) {
+      const nombre = ch.name;
+      borrarPersonaje(ch);
+      setEditando(false);
+      if (store.characters.some((c) => c.cloudId)) setInicio(true);
+      setNotice(`Descartaste «${nombre}».`);
+      return;
+    }
+    try {
+      const m = (await listarMazos()).find((x) => x.id === ch.cloudId);
+      if (!m) throw new Error('ya no está en tu cuenta');
+      setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...m.datos, id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false } : c)) }));
+      setEditando(false);
+      setNotice('Cambios descartados: quedó como estaba guardado.');
+    } catch (err) {
+      setNotice('No se pudo traer la versión guardada: ' + err.message);
+    }
   };
 
   const deleteCharacter = () => {
@@ -334,13 +374,13 @@ export default function CartasDnd() {
   };
 
   // Ficha A4 con el estilo del Taller, en una pestaña lista para guardar como PDF
-  const exportarFicha = (detalle = false) => {
+  const exportarFicha = (detalle = false, pj = ch) => {
     // La pestaña se abre en el mismo clic (si no, el navegador la bloquea) y se llena cuando llega el código de la ficha
     const w = window.open('', '_blank');
     if (!w) { setNotice('Tu navegador bloqueó la ventana de la ficha. Permite ventanas emergentes para este sitio y vuelve a intentarlo.'); return; }
     w.document.write('<p style="font:italic 20px Georgia,serif;color:#6b5d73;padding:40px">Preparando la ficha…</p>');
     import('./exportar/fichaDnd')
-      .then(({ fichaHtml }) => { w.document.open(); w.document.write(fichaHtml(ch, { detalle })); w.document.close(); })
+      .then(({ fichaHtml }) => { w.document.open(); w.document.write(fichaHtml(pj, { detalle })); w.document.close(); })
       .catch(() => { w.close(); setNotice('No se pudo preparar la ficha. Revisa tu conexión y vuelve a intentarlo.'); });
   };
   // Precarga del modo mazo cuando el navegador está libre: al tocarlo, abre sin espera
@@ -351,11 +391,11 @@ export default function CartasDnd() {
   }, []);
 
   // Descarga un .txt con todo lo calculado, para comparar con otra hoja
-  const exportarResumen = () => {
-    const blob = new Blob([resumenTexto(ch)], { type: 'text/plain;charset=utf-8' });
+  const exportarResumen = (pj = ch) => {
+    const blob = new Blob([resumenTexto(pj)], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${(ch.name || 'personaje').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').trim() || 'personaje'} - resumen.txt`;
+    a.download = `${(pj.name || 'personaje').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').trim() || 'personaje'} - resumen.txt`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -583,6 +623,12 @@ export default function CartasDnd() {
   const otrosLibros = [...d.libros].some((l) => l !== 'phb');
   const librosCtx = { libros: d.libros, otros: otrosLibros, liga: ligaOn, activar: (id) => update(() => ({ libros: [...new Set([...[...d.libros].filter((x) => x !== 'phb'), id])] })) };
 
+  // Club (amigos y mazos compartidos): en la barra del personaje, o en el encabezado de «Mis personajes»
+  const club = supabase && !cargandoAuth ? (
+    <ClubCartas userId={userId} juego="dnd" item={ch}
+      onRecibido={(g) => { setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !c.isExample), { ...g, id: g.cloudId }], currentId: g.cloudId })); setStep(0); setInicio(false); }} />
+  ) : null;
+
   return (
     <LibrosCtx.Provider value={librosCtx}>
     <CabeceraFija cabRef={cabRef} />
@@ -603,7 +649,7 @@ export default function CartasDnd() {
         {/* Barra del personaje: elegir o crear, nombre y nivel (a la vista en todos los pasos) y acciones */}
         <div className="zc-charbar">
           <div className="zc-char-pick">
-            <select value={ch.id} aria-label="Personaje" onChange={(e) => { setStore((s) => ({ ...s, currentId: e.target.value })); setStep(0); }}>
+            <select value={ch.id} aria-label="Personaje" onChange={(e) => { cambiarA(e.target.value); setStep(0); }}>
               {store.characters.some((c) => c.cloudId) && (
                 <optgroup label="En tu cuenta">
                   {store.characters.filter((c) => c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
@@ -650,14 +696,19 @@ export default function CartasDnd() {
                 ? <button className="zc-btn zc-btn-gold" onClick={() => setEditando(true)}>Editar</button>
                 : ch.cloudId && !ch.dirty
                   ? <button className="zc-btn zc-btn-gold" onClick={() => setEditando(false)} title="Cerrar la edición sin cambios">Listo</button>
-                  : <button className="zc-btn zc-btn-gold" onClick={() => saveToAccount()} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+                  : <>
+                    <button className="zc-btn zc-btn-gold" onClick={() => saveToAccount()} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+                    {(ch.cloudId || !ch.isExample) && (
+                      <button className="zc-btn zc-btn-ghost zc-btn-descartar" onClick={descartarCambios} disabled={guardando}
+                        title={ch.cloudId ? 'Vuelve a como estaba guardado en tu cuenta' : 'Elimina este personaje sin guardar'}>
+                        {confirmDescartar ? (ch.cloudId ? '¿Descartar? Toca otra vez' : '¿Eliminar? Toca otra vez') : 'Descartar'}
+                      </button>
+                    )}
+                  </>
             ) : (
               <Link className="zc-btn zc-btn-gold" to="/cuenta/login?volver=/bitacora/cartas">Guardar</Link>
             ))}
-            {supabase && !cargandoAuth && (
-              <ClubCartas userId={userId} juego="dnd" item={ch}
-                onRecibido={(g) => { setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !c.isExample), { ...g, id: g.cloudId }], currentId: g.cloudId })); setStep(0); }} />
-            )}
+            {!(inicio && !mazoOpen) && club}
             <details className="zc-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setConfirmDel(false); } }}>
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">
@@ -690,12 +741,17 @@ export default function CartasDnd() {
 
       {inicio && !mazoOpen && (
         <MisPersonajes
-          personajes={store.characters.filter((c) => !c.isExample)}
+          personajes={store.characters.filter((c) => !c.isExample && !vacio(c))}
           actualId={ch.id}
-          onJugar={(id) => { setStore((s) => ({ ...s, currentId: id })); setInicio(false); volverAlInicio.current = true; setStep(0); setEditando(false); openMazo(); }}
-          onEditar={(id) => { setStore((s) => ({ ...s, currentId: id })); setInicio(false); setStep(0); setEditando(true); window.scrollTo({ top: 0 }); }}
+          onJugar={(id) => { cambiarA(id); setInicio(false); volverAlInicio.current = true; setStep(0); openMazo(); }}
+          onEditar={(id) => { cambiarA(id, { editar: true }); if (id === ch.id) setEditando(true); setInicio(false); setStep(0); window.scrollTo({ top: 0 }); }}
+          onFicha={(pj, detalle) => exportarFicha(detalle, pj)}
+          onResumen={(pj) => exportarResumen(pj)}
+          onImprimir={(id) => { cambiarA(id); setInicio(false); setTimeout(imprimir, 400); }}
+          onEliminar={(pj) => borrarPersonaje(pj)}
           onNuevo={() => { createCharacter(); setInicio(false); }}
-          onPregenerados={() => setPregenAbierta(true)} />
+          onPregenerados={() => setPregenAbierta(true)}
+          club={club} />
       )}
       {/* Personaje guardado: en escritorio las cartas ocupan todo el ancho hasta tocar «Editar» arriba */}
       <div className={`zc-layout${bloqueado ? ' is-bloqueado' : ''}${inicio && !mazoOpen ? ' is-oculto' : ''}`}>
@@ -2117,7 +2173,7 @@ export default function CartasDnd() {
           <GaleriaPregenerados ligaOn={ligaOn} mesaRookie={ligaOn && ch.liga?.mesa === 'rookies'} esAdmin={!!esAdmin}
             onCerrar={() => setPregenAbierta(false)}
             onElegir={(nuevo, nombre) => {
-              setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !(c.isExample && !c.dirty)), { ...nuevo, dirty: true }], currentId: nuevo.id }));
+              setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !(c.isExample && !c.dirty) && !vacio(c)), { ...nuevo, dirty: true }], currentId: nuevo.id }));
               setPregenAbierta(false); setEditando(false); setStep(0); setInicio(false);
               setNotice(`Copiaste a ${nombre}: ya es tu personaje. Cámbialo a tu gusto y guárdalo; sus cartas están listas.`);
             }} />

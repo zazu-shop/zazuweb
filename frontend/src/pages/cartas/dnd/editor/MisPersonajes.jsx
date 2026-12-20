@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\editor\MisPersonajes.jsx
 // Inicio del Taller para quien ya guardó personajes en su cuenta: cada uno como carta, con su arte,
 // cómo quedó su última partida (en este dispositivo) y los botones Jugar (modo mazo) y Editar.
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { buildDeck } from '../reglas/dndCalc';
 import { SELLO_CLASE } from '../../comun/componentes/Carta';
 import { leerEstado } from '../mazo/estadoPartida';
@@ -19,7 +19,8 @@ function lineaPartida(id, hpMax) {
   return partes.length ? { texto: partes.join(' · '), herido: hp < hpMax } : { texto: `PG ${hpMax}/${hpMax} · descansado`, herido: false };
 }
 
-export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados }) {
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, club = null }) {
+  const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
   const lista = useMemo(() => personajes.map((c) => {
     let d = null;
     try { d = buildDeck(c).d; } catch { /* personaje a medio armar: se muestra igual */ }
@@ -39,9 +40,12 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
   return (
     <section className="zmp no-print" aria-label="Mis personajes">
       <header className="zmp-cab">
-        <p className="zpg-kicker">Taller de cartas</p>
-        <h2>Mis personajes</h2>
-        <p className="zc-hint">Elige con quién juegas hoy. La partida de cada uno sigue donde la dejaste en este dispositivo.</p>
+        <div>
+          <p className="zpg-kicker">Taller de cartas</p>
+          <h2>Mis personajes</h2>
+          <p className="zc-hint">Elige con quién juegas hoy. La partida de cada uno sigue donde la dejaste en este dispositivo.</p>
+        </div>
+        {club && <div className="zmp-club">{club}</div>}
       </header>
       <ul className="zpg-lista zmp-lista">
         {lista.map((x) => (
@@ -59,6 +63,17 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
               <div className="zmp-botones">
                 <button className="zc-btn zc-btn-gold" onClick={() => onJugar(x.c.id)}>Jugar</button>
                 <button className="zc-btn zc-btn-ghost" onClick={() => onEditar(x.c.id)}>Editar</button>
+                <details className="zc-more zmp-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setBorrar(null); } }}>
+                  <summary className="zc-btn zc-btn-ghost" aria-label={`Más acciones de ${x.c.name}`} title="Más acciones">⋯</summary>
+                  <div className="zc-more-menu">
+                    {[['Imprimir mazo (3×3)', () => onImprimir(x.c.id)], ['Exportar ficha (PDF A4)', () => onFicha(x.c, false)], ['Ficha + descripción de conjuros', () => onFicha(x.c, true)], ['Exportar resumen (.txt)', () => onResumen(x.c)]].map(([t, f]) => (
+                      <button key={t} onClick={(e) => { e.currentTarget.closest('details').open = false; f(); }}>{t}</button>
+                    ))}
+                    <button className="zc-more-danger" onClick={(e) => { if (borrar !== x.c.id) { setBorrar(x.c.id); return; } e.currentTarget.closest('details').open = false; setBorrar(null); onEliminar(x.c); }}>
+                      {borrar === x.c.id ? `¿Eliminar a ${x.c.name}? Toca otra vez` : 'Eliminar personaje'}
+                    </button>
+                  </div>
+                </details>
               </div>
             </div>
           </li>

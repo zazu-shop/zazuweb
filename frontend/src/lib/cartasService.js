@@ -203,13 +203,13 @@ export async function guardarArtePregenerado(id, clave, dataUrl, artActual = {})
     const ext = extension(dataUrl);
     const ruta = `pregenerados/${id}/${clave}.${ext}`;
     const { error } = await supabase.storage.from("cartas").upload(ruta, await dataUrlABlob(dataUrl), { contentType: `image/${ext === "jpg" ? "jpeg" : ext}`, upsert: true });
-    lanzar(error);
+    if (error) throw new Error(`Imagen: ${error.message}`);
     url = `${supabase.storage.from("cartas").getPublicUrl(ruta).data.publicUrl}?v=${Date.now()}`;
   }
   const art = { ...artActual };
   if (url) art[clave] = url; else delete art[clave];
   const { data: sesion } = await supabase.auth.getUser();
   const { error } = await supabase.from("pregenerados_arte").upsert({ id, art, updated_at: new Date().toISOString(), updated_by: sesion?.user?.id || null });
-  lanzar(error);
+  if (error) throw new Error(`Registro: ${error.message}`);
   return art;
 }
