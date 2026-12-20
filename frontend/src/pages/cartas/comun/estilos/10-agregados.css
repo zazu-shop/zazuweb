@@ -469,16 +469,18 @@ html:has(.zc-page) { overflow-anchor: none; }
 @media (max-width: 560px) { .zc-tomo-grid { grid-template-columns: minmax(0, 1fr); } .zc-tomo-grid > span:nth-of-type(2) { grid-column: auto; } }
 
 /* Salvaciones contra muerte (panel de vida a 0 PG) */
-.zm-muerte { margin-top: 12px; padding: 10px 12px; border: 1px solid #7f1d1d; background: linear-gradient(180deg, rgba(127, 29, 29, .25), rgba(11, 7, 16, .2)); display: grid; gap: 8px; justify-items: center; text-align: center; }
+.zm-muerte { border-color: #7f1d1d; text-align: center; }
+.zm-muerte .zm-muerte-filas { margin: 6px auto 10px; justify-content: center; }
+.zm-muerte-ultima { color: #fca5a5; font-weight: 600; }
 .zm-muerte-tit { margin: 0; font: 600 11px 'Cinzel', serif; letter-spacing: .14em; text-transform: uppercase; color: #fca5a5; }
-.zm-muerte.is-estable { border-color: var(--gold); background: rgba(232, 196, 104, .08); }
+.zm-muerte.is-estable { border-color: var(--gold); }
 .zm-muerte.is-estable .zm-muerte-tit { color: var(--gold-2); }
-.zm-muerte.is-muerto { border-color: #444; background: rgba(0, 0, 0, .4); }
+.zm-muerte.is-muerto { border-color: #57534e; }
 .zm-muerte.is-muerto .zm-muerte-tit { color: #a8a29e; }
 .zm-muerte-filas { display: grid; grid-template-columns: auto auto; gap: 6px 12px; align-items: center; }
 .zm-muerte-filas > span { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #cfc4ae; text-align: right; }
 .zm-muerte-filas > div { display: flex; gap: 8px; }
-.zm-muerte-c { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #78716c; background: transparent; cursor: pointer; padding: 0; }
+.zm-muerte-c { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #78716c; background: transparent; cursor: pointer; padding: 0; }
 .zm-muerte-c.is-ok.is-on { background: #65a30d; border-color: #bef264; }
 .zm-muerte-c.is-mal.is-on { background: #b91c1c; border-color: #fca5a5; }
 .zm-muerte .zm-small { margin: 0; }
@@ -532,3 +534,33 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zmb-ducados b { font-style: normal; color: var(--gold-2); }
 .zmb-ducados b.is-over { color: #e07a6a; }
 @media (max-width: 560px) { .zmb-emblema b { padding: 10px; } }
+
+/* ---------- A 0 PG: ventana de salvaciones, aviso compacto y personaje apagado ---------- */
+.zm-muerte-velo { background: rgba(20, 4, 6, .72); }
+.zm-muerte h2 { color: #fca5a5; }
+.zm-muerte.is-estable h2 { color: var(--gold-2); }
+.zm-muerte.is-muerto h2 { color: #a8a29e; }
+.zm-muerte-curar { width: 100%; display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.zm-muerte-curar .zd-btn { width: 100%; }
+.zm-muerte-curar input { min-width: 0; height: auto; padding: 0; text-align: center; font: 600 18px 'Cinzel', serif; background: rgba(0, 0, 0, .35); color: #f3ead2; border: 1px solid var(--line); border-radius: 10px; }
+.zm-muerte-aviso { width: 100%; margin-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; padding: 6px 10px; border: 1px solid #7f1d1d; border-radius: 10px; background: rgba(127, 29, 29, .22); color: #f3ead2; cursor: pointer; font: inherit; }
+.zm-muerte-aviso b { font: 600 12px 'Cinzel', serif; letter-spacing: .14em; text-transform: uppercase; color: #fca5a5; }
+.zm-muerte-aviso span { font: 500 15px 'Cormorant Garamond', serif; }
+.zm-muerte-aviso i { font-style: normal; font-weight: 700; }
+.zm-muerte-aviso i.is-ok { color: #bef264; } .zm-muerte-aviso i.is-mal { color: #fca5a5; }
+.zm-muerte-aviso small { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #cfc4ae; text-decoration: underline; text-underline-offset: 3px; }
+.zm-muerte-aviso.is-estable { border-color: var(--gold); background: rgba(232, 196, 104, .08); } .zm-muerte-aviso.is-estable b { color: var(--gold-2); }
+.zm-muerte-aviso.is-muerto { border-color: #57534e; background: rgba(0, 0, 0, .35); } .zm-muerte-aviso.is-muerto b { color: #a8a29e; }
+.zm-portrait, .zm-carta-especial { position: relative; }
+.zm-home.is-caido .zm-portrait::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(12, 3, 6, .62); z-index: 2; pointer-events: none; }
+.zm-home.is-caido .zm-hero h2, .zm-home.is-caido .zm-hero p { opacity: .55; transition: opacity .5s ease; }
+.zm-portrait .zm-caido-sello { top: 50%; padding: 2px 6px; font-size: 9px; letter-spacing: .1em; border-width: 1.5px; }
+.zm-portrait > img, .zm-carta-especial > .zc-full-bg, .zm-carta-especial .zm-especial-datos { transition: filter .5s ease; }
+.zm-home.is-caido .zm-portrait > img, .zm-home.is-caido .zm-carta-especial > .zc-full-bg { filter: grayscale(.85) brightness(.38) sepia(.25); }
+.zm-home.is-caido .zm-carta-especial .zm-especial-datos { filter: grayscale(.8) brightness(.6); }
+.zm-home.is-muerto .zm-portrait > img, .zm-home.is-muerto .zm-carta-especial > .zc-full-bg { filter: grayscale(1) brightness(.25); }
+.zm-caido-sello { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-8deg); z-index: 3; padding: 4px 12px; border: 2px solid #b91c1c; border-radius: 6px; background: rgba(11, 7, 16, .75); color: #fca5a5; font: 700 13px 'Cinzel', serif; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+.zm-home.is-estable .zm-caido-sello { border-color: var(--gold); color: var(--gold-2); }
+.zm-home.is-muerto .zm-caido-sello { border-color: #78716c; color: #d6d3d1; }
+@media (prefers-reduced-motion: reduce) { .zm-portrait > img, .zm-carta-especial > .zc-full-bg { transition: none; } }
+.zm-muerte .zd-botones { grid-template-columns: minmax(0, 1fr); }

@@ -111,6 +111,12 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
 
   const hpMax = stats?.hpMax || 0;
   const hp = Math.min(hpMax, estado.hp == null ? hpMax : estado.hp);
+  // A 0 PG: las salvaciones contra muerte salen en una ventana y el personaje se ve apagado
+  const caido = hp === 0 && hpMax > 0;
+  const muerte = estado.muerte || { ok: 0, mal: 0 };
+  const finMuerte = muerte.mal >= 3 ? 'muerto' : muerte.ok >= 3 ? 'estable' : '';
+  const [muerteAbierta, setMuerteAbierta] = useState(caido && !finMuerte);
+  useEffect(() => { setMuerteAbierta(caido); }, [caido]);
   // Efectos de conjuros sobre ti: los de concentración valen mientras sigas concentrado en ellos
   const buffs = (estado.buffs || []).filter((b) => !b.conc || estado.conc?.key === b.key);
   // Estados activos (Furia, Esquivar, Arma Sagrada…): sus efectos se suman a la CA, salvaciones y tiradas
@@ -496,10 +502,11 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
 
   // ======================================================================
   const vistaPersonaje = (
-    <div className="zm-home">
+    <div className={`zm-home${caido ? ` is-caido${finMuerte ? ` is-${finMuerte}` : ''}` : ''}`}>
       {!stats?.especial && (
         <section className="zm-hero">
           <div className="zm-portrait">
+            {caido && <span className="zm-caido-sello">{finMuerte === 'muerto' ? 'Muerto' : finMuerte === 'estable' ? 'Estable' : 'Inconsciente'}</span>}
             {stats?.portrait ? <img src={stats.portrait} alt="" /> : <span>{(title || '?').charAt(0)}</span>}
           </div>
           <div>
@@ -515,6 +522,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
         // Carta especial: solo la imagen con su brillo y los datos del personaje (sin texto de reglas)
         <div className="zc-card zc-full zm-carta-especial" style={{ '--zc-full': `url("${stats.especial}")` }}>
           <span className="zc-full-bg" aria-hidden="true" />
+          {caido && <span className="zm-caido-sello">{finMuerte === 'muerto' ? 'Muerto' : finMuerte === 'estable' ? 'Estable' : 'Inconsciente'}</span>}
           <div className="zm-especial-datos">
             <b>{title}</b>
             <span>{stats.especie}</span>
@@ -544,27 +552,13 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             Curar
           </button>
         </div>
-        {hp === 0 && hpMax > 0 && (() => {
-          const m = estado.muerte || { ok: 0, mal: 0 };
-          const fin = m.mal >= 3 ? 'muerto' : m.ok >= 3 ? 'estable' : '';
-          const circulo = (campo, i) => (
-            <button key={i} className={`zm-muerte-c is-${campo}${i < m[campo] ? ' is-on' : ''}`} onClick={() => marcarMuerte(campo, i)}
-              aria-label={`${campo === 'ok' ? 'Éxito' : 'Fallo'} ${i + 1}${i < m[campo] ? ' (marcado)' : ''}`} />
-          );
-          return (
-            <div className={`zm-muerte${fin ? ` is-${fin}` : ''}`} role="group" aria-label="Salvaciones contra muerte">
-              <p className="zm-muerte-tit">{fin === 'muerto' ? 'Has muerto' : fin === 'estable' ? 'Estable · inconsciente a 0 PG' : 'A 0 PG · salvaciones contra muerte'}</p>
-              <div className="zm-muerte-filas">
-                <span>Éxitos</span><div>{[0, 1, 2].map((i) => circulo('ok', i))}</div>
-                <span>Fallos</span><div>{[0, 1, 2].map((i) => circulo('mal', i))}</div>
-              </div>
-              {!fin && <button className="zm-baul-btn zm-muerte-tirar" onClick={tirarMuerte}>Tirar salvación (d20)</button>}
-              {m.ultima && <p className="zm-small">{m.ultima}</p>}
-              {!fin && <p className="zm-small">10 o más: éxito · 1: dos fallos · 20: recuperas 1 PG. Cualquier curación te levanta.</p>}
-              {fin === 'estable' && <p className="zm-small">Recuperas 1 PG tras 1d4 horas, o al curarte.</p>}
-            </div>
-          );
-        })()}
+        {caido && (
+          <button className={`zm-muerte-aviso${finMuerte ? ` is-${finMuerte}` : ''}`} onClick={() => setMuerteAbierta(true)}>
+            <b>{finMuerte === 'muerto' ? 'Has muerto' : finMuerte === 'estable' ? 'Estable a 0 PG' : 'A 0 PG'}</b>
+            <span><i className="is-ok">{muerte.ok}</i> éxitos · <i className="is-mal">{muerte.mal}</i> fallos</span>
+            <small>Ver salvaciones</small>
+          </button>
+        )}
         <div className="zm-hp-pie">
           {dadosGolpe.length > 0 && (
             <div className="zm-dg" title="En un descanso corto: tira el dado y suma tu CON para recuperar PG. Vuelven todos con el Descanso Largo.">
@@ -1282,6 +1276,38 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       )}
       {tirada && <Dados key={JSON.stringify(tirada)} tirada={ajustarTirada(tirada, condiciones, cansancio)} onCerrar={() => setTirada(null)} onAplicar={(n, tipo) => { if (tipo === 'PG temporales') ponerTemp(n, tirada.titulo); else set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) })); }} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar' && (!esMarca(cards.find((c) => c.key === r.key)) || marcaActiva?.key === r.key))
             .map((r) => ({ id: r.name, name: marcaActiva?.key === r.key ? `${r.name} · solo al marcado` : r.name, dmg: r.dmg, tipo: r.tipo, tipos: r.tipos }))} />}
+
+      {caido && muerteAbierta && (() => {
+        const circulo = (campo, i) => (
+          <button key={i} className={`zm-muerte-c is-${campo}${i < muerte[campo] ? ' is-on' : ''}`} onClick={() => marcarMuerte(campo, i)}
+            aria-label={`${campo === 'ok' ? 'Éxito' : 'Fallo'} ${i + 1}${i < muerte[campo] ? ' (marcado)' : ''}`} />
+        );
+        return (
+          <div className="zd-back zm-muerte-velo" onClick={(e) => e.target === e.currentTarget && setMuerteAbierta(false)}>
+            <section className={`zd-panel zm-conc-pop zm-muerte${finMuerte ? ` is-${finMuerte}` : ''}`} role="dialog" aria-label="Salvaciones contra muerte">
+              <p className="eyebrow">{title} · 0 PG</p>
+              <h2>{finMuerte === 'muerto' ? 'Has muerto' : finMuerte === 'estable' ? 'Estable, inconsciente' : 'Salvaciones contra muerte'}</h2>
+              <div className="zm-muerte-filas">
+                <span>Éxitos</span><div>{[0, 1, 2].map((i) => circulo('ok', i))}</div>
+                <span>Fallos</span><div>{[0, 1, 2].map((i) => circulo('mal', i))}</div>
+              </div>
+              {muerte.ultima && <p className="zm-small zm-muerte-ultima">{muerte.ultima}</p>}
+              {!finMuerte && <p className="zm-small">10 o más: éxito · 1: dos fallos · 20: recuperas 1 PG.</p>}
+              {finMuerte === 'estable' && <p className="zm-small">Recuperas 1 PG tras 1d4 horas, o al curarte.</p>}
+              <div className="zd-botones">
+                {!finMuerte && <button className="zd-btn zd-btn-main" onClick={tirarMuerte}><span>d20 sin modificadores</span><b>Tirar salvación</b></button>}
+                {finMuerte !== 'muerto' && (
+                  <div className="zm-muerte-curar">
+                    <input type="number" inputMode="numeric" min="1" value={hpAmount} onChange={(e) => setHpAmount(e.target.value)} aria-label="PG que te curan" />
+                    <button className="zd-btn" onClick={curar}><span>te levanta</span><b>Me curaron</b></button>
+                  </div>
+                )}
+                <button className="zd-btn zd-btn-ghost" onClick={() => setMuerteAbierta(false)}><span>la ventana vuelve desde «PG»</span><b>Ver la ficha</b></button>
+              </div>
+            </section>
+          </div>
+        );
+      })()}
 
       {cuanto && (
         <div className="zd-back" onClick={(e) => e.target === e.currentTarget && setCuanto(null)}>
