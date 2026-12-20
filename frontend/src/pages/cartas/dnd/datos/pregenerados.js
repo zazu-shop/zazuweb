@@ -4,6 +4,7 @@
 // de puntos; el trasfondo suma +2/+1 (bgBonus). Los nombres e historias son propios del Taller.
 import { zazuExample, newCharacter, buildDeck, masteryCount } from '../reglas/dndCalc';
 import { SPELLS, BACKGROUNDS } from './dndData';
+import { LIGA, prohibidoLiga } from './ligaT3';
 
 // Filtros de la galería (en este orden)
 export const ESTILOS = [
@@ -17,15 +18,22 @@ export const ESTILOS = [
   { id: 'social', nombre: 'Social' },
 ];
 
-const base = { scoreMethod: 'compra', scoresAre: 'base', level: 3, useCustomSubclass: false };
+// libros: [] = solo el PHB marcado (el jugador suma otros libros si su mesa los usa)
+const base = { scoreMethod: 'compra', scoresAre: 'base', level: 3, useCustomSubclass: false, libros: [] };
 
 export const PREGENERADOS = [
   {
     id: 'pg-zazu', rol: 'Pícaro embaucador', dificultad: 'Media', estilos: ['sigilo', 'distancia', 'magia'],
     resumen: 'Ataca desde las sombras con Vex y Nick y se escabulle con trucos de mago.',
     // El ejemplo de siempre, ajustado a nivel 3 al crearlo
-    // Su hoja trae solo 2 habilidades de clase (las otras 2 son del trasfondo): aquí se completan las 4 del pícaro
-    personaje: () => ({ ...zazuExample(), hpOverride: '', skills: ['Sigilo', 'Investigación', 'Juego de Manos', 'Percepción', 'Acrobacias', 'Perspicacia'] }),
+    // Como pregenerado sigue las reglas de la casa: compra de 27 puntos (DES 17, CON 15 con el trasfondo)
+    // y las 4 habilidades de clase del pícaro (su hoja original traía 2)
+    personaje: () => ({
+      ...zazuExample(), ...base, hpOverride: '', level: 4,
+      bgBonus: { mode: '2-1', plus2: 'DES', plus1: 'CON' },
+      scores: { FUE: 8, DES: 15, CON: 14, INT: 13, SAB: 12, CAR: 10 },
+      skills: ['Sigilo', 'Investigación', 'Juego de Manos', 'Percepción', 'Acrobacias', 'Perspicacia'],
+    }),
   },
   {
     id: 'pg-brakka', rol: 'Bárbaro', dificultad: 'Fácil', estilos: ['cuerpo', 'tanque'],
@@ -161,12 +169,25 @@ export const PREGENERADOS = [
   },
 ];
 
-// Lo que puede jugarse en la Liga: compra de 27 puntos y solo PHB (Zazu es el ejemplo de su hoja, no sigue la compra)
-export const aptoLiga = (p) => p.id !== 'pg-zazu';
+// Todos siguen las reglas de la casa (compra de 27 puntos, solo PHB, sin vetos de la Liga)
+export const aptoLiga = () => true;
+
+// Reglas de la casa aplicadas a cualquier pregenerado, en cualquier modo: fuera lo vetado por la Liga
+// (Buenas Bayas, Púas Plateadas, Aura de Evasión, contenido de 2014…). En otra mesa se edita fácil.
+function sinVetos(ch) {
+  const vetado = (id) => LIGA.conjurosProhibidos.includes(id) || !!prohibidoLiga({ name: SPELLS.find((x) => x.id === id)?.name || id }, 'conjuro');
+  const quitar = (l) => (Array.isArray(l) ? l.filter((id) => !vetado(id)) : l);
+  return {
+    ...ch,
+    spells: quitar(ch.spells), prepared: quitar(ch.prepared),
+    customCards: (ch.customCards || []).filter((c) => !prohibidoLiga(c, 'carta')),
+    customSpells: (ch.customSpells || []).filter((c) => !prohibidoLiga(c, 'conjuro')),
+  };
+}
 
 // Copia de un pregenerado como personaje nuevo (sin guardar), al nivel pedido
 export function crearDesdePregenerado(p, { nivel = 3, liga = null } = {}) {
-  let ch = { ...newCharacter(), ...p.personaje(), id: `pj_${Date.now()}`, isExample: false, pregenerado: p.id, art: { ...(p.arte || {}) } };
+  let ch = sinVetos({ ...newCharacter(), ...p.personaje(), id: `pj_${Date.now()}`, isExample: false, pregenerado: p.id, art: { ...(p.arte || {}) } });
   if (liga) ch.liga = { ...ch.liga, ...liga, activa: true };
   if (nivel !== ch.level) ch = ajustarANivel(ch, nivel);
   return ch;

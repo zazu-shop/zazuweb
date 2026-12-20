@@ -86,7 +86,7 @@ export default function GaleriaPregenerados({ ligaOn = false, mesaRookie = false
           <div>
             <p className="zpg-kicker">Taller de cartas</p>
             <h4>Pregenerados</h4>
-            <p className="zc-hint">Elige uno y se crea una copia tuya, lista para jugar: puedes cambiarla y guardarla como tu personaje.{ligaOn ? ' Todos cumplen las reglas de la Liga salvo Zazu (el ejemplo de su hoja).' : ''}</p>
+            <p className="zc-hint">Elige uno y se crea una copia tuya, lista para jugar: puedes cambiarla y guardarla como tu personaje. Todos siguen las reglas de la casa: compra de 27 puntos, solo el PHB y nada de lo vetado en la Liga; para otra mesa se editan fácil.</p>
           </div>
           <button className="zpg-cerrar" onClick={onCerrar} aria-label="Cerrar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
