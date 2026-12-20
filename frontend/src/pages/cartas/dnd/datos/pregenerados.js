@@ -24,7 +24,8 @@ export const PREGENERADOS = [
     id: 'pg-zazu', rol: 'Pícaro embaucador', dificultad: 'Media', estilos: ['sigilo', 'distancia', 'magia'],
     resumen: 'Ataca desde las sombras con Vex y Nick y se escabulle con trucos de mago.',
     // El ejemplo de siempre, ajustado a nivel 3 al crearlo
-    personaje: () => ({ ...zazuExample(), hpOverride: '' }),
+    // Su hoja trae solo 2 habilidades de clase (las otras 2 son del trasfondo): aquí se completan las 4 del pícaro
+    personaje: () => ({ ...zazuExample(), hpOverride: '', skills: ['Sigilo', 'Investigación', 'Juego de Manos', 'Percepción', 'Acrobacias', 'Perspicacia'] }),
   },
   {
     id: 'pg-brakka', rol: 'Bárbaro', dificultad: 'Fácil', estilos: ['cuerpo', 'tanque'],
@@ -190,6 +191,11 @@ export function ajustarANivel(ch0, nivel) {
       if (Array.isArray(ch.prepared) && ch.prepared.length) ch = { ...ch, prepared: ch.prepared.slice(0, -1) };
       else { const t = spells.filter((id) => nivelDe(id) > 0).pop(); ch = { ...ch, spells: spells.filter((id) => id !== t) }; }
       continue;
+    }
+    // Sin lanzar conjuros todavía (Embaucador o Caballero Arcano antes del nivel 3): fuera los que no vienen de ningún lado
+    if (!d.caster && !(d.lanzadores || []).length) {
+      const sueltos = spells.filter((id) => !d.granted.has(id) && !d.siempre.has(id));
+      if (sueltos.length) { ch = { ...ch, spells: spells.filter((id) => !sueltos.includes(id)), prepared: sinEste(ch.prepared, sueltos) }; continue; }
     }
     const propias = (ch.skills || []).filter((x) => !bgSk.includes(x));
     if (propias.length > d.skillBudget.total) { const t = propias[propias.length - 1]; ch = { ...ch, skills: ch.skills.filter((x) => x !== t), expertise: (ch.expertise || []).filter((x) => x !== t) }; continue; }

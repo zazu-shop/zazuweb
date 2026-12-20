@@ -2,6 +2,7 @@
 // Inicio del Taller para quien ya guardó personajes en su cuenta: cada uno como carta, con su arte,
 // cómo quedó su última partida (en este dispositivo) y los botones Jugar (modo mazo) y Editar.
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { buildDeck } from '../reglas/dndCalc';
 import { SELLO_CLASE } from '../../comun/componentes/Carta';
 import { leerEstado } from '../mazo/estadoPartida';
@@ -19,7 +20,7 @@ function lineaPartida(id, hpMax) {
   return partes.length ? { texto: partes.join(' · '), herido: hp < hpMax } : { texto: `PG ${hpMax}/${hpMax} · descansado`, herido: false };
 }
 
-export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, club = null }) {
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, club = null, visitante = false }) {
   const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
   const lista = useMemo(() => personajes.map((c) => {
     let d = null;
@@ -43,7 +44,10 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
         <div>
           <p className="zpg-kicker">Taller de cartas</p>
           <h2>Mis personajes</h2>
-          <p className="zc-hint">Elige con quién juegas hoy. La partida de cada uno sigue donde la dejaste en este dispositivo.</p>
+          <p className="zc-hint">{lista.length
+            ? 'Elige con quién juegas hoy. La partida de cada uno sigue donde la dejaste en este dispositivo.'
+            : 'Todavía no tienes personajes. Arma uno desde cero o elige un pregenerado: en un minuto estás jugando.'}</p>
+          {visitante && <p className="zc-hint zmp-visitante">Sin cuenta, tus personajes quedan solo en este navegador. <Link to="/cuenta/login?volver=/bitacora/cartas">Inicia sesión</Link> para guardarlos y jugarlos en cualquier dispositivo.</p>}
         </div>
         {club && <div className="zmp-club">{club}</div>}
       </header>

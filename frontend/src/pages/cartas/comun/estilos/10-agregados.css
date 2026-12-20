@@ -443,3 +443,7 @@
 .zmp-botones .zc-btn { min-width: 0; padding-inline: 6px; }
 .zmp-more .zc-more-menu { bottom: calc(100% + 6px); top: auto; }
 .zc-btn-descartar { white-space: nowrap; }
+/* La cabecera fija se achica al despegarse: sin anclaje de scroll el navegador no «corrige» la posición
+   (esa corrección volvía a soltar la cabecera y producía el parpadeo) */
+.zc-header { overflow-anchor: none; }
+html:has(.zc-page) { overflow-anchor: none; }

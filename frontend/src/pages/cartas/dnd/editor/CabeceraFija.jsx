@@ -19,12 +19,24 @@ export default function CabeceraFija({ cabRef }) {
       pagina.style.setProperty('--zc-nav', `${barraSitio()}px`);
       pagina.style.setProperty('--zc-cab', `${cab.offsetHeight}px`);
     };
+    // Al despegarse, la cabecera se achica (oculta pestañas y logos) y todo lo de abajo sube ese alto.
+    // Sin margen, el navegador corrige el scroll para compensar, la cabecera vuelve a crecer y se repite:
+    // eso era el parpadeo. Para soltarla hay que subir más allá de lo que se achicó (histéresis).
     let marco = 0;
+    let achique = 0;
     const alMover = () => {
       cancelAnimationFrame(marco);
       marco = requestAnimationFrame(() => {
-        const pegado = pagina.getBoundingClientRect().top < barraSitio() - 4;
-        if (cab.classList.contains('is-pegado') !== pegado) { cab.classList.toggle('is-pegado', pegado); medir(); }
+        const top = pagina.getBoundingClientRect().top;
+        const nav = barraSitio();
+        const estaba = cab.classList.contains('is-pegado');
+        // Arriba del todo siempre se suelta (ahí no hay scroll que corregir)
+        const pegado = window.scrollY <= 2 ? false : estaba ? top < nav - 4 + achique + 12 : top < nav - 4;
+        if (estaba === pegado) return;
+        const antes = cab.offsetHeight;
+        cab.classList.toggle('is-pegado', pegado);
+        if (pegado) achique = Math.max(0, antes - cab.offsetHeight);
+        medir();
       });
     };
     medir(); alMover();

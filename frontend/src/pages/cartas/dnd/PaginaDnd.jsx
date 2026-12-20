@@ -35,7 +35,7 @@ import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo } from '../../../lib/cartasService';
 import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
-import { buildDeck, fill, slug, masteryOptions, newCharacter, zazuExample, fmt, masteryCount, masteredIds, duplicatedCustoms } from './reglas/dndCalc';
+import { buildDeck, fill, slug, masteryOptions, newCharacter, fmt, masteryCount, masteredIds, duplicatedCustoms } from './reglas/dndCalc';
 import { ventajasEnSalvaciones } from './reglas/ventajas';
 import { resumenTexto } from './exportar/resumen';
 import '../comun/estilos/cartas.css';
@@ -58,17 +58,24 @@ import { NOMBRE_CAR } from './datos/caracteristicas';
 const STORE_KEY = 'zazu_cartas_dnd_v1';
 const STEPS = ['Especie y trasfondo', 'Clase y subclase', 'Características', 'Conjuros y equipo', 'Arte y revisión'];
 
+// Personaje en blanco que todavía nadie tocó: no se lista ni se guarda, solo sostiene la página vacía
+const vacioNuevo = () => ({ ...newCharacter(), nuevo: true });
+const esVacio = (c) => !!c?.nuevo && !c.dirty && !c.cloudId;
+// ¿Tiene algún personaje de verdad (propio, tocado o guardado)?
+const hayPersonajes = (lista) => lista.some((c) => !esVacio(c) && !(c.isExample && !c.dirty));
+
 function loadStore() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY));
     if (raw?.characters?.length) {
       // El ejemplo sin tocar se reemplaza por la versión más reciente
-      raw.characters = raw.characters.map((c) => (c.isExample && !c.dirty ? { ...zazuExample(), isExample: true } : c));
-      return raw;
+      // El ejemplo de Zazu ya no se usa (está entre los pregenerados): el que quedó sin tocar se quita
+      raw.characters = raw.characters.filter((c) => !(c.isExample && !c.dirty));
+      if (raw.characters.length) return { ...raw, currentId: raw.characters.some((c) => c.id === raw.currentId) ? raw.currentId : raw.characters[0].id };
     }
   } catch { /* almacenamiento no disponible */ }
-  const z = { ...zazuExample(), isExample: true };
-  return { characters: [z], currentId: z.id };
+  const v = vacioNuevo();
+  return { characters: [v], currentId: v.id };
 }
 
 
@@ -107,6 +114,7 @@ export default function CartasDnd() {
   const [pregenAbierta, setPregenAbierta] = useState(false); // personajes pregenerados
   // «Mis personajes»: inicio para quien tiene cuenta y al menos un personaje guardado (se muestra al entrar)
   const [inicio, setInicio] = useState(false);
+  const [forzarEditor, setForzarEditor] = useState(false); // tocó «Nuevo personaje» sin tener otros: mostrar el editor
   const inicioVisto = useRef(false);
   const volverAlInicio = useRef(false); // si jugaste desde el inicio, al cerrar el modo mazo vuelves ahí
   useEffect(() => {
@@ -115,6 +123,8 @@ export default function CartasDnd() {
   const userId = session?.user?.id || null;
 
   const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
+  // «Mis personajes» se ve al entrar con personajes guardados, al pedirlo, o siempre que no haya ninguno propio
+  const mostrarInicio = !mazoOpen && (inicio || (!hayPersonajes(store.characters) && !forzarEditor));
   // Un personaje guardado en la cuenta queda bloqueado (solo lectura) hasta tocar «Editar»:
   // así mover algo sin querer no lo marca como cambiado.
   const [editando, setEditando] = useState(false);
@@ -172,7 +182,7 @@ export default function CartasDnd() {
     if (!userId) {
       setStore((s) => {
         const locales = s.characters.filter((c) => !c.ownerId);
-        const characters = locales.length ? locales : [{ ...zazuExample(), isExample: true }];
+        const characters = locales.length ? locales : [vacioNuevo()];
         return { characters, currentId: characters.some((c) => c.id === s.currentId) ? s.currentId : characters[0].id };
       });
       return;
@@ -191,10 +201,9 @@ export default function CartasDnd() {
             return { ...m.datos, id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
           });
           // El ejemplo (Zazu) sin tocar solo se queda si no tienes ningún personaje propio
-          const propios = locales.filter((c) => !c.cloudId && !(c.isExample && !c.dirty));
-          const borradores = deCuenta.length || propios.length ? propios : locales.filter((c) => !c.cloudId);
+          const borradores = locales.filter((c) => !c.cloudId && !(c.isExample && !c.dirty) && !(esVacio(c) && deCuenta.length));
           const characters = [...deCuenta, ...borradores];
-          if (!characters.length) characters.push({ ...zazuExample(), isExample: true });
+          if (!characters.length) characters.push(vacioNuevo());
           const actual = s.characters.find((c) => c.id === s.currentId);
           const nuevoId = actual?.cloudId && characters.some((c) => c.id === actual.cloudId) ? actual.cloudId : s.currentId;
           return { characters, currentId: characters.some((c) => c.id === nuevoId) ? nuevoId : characters[0].id };
@@ -290,11 +299,11 @@ export default function CartasDnd() {
   }));
 
   // Un «Nuevo personaje» que nunca se tocó (ni se guardó) es un borrador vacío: se descarta al salir de él
-  const vacio = (c) => !!c?.nuevo && !c.dirty && !c.cloudId;
+  const vacio = esVacio;
   const createCharacter = () => {
-    const n = { ...newCharacter(), nuevo: true };
+    const n = vacioNuevo();
     setStore((s) => ({ characters: [...s.characters.filter((c) => !vacio(c)), n], currentId: n.id }));
-    setStep(0);
+    setStep(0); setInicio(false); setForzarEditor(true);
   };
   // Cambiar de personaje sin dejar borradores vacíos atrás
   const editarAlCambiar = useRef(false);
@@ -307,7 +316,7 @@ export default function CartasDnd() {
     if (pj.cloudId && userId) borrarMazo(pj.cloudId, userId).catch((err) => setNotice('No se pudo borrar de tu cuenta: ' + err.message));
     setStore((s) => {
       const rest = s.characters.filter((c) => c.id !== pj.id);
-      const lista = rest.length ? rest : [{ ...zazuExample(), isExample: true }];
+      const lista = rest.length ? rest : [vacioNuevo()];
       return { characters: lista, currentId: s.currentId === pj.id ? lista[0].id : s.currentId };
     });
   };
@@ -320,6 +329,7 @@ export default function CartasDnd() {
       const nombre = ch.name;
       borrarPersonaje(ch);
       setEditando(false);
+      setForzarEditor(false);
       if (store.characters.some((c) => c.cloudId)) setInicio(true);
       setNotice(`Descartaste «${nombre}».`);
       return;
@@ -633,7 +643,7 @@ export default function CartasDnd() {
     <LibrosCtx.Provider value={librosCtx}>
     <CabeceraFija cabRef={cabRef} />
     <div className={`zc-page${ligaOn ? ' zc-liga' : ''}`} style={ligaOn && faccionLiga(ch.liga?.faccion) ? { '--fac': faccionLiga(ch.liga.faccion).color, '--fac2': faccionLiga(ch.liga.faccion).color2 } : undefined}>
-      <header ref={cabRef} className={`zc-header no-print${inicio && !mazoOpen ? ' en-inicio' : ''}`}>
+      <header ref={cabRef} className={`zc-header no-print${mostrarInicio ? ' en-inicio' : ''}`}>
         <div className="zc-cab-top">
           <div className="zt-juegos" role="tablist" aria-label="Juego">
             <span role="tab" aria-selected="true" className="is-on">D&amp;D 2024</span>
@@ -660,8 +670,8 @@ export default function CartasDnd() {
               </optgroup>
             </select>
             <button className="zc-btn zc-btn-ghost zc-btn-icon" onClick={createCharacter} title="Nuevo personaje" aria-label="Nuevo personaje">+</button>
-            {userId && store.characters.some((c) => c.cloudId) && (
-              <button className="zc-btn zc-btn-ghost zc-btn-icon zc-btn-pregen" onClick={() => { setInicio(true); window.scrollTo({ top: 0 }); }} title="Mis personajes" aria-label="Mis personajes">
+            {(
+              <button className="zc-btn zc-btn-ghost zc-btn-icon zc-btn-pregen" onClick={() => { setInicio(true); setForzarEditor(false); window.scrollTo({ top: 0 }); }} title="Mis personajes" aria-label="Mis personajes">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1.2" /><rect x="13.5" y="3" width="7.5" height="9" rx="1.2" /><rect x="3" y="14" width="7.5" height="7" rx="1.2" /><rect x="13.5" y="14" width="7.5" height="7" rx="1.2" /></svg>
               </button>
             )}
@@ -708,7 +718,7 @@ export default function CartasDnd() {
             ) : (
               <Link className="zc-btn zc-btn-gold" to="/cuenta/login?volver=/bitacora/cartas">Guardar</Link>
             ))}
-            {!(inicio && !mazoOpen) && club}
+            {!(mostrarInicio) && club}
             <details className="zc-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setConfirmDel(false); } }}>
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">
@@ -739,7 +749,7 @@ export default function CartasDnd() {
         <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
       )}
 
-      {inicio && !mazoOpen && (
+      {mostrarInicio && (
         <MisPersonajes
           personajes={store.characters.filter((c) => !c.isExample && !vacio(c))}
           actualId={ch.id}
@@ -751,10 +761,11 @@ export default function CartasDnd() {
           onEliminar={(pj) => borrarPersonaje(pj)}
           onNuevo={() => { createCharacter(); setInicio(false); }}
           onPregenerados={() => setPregenAbierta(true)}
-          club={club} />
+          club={club}
+          visitante={!userId} />
       )}
       {/* Personaje guardado: en escritorio las cartas ocupan todo el ancho hasta tocar «Editar» arriba */}
-      <div className={`zc-layout${bloqueado ? ' is-bloqueado' : ''}${inicio && !mazoOpen ? ' is-oculto' : ''}`}>
+      <div className={`zc-layout${bloqueado ? ' is-bloqueado' : ''}${mostrarInicio ? ' is-oculto' : ''}`}>
         {/* ---------------- Asistente ---------------- */}
         <aside className="zc-wizard no-print">
           {bloqueado ? (
