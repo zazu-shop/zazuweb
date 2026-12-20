@@ -468,7 +468,7 @@ export const FEATURE_USES = {
   'inspiracion-bardica': { n: '{chaUses}', rest: 'DL' },
   'canalizar-divinidad': { n: '{channel}', rest: 'DC' }, 'intervencion-divina': { n: 1, rest: 'DL' },
   'forma-salvaje': { n: '{wildShape}', rest: 'DL' }, 'recuperacion-natural': { n: 1, rest: 'DL' },
-  'segundo-aliento': { n: '{secondWind}', rest: 'DL' }, 'oleada-de-accion': { n: '{actionSurge}', rest: 'DC' }, indomable: { n: '{indomitable}', rest: 'DL' },
+  'segundo-aliento': { n: '{secondWind}', rest: 'DL' }, 'superioridad-en-combate': { n: '{supDice}', rest: 'DC' }, 'oleada-de-accion': { n: '{actionSurge}', rest: 'DC' }, indomable: { n: '{indomitable}', rest: 'DL' },
   'concentracion-del-monje': { n: '{level}', rest: 'DC' }, 'metabolismo-asombroso': { n: 1, rest: 'DL' },
   'imposicion-de-manos': { n: '{layOnHands}', rest: 'DL' }, 'corcel-fiel': { n: 1, rest: 'DL' }, 'nimbo-sagrado': { n: 1, rest: 'DL' },
   'enemigo-predilecto': { n: '{favoredFoe}', rest: 'DL' },

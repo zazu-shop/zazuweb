@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\components\navDropdown.css */
 .zz-navdrop {
   position: relative;
 }
@@ -61,7 +62,7 @@
   color: var(--zz-gold-bright);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1120px) {
   .zz-navdrop__panel {
     position: static;
     box-shadow: none;

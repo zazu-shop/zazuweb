@@ -243,6 +243,28 @@ export default function CartasDnd() {
     }
   };
 
+  // Baúl (XP, monedas, objetos): también es parte de jugar. Se guarda en el personaje aunque esté bloqueado
+  // y, si ya está en la cuenta, se sube solo un momento después del último cambio.
+  const baulTimer = useRef(null);
+  const baulEnMesa = (baul) => {
+    const yaGuardado = userId && ch.cloudId && !ch.dirty;
+    setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, baul, dirty: yaGuardado ? c.dirty : true } : c)) }));
+    if (!yaGuardado) return;
+    clearTimeout(baulTimer.current);
+    const pj = { ...ch, baul, isExample: false };
+    baulTimer.current = setTimeout(() => {
+      guardarMazo(pj, userId).catch((err) => setNotice('No se pudo guardar el baúl: ' + err.message));
+    }, 1200);
+  };
+  // Subir de nivel desde el baúl: abre la edición con el nivel nuevo para elegir lo que da
+  const subirNivelEnMesa = (nuevo) => {
+    if (nuevo) setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, level: nuevo, dirty: true } : c)) }));
+    if (userId && ch.cloudId) setEditando(true);
+    closeMazo();
+    setStep(0);
+    setNotice(nuevo ? `Subiste a nivel ${nuevo}: revisa lo que da el nivel nuevo y guarda.` : 'Sube de nivel en la clase que quieras y guarda.');
+  };
+
   const toggleIn = (field, value) => update((c) => ({
     [field]: c[field].includes(value) ? c[field].filter((v) => v !== value) : [...c[field], value],
   }));
@@ -2019,8 +2041,12 @@ export default function CartasDnd() {
                 preparados: [...d.preparados], max: d.conjurosCuenta.preparados, esMago: ch.classId === 'mago',
               } : null}
               onPreparar={prepararEnMesa}
+              baul={ch.baul || null}
+              onBaul={baulEnMesa}
+              onSubirNivel={subirNivelEnMesa}
               stats={{
                 senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
+                nivel: d.lvlTotal, puedeSubir: !d.multi,
                 hpMax: d.hp, ac: d.ac, acMagoDelta: d.acMagoDelta, slots: d.slots, pact: d.pact,
                 // Para los estados del modo mazo (Furia, Arma Sagrada, Forma Salvaje…)
                 // Dados de golpe por tamaño (multiclase: se juntan los del mismo dado)

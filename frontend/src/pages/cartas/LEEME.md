@@ -49,6 +49,9 @@ cartas/
 - **Un texto de clase, conjuro o dote del PHB** → `dnd/datos/`.
 - **Una regla o cálculo** (CA, conteo de conjuros, tiradas) → `dnd/reglas/dndCalc.js`.
 - **Un estado del modo mazo** (Furia, Esquivar…) → `dnd/reglas/estadosMazo.js`.
+- **El baúl** (experiencia, monedas, objetos) → datos y cuentas en `dnd/reglas/baul.js`, panel en `dnd/mazo/Baul.jsx`. Se guarda en el personaje como `baul`.
+- **Reservas de clase** (puntos de hechicería y del monje, Canalizar Divinidad, Inspiración Bárdica, Forma Salvaje, dados de superioridad, Imposición de Manos) → `dnd/reglas/recursos.js`: qué carta es la reserva, qué cartas la gastan, recargan o convierten. Los espacios recuperados van en `dnd/reglas/recuperarEspacios.js`.
+- **Libros por reglas** → `dnd/datos/ligaT3.js` (`librosActivos`, `librosDelModo`): D&D 2024 libre trae todo marcado; la Liga solo lo permitido.
 - **Estilos** → la parte que corresponda en `comun/estilos/`. No cambiar el orden de `cartas.css`.
 - **Algo que comparten D&D y Trench** → `comun/`.
 

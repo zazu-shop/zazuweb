@@ -5,6 +5,7 @@ import { SKILLS_EN } from '../datos/dndIngles';
 import { libroDe, librosUsadosTexto } from '../datos/ligaT3';
 import { buildDeck, fmt, masteredIds, masteryCount } from '../reglas/dndCalc';
 import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
+import { baulTexto } from '../reglas/baul';
 
 // Resumen en texto plano de todo lo calculado (para comparar con la hoja de Shard, D&D Beyond, etc.)
 export function resumenTexto(ch) {
@@ -111,6 +112,14 @@ export function resumenTexto(ch) {
     if (pies) L.push(`    (${pies})`);
   });
 
+  const baul = baulTexto(ch.baul);
+  if (baul) {
+    titulo('Baúl');
+    if (baul.xp) L.push(`Experiencia: ${baul.xp.toLocaleString('es')} XP`);
+    if (baul.monedas.length) L.push(`Monedas: ${baul.monedas.join(', ')}`);
+    baul.objetos.forEach((o) => L.push(`- ${o}`));
+  }
+
   return L.join('\n') + '\n';
 }
 const ABILITIES_ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
@@ -132,4 +141,3 @@ export function dotesDelPersonaje(ch, d) {
   });
   return l;
 }
-

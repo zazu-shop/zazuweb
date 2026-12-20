@@ -5,6 +5,7 @@ import { SKILLS, WEAPONS } from '../datos/dndData';
 import { buildDeck, fmt, masteryCount, masteredIds } from '../reglas/dndCalc';
 import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
 import { dotesDelPersonaje } from './resumen';
+import { baulTexto } from '../reglas/baul';
 import { LIGA, faccionLiga, libroDe, librosUsadosTexto } from '../datos/ligaT3';
 
 
@@ -40,6 +41,7 @@ export function fichaHtml(ch, opciones = {}) {
     ? masteredIds(ch, d.lvl).map((id) => (WEAPONS.find((x) => x.id === id) || (ch.customWeapons || []).find((x) => x.id === id) || { name: id })).map((w) => `${w.name}${w.mastery ? ` (${w.mastery})` : ''}`)
     : [];
   const dotes = dotesDelPersonaje(ch, d);
+  const baul = baulTexto(ch.baul);
   const liga = ch.liga?.activa ? ch.liga : null;
   const faccion = liga ? faccionLiga(liga.faccion) : null;
   const fecha = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -56,7 +58,7 @@ export function fichaHtml(ch, opciones = {}) {
     <header class="cab">
       ${retrato ? `<div class="retrato"><img src="${esc(retrato)}" alt=""></div>` : `<div class="retrato vacio"><span>${esc((ch.name || '?').slice(0, 1))}</span></div>`}
       <div class="cab-txt">
-        <p class="sello">${liga ? `${esc(LIGA.nombre)} · ${esc(LIGA.sede)}` : 'Zazu · Taller de Objetos Arcanos · D&amp;D 2024'}</p>
+        <p class="sello">${liga ? esc(LIGA.tema?.logo ? (LIGA.temporada || LIGA.nombre) : `${LIGA.nombre} · ${LIGA.sede}`) : 'Zazu · Taller de Objetos Arcanos · D&amp;D 2024'}</p>
         <h1>${esc(ch.name || 'Sin nombre')}</h1>
         <p class="linea"><b>${esc(clases)}</b> · ${esc(d.sp.name)}${d.lineage ? ` (${esc(d.lineage.name)})` : ''}</p>
         <p class="linea tenue">Trasfondo ${esc(d.bgInfo.name || '—')}${liga?.alineamiento ? ` · ${esc(liga.alineamiento)}` : ch.alignment ? ` · ${esc(ch.alignment)}` : ''}${ch.player ? ` · Jugador: ${esc(ch.player)}` : ''}</p>
@@ -190,7 +192,12 @@ export function fichaHtml(ch, opciones = {}) {
     ${liga ? `<section class="caja casa"><h2>Reglas de la casa · ${esc(LIGA.sede)}</h2><ul>${LIGA.houseRules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></section>` : ''}
     <section class="caja notas">
       <h2>Equipo y notas</h2>
-      <div class="renglones">${'<i></i>'.repeat(8)}</div>
+      ${baul ? `<div class="baul">
+        ${baul.xp ? `<p><b>Experiencia</b> ${esc(baul.xp.toLocaleString('es'))} XP</p>` : ''}
+        ${baul.monedas.length ? `<p><b>Monedas</b> ${esc(baul.monedas.join(' · '))}</p>` : ''}
+        ${baul.objetos.length ? `<p><b>Objetos</b> ${esc(baul.objetos.join(' · '))}</p>` : ''}
+      </div>` : ''}
+      <div class="renglones">${'<i></i>'.repeat(baul ? 5 : 8)}</div>
     </section>`;
 
   return `<!DOCTYPE html>
@@ -343,6 +350,7 @@ td.dmg { color: var(--rojo); }
 body:not(.detalle) .solo-detalle { display: none; }
 .cod { display: inline-block; min-width: 5mm; margin-left: 1mm; padding: 0 1mm; border-radius: 1mm; background: var(--n); color: #fff; font: 700 5.8pt/1.5 'JetBrains Mono', monospace; font-style: normal; text-align: center; vertical-align: middle; }
 .grimorio { margin-top: 3mm; break-inside: auto; }
+@media screen { body.detalle .grimorio { margin-top: 8mm; padding-top: 6mm; border-top: 1.5px dashed var(--linea); } }
 .grim-col { columns: 2; column-gap: 4mm; column-rule: 1px solid var(--linea); }
 .grimorio article { break-inside: avoid; margin-bottom: 2mm; padding-left: 2mm; border-left: 2.5px solid var(--n); }
 .grimorio h4 { margin: 0; font: 700 9.5pt/1.2 'Cormorant Garamond', serif; color: var(--tinta); }
@@ -373,6 +381,8 @@ body:not(.detalle) .solo-detalle { display: none; }
 .rasgos .pies { margin-top: .5mm; font: italic 600 7.6pt 'Cormorant Garamond', serif; color: var(--k); }
 .notas { margin-top: 2.5mm; }
 .casa { margin-top: 2.5mm; } .casa ul { margin: 0; padding-left: 4mm; columns: 2; column-gap: 6mm; font-size: 8.5pt; } .casa li { break-inside: avoid; margin-bottom: .5mm; }
+.baul p { margin: 0 0 1mm; font-size: 8.6pt; line-height: 1.3; }
+.baul b { font: 600 7pt 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--oro); margin-right: 1.5mm; }
 .renglones { display: grid; gap: 5.5mm; padding-top: 2mm; }
 .renglones i { border-bottom: 1px solid var(--linea); }
 footer { margin-top: 3mm; text-align: center; font: 6.5pt 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); }
@@ -400,5 +410,7 @@ body.liga .rasgos h4 { font-family: 'Cormorant Garamond', serif; font-style: ita
   .barra { display: none; }
   .hoja { margin: 0; padding: 0; box-shadow: none; width: auto; min-height: 0; background: none; }
   .caja h2 { break-after: avoid; }
+  /* El detalle de conjuros empieza siempre en una hoja nueva */
+  .grimorio { break-before: page; page-break-before: always; margin-top: 0; }
 }
 `;

@@ -255,3 +255,117 @@
   .zc-cab-top .zc-liga-logo, .zc-cab-top .zc-liga-escudo { height: clamp(40px, 12.5vw, 56px); }
   .zc-cab-top .zc-liga-logo { max-width: 100%; object-fit: contain; flex: 0 1 auto; min-width: 0; }
 }
+
+/* ---------- Baúl (modo mazo): experiencia, monedas y objetos ---------- */
+.zm-baul .zm-ef-sum small { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zm-baul-ico { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--gold); stroke-width: 1.5; stroke-linejoin: round; }
+.zm-baul-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.zm-baul-sec h4 { margin: 0 0 8px; font: 600 11px 'Cinzel', serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.zm-baul-sec h4 small { margin-left: 6px; font: italic 500 13px 'Cormorant Garamond', serif; letter-spacing: 0; text-transform: none; color: #9d927c; }
+.zm-baul-xp { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.zm-baul-xp b { font: 700 28px/1 'Cinzel', serif; color: var(--gold-2); }
+.zm-baul-xp span { font: 600 12px 'JetBrains Mono', monospace; color: var(--gold); }
+.zm-baul-xp small { margin-left: auto; font: italic 500 14px 'Cormorant Garamond', serif; color: #cfc4ae; }
+.zm-baul-barra { position: relative; height: 6px; margin: 8px 6px 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .35); }
+.zm-baul-barra::before, .zm-baul-barra::after { content: ''; position: absolute; top: 50%; width: 6px; height: 6px; background: var(--gold); transform: translateY(-50%) rotate(45deg); }
+.zm-baul-barra::before { left: -4px; } .zm-baul-barra::after { right: -4px; }
+.zm-baul-barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-2)); transition: width .3s; }
+.zm-baul-fila { display: flex; gap: 6px; align-items: stretch; }
+.zm-baul-fila input { flex: 1 1 0; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; background: rgba(0, 0, 0, .3); color: var(--parch); font: 600 15px 'JetBrains Mono', monospace; appearance: textfield; }
+.zm-baul-fila input::-webkit-inner-spin-button, .zm-baul-fila input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.zm-baul-fila input:focus { outline: none; border-color: var(--gold); }
+.zm-baul-btn { --corte: 8px; --relleno: linear-gradient(180deg, var(--void-3, #221830), var(--void, #0B0710)); position: relative; isolation: isolate; flex: none; min-height: 38px; padding: 0 14px; border: 0; background: var(--gold); color: var(--gold-2); font: 600 13px 'Cinzel', serif; letter-spacing: .06em; cursor: pointer;
+  clip-path: polygon(var(--corte) 0, calc(100% - var(--corte)) 0, 100% 50%, calc(100% - var(--corte)) 100%, var(--corte) 100%, 0 50%); }
+.zm-baul-btn::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--relleno);
+  clip-path: polygon(var(--corte) 0, calc(100% - var(--corte)) 0, 100% 50%, calc(100% - var(--corte)) 100%, var(--corte) 100%, 0 50%); }
+.zm-baul-btn.is-tenue { background: var(--line); color: #cfc4ae; }
+@media (hover: hover) { .zm-baul-btn:hover::before { filter: brightness(1.45); } }
+.zm-baul-btn:active::before { filter: brightness(1.45); }
+.zm-baul-subir { margin-top: 10px; padding: 10px; border: 1px dashed var(--gold); background: rgba(232, 196, 104, .06); display: grid; gap: 8px; justify-items: start; }
+.zm-baul-subir p { margin: 0; font-size: 14px; color: #e9dfc6; }
+.zm-baul-monedas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.zm-moneda { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border: 1px solid transparent; background: transparent; color: var(--parch); cursor: pointer; min-width: 0; }
+.zm-moneda i { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), var(--mon); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .25), 0 0 0 1px rgba(0, 0, 0, .4); }
+.zm-moneda b { font: 700 14px 'JetBrains Mono', monospace; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.zm-moneda small { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #9d927c; }
+.zm-moneda.is-on { border-color: var(--gold); background: rgba(232, 196, 104, .08); }
+.zm-moneda.is-pp { --mon: #d9dde3; } .zm-moneda.is-po { --mon: #d9a92c; } .zm-moneda.is-pe { --mon: #b8b36a; } .zm-moneda.is-pa { --mon: #a3a7ad; } .zm-moneda.is-pc { --mon: #b06a3b; }
+.zm-baul-aviso { color: #e8a08a; margin: 6px 0 0; }
+.zm-baul-objs { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.zm-baul-objs li { padding: 6px 8px; border: 1px solid var(--line); background: rgba(0, 0, 0, .2); display: grid; gap: 4px; }
+.zm-baul-obj { display: flex; align-items: center; gap: 6px; }
+.zm-baul-objs input { min-width: 0; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--parch); padding: 2px 0; }
+.zm-baul-objs input:focus { outline: none; border-bottom-color: var(--gold); }
+.zm-baul-nombre { flex: 1 1 auto; font: 600 15px 'Cormorant Garamond', serif; }
+.zm-baul-nota { font: italic 13px 'Cormorant Garamond', serif; color: #cfc4ae !important; }
+.zm-baul-cant { display: flex; align-items: center; gap: 4px; flex: none; }
+.zm-baul-cant button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--gold-2); cursor: pointer; }
+.zm-baul-cant b { min-width: 18px; text-align: center; font: 700 14px 'JetBrains Mono', monospace; }
+.zm-baul-x { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 0; background: transparent; cursor: pointer; }
+.zm-baul-x svg { width: 14px; height: 14px; stroke: #9d927c; stroke-width: 2; }
+.zm-baul-nuevo input:last-of-type { flex: 0 0 58px; }
+@media (max-width: 380px) { .zm-moneda b { font-size: 12px; } .zm-baul-btn { padding: 0 10px; font-size: 12px; } }
+
+/* ---------- Barra del personaje: áreas fijas para que nada se encime en ningún ancho ----------
+   Escritorio ancho: una fila. Tablet, celular horizontal y escritorio chico: dos filas.
+   Celular vertical: ver más abajo. */
+.zc-charbar {
+  grid-template-columns: auto minmax(140px, 1fr) auto minmax(150px, 230px) auto minmax(0, 260px);
+  grid-template-areas: "pick name nivel reglas acc est";
+  align-items: end;
+}
+.zc-charbar > .zc-char-pick { grid-area: pick; }
+.zc-charbar > .zc-char-name { grid-area: name; }
+.zc-charbar > .zc-char-level { grid-area: nivel; }
+.zc-charbar > .zc-char-reglas { grid-area: reglas; }
+.zc-charbar > .zc-char-actions { grid-area: acc; }
+.zc-charbar > .zc-estado { grid-area: est; }
+.zc-page .zc-char-reglas select { width: 100%; min-width: 0; max-width: none; }
+/* Aviso de guardado: se encoge con puntos suspensivos en vez de salirse */
+.zc-estado { min-width: 0; max-width: 100%; overflow: hidden; }
+.zc-estado-txt b { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1279px) {
+  .zc-charbar {
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(150px, 230px);
+    grid-template-areas: "pick name nivel reglas" "acc acc est est";
+    align-items: end;
+  }
+  .zc-charbar > .zc-char-actions { justify-content: flex-start; }
+  .zc-charbar > .zc-estado { justify-self: end; width: max-content; max-width: 100%; }
+}
+@media (max-width: 820px) {
+  .zc-charbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "pick pick" "name nivel" "reglas reglas" "acc acc" "est est";
+  }
+  .zc-charbar > .zc-estado { justify-self: stretch; width: auto; }
+  .zc-charbar > .zc-char-actions { justify-content: stretch; }
+}
+/* Encabezado fijo al hacer scroll: lo que se oculta no deja huecos */
+@media (max-width: 820px) { .zc-header.is-pegado .zc-charbar { grid-template-areas: "name nivel" "acc acc"; } }
+
+/* Recuperar espacios (Recuperación Arcana, Recuperación Natural, Astucia Mágica, Adivinación Experta) */
+.zm-recup-cuenta { margin: 4px 0 8px; font: 600 12px 'JetBrains Mono', monospace; letter-spacing: .06em; color: var(--gold); }
+.zm-recup-lista { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.zm-recup-lista li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .2); }
+.zm-recup-lista li.is-on { border-color: var(--gold); background: rgba(232, 196, 104, .08); }
+.zm-recup-nv { font: 700 16px 'Cinzel', serif; color: var(--gold-2); min-width: 48px; }
+.zm-recup-lista small { flex: 1; color: #cfc4ae; font-size: 13px; }
+.zm-recup-lista .zm-baul-cant button:disabled { opacity: .35; cursor: not-allowed; }
+.zd-btn:disabled { opacity: .45; cursor: not-allowed; }
+.zm-recup .zm-recup-lista { width: 100%; justify-self: stretch; }
+.zm-recup .zd-btn-main { border-color: var(--gold); background: rgba(232, 196, 104, .12); color: var(--gold-2); }
+.zm-recup .zd-btn-main span { color: var(--gold); }
+
+/* Reservas de clase: gastar, recargar y convertir */
+.zm-fab.zm-fab-alt { opacity: .92; }
+.zm-cuanto { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 14px; }
+.zm-cuanto button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--gold); background: transparent; color: var(--gold-2); font-size: 20px; cursor: pointer; }
+.zm-cuanto button:disabled { opacity: .35; cursor: not-allowed; }
+.zm-cuanto input { width: 84px; height: 56px; text-align: center; border: 1px solid var(--gold); background: rgba(0, 0, 0, .3); color: var(--gold-2); font: 700 24px 'Cinzel', serif; appearance: textfield; }
+.zm-cuanto input::-webkit-inner-spin-button, .zm-cuanto input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.zm-conv-h { width: 100%; margin: 10px 0 6px; font: 600 11px 'Cinzel', serif; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); text-align: left; }
+.zm-conv-h small { font: italic 500 13px 'Cormorant Garamond', serif; letter-spacing: 0; text-transform: none; color: #9d927c; }
+.zm-recup-lista .zm-baul-btn { min-height: 32px; padding: 0 12px; font-size: 12px; }
+.zm-recup-lista .zm-baul-btn:disabled { opacity: .4; cursor: not-allowed; }
+.zm-orb.is-extra { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(232, 196, 104, .6); }

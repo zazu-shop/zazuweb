@@ -9,6 +9,9 @@ import { estadosDisponibles, efectosActivos, sumarADano, usaFuerza, tinteEstado 
 import SaberArcano, { daSaber } from './SaberArcano';
 import PanelConc, { tiempoRondas } from './PanelConc';
 import Pruebas from './Pruebas';
+import Baul from './Baul';
+import { recuperacionDe, adivinacionExperta, recuperables, puedeRecuperar } from '../reglas/recuperarEspacios';
+import { reservasDe, costeDe, recargaDe, conversionesDe, alTirarIniciativa, nombreReserva, PUNTOS_POR_ESPACIO } from '../reglas/recursos';
 import IconoEstado from './IconoEstado';
 import { PROPIOS, leerEstado, guardarEstado, guardarEstadoYa } from './estadoPartida';
 import Sigil from '../../../../components/Sigil';
@@ -56,7 +59,7 @@ function textoFab(op) {
   return { chico: 'no disponible', grande: L };
 }
 
-export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar }) {
+export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, baul = null, onBaul = null, onSubirNivel = null }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   const [drawer, setDrawer] = useState(false);
   const [girada, setGirada] = useState(null);
@@ -147,6 +150,11 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     const card = def.card;
     if (def.gastaUso && card?.uses && quedan(card) <= 0) { setAvisoEstado(`No te quedan usos de ${def.nombre}: se recuperan con el descanso.`); return; }
     if (def.gastaUso && card?.uses) sumarUso(card, 1);
+    const coste = !def.gastaUso && card ? costeDe(card, reservas) : null;
+    if (coste?.n && !coste.opcional && !coste.alternativa) {
+      if (quedanRes(coste.reserva) < coste.n) { setAvisoEstado(`No te quedan ${reservas[coste.reserva].def.varios} para ${def.nombre}.`); return; }
+      sumarUso(reservas[coste.reserva].card, coste.n);
+    }
     const f = def.efectos(datosEstado) || {};
     set((e) => ({
       activos: [...(e.activos || []).filter((a) => a.id !== def.id), { id: def.id, key: card?.key || '', desde: Date.now() }],
@@ -182,8 +190,30 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   });
   const sumarUso = (c, delta) => set((e) => ({ uses: { ...e.uses, [c.key]: Math.max(0, Math.min(c.uses.n, (e.uses?.[c.key] || 0) + delta)) } }));
 
+  // ---------- Reservas de clase (puntos de hechicería y del monje, Canalizar Divinidad, Inspiración, Forma Salvaje…)
+  const reservas = useMemo(() => reservasDe(cards), [cards]);
+  const quedanRes = (id) => (reservas[id] ? quedan(reservas[id].card) : 0);
+  const totalRes = (id) => reservas[id]?.card.uses.n || 0;
+  const avisoCarta = (key, aviso) => {
+    setHechizo({ key, n: Date.now(), libre: true, aviso });
+    clearTimeout(fxTimer.current);
+    fxTimer.current = setTimeout(() => setHechizo(null), 1700);
+    if (navigator.vibrate) navigator.vibrate(25);
+  };
+  // Gasta n de una reserva por una carta. Devuelve false si no alcanza
+  const pagar = (id, n, carta) => {
+    const r = reservas[id];
+    if (!r || quedanRes(id) < n) return false;
+    sumarUso(r.card, n);
+    if (carta) avisoCarta(carta.key, `${n} ${r.def.corto === 'PG' ? 'PG' : nombreReserva(r.def, n)} · quedan ${quedanRes(id) - n}`);
+    return true;
+  };
+  const [cuanto, setCuanto] = useState(null); // { carta, reserva, min, max, valor, titulo }
+  const [convertir, setConvertir] = useState(null); // { carta, conv }
+  const cambiarEspacio = (L, delta) => set((e) => ({ used: { ...e.used, [L]: (e.used?.[L] || 0) + delta } })); // negativo = espacio creado (dura hasta el Descanso Largo)
+
   // Los usos «por temporada» (Liga) no vuelven con el descanso largo
-  const descansoLargo = () => set((e) => ({ hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
+  const descansoLargo = () => set((e) => ({ resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
     uses: Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => cards.find((c) => c.key === k)?.uses?.rest === 'T')) }));
   const descansoCorto = () => set((e) => {
     const uses = { ...e.uses };
@@ -258,6 +288,31 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const rollMarca = (key) => (stats?.rolls || []).find((x) => x.key === key && x.grupo === 'Extras al impactar');
   const esMarca = (c) => !!(c?.conc && rollMarca(c.key));
   const marcaActiva = estado.conc ? rollMarca(estado.conc.key) : null;
+  const [recuperar, setRecuperar] = useState(null); // { rec, elegidos: { nivel: cantidad } }
+  const abrirRecuperar = (rec) => setRecuperar({ rec, elegidos: {} });
+  const confirmarRecuperar = () => {
+    const { rec, elegidos } = recuperar;
+    let txt = '';
+    if (rec.tipo === 'pacto') {
+      const n = Math.min(estado.pactUsed || 0, rec.cantidad);
+      set((e) => ({ pactUsed: Math.max(0, (e.pactUsed || 0) - n) }));
+      txt = `${n} espacio${n > 1 ? 's' : ''} de pacto recuperado${n > 1 ? 's' : ''}`;
+    } else {
+      const pares = Object.entries(elegidos).map(([L, n]) => [Number(L), n]).filter(([, n]) => n > 0);
+      if (!pares.length) return;
+      set((e) => {
+        const used = { ...e.used };
+        pares.forEach(([L, n]) => { used[L] = Math.max(0, (used[L] || 0) - n); });
+        return { used };
+      });
+      txt = `Recuperaste ${pares.map(([L, n]) => `${n > 1 ? `${n}× ` : ''}Nv ${L}`).join(', ')}`;
+    }
+    if (rec.tipo !== 'uno' && rec.card?.uses) sumarUso(rec.card, 1);
+    setRecuperar(null);
+    setHechizo({ key: rec.card.key, n: Date.now(), libre: true, aviso: txt });
+    clearTimeout(fxTimer.current);
+    fxTimer.current = setTimeout(() => setHechizo(null), 1800);
+  };
   const [aQuien, setAQuien] = useState(null); // conjuro que puede ir sobre ti o sobre un aliado
   const lanzar = (c, confirmado = false, objetivo = null) => {
     if (ef.sinConjuros && c?.kind === 'spell') { set({ concAviso: `En ${ef.sinConjuros} no puedes lanzar conjuros ni concentrarte. Termínala primero.` }); return; }
@@ -275,6 +330,11 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if (op.tipo === 'gratis') sumarUso(c, 1);
     if (op.tipo === 'pacto') set((e) => ({ pactUsed: (e.pactUsed || 0) + 1 }));
     if (op.tipo === 'espacio') set((e) => ({ used: { ...e.used, [op.nivel]: (e.used?.[op.nivel] || 0) + 1 } }));
+    // Adivinación Experta: al lanzar una Adivinación de nivel 2+ con un espacio, recuperas uno de nivel menor
+    if (op.tipo === 'espacio') {
+      const adiv = adivinacionExperta(cards, c, op.nivel);
+      if (adiv && recuperables(slots, estado.used, adiv.maxNivel).length) setTimeout(() => abrirRecuperar(adiv), 700);
+    }
     // Efecto sobre ti (Escudo, Armadura de Mago, Armadura de Agathys…)
     const p = PROPIOS[c.spellId];
     const nivel = op.nivel || (op.tipo === 'pacto' ? pact?.lvl : c.spellLevel) || c.spellLevel || 1;
@@ -513,7 +573,15 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           <b className="zm-big">{stats?.init != null ? fmt(stats.init) : '—'}</b>
           <p className="zm-small">súmalo al d20 al empezar un combate</p>
           {stats?.init != null && (
-            <button className="zm-init-tirar" onClick={() => setTirada({ titulo: 'Iniciativa', tipo: 'golpe', golpe: stats.init, prueba: 'Prueba de iniciativa', desglose: stats.initDesglose })}>
+            <button className="zm-init-tirar" onClick={() => {
+              // Concentración Perfecta / Inspiración Superior: al tirar Iniciativa la reserva sube a un mínimo
+              const notas = [];
+              alTirarIniciativa(cards, reservas).forEach(({ reserva, minimo, rasgo }) => {
+                const r = reservas[reserva]; const q = quedanRes(reserva); const objetivo = Math.min(minimo, r.card.uses.n);
+                if (q < objetivo) { sumarUso(r.card, -(objetivo - q)); notas.push(`${rasgo}: vuelves a ${objetivo} ${r.def.varios}`); }
+              });
+              setTirada({ titulo: 'Iniciativa', tipo: 'golpe', golpe: stats.init, prueba: 'Prueba de iniciativa', desglose: stats.initDesglose, notasVentaja: notas });
+            }}>
               Tirar iniciativa <IconoDado />
             </button>
           )}
@@ -629,6 +697,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
         );
       })()}
 
+      {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} />}
+
       {cards.some((c) => !c.hidden && daSaber(c)) && (
         <button className="zm-panel zm-saber" onClick={() => setSaber('Buscar')}>
           <span className="eyebrow">Saber arcano 🔎</span>
@@ -739,9 +809,15 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           ) : slots.map((n, li) => (
             <div key={li} className="zm-slot-line">
               <span>Nivel {li + 1}</span>
-              <div>{Array.from({ length: n }, (_, i) => (
-                <button key={i} className={`zm-orb ${i < (estado.used?.[li + 1] || 0) ? 'is-used' : ''}`} onClick={() => tocarEspacio(li + 1, i)} aria-label={`Espacio de nivel ${li + 1}, número ${i + 1}`} />
-              ))}</div>
+              <div>{(() => {
+                const usadoL = estado.used?.[li + 1] || 0;
+                const extra = Math.max(0, -usadoL); // creados con puntos de hechicería
+                return Array.from({ length: n + extra }, (_, i) => (
+                  <button key={i} className={`zm-orb ${i < usadoL ? 'is-used' : ''} ${i >= n ? 'is-extra' : ''}`}
+                    onClick={() => (extra ? cambiarEspacio(li + 1, 1) : tocarEspacio(li + 1, i))}
+                    aria-label={i >= n ? `Espacio creado de nivel ${li + 1}` : `Espacio de nivel ${li + 1}, número ${i + 1}`} title={i >= n ? 'Creado con puntos de hechicería: se pierde con el Descanso Largo' : undefined} />
+                ));
+              })()}</div>
               <em>{n - (estado.used?.[li + 1] || 0)}/{n}</em>
             </div>
           ))}
@@ -818,6 +894,11 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const op = opcionLanzar(actual);
   const u = actual?.uses && !actual.via ? actual.uses : null;
   const concTruco = actual?.kind === 'spell' && actual.spellLevel === 0 && actual.conc;
+  const recCarta = actual ? recuperacionDe(actual, { cards, pact }) : null;
+  const costeCarta = actual ? costeDe(actual, reservas) : null; // Golpe Aturdidor → 1 punto, Arma Sagrada → Canalizar…
+  const recargaCarta = actual ? recargaDe(actual, reservas) : null; // Metabolismo Asombroso, Restauración Hechicera
+  const convCarta = actual ? conversionesDe(actual, reservas) : null; // Fuente de Magia, Fuente de Inspiración…
+  const resPropia = actual ? Object.values(reservas).find((r) => r.card.key === actual.key) : null; // la carta es la reserva // Recuperación Arcana, Astucia Mágica…
   const estadoCarta = actual ? disponibles.find((x) => x.card?.key === actual.key) : null; // Furia, Arma Sagrada… desde su carta
 
   const vistaCartas = (
@@ -911,7 +992,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             <button className="zm-arrow zm-next" onClick={() => irA(index + 1)} disabled={index >= visibles.length - 1} aria-label="Carta siguiente">›</button>
           </>
         )}
-        {(op || u || concTruco || estadoCarta) && (
+        {(op || u || concTruco || estadoCarta || costeCarta || convCarta) && (
           <div className="zm-action">
             {u && (
               <div className="zm-uses" aria-label={`Usos de ${actual.name}`}>
@@ -935,9 +1016,73 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                 <span className="zm-fab-txt"><small>{estado.conc?.key === actual.key ? 'ya te concentras en él' : `truco · conc. ${actual.conc.dur}`}</small><b>{estado.conc?.key === actual.key ? 'Activo' : 'Concentrarme'}</b></span>
               </button>
             )}
+            {costeCarta && !estadoCarta && (() => {
+              const r = reservas[costeCarta.reserva];
+              const q = quedanRes(costeCarta.reserva);
+              const ico = <span className="zm-fab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 2 }}><circle cx="12" cy="12" r="8" /><path d="M12 8v8M8 12h8" /></svg></span>;
+              const cuenta = `te quedan ${q} de ${totalRes(costeCarta.reserva)} ${r.def.corto}`;
+              if (costeCarta.min != null) {
+                return (
+                  <button className={`zm-fab ${q < costeCarta.min ? 'is-off' : ''}`} disabled={q < costeCarta.min}
+                    onClick={() => setCuanto({ carta: actual, reserva: costeCarta.reserva, min: costeCarta.min, max: Math.min(costeCarta.max, q), valor: costeCarta.min, titulo: `¿Cuántos ${r.def.varios} gastas?` })}>
+                    {ico}<span className="zm-fab-txt"><small>{cuenta}</small><b>Gastar {r.def.corto}</b></span>
+                  </button>
+                );
+              }
+              const alcanza = q >= costeCarta.n;
+              // Con usos propios gratis (1/DL): primero se gastan esos; después, la reserva
+              if (costeCarta.alternativa && actual.uses && quedan(actual) > 0) return null;
+              return (
+                <button className={`zm-fab ${!alcanza ? 'is-off' : ''} ${costeCarta.opcional || costeCarta.alternativa ? 'zm-fab-alt' : ''}`} disabled={!alcanza}
+                  onClick={() => pagar(costeCarta.reserva, costeCarta.n, actual)}>
+                  {ico}<span className="zm-fab-txt"><small>{!alcanza ? `no te alcanzan · ${cuenta}` : costeCarta.alternativa ? `${actual.uses ? 'ya usaste la vez gratis' : 'si ya usaste la vez gratis'} · ${cuenta}` : costeCarta.opcional ? `opcional · ${cuenta}` : cuenta}</small>
+                    <b>{costeCarta.alternativa ? `Pagar ${costeCarta.n} ${r.def.corto}` : `Gastar ${costeCarta.n} ${costeCarta.n === 1 ? nombreReserva(r.def, 1).split(' ')[0] : r.def.corto}`}</b></span>
+                </button>
+              );
+            })()}
+            {recargaCarta && (() => {
+              const r = reservas[recargaCarta.reserva];
+              const faltan = totalRes(recargaCarta.reserva) - quedanRes(recargaCarta.reserva);
+              const sinUsos = actual.uses && quedan(actual) <= 0;
+              return (
+                <button className={`zm-fab ${sinUsos || !faltan ? 'is-off' : ''}`} disabled={sinUsos || !faltan}
+                  onClick={() => { if (actual.uses) sumarUso(actual, 1); sumarUso(r.card, -(recargaCarta.todo ? faltan : Math.min(faltan, recargaCarta.n))); avisoCarta(actual.key, recargaCarta.todo ? `${r.def.varios}: completos` : `+${Math.min(faltan, recargaCarta.n)} ${r.def.corto}`); }}>
+                  <span className="zm-fab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }}><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4v4h-4" /></svg></span>
+                  <span className="zm-fab-txt"><small>{sinUsos ? 'ya la usaste · vuelve con el Descanso Largo' : !faltan ? `tienes todos tus ${r.def.varios}` : `${recargaCarta.texto} · te faltan ${faltan}`}</small><b>Recargar</b></span>
+                </button>
+              );
+            })()}
+            {convCarta && (
+              <button className="zm-fab zm-fab-alt" onClick={() => setConvertir({ carta: actual, conv: convCarta })}>
+                <span className="zm-fab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }}><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg></span>
+                <span className="zm-fab-txt"><small>te quedan {quedanRes(convCarta.reserva)} {reservas[convCarta.reserva].def.corto}</small><b>{convCarta.tipos.includes('puntos-a-espacio') ? 'Convertir' : 'Cambiar espacio'}</b></span>
+              </button>
+            )}
+            {resPropia?.def.id === 'imposicion' && (
+              <button className={`zm-fab ${quedan(actual) <= 0 ? 'is-off' : ''}`} disabled={quedan(actual) <= 0}
+                onClick={() => setCuanto({ carta: actual, reserva: 'imposicion', min: 1, max: quedan(actual), valor: Math.min(5, quedan(actual)), titulo: '¿Cuántos PG das?', nota: 'Con 5 PG también quitas el estado Envenenado (y con Toque Restaurador, otros estados).' })}>
+                <span className="zm-fab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 2 }}><path d="M12 4v16M4 12h16" /></svg></span>
+                <span className="zm-fab-txt"><small>reserva {quedan(actual)}/{actual.uses.n} PG</small><b>Dar PG</b></span>
+              </button>
+            )}
+            {recCarta && (() => {
+              const sinUsos = actual.uses && quedan(actual) <= 0;
+              const hay = puedeRecuperar(recCarta, { slots, usados: estado.used, pactUsed: estado.pactUsed });
+              const chico = sinUsos ? 'ya la usaste · vuelve con el Descanso Largo'
+                : !hay ? (recCarta.tipo === 'pacto' ? 'no tienes espacios de pacto gastados' : 'no tienes espacios gastados que pueda devolver')
+                  : recCarta.tipo === 'pacto' ? `hasta ${recCarta.cantidad} de pacto · ${recCarta.cuando}` : `hasta ${recCarta.niveles} niveles · ${recCarta.cuando}`;
+              return (
+                <button className={`zm-fab ${sinUsos || !hay ? 'is-off' : ''}`} disabled={sinUsos || !hay} onClick={() => abrirRecuperar(recCarta)}>
+                  <span className="zm-fab-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" style={{ width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }}><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4v4h-4" /></svg>
+                  </span>
+                  <span className="zm-fab-txt"><small>{chico}</small><b>Recuperar espacios</b></span>
+                </button>
+              );
+            })()}
             {estadoCarta && (() => { const on = activos.some((a) => a.id === estadoCarta.id); return (
               <button className={`zm-fab zm-fab-estado ${on ? 'is-on' : ''}`} style={tinteEstado(estadoCarta.color)}
-                disabled={!on && estadoCarta.gastaUso && actual.uses && quedan(actual) <= 0}
+                disabled={!on && ((estadoCarta.gastaUso && actual.uses && quedan(actual) <= 0) || (!estadoCarta.gastaUso && costeCarta?.n && !costeCarta.opcional && !costeCarta.alternativa && quedanRes(costeCarta.reserva) < costeCarta.n))}
                 onClick={() => (on ? terminar(estadoCarta.id) : activar(estadoCarta))}>
                 <span className="zm-fab-ico" aria-hidden="true"><IconoEstado id={estadoCarta.id} /></span>
                 <span className="zm-fab-txt"><small>{on ? `activo · ${estadoCarta.dur}` : estadoCarta.gastaUso && actual.uses ? (quedan(actual) > 0 ? 'gasta 1 uso' : 'sin usos') : estadoCarta.dur}</small><b>{on ? 'Terminar' : estadoCarta.id === 'furia' ? 'Entrar en Furia' : `Activar`}</b></span>
@@ -1041,6 +1186,144 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       {tirada && <Dados key={JSON.stringify(tirada)} tirada={tirada} onCerrar={() => setTirada(null)} onAplicar={(n, tipo) => { if (tipo === 'PG temporales') ponerTemp(n, tirada.titulo); else set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) })); }} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar' && (!esMarca(cards.find((c) => c.key === r.key)) || marcaActiva?.key === r.key))
             .map((r) => ({ id: r.name, name: marcaActiva?.key === r.key ? `${r.name} · solo al marcado` : r.name, dmg: r.dmg, tipo: r.tipo, tipos: r.tipos }))} />}
 
+      {cuanto && (
+        <div className="zd-back" onClick={(e) => e.target === e.currentTarget && setCuanto(null)}>
+          <section className="zd-panel zm-conc-pop zm-recup" role="dialog" aria-label={cuanto.titulo}>
+            <p className="eyebrow">{cuanto.carta.name}</p>
+            <h2>{cuanto.titulo}</h2>
+            <p>Te quedan <b>{quedanRes(cuanto.reserva)}</b> de {totalRes(cuanto.reserva)}.{cuanto.nota ? ` ${cuanto.nota}` : ''}</p>
+            <div className="zm-cuanto">
+              <button onClick={() => setCuanto((x) => ({ ...x, valor: Math.max(x.min, x.valor - 1) }))} disabled={cuanto.valor <= cuanto.min} aria-label="Uno menos">−</button>
+              <input type="number" inputMode="numeric" min={cuanto.min} max={cuanto.max} value={cuanto.valor}
+                onChange={(e) => setCuanto((x) => ({ ...x, valor: Math.max(x.min, Math.min(x.max, Math.floor(Number(e.target.value) || x.min))) }))} aria-label="Cantidad" />
+              <button onClick={() => setCuanto((x) => ({ ...x, valor: Math.min(x.max, x.valor + 1) }))} disabled={cuanto.valor >= cuanto.max} aria-label="Uno más">+</button>
+            </div>
+            <div className="zd-botones">
+              <button className="zd-btn zd-btn-main" disabled={cuanto.max < cuanto.min} onClick={() => { const c = cuanto; setCuanto(null); pagar(c.reserva, c.valor, c.carta); }}><span>quedarán {quedanRes(cuanto.reserva) - cuanto.valor}</span><b>Gastar {cuanto.valor}</b></button>
+              <button className="zd-btn zd-btn-ghost" onClick={() => setCuanto(null)}><span>no gasta nada</span><b>Cancelar</b></button>
+            </div>
+          </section>
+        </div>
+      )}
+      {convertir && (() => {
+        const { carta, conv } = convertir;
+        const r = reservas[conv.reserva];
+        const q = quedanRes(conv.reserva);
+        const faltan = totalRes(conv.reserva) - q;
+        const libres = slots.map((n, i) => ({ L: i + 1, libres: n - (estado.used?.[i + 1] || 0) })).filter((x) => x.libres > 0);
+        const hecho = (txt) => { setConvertir(null); avisoCarta(carta.key, txt); };
+        return (
+          <div className="zd-back" onClick={(e) => e.target === e.currentTarget && setConvertir(null)}>
+            <section className="zd-panel zm-conc-pop zm-recup" role="dialog" aria-label={`${carta.name}: convertir`}>
+              <p className="eyebrow">{carta.name}</p>
+              <h2>{conv.tipos.includes('puntos-a-espacio') ? 'Espacios y puntos' : 'Cambiar un espacio'}</h2>
+              <p>Tienes <b>{q}</b> de {totalRes(conv.reserva)} {r.def.varios}.</p>
+              {conv.tipos.includes('espacio-a-puntos') && (
+                <>
+                  <h4 className="zm-conv-h">Gastar un espacio → ganas puntos</h4>
+                  <ul className="zm-recup-lista">
+                    {libres.map(({ L, libres: l }) => (
+                      <li key={L}><span className="zm-recup-nv">Nv {L}</span><small>{l} libre{l > 1 ? 's' : ''} · +{L} pts</small>
+                        <button className="zm-baul-btn" disabled={faltan < L} title={faltan < L ? 'No puedes pasar de tu máximo de puntos' : ''} onClick={() => { cambiarEspacio(L, 1); sumarUso(r.card, -L); hecho(`Espacio Nv ${L} → +${L} pts`); }}>Cambiar</button></li>
+                    ))}
+                    {!libres.length && <li><small>No te quedan espacios libres.</small></li>}
+                  </ul>
+                </>
+              )}
+              {conv.tipos.includes('puntos-a-espacio') && (
+                <>
+                  <h4 className="zm-conv-h">Pagar puntos → creas un espacio <small>(se pierde con el Descanso Largo)</small></h4>
+                  <ul className="zm-recup-lista">
+                    {Object.entries(PUNTOS_POR_ESPACIO).filter(([L]) => Number(L) <= slots.length).map(([L, coste]) => (
+                      <li key={L}><span className="zm-recup-nv">Nv {L}</span><small>cuesta {coste} pts</small>
+                        <button className="zm-baul-btn" disabled={q < coste} onClick={() => { sumarUso(r.card, coste); cambiarEspacio(Number(L), -1); hecho(`${coste} pts → espacio Nv ${L}`); }}>Crear</button></li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {conv.tipos.includes('espacio-a-uso') && (
+                <>
+                  <h4 className="zm-conv-h">Gastar un espacio → recuperas {nombreReserva(r.def, 1)}</h4>
+                  {conv.soloSinUsos && q > 0 ? <p className="zm-small">Solo cuando ya no te quedan {r.def.varios}.</p> : !faltan ? <p className="zm-small">Ya tienes todos tus {r.def.varios}.</p> : (
+                    <ul className="zm-recup-lista">
+                      {libres.map(({ L, libres: l }) => (
+                        <li key={L}><span className="zm-recup-nv">Nv {L}</span><small>{l} libre{l > 1 ? 's' : ''}</small>
+                          <button className="zm-baul-btn" onClick={() => { cambiarEspacio(L, 1); sumarUso(r.card, -1); hecho(`Espacio Nv ${L} → +1 ${r.def.corto === 'usos' ? 'uso' : r.def.corto}`); }}>Gastar</button></li>
+                      ))}
+                      {!libres.length && <li><small>No te quedan espacios libres.</small></li>}
+                    </ul>
+                  )}
+                </>
+              )}
+              {conv.tipos.includes('uso-a-espacio') && (
+                <>
+                  <h4 className="zm-conv-h">Gastar {nombreReserva(r.def, 1)} → espacio de nivel 1 <small>(1 vez por Descanso Largo)</small></h4>
+                  <ul className="zm-recup-lista">
+                    <li><span className="zm-recup-nv">Nv 1</span><small>{estado.resurgir ? 'ya lo hiciste hoy' : q < 1 ? `sin ${r.def.varios}` : 'ganas un espacio de nivel 1'}</small>
+                      <button className="zm-baul-btn" disabled={estado.resurgir || q < 1 || !slots.length} onClick={() => { sumarUso(r.card, 1); cambiarEspacio(1, -1); set({ resurgir: true }); hecho('+1 espacio Nv 1'); }}>Cambiar</button></li>
+                  </ul>
+                </>
+              )}
+              <div className="zd-botones"><button className="zd-btn zd-btn-ghost" onClick={() => setConvertir(null)}><span>volver al mazo</span><b>Cerrar</b></button></div>
+            </section>
+          </div>
+        );
+      })()}
+      {recuperar && (() => {
+        const { rec, elegidos } = recuperar;
+        const lista = rec.tipo === 'pacto' ? [] : recuperables(slots, estado.used, rec.maxNivel);
+        const total = Object.entries(elegidos).reduce((t, [L, n]) => t + Number(L) * n, 0);
+        const cuantos = Object.values(elegidos).reduce((t, n) => t + n, 0);
+        const poner = (L, n) => setRecuperar((r) => ({ ...r, elegidos: rec.tipo === 'uno' ? { [L]: n } : { ...r.elegidos, [L]: n } }));
+        const nPacto = Math.min(estado.pactUsed || 0, rec.cantidad || 0);
+        const listo = rec.tipo === 'pacto' ? nPacto > 0 : cuantos > 0;
+        return (
+          <div className="zd-back" onClick={(e) => e.target === e.currentTarget && setRecuperar(null)}>
+            <section className="zd-panel zm-conc-pop zm-recup" role="dialog" aria-label={`${rec.card.name}: recuperar espacios`}>
+              <p className="eyebrow">{rec.card.name}</p>
+              {rec.tipo === 'pacto' ? (
+                <>
+                  <h2>Recuperar espacios de pacto</h2>
+                  <p>Tienes <b>{estado.pactUsed || 0}</b> gastado{(estado.pactUsed || 0) === 1 ? '' : 's'} de {pact?.n}. {rec.todos ? 'Con Maestro Sobrenatural recuperas todos' : `Recuperas hasta la mitad de tu máximo (${rec.cantidad})`}: vuelven <b>{nPacto}</b>.</p>
+                </>
+              ) : (
+                <>
+                  <h2>{rec.tipo === 'uno' ? 'Elige un espacio para recuperar' : '¿Qué espacios recuperas?'}</h2>
+                  <p>{rec.tipo === 'uno'
+                    ? <>Recuperas <b>un</b> espacio gastado de nivel {rec.maxNivel} o menor, {rec.cuando}.</>
+                    : <>Elige espacios gastados cuyos niveles sumen <b>{rec.niveles}</b> o menos (máximo nivel {rec.maxNivel}), {rec.cuando}.</>}</p>
+                  {rec.tipo !== 'uno' && <p className="zm-recup-cuenta">Usas <b>{total}</b> de {rec.niveles} niveles</p>}
+                  <ul className="zm-recup-lista">
+                    {lista.map(({ nivel: L, gastados }) => {
+                      const n = elegidos[L] || 0;
+                      const cabe = rec.tipo === 'uno' ? true : total + L <= rec.niveles;
+                      return (
+                        <li key={L} className={n ? 'is-on' : ''}>
+                          <span className="zm-recup-nv">Nv {L}</span>
+                          <small>{gastados} gastado{gastados > 1 ? 's' : ''}</small>
+                          {rec.tipo === 'uno' ? (
+                            <button className="zm-baul-btn" aria-pressed={!!n} onClick={() => poner(L, n ? 0 : 1)}>{n ? 'Elegido' : 'Elegir'}</button>
+                          ) : (
+                            <span className="zm-baul-cant">
+                              <button disabled={!n} onClick={() => poner(L, n - 1)} aria-label={`Uno menos de nivel ${L}`}>−</button>
+                              <b>{n}</b>
+                              <button disabled={n >= gastados || !cabe} onClick={() => poner(L, n + 1)} aria-label={`Recuperar uno de nivel ${L}`}>+</button>
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+              <div className="zd-botones">
+                <button className="zd-btn zd-btn-main" disabled={!listo} onClick={confirmarRecuperar}><span>{rec.tipo !== 'uno' && rec.card?.uses ? 'gasta el uso de la carta' : 'sin coste'}</span><b>Recuperar</b></button>
+                <button className="zd-btn zd-btn-ghost" onClick={() => setRecuperar(null)}><span>{rec.tipo === 'uno' ? 'no recuperar ahora' : 'no gasta nada'}</span><b>Cancelar</b></button>
+              </div>
+            </section>
+          </div>
+        );
+      })()}
       {aQuien && (
         <div className="zd-back" onClick={(e) => e.target === e.currentTarget && setAQuien(null)}>
           <section className="zd-panel zm-conc-pop" role="dialog" aria-label={`¿Sobre quién lanzas ${aQuien.name}?`}>
@@ -1092,3 +1375,6 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     document.body,
   );
 }
+
+// ---------- Salvaciones, habilidades y pruebas de característica ----------
+// Duración legible a partir de rondas (1 ronda = 6 s)

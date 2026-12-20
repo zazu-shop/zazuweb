@@ -6,6 +6,7 @@
 export const LIGA = {
   id: 'liga-t3',
   nombre: 'Liga de Aventureros · T3',
+  temporada: 'Temporada 3', // lo que se imprime junto al logo (el logo ya dice «Liga de Aventureros»)
   sede: 'El Café de Javier',
   mundo: 'Meánbhith',
   // Identidad visual de la Liga (archivos en frontend/public/liga)
@@ -64,13 +65,12 @@ export const LIBROS = [
   { id: 'rhw', name: 'Ravenloft: The Horrors Within', abrev: 'RHW' },
   { id: 'au', name: 'Arcana Unleashed', abrev: 'AU' },
   { id: 'wow', name: 'Dungeons & Dragons: World of Warcraft', abrev: 'WoW' },
+  // Solo en D&D 2024 libre: la Liga no los permite (con la Liga activa no se ofrecen y lo que los use queda marcado)
+  { id: '2014', name: 'Libros de 2014', abrev: '2014', soloGeneral: true },
   { id: 'otro', name: 'Otro / casero', abrev: '' },
 ];
-// No permitidos en ninguna partida (ni con la Liga ni en modo general): no se ofrecen para elegir.
-// Lo que ya estaba marcado así sigue reconociéndose, y queda en rojo como «fuera de tus libros».
-export const LIBROS_NO_PERMITIDOS = [
-  { id: '2014', name: 'Libro de 2014 (no permitido)', abrev: '2014' },
-];
+// Ya no hay libros vetados en todas las partidas: lo de 2014 se permite en D&D 2024 libre y solo lo frena la Liga.
+export const LIBROS_NO_PERMITIDOS = [];
 // Libros solo para el DM (aventuras, lugares, monstruos): sin opciones de personaje, así que no se ofrecen para marcar.
 // Se reconocen por si algo viejo los nombra.
 export const LIBROS_DM = [
@@ -115,9 +115,16 @@ export function librosUsadosTexto(cards, d) {
   return [...por.entries()].map(([l, n]) => `${libroDe(l)?.abrev || l}${n.size ? ` (${[...n].slice(0, 8).join(', ')}${n.size > 8 ? '…' : ''})` : ''}${d.libros && !libroEn(l, d.libros) ? ' [no está en los libros de la partida]' : ''}`).join(' · ');
 }
 
-// Libros de esta partida: el PHB 2024 siempre; los demás, los que marcó el jugador (o los que ya usa)
+// Libros que se pueden marcar según las reglas: con la Liga no aparecen los que solo valen en D&D 2024 libre
+export const librosDelModo = (ch) => LIBROS.filter((l) => !(ch?.liga?.activa && l.soloGeneral));
+
+// Libros de esta partida. El PHB 2024 siempre.
+// · D&D 2024 libre: todos, salvo que el jugador haya elegido cuáles usa su mesa.
+// · Liga: los que marcó el jugador (o los que el personaje ya usa), nunca los que la Liga no permite.
 export function librosActivos(ch) {
-  return new Set(['phb', ...(Array.isArray(ch?.libros) ? ch.libros : [...librosUsados(ch)])].filter((l) => !LIBROS_NO_PERMITIDOS.some((x) => x.id === l)));
+  const liga = !!ch?.liga?.activa;
+  const elegidos = Array.isArray(ch?.libros) ? ch.libros : liga ? [...librosUsados(ch)] : LIBROS.map((l) => l.id);
+  return new Set(['phb', ...elegidos].filter((l) => !(liga && LIBROS.find((x) => x.id === l)?.soloGeneral)));
 }
 
 // Contenido de los libros que la Liga prohíbe, por nombre (así se reconoce venga de donde venga)
@@ -148,7 +155,7 @@ export function prohibidoLiga(item, tipo) {
   const esDote = tipo === 'dote' || (tipo === 'carta' && /dote|feat/i.test(item.tag || ''));
   if (esDote && /(^|,)au(,|$)/.test(l)) return `«${nombre}»: las dotes de Arcana Unleashed están prohibidas.`;
   if ((tipo === 'trasfondo' || (tipo === 'carta' && /trasfondo|background/i.test(item.tag || ''))) && /(^|,)au(,|$)/.test(l)) return `«${nombre}»: los trasfondos que dan dotes de Arcana Unleashed están prohibidos.`;
-  if (tipo === 'conjuro' && l === '2014') return `«${nombre}»: los conjuros de 2014 sin versión 2024 están prohibidos.`;
+  if (partesLibro(l).includes('2014')) return `«${nombre}» es de un libro de 2014: no se permite en la Liga.`;
   return '';
 }
 

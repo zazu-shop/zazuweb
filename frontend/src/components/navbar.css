@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\components\navbar.css */
 .zz-nav {
   position: sticky;
   top: 0;
@@ -47,6 +48,7 @@
 
 .zz-nav__links a {
   position: relative;
+  white-space: nowrap;
   color: var(--zz-parchment-dim);
   padding: 0.4rem 0;
   transition: color 0.25s ease;
@@ -127,7 +129,8 @@
   background: var(--zz-gold);
 }
 
-@media (max-width: 760px) {
+/* Menú hamburguesa hasta 1120px: con 8 enlaces, en tablets y celulares en horizontal ya no caben en una fila */
+@media (max-width: 1120px) {
   .zz-nav__toggle {
     display: flex;
   }
