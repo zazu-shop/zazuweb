@@ -200,8 +200,8 @@
 .zm-hp .zm-hp-ctrl .zm-btn:active { transform: translateY(1px); }
 .zm-hp .zm-hp-ctrl input { width: 64px; height: 64px; justify-self: center; border-radius: 50%; border: 1px solid var(--gold);
   background: radial-gradient(circle, var(--void-2, #160f1d), var(--void, #0B0710)); box-shadow: inset 0 0 0 3px var(--void, #0B0710), inset 0 0 0 4px var(--line);
-  font: 700 20px 'Cinzel', serif; color: var(--gold-2); -moz-appearance: textfield; }
-.zm-hp .zm-hp-ctrl input::-webkit-inner-spin-button, .zm-hp .zm-hp-ctrl input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  font: 700 20px 'Cinzel', serif; color: var(--gold-2); appearance: textfield; }
+.zm-hp .zm-hp-ctrl input::-webkit-inner-spin-button, .zm-hp .zm-hp-ctrl input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .zm-hp-pie { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 .zm-hp-pie > div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 6px; }
 .zm-hp-pie > div + div { border-left: 1px solid var(--line); }
