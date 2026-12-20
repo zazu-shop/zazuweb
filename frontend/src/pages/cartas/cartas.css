@@ -1788,7 +1788,10 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-tag-spell .zc-sabio { margin-left: 5px; padding: 0 5px; border: 1px solid #e8c468; border-radius: 999px; font-size: .7em; font-weight: 700; line-height: 1.5; color: #e8c468; letter-spacing: .04em; text-transform: uppercase; }
 
 /* Cabecera fija: el personaje, el nombre y Guardar siguen a la vista al hacer scroll */
-.zc-header { position: sticky; top: var(--zc-nav, 0px); z-index: 60; background: rgba(15, 10, 21, .96); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.zc-header { position: sticky; top: var(--zc-nav, 0px); z-index: 60; background: rgb(15, 10, 21); }
+/* Sin backdrop-filter: haría que los paneles fijos de dentro (Club) quedaran atrapados en la cabecera.
+   Mientras uno está abierto, la cabecera sube por encima de todo para que el panel cubra la pantalla. */
+.zc-header:has(.zk-back) { z-index: 2000; }
 .zc-header.is-pegado { box-shadow: 0 8px 20px rgba(0, 0, 0, .45); }
 .zc-header.is-pegado .zt-juegos, .zc-header.is-pegado .zc-liga-marca { display: none; }
 .zc-wizard { top: calc(var(--zc-nav, 0px) + var(--zc-cab, 96px) + 12px); max-height: calc(100vh - var(--zc-nav, 0px) - var(--zc-cab, 96px) - 24px); }
