@@ -2021,6 +2021,8 @@ export default function CartasDnd() {
                 senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
                 hpMax: d.hp, ac: d.ac, acMagoDelta: d.acMagoDelta, slots: d.slots, pact: d.pact,
                 // Para los estados del modo mazo (Furia, Arma Sagrada, Forma Salvaje…)
+                // Dados de golpe por tamaño (multiclase: se juntan los del mismo dado)
+                dadosGolpe: Object.values((d.multi ? d.clasesMc.map((x) => ({ caras: x.cl.hitDie, n: x.level })) : [{ caras: d.cl.hitDie, n: d.lvl }]).reduce((m, g) => { m[g.caras] = { caras: g.caras, n: (m[g.caras]?.n || 0) + g.n }; return m; }, {})).sort((a, b) => b.caras - a.caras),
                 mods: d.m, rageDmg: d.nv('barbaro') ? d.valsDe(d.nv('barbaro'), 'barbaro').rageDmg : 0, nivelDruida: d.nv('druida') || 0,
                 subtitle: `${d.sp.name} · ${d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''}`} · Nivel ${d.lvlTotal}${ligaOn && faccionLiga(ch.liga.faccion) ? ` · ${faccionLiga(ch.liga.faccion).name}` : ''}`,
                 portrait: ch.art?.hero || null,
