@@ -2,10 +2,29 @@
 // Contenido de libros que no están cargados en el generador:
 //  · BonosOtrasFuentes: +/− a características, CA, velocidad, iniciativa y PG por nivel (sí cambian los cálculos).
 //  · ConjurosPropios: conjuros escritos por el jugador, con su carta, su tirada y su concentración.
-import { useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { libroDe, libroEn, opcionesLibro, prohibidoLiga } from './dnd/ligaT3';
 import { TIPO_CONJURO } from './dnd/bibliotecaTipos';
-import { BuscarEnClub, ClubDeItem } from './BibliotecaDnd';
+import { claveNombre } from './dnd/bibliotecaDiff';
+import { BuscarEnClub, ClubDeItem, LibrosCtx } from './BibliotecaDnd';
+import { listarBibliotecaConDatos } from '../../lib/cartasService';
+
+// Conjuros del club de los libros marcados (con sus datos), guardados 1 minuto
+let cacheConjurosClub = null;
+function useConjurosClub(activo) {
+  const [lista, setLista] = useState(() => cacheConjurosClub?.lista || []);
+  const [cargando, setCargando] = useState(false);
+  useEffect(() => {
+    if (!activo) return undefined;
+    if (cacheConjurosClub && Date.now() - cacheConjurosClub.t < 60000) { setLista(cacheConjurosClub.lista); return undefined; }
+    let vivo = true;
+    setCargando(true);
+    listarBibliotecaConDatos('conjuro').then((l) => { cacheConjurosClub = { t: Date.now(), lista: l || [] }; if (vivo) setLista(l || []); })
+      .catch(() => {}).finally(() => { if (vivo) setCargando(false); });
+    return () => { vivo = false; };
+  }, [activo]);
+  return { lista: activo ? lista : [], cargando };
+}
 
 const ABS = [['FUE', 'Fuerza'], ['DES', 'Destreza'], ['CON', 'Constitución'], ['INT', 'Inteligencia'], ['SAB', 'Sabiduría'], ['CAR', 'Carisma']];
 const OTROS = [['ca', 'CA'], ['vel', 'Velocidad (pies)'], ['init', 'Iniciativa'], ['pgNivel', 'PG por nivel']];
@@ -77,10 +96,51 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
   });
   const aviso = draft && ligaOn ? prohibidoLiga(draft, 'conjuro') : '';
 
+  // Conjuros de los libros marcados que tiene la lista de tu clase (y que ya puedes lanzar)
+  const ctx = useContext(LibrosCtx);
+  const otrosLibros = !!ctx?.otros;
+  const [abierto, setAbierto] = useState(false);
+  const [filtro, setFiltro] = useState('');
+  const { lista: club, cargando } = useConjurosClub(!!userId && otrosLibros);
+  const misClases = useMemo(() => {
+    const cl = d.multi ? d.clasesMc.map((x) => x.classId) : [ch.classId];
+    return new Set(cl.map((c) => (c === 'propia' ? claveNombre(ch.clasePropia?.name || '') : c)).filter(Boolean));
+  }, [d.multi, d.clasesMc, ch.classId, ch.clasePropia?.name]);
+  const yaTengo = (x) => lista.some((s) => s.bib?.id === x.id || claveNombre(s.name) === claveNombre(x.nombre));
+  const deMisLibros = club.filter((x) => x.libro && d.libros && libroEn(x.libro, d.libros) && !yaTengo(x))
+    .filter((x) => { const cls = x.datos?.clases; return !Array.isArray(cls) || !cls.length || cls.some((c) => misClases.has(c)); })
+    .filter((x) => Number(x.datos?.lvl) <= Math.max(0, d.maxSpellLevel || 0))
+    .sort((a, b) => (Number(a.datos?.lvl) - Number(b.datos?.lvl)) || a.nombre.localeCompare(b.nombre));
+  const visibles = deMisLibros.filter((x) => !filtro || claveNombre(`${x.nombre} ${libroDe(x.libro)?.abrev || ''}`).includes(claveNombre(filtro)));
+  const agregar = (x) => { guardarClub(TIPO_CONJURO.importar(x)); if (setMsg) setMsg(`«${x.nombre}» agregado a tus conjuros propios.`); };
+
   return (
-    <div className="zc-box">
-      <h4>Conjuros propios</h4>
+    <details className="zc-box zim-plegable" open={abierto || !!draft} onToggle={(e) => setAbierto(e.currentTarget.open)}>
+      <summary><h4 className="zl-sub">Conjuros propios{lista.length ? ` (${lista.length})` : ''}</h4>
+        <small className="zc-muted">{deMisLibros.length ? `${deMisLibros.length} ${deMisLibros.length === 1 ? "disponible" : "disponibles"} de tus libros para tu clase` : 'de otros libros'}</small></summary>
       <p className="zc-hint">Para conjuros de otros libros que no están en la lista. En el texto puedes usar {'{spellDC}'}, {'{spellAtk}'} o {'{castMod}'} y se recalculan solos. Tienen carta, tirada en «Tus tiradas», concentración y espacio igual que los demás{d.caster ? ` (CD ${d.spellDC}, ataque ${fmt(d.spellAtk)})` : ''}. No cuentan en el límite de preparados.</p>
+      {otrosLibros && userId && (
+        <div className="zcp-club">
+          <p className="zl-sub">De tus libros, para tu clase</p>
+          {cargando && !club.length ? <p className="zc-hint">Buscando en la biblioteca del club…</p> : !deMisLibros.length ? (
+            <p className="zc-hint">No hay conjuros del club de tus libros para tu clase y nivel (o ya los agregaste).</p>
+          ) : (
+            <>
+              {deMisLibros.length > 8 && <input className="zc-spell-search" placeholder="Buscar por nombre o libro…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />}
+              <div className="zcp-club-lista">
+                {visibles.map((x) => {
+                  const veto = ligaOn ? prohibidoLiga({ name: x.nombre, libro: x.libro }, 'conjuro') : '';
+                  return (
+                    <button key={x.id} type="button" className={`zc-tag zc-tag-spell ${veto ? 'is-vetado' : ''}`} title={veto || 'Agregar a tus conjuros propios'} onClick={() => agregar(x)}>
+                      + {x.nombre} <small>{Number(x.datos?.lvl) ? `Nv ${x.datos.lvl}` : 'Truco'} · {libroDe(x.libro)?.abrev || x.libro}{veto ? ' · prohibido en la Liga' : ''}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {lista.map((s) => (
         <div key={s.id} className="zc-custom-row">
           <span>{s.name} <small className="zc-muted">{Number(s.lvl) ? `Nv ${s.lvl}` : 'Truco'}{libroDe(s.libro)?.abrev ? ` · ${libroDe(s.libro).abrev}` : ''}{s.conc ? ' · conc.' : ''}</small>
@@ -163,6 +223,6 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
           <BuscarEnClub tipo={TIPO_CONJURO} userId={userId} agregar={guardarClub} setMsg={setMsg} texto="Buscar conjuros del club" />
         </div>
       )}
-    </div>
+    </details>
   );
 }

@@ -1775,3 +1775,11 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-warn .zc-ico-dosmanos { stroke: currentColor; }
 .zc-escudo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .zc-escudo select { width: auto; }
+
+/* Conjuros propios: plegable y conjuros del club de tus libros */
+.zc-box.zim-plegable > summary h4 { display: inline; margin: 0; }
+.zcp-club { border: 1px dashed var(--line, rgba(255,255,255,.18)); border-radius: 10px; padding: 8px 10px; margin: 6px 0 10px; }
+.zcp-club .zl-sub { margin: 0 0 6px; }
+.zcp-club-lista { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow: auto; }
+.zcp-club-lista .zc-tag small { opacity: .75; margin-left: 4px; }
+.zcp-club-lista .zc-tag.is-vetado { opacity: .55; text-decoration: line-through; }

@@ -177,6 +177,8 @@ export async function aceptarEnvio(envio, userId, nombreLibre) {
 // una sola por nombre, que cualquiera puede actualizar con historial. Ver supabase/migrations_biblioteca.sql.
 const primera = (data) => (Array.isArray(data) ? data[0] : data) || null;
 export const listarBiblioteca = (tipo) => rpc("bib_listar", { p_tipo: tipo ?? null });
+// Igual, pero con los datos de cada entrada (para ofrecer los conjuros de tus libros sin abrirlos uno a uno)
+export const listarBibliotecaConDatos = (tipo) => rpc("bib_listar_datos", { p_tipo: tipo });
 export const obtenerDeBiblioteca = async (id) => primera(await rpc("bib_obtener", { p_id: id }));
 export const publicarEnBiblioteca = async ({ tipo, nombre, libro, paraClase, datos }) =>
   primera(await rpc("bib_publicar", { p_tipo: tipo, p_nombre: nombre, p_libro: libro || "", p_para_clase: paraClase || "", p_datos: datos }));

@@ -329,8 +329,8 @@ export default function CartasDnd() {
   };
 
   // Ficha A4 con el estilo del Taller, en una pestaña lista para guardar como PDF
-  const exportarFicha = () => {
-    if (!abrirFicha(ch)) setNotice('Tu navegador bloqueó la ventana de la ficha. Permite ventanas emergentes para este sitio y vuelve a intentarlo.');
+  const exportarFicha = (detalle = false) => {
+    if (!abrirFicha(ch, { detalle })) setNotice('Tu navegador bloqueó la ventana de la ficha. Permite ventanas emergentes para este sitio y vuelve a intentarlo.');
   };
 
   // Descarga un .txt con todo lo calculado, para comparar con otra hoja
@@ -635,6 +635,7 @@ export default function CartasDnd() {
               <div className="zc-more-menu">
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; imprimir(); }}>Imprimir mazo (3×3)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarFicha(); }}>Exportar ficha (PDF A4)</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarFicha(true); }}>Exportar ficha + descripción de conjuros</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarResumen(); }}>Exportar resumen (.txt)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; createCharacter(); }}>Nuevo personaje</button>
                 <button className="zc-more-danger" onClick={deleteCharacter} disabled={store.characters.length <= 1}>
@@ -1479,7 +1480,7 @@ export default function CartasDnd() {
                     <p className="zc-hint">
                       {d.conjurosCuenta.trucos > 0 && <>Trucos: <b className={d.conjurosCuenta.trucosElegidos > d.conjurosCuenta.trucos ? 'zc-warn' : ''}>{d.conjurosCuenta.trucosElegidos} de {d.conjurosCuenta.trucos}</b> · </>}
                       {d.conjurosCuenta.libro
-                        ? <>Libro de conjuros: <b className={d.conjurosCuenta.enLista > d.conjurosCuenta.libro ? 'zc-warn' : ''}>{d.conjurosCuenta.enLista} de {d.conjurosCuenta.libro}</b> · </>
+                        ? <>Libro de conjuros: <b className={d.conjurosCuenta.enLista > d.conjurosCuenta.libro ? 'zc-warn' : ''}>{d.conjurosCuenta.enLista} de {d.conjurosCuenta.libro}</b>{d.conjurosCuenta.sabio ? <small className="zc-muted"> (incluye {d.conjurosCuenta.sabio.usados} de {d.conjurosCuenta.sabio.cupo} gratis de {d.conjurosCuenta.sabio.escuela})</small> : null} · </>
                         : d.preparaEnDL ? <>En tu lista: <b>{d.conjurosCuenta.enLista}</b> · </> : null}
                       Preparados: <b className={d.conjurosCuenta.preparadosElegidos > d.conjurosCuenta.preparados ? 'zc-warn' : ''}>{d.conjurosCuenta.preparadosElegidos} de {d.conjurosCuenta.preparados}</b>
                       {d.granted.size ? ` · además ${d.granted.size} de dotes o especie (✦, no cuentan)` : ''}

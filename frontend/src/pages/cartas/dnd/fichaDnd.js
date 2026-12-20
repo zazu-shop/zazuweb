@@ -20,7 +20,11 @@ const rico = (t) => esc(String(t ?? '').replace(/&rarr;/g, '→').replace(/&nbsp
 const orbes = (n, clase = '') => Array.from({ length: n }, () => `<i class="orbe ${clase}"></i>`).join('');
 const urlSegura = (u) => (typeof u === 'string' && (/^https:\/\//.test(u) || /^data:image\//.test(u)) ? u : '');
 
-export function fichaHtml(ch) {
+// Un color por nivel de conjuro: la lista y la descripción usan el mismo para encontrarlo rápido
+const COLOR_NIVEL = ['#0f766e', '#7c3aed', '#2563eb', '#c2410c', '#be123c', '#a16207', '#15803d', '#9333ea', '#0e7490', '#4d7c0f'];
+
+// opciones.detalle: agrega al final la descripción completa de cada conjuro y truco
+export function fichaHtml(ch, opciones = {}) {
   const { d, cards, rolls } = buildDeck(ch);
   const sub = d.lvl >= 3 ? (ch.useCustomSubclass ? ch.customSubclass?.name : d.sub?.name) : '';
   const retrato = urlSegura(ch.art?.hero || ch.art?.full_hero);
@@ -130,9 +134,13 @@ export function fichaHtml(ch) {
     + (d.pact ? `<div class="espacios"><span>Pacto nv ${d.pact.lvl}</span>${orbes(d.pact.n)}</div>` : '');
   const porNivel = {};
   conjuros.forEach((c) => { (porNivel[c.spellLevel] = porNivel[c.spellLevel] || []).push(c); });
-  const listaConjuros = Object.keys(porNivel).sort((a, b) => a - b).map((nv) => `
-    <div class="nivel"><h3>${Number(nv) === 0 ? 'Trucos' : `Nivel ${nv}`}</h3>
-      <ul>${porNivel[nv].map((c) => `<li><b>${esc(c.name)}</b>${c.conc ? '<i class="tag c" title="Concentración">C</i>' : ''}${c.ritual ? '<i class="tag r" title="Ritual">R</i>' : ''}<small>${esc(COSTE[c.cost] || c.cost)}${c.via ? ` · ${esc(c.via)}` : ''}</small></li>`).join('')}</ul>
+  // Código corto de cada conjuro (T1, T2… para trucos; 1·1, 1·2… por nivel), el mismo en la lista y en la descripción
+  const codigo = (nv, i) => (Number(nv) === 0 ? `T${i + 1}` : `${nv}·${i + 1}`);
+  const marca = (nv, i) => `<i class="cod" style="--n:${COLOR_NIVEL[nv] || COLOR_NIVEL[1]}">${codigo(nv, i)}</i>`;
+  const niveles = Object.keys(porNivel).sort((a, b) => a - b);
+  const listaConjuros = niveles.map((nv) => `
+    <div class="nivel" style="--n:${COLOR_NIVEL[nv] || COLOR_NIVEL[1]}"><h3>${Number(nv) === 0 ? 'Trucos' : `Nivel ${nv}`}</h3>
+      <ul>${porNivel[nv].map((c, i) => `<li><b>${esc(c.name)}</b><span class="solo-detalle">${marca(nv, i)}</span>${c.conc ? '<i class="tag c" title="Concentración">C</i>' : ''}${c.ritual ? '<i class="tag r" title="Ritual">R</i>' : ''}<small>${esc(COSTE[c.cost] || c.cost)}${c.via ? ` · ${esc(c.via)}` : ''}</small></li>`).join('')}</ul>
     </div>`).join('');
   const magiaHtml = d.caster || conjuros.length ? `
     <section class="caja c-mag">
@@ -143,7 +151,23 @@ export function fichaHtml(ch) {
       ${espacios ? `<div class="slots">${espacios}</div>` : ''}
       ${magia.length ? `<table><thead><tr><th>Conjuro</th><th>Golpe</th><th>Efecto</th><th>Tipo</th></tr></thead><tbody>${magia.map(fila).join('')}</tbody></table>` : ''}
       <div class="conjuros">${listaConjuros}</div>
-      <p class="pie">C concentración · R ritual</p>
+      <p class="pie">C concentración · R ritual<span class="solo-detalle"> · el código de color te lleva a su descripción, al final de la ficha</span></p>
+    </section>` : '';
+  const sinEtiquetas = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  const grimorioHtml = conjuros.length ? `
+    <section class="caja c-mag grimorio solo-detalle">
+      <h2>Conjuros y trucos en detalle</h2>
+      <div class="grim-col">
+        ${niveles.map((nv) => porNivel[nv].map((c, i) => `
+          <article style="--n:${COLOR_NIVEL[nv] || COLOR_NIVEL[1]}">
+            <h4>${marca(nv, i)} ${esc(c.name)}${c.en ? ` <small>${esc(c.en)}</small>` : ''}</h4>
+            <p class="meta"><i class="coste co-${esc(String(c.cost || '').replace(/[^a-z0-9]/gi, ''))}">${esc(COSTE[c.cost] || c.cost || '')}</i>${c.conc ? '<i class="tag c" title="Concentración">C</i>' : ''}${c.ritual ? '<i class="tag r" title="Ritual">R</i>' : ''}<small>${esc(c.tag || '')}</small></p>
+            ${sinEtiquetas(c.left) ? `<p class="dato">${esc(sinEtiquetas(c.left))}</p>` : ''}
+            <p>${rico(c.desc || c.sinTexto)}</p>
+            ${sinEtiquetas(c.req) ? `<p class="req">${esc(sinEtiquetas(c.req))}</p>` : ''}
+            ${sinEtiquetas(c.right) ? `<p class="pies">${esc(sinEtiquetas(c.right))}</p>` : ''}
+          </article>`).join('')).join('')}
+      </div>
     </section>` : '';
 
   const usosTxt = (u) => `${u.n} por ${u.rest === 'DC' ? 'desc. corto' : u.rest === 'T' ? 'temporada' : 'desc. largo'}`;
@@ -172,8 +196,8 @@ export function fichaHtml(ch) {
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&family=Raleway:wght@500;600;700&display=swap" rel="stylesheet">
 <style>${CSS}</style></head>
-<body class="${liga ? 'liga' : ''}">
-<div class="barra"><span>Ficha lista. En el diálogo de impresión elige <b>Guardar como PDF</b>, tamaño <b>A4</b> y activa <b>Gráficos de fondo</b>.</span><button onclick="window.print()">Guardar como PDF</button></div>
+<body class="${[liga ? 'liga' : '', opciones.detalle ? 'detalle' : ''].filter(Boolean).join(' ')}">
+<div class="barra">${conjuros.length ? `<label class="opc"><input type="checkbox" ${opciones.detalle ? 'checked' : ''} onchange="document.body.classList.toggle('detalle', this.checked)"> Incluir la descripción de conjuros y trucos</label>` : ''}<span>Ficha lista. En el diálogo de impresión elige <b>Guardar como PDF</b>, tamaño <b>A4</b> y activa <b>Gráficos de fondo</b>.</span><button onclick="window.print()">Guardar como PDF</button></div>
 <main class="hoja">
   ${cabecera}
   ${combate}
@@ -182,6 +206,7 @@ export function fichaHtml(ch) {
     <div class="col-der">${ataques}${magiaHtml}</div>
   </div>
   ${rasgosHtml}
+  ${grimorioHtml}
   <footer>Hecha en el Taller de cartas de Zazu · ${esc(fecha)}</footer>
 </main>
 <script>
@@ -194,11 +219,11 @@ export function fichaHtml(ch) {
 }
 
 // Abre la ficha en una pestaña nueva. Devuelve false si el navegador bloqueó la ventana.
-export function abrirFicha(ch) {
+export function abrirFicha(ch, opciones = {}) {
   const w = window.open('', '_blank');
   if (!w) return false;
   w.document.open();
-  w.document.write(fichaHtml(ch));
+  w.document.write(fichaHtml(ch, opciones));
   w.document.close();
   return true;
 }
@@ -306,6 +331,24 @@ td.dmg { color: var(--rojo); }
 .nivel li small { display: block; font-size: 6.8pt; color: var(--tenue); }
 .tag { display: inline-grid; place-items: center; width: 3mm; height: 3mm; margin-left: .8mm; border-radius: .6mm; font: 700 5.5pt 'JetBrains Mono', monospace; font-style: normal; color: #fff; vertical-align: middle; }
 .tag.c { background: var(--vio2); } .tag.r { background: var(--oro); }
+.nivel h3 { background: var(--n, var(--vio2)); }
+/* Descripción de conjuros (opcional): mismo color y código que en la lista */
+body:not(.detalle) .solo-detalle { display: none; }
+.cod { display: inline-block; min-width: 5mm; margin-left: 1mm; padding: 0 1mm; border-radius: 1mm; background: var(--n); color: #fff; font: 700 5.8pt/1.5 'JetBrains Mono', monospace; font-style: normal; text-align: center; vertical-align: middle; }
+.grimorio { margin-top: 3mm; break-inside: auto; }
+.grim-col { columns: 2; column-gap: 4mm; column-rule: 1px solid var(--linea); }
+.grimorio article { break-inside: avoid; margin-bottom: 2mm; padding-left: 2mm; border-left: 2.5px solid var(--n); }
+.grimorio h4 { margin: 0; font: 700 9.5pt/1.2 'Cormorant Garamond', serif; color: var(--tinta); }
+.grimorio h4 .cod { margin: 0 .8mm 0 0; }
+.grimorio h4 small { font: italic 500 7.5pt 'Cormorant Garamond', serif; color: var(--tenue); }
+.grimorio .meta { display: flex; flex-wrap: wrap; gap: .8mm; align-items: center; margin: .4mm 0 .4mm; }
+.grimorio .meta small { font: 400 6.3pt 'JetBrains Mono', monospace; color: var(--tenue); }
+.grimorio p { margin: 0; font-size: 8.4pt; line-height: 1.22; }
+.grimorio .dato { font: 600 6.8pt 'JetBrains Mono', monospace; color: var(--n); margin-bottom: .4mm; }
+.grimorio .req { margin-top: .5mm; font-size: 7.2pt; color: var(--tenue); }
+.grimorio .pies { margin-top: .4mm; font: italic 600 7.6pt 'Cormorant Garamond', serif; color: var(--n); }
+.barra .opc { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.barra .opc input { width: 16px; height: 16px; accent-color: #c9a227; }
 
 /* Rasgos: tres columnas, borde de color según de dónde vienen */
 .rasgos { margin-top: 3mm; break-inside: auto; }
@@ -342,7 +385,6 @@ body.liga .c-mag { --c: #2C5530; --c2: #578C46; }
 body.liga .c-ras { --c: #7a5220; --c2: #D29A50; }
 body.liga .car, body.liga .magia-cab div { background: linear-gradient(180deg, #fff, #eef5ea); border-color: #c9dbbf; }
 body.liga .car b, body.liga .magia-cab b { color: #2C5530; }
-body.liga .nivel h3 { background: #578C46; }
 body.liga .rasgos h4 { font-family: 'Cormorant Garamond', serif; font-style: italic; }
 @media screen and (max-width: 230mm) { .hoja { margin: 0; } body { overflow-x: auto; } }
 @media print {

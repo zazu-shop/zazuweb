@@ -126,6 +126,8 @@ const limpiarConjuro = (d) => ({
   name: txt(d?.name, 60).trim(), libro: d?.libro || '', lvl: Math.max(0, Math.min(9, num(d?.lvl))), t: txt(d?.t, 20), r: txt(d?.r, 40),
   dur: txt(d?.dur ?? d?.d, 40), conc: !!d?.conc, ritual: !!d?.ritual, tipo: d?.tipo || 'auto', salva: d?.salva || 'DES',
   dmg: txt(d?.dmg, 40), tipoDano: txt(d?.tipoDano, 30), desc: txt(d?.desc), ...(d?.right ? { right: txt(d.right, 60) } : {}),
+  // Clases que tienen el conjuro en su lista (ids del generador: 'mago', 'clerigo'…; 'artificer' para la del club)
+  ...(Array.isArray(d?.clases) && d.clases.length ? { clases: d.clases.map((c) => txt(c, 30)).filter(Boolean).slice(0, 15) } : {}),
 });
 const NOM_TIPO = { ataque: 'ataque de conjuro', salvacion: 'salvación', curacion: 'curación', utilidad: 'utilidad', auto: 'leída del texto' };
 export const TIPO_CONJURO = armar({
@@ -137,6 +139,7 @@ export const TIPO_CONJURO = armar({
     { k: 'conc', label: 'Concentración', fmt: (v) => (v ? 'sí' : 'no') }, { k: 'ritual', label: 'Ritual', fmt: (v) => (v ? 'sí' : 'no') },
     { k: 'tipo', label: 'Cómo funciona', fmt: (v) => NOM_TIPO[v] || v }, { k: 'salva', label: 'Salvación' },
     { k: 'dmg', label: 'Daño o curación' }, { k: 'tipoDano', label: 'Tipo de daño' }, { k: 'desc', label: 'Texto', tipo: 'texto' },
+    { k: 'clases', label: 'Clases', tipo: 'lista' },
   ]),
   resumen: (d) => { const x = limpiarConjuro(d); return [x.lvl ? `Nivel ${x.lvl}` : 'Truco', x.t, x.r, NOM_TIPO[x.tipo], x.dmg ? `${x.dmg} ${x.tipoDano}` : '', x.conc ? 'conc.' : ''].filter(Boolean).join(' · '); },
 });
