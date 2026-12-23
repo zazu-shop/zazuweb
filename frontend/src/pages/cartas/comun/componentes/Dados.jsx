@@ -93,7 +93,7 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null,
   const inicial = tirada.tipo === 'dano' ? 'preparar' : tirada.tipo;
   const [modo, setModo] = useState(inicial);
   const [critico, setCritico] = useState(!!tirada.critico); // llega en true si el DM anunció un crítico
-  const [impactan, setImpactan] = useState(veces);
+  const [impactan, setImpactan] = useState(Math.min(veces, Math.max(1, Number(tirada.impactan) || veces))); // el DM puede anunciar cuántos impactaron
   // Tipo de daño elegido cuando el conjuro deja escoger (Orbe Cromático, Estallido Hechicero, Arma Elemental…)
   const [tipoSel, setTipoSel] = useState({}); // { base | p0 | p1 | idExtra: 'fuego' }
   const elegirTipo = (id, t) => setTipoSel((x) => ({ ...x, [id]: x[id] === t ? '' : t }));
@@ -458,7 +458,7 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null,
             {esperando && (
               <div className="zd-espera" role="status">
                 <b>Esperando al DM</b>
-                <span>Le llegó tu {res.total}{res.nat20 ? ' (20 natural)' : ''}. Cuando anuncie que impacta, esta ventana se abre sola para preparar el daño.</span>
+                <span>{veces > 1 ? `Le llegaron tus ${veces} golpes. Cuando anuncie cuántos impactan` : `Le llegó tu ${res.total}${res.nat20 ? ' (20 natural)' : ''}. Cuando anuncie que impacta`}, esta ventana se abre sola para preparar el daño.</span>
                 <button className="zd-espera-ya" onClick={() => prepararDano(res.nat20)}>El DM ya lo dijo: preparar daño</button>
               </div>
             )}
@@ -495,7 +495,8 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null,
             {modo === 'dano' && !esCura && !girando && (
               <button className="zd-btn" onClick={() => prepararDano(res?.critico)}><span>extras</span><b>Cambiar extras</b></button>
             )}
-            {(modo === 'dano' || modo === 'preparar') && tirada.golpe != null && (
+            {/* En la mesa, un ataque nuevo se declara de nuevo (objetivo y aviso al DM): aquí no se ofrece */}
+            {(modo === 'dano' || modo === 'preparar') && tirada.golpe != null && !tirada.mesaAtaque && (
               <button className="zd-btn" onClick={() => { setCritico(false); setModo('golpe'); volverAPreparar(); }}><span><IconoDado /> golpe</span><b>Nuevo ataque</b></button>
             )}
             <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><span>mesa</span><b>Cerrar</b></button>

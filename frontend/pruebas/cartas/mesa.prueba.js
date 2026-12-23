@@ -30,7 +30,7 @@ import { idDibujo } from '../../src/pages/cartas/comun/arte/arteVectorial';
 import { cuantizar, PALETAS } from '../../src/pages/cartas/comun/retro/pixelArte';
 import { nuevaDuracion, avanzarDuraciones, ponerDuracion, quitarDuracion } from '../../src/pages/cartas/mesa/duraciones';
 import * as SEN from '../../src/pages/cartas/mesa/senalesMesa';
-import { numerarRepetidos, entranAlCombate } from '../../src/pages/cartas/mesa/reglasMesa';
+import { numerarRepetidos, entranAlCombate, fueraDelCombate } from '../../src/pages/cartas/mesa/reglasMesa';
 import { LIGA as LIGA_T3, religionLiga, encajaReligion, cartasLiga, prohibidoLiga as prohibidoLigaT, LIBROS as LIBROS_T } from '../../src/pages/cartas/dnd/datos/ligaT3';
 import { SPECIES as ESPECIES, SPELLS as SPELLS_T } from '../../src/pages/cartas/dnd/datos/dndData';
 import { alternarReja, esPuerta, esReja, estadoPuerta, tieneLineaVision, interactuableEn } from '../../src/pages/cartas/mesa/reglasTablero';
@@ -39,7 +39,7 @@ import { espacioPara, espaciosLibres, leerEspacios, cdConcentracion, salvarConce
 import { leerAcciones, textoAcciones, fichaGuarida, ORDEN_GUARIDA } from '../../src/pages/cartas/mesa/guarida';
 import { armarReparto, porCabeza, vdDe } from '../../src/pages/cartas/mesa/reparto';
 import { repartirBotin, sumarAlBaul, textoBotin } from '../../src/pages/cartas/mesa/botin';
-import { textoPrueba, resultadosGrupal } from '../../src/pages/cartas/mesa/grupal';
+import { textoPrueba, resultadosGrupal, leerSalvacion } from '../../src/pages/cartas/mesa/grupal';
 import { descubrimientos, cdBuscar } from '../../src/pages/cartas/mesa/pasiva';
 import * as Mi from '../../src/pages/cartas/mesa/misiones';
 import * as Se from '../../src/pages/cartas/mesa/sesiones';
@@ -527,6 +527,12 @@ export default function probar() {
   const rG2 = resultadosGrupal(gG, [evG(6, 'n', 14), evG(7, 'k', 8), evG(9, 'l', 12)], pG);
   igual('El grupo pasa si la mitad o más pasa', [rG2.pasan, rG2.grupoPasa], [2, true]);
   igual('…y falla si pasan menos', resultadosGrupal({ ...gG, cd: 14 }, [evG(6, 'n', 14), evG(7, 'k', 8), evG(9, 'l', 12)], pG).grupoPasa, false);
+  // Salvaciones pedidas con criaturas del DM (tiradas por la app) y texto de acciones de guarida
+  const rG3 = resultadosGrupal({ ...gG, ids: ['n', 'm'], npd: { m: { total: 9, detalle: '7 +2' } } }, [evG(6, 'n', 14)], [...pG, { id: 'm', datos: { nombre: 'Bandido' } }]);
+  igual('La criatura del DM ya trae su tirada', [rG3.filas.map((f) => [f.total, f.pasa, f.propia]), rG3.listo], [[[14, true, false], [9, false, true]], true]);
+  igual('Guarida: DES CD 15 y derribado', leerSalvacion('todos en el suelo salvan DES CD 15 o caen derribados.'), { car: 'DES', cd: 15, dano: '', tipo: '', cond: 'derribado', mitad: false, area: false });
+  igual('Guarida: daño y área', [leerSalvacion('caen piedras en un cuadrado de 10 pies; DES CD 13 o 2d10 contundente.')].map((x) => [x.dano, x.tipo, x.area]), [['2d10', 'contundente', true]]);
+  igual('Sin salvación, nada', leerSalvacion('una nube de 20 pies tapa la vista.'), null);
   // Percepción pasiva
   const nvP = { ...dibujarSala(nivelVacio('P', 12, 6), 0, 0, 12, 6), obj: [{ id: 't1', k: 'trampa', x: 5, y: 2, w: 1, h: 1, cdBuscar: 13 }, { id: 't2', k: 'foso', x: 10, y: 3, w: 1, h: 1, cdBuscar: 18 }, { id: 't3', k: 'trampa', x: 4, y: 2, w: 1, h: 1, descubierta: true }] };
   const pjP = (pasiva, tx) => ({ id: `p${pasiva}`, tipo: 'pj', pos: { tn: nvP.id, tx, ty: 2 }, datos: { nombre: 'X', pasiva } });
@@ -634,9 +640,13 @@ export default function probar() {
   igual('Un nombre único no se toca', numerarRepetidos([esqN('Ogro', 'a')], [{ datos: { nombre: 'Capitán' } }]).nuevas[0].datos.nombre, 'Capitán');
   // Quién entra a la iniciativa
   const pjC = { id: 'pj', tipo: 'pj', pos: { tn: 'cripta' } };
-  const entC = entranAlCombate([pjC, { id: 'e1', tipo: 'npd', pos: { tn: 'cripta' } }, { id: 'e2', tipo: 'npd', oculto: true, pos: { tn: 'cripta' } }, { id: 'e3', tipo: 'npd', pos: { tn: 'salon' } }, { id: 'e4', tipo: 'npd', pos: {} }]).map((p) => p.id);
+  const entC = entranAlCombate([pjC, { id: 'e1', tipo: 'npd', lado: 'enemigo', pos: { tn: 'cripta' } }, { id: 'e2', tipo: 'npd', lado: 'enemigo', oculto: true, pos: { tn: 'cripta' } }, { id: 'e3', tipo: 'npd', lado: 'enemigo', pos: { tn: 'salon' } }, { id: 'e4', tipo: 'npd', lado: 'enemigo', pos: {} }]).map((p) => p.id);
   igual('Entran los jugadores y los NPD a la vista en su piso (no los ocultos ni los de otro piso)', entC, ['pj', 'e1', 'e4']);
-  igual('Sin nadie ubicado, entran todos los que se ven', entranAlCombate([{ id: 'pj', tipo: 'pj', pos: {} }, { id: 'e3', tipo: 'npd', pos: { tn: 'salon' } }]).map((p) => p.id), ['pj', 'e3']);
+  igual('Sin nadie ubicado, entran todos los que se ven', entranAlCombate([{ id: 'pj', tipo: 'pj', pos: {} }, { id: 'e3', tipo: 'npd', lado: 'enemigo', pos: { tn: 'salon' } }]).map((p) => p.id), ['pj', 'e3']);
+  const conNeutrales = [pjC, { id: 'b1', tipo: 'npd', lado: 'enemigo', pos: { tn: 'cripta' } }, { id: 'pos', tipo: 'npd', lado: 'neutral', pos: { tn: 'cripta' } }, { id: 'ali', tipo: 'npd', lado: 'grupo', pos: { tn: 'cripta' } }, { id: 'g', tipo: 'npd', lado: 'neutral', pos: {}, datos: { guarida: true } }];
+  igual('Neutrales y aliados no tiran iniciativa por defecto', entranAlCombate(conNeutrales).map((p) => p.id), ['pj', 'b1']);
+  igual('El DM puede sumar a un aliado', entranAlCombate(conNeutrales, new Set(['ali'])).map((p) => p.id), ['pj', 'b1', 'ali']);
+  igual('Quedan fuera la posadera y el aliado (no la guarida)', fueraDelCombate(conNeutrales).map((p) => p.id), ['pos', 'ali']);
   // Liga T3: religiones y baneos
   igual('Las siete religiones de Meánbhith', LIGA_T3.religiones.map((r) => r.id), ['luz', 'mareas', 'ingenios', 'cazadora', 'viajero', 'mecanismo', 'timno']);
   igual('La Luz encaja con el clérigo y no con el pícaro', [!!encajaReligion(religionLiga('luz'), 'clerigo'), !!encajaReligion(religionLiga('luz'), 'picaro')], [true, false]);

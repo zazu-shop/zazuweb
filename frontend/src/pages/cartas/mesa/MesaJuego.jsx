@@ -46,7 +46,7 @@ import { salvarConcentracion } from './conjurosNpd';
 import { esGuarida, fichaGuarida, INICIATIVA_GUARIDA } from './guarida';
 import { armarReparto, porCabeza } from './reparto';
 import { textoBotin } from './botin';
-import { textoPrueba, resultadosGrupal } from './grupal';
+import { textoPrueba, resultadosGrupal, leerSalvacion } from './grupal';
 import { nuevaSenal, senalesVigentes, senalValida, ponerIlusion, quitarIlusion, nombreIlusion } from './senalesMesa';
 import CrearIlusion from './CrearIlusion';
 import { descubrimientos } from './pasiva';
@@ -83,7 +83,9 @@ const TITULO_CHIP = { dm: 'Fichas', escena: 'Escena', rol: 'Rol', notas: 'Notas'
 const TITULO_IZQ = { cartas: 'Mis cartas', grupo: 'El grupo', escena: 'La escena', cronica: 'Crónica', dados: 'Dados', notas: 'Mis notas', dm: 'Fichas en la escena', combate: 'Combate', recompensas: 'Recompensas', rol: 'Rol y exploración' };
 
 // Daño (o curación) de un área: el DM marca quién falla o supera su salvación y lo aplica a todos de una vez
-function TarjetaArea({ e, participantes, secretos, acc, onCerrar }) {
+// Las salvaciones de un área se piden a los jugadores una sola vez por tarjeta (aunque la tarjeta se vuelva a dibujar)
+const areasPedidas = new Set();
+function TarjetaArea({ e, participantes, secretos, acc, onCerrar, eventos = [] }) {
   const a = e.datos.ataque;
   const lista = (a.objetivos || []).map((o) => participantes.find((p) => p.id === o.id)).filter(Boolean);
   const [res, setRes] = useState(() => Object.fromEntries(lista.map((p) => [p.id, a.salv ? 'falla' : 'todo'])));
@@ -99,7 +101,26 @@ function TarjetaArea({ e, participantes, secretos, acc, onCerrar }) {
     if (cdArea) setRes((r) => ({ ...r, [p.id]: total >= cdArea ? 'supera' : 'falla' }));
   };
   // Las salvaciones de monstruos y NPD las tira la app al llegar (el DM puede cambiar el resultado)
-  useEffect(() => { if (a.salv && !a.cura) lista.filter((p) => p.tipo !== 'pj').forEach(tirarPor); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (a.salv && !a.cura) lista.filter((p) => p.tipo !== 'pj' || p.datos?.prueba).forEach(tirarPor); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Los jugadores: se les pide la salvación al llegar la tarjeta y su resultado entra solo cuando tiran
+  const jugadores = lista.filter((p) => p.tipo === 'pj' && !p.datos?.prueba);
+  const tituloSalv = textoPrueba(`s:${caracteristica}`);
+  useEffect(() => {
+    if (!a.salv || a.cura || !jugadores.length || areasPedidas.has(e.id)) return;
+    areasPedidas.add(e.id);
+    acc.pedirPrueba({ que: `s:${caracteristica}`, cd: cdArea || 13, oculta: false }, jugadores);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!a.salv || a.cura) return;
+    jugadores.forEach((p) => {
+      if (tiros[p.id]) return;
+      const t = [...eventos].reverse().find((x) => x.id > e.id && x.tipo === 'tirada' && x.datos?.tiro?.deId === p.id && x.datos.tiro.titulo === tituloSalv && x.datos.tiro.total != null);
+      if (!t) return;
+      const total = Number(t.datos.tiro.total);
+      setTiros((m) => ({ ...m, [p.id]: `${total}` }));
+      if (cdArea) setRes((r) => ({ ...r, [p.id]: total >= cdArea ? 'supera' : 'falla' }));
+    });
+  }, [eventos]); // eslint-disable-line react-hooks/exhaustive-deps
   const aplicar = () => {
     lista.forEach((p) => {
       const modo = res[p.id];
@@ -118,7 +139,7 @@ function TarjetaArea({ e, participantes, secretos, acc, onCerrar }) {
           <li key={p.id}>
             <span className="zmesa-area-quien"><b>{p.datos?.nombre}</b>
               {a.salv && !a.cura && (tiros[p.id] ? <small>salvación {tiros[p.id]}{cdArea ? ` · ${res[p.id] === 'supera' ? 'supera' : res[p.id] === 'falla' ? 'falla' : ''}` : ''}</small>
-                : p.tipo === 'pj' ? <small>tira el jugador</small> : null)}
+                : p.tipo === 'pj' ? <small>esperando su salvación…</small> : null)}
             </span>
             <span className="zbe-seg zmesa-area-seg" role="radiogroup" aria-label={`Qué recibe ${p.datos?.nombre}`}>
               {a.salv && !a.cura ? <>
@@ -135,7 +156,7 @@ function TarjetaArea({ e, participantes, secretos, acc, onCerrar }) {
       </ul>
       <div className="zmesa-fila">
         <button className="zmesa-btn is-oro" disabled={!lista.length} onClick={aplicar}>{a.cura ? 'Curar' : 'Aplicar el daño'}</button>
-        {a.salv && lista.some((p) => p.tipo === 'pj') && <button className="zmesa-btn" onClick={() => acc.pedirPrueba({ que: `s:${caracteristica}`, cd: cdArea || 13, oculta: false }, lista.filter((p) => p.tipo === 'pj'))}>Pedir salvación a los jugadores</button>}
+        {a.salv && !a.cura && jugadores.some((p) => !tiros[p.id]) && <button className="zmesa-btn is-tenue" onClick={() => acc.pedirPrueba({ que: `s:${caracteristica}`, cd: cdArea || 13, oculta: false }, jugadores.filter((p) => !tiros[p.id]))}>Volver a pedir a quien falta</button>}
         <button className="zmesa-btn is-tenue" onClick={onCerrar}>Descartar</button>
       </div>
     </div>
@@ -831,9 +852,27 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     return { ...v, velocidad: v.pies, ...movimientoDelTurno(p, estado) };
   };
   const enCombateT = (p) => combate && tienePosT(p);
+  // Lo que cuesta empezar a moverse: bajar de un mueble o salir de debajo (+5 pies, el doble de una casilla) y
+  // levantarse si está derribado (la mitad de su velocidad). Solo cuenta en combate.
+  // Derribado: por defecto se levanta y camina; con «arrastrarse» sigue en el suelo (cada casilla cuesta el doble)
+  const costeSalida = (p, volando = false, arrastrarse = false) => {
+    if (!enCombateT(p)) return { pies: 0, notas: [] };
+    const notas = []; let pies = 0;
+    if (p.datos?.postura === 'encima' && !volando) { pies += 5; notas.push('baja del mueble'); }
+    if (p.datos?.postura === 'debajo') { pies += 5; notas.push('sale de debajo del mueble'); }
+    if ((p.datos?.condiciones || []).includes('derribado') && !volando && !arrastrarse) { const m = Math.floor((velocidadDe(p) || 30) / 2); pies += m; notas.push(`se levanta (${m} pies)`); }
+    return { pies, notas };
+  };
+  const rutasSalida = (p, hasta, tn, { destrabarse = false, volando = false, arrastrarse = false } = {}) => {
+    const levanta = enCombateT(p) && !volando && !arrastrarse && (p.datos?.condiciones || []).includes('derribado');
+    const quien = levanta ? { ...p, datos: { ...p.datos, condiciones: p.datos.condiciones.filter((c) => c !== 'derribado') } } : p;
+    const ops = rutasT({ nv: nivelDe(tn), p: quien, hasta, participantes, destrabarse, volando });
+    const c = costeSalida(p, volando, arrastrarse);
+    return c.pies ? ops.map((o) => (o.magia ? o : { ...o, pies: o.pies + c.pies, salida: c.notas, levanta })) : ops.map((o) => ({ ...o, levanta }));
+  };
   const planear = (p, x, y, tn) => {
     if (!tienePosT(p) || p.pos.tn !== tn || (p.pos.tx === x && p.pos.ty === y)) return null;
-    const op = rutasT({ nv: nivelDe(tn), p, hasta: { x, y }, participantes })[0];
+    const op = rutasSalida(p, { x, y }, tn)[0];
     if (!op) return { bloqueado: true };
     if (!enCombateT(p)) return { ...op, alcanza: 'si' };
     const b = presupuesto(p);
@@ -861,7 +900,9 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
         : `${mueble.nombre}: se puede saltar por encima, pero no quedarse en su casilla.`);
       return;
     }
-    const nuevosDatos = conPostura(p, tx, ty, tn);
+    const datos0 = conPostura(p, tx, ty, tn);
+    // Fuera de combate, quien estaba derribado se levanta al moverse
+    const nuevosDatos = !enCombateT(p) && (datos0.condiciones || []).includes('derribado') ? { ...datos0, condiciones: datos0.condiciones.filter((c) => c !== 'derribado') } : datos0;
     if (nota || !mismo) { // escalera o primera vez en el mapa
       actualizarParticipanteLocal(id, { pos: { ...p.pos, tx, ty, tn }, datos: nuevosDatos });
       hacer(async () => {
@@ -887,7 +928,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       });
       return;
     }
-    setRuta({ p, hasta: { tx, ty, tn }, opciones, destrabarse: false, volando: false });
+    setRuta({ p, hasta: { tx, ty, tn }, opciones: rutasSalida(p, { x: tx, y: ty }, tn), destrabarse: false, volando: false, arrastrarse: false });
   };
   // Subirse encima o meterse debajo de un mueble: desde el lado (cuesta 10 pies en combate) o, si ya está ahí,
   // cambiar de arriba a abajo. Para bajar al suelo se mueve a una casilla de al lado.
@@ -923,7 +964,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   };
   const recalcularT = (cambio) => setRuta((r) => {
     const x = { ...r, ...cambio };
-    return { ...x, opciones: rutasT({ nv: nivelDe(x.hasta.tn), p: x.p, hasta: { x: x.hasta.tx, y: x.hasta.ty }, participantes, destrabarse: x.destrabarse, volando: x.volando }) };
+    return { ...x, opciones: rutasSalida(x.p, { x: x.hasta.tx, y: x.hasta.ty }, x.hasta.tn, { destrabarse: x.destrabarse, volando: x.volando, arrastrarse: x.arrastrarse }) };
   });
   const confirmarRutaT = (op) => {
     const { p, hasta, destrabarse, volando } = ruta;
@@ -943,15 +984,17 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     const forzado = alc === 'no';
     const usado = b.usado + (op.magia ? 0 : op.pies);
     const como = op.magia ? ' (teletransporte)' : corre ? ' corriendo (usa su acción)' : '';
-    const texto = `${p.datos?.nombre} ${volando ? 'vuela' : 'avanza'} ${op.pies} pies${como}${destrabarse ? ` tras destrabarse${destrabarse === 'b' ? ' (acción adicional)' : ''}` : ''}${forzado ? ' (más de su velocidad, lo permite el DM)' : ''}${op.ataques.length ? ` · provoca ataque de oportunidad de ${op.ataques.join(', ')}` : ''}.`;
+    const texto = `${p.datos?.nombre}${op.salida?.length ? ` ${op.salida.join(' y ')} y` : ''} ${volando ? 'vuela' : 'avanza'} ${op.pies} pies${como}${destrabarse ? ` tras destrabarse${destrabarse === 'b' ? ' (acción adicional)' : ''}` : ''}${forzado ? ' (más de su velocidad, lo permite el DM)' : ''}${op.ataques.length ? ` · provoca ataque de oportunidad de ${op.ataques.join(', ')}` : ''}.`;
     const atacantes = participantes.filter((x) => (op.atacantes || []).includes(x.id));
-    const nuevosDatos = { ...conPostura(p, hasta.tx, hasta.ty, hasta.tn), ...(combate && JSON.stringify(econ) !== JSON.stringify(ec) ? { econ } : {}) };
+    const levanta = !!op.levanta && !op.magia;
+    const base = conPostura(p, hasta.tx, hasta.ty, hasta.tn);
+    const nuevosDatos = { ...base, ...(levanta ? { condiciones: (base.condiciones || []).filter((c) => c !== 'derribado') } : {}), ...(combate && JSON.stringify(econ) !== JSON.stringify(ec) ? { econ } : {}) };
     const pos = { ...p.pos, tx: hasta.tx, ty: hasta.ty, tn: hasta.tn, mk: claveTurno(estado), mu: usado, mc: b.corrio || corre };
     actualizarParticipanteLocal(p.id, { pos, datos: nuevosDatos });
     hacer(async () => {
       await api.cambiarParticipante(p.id, { pos, datos: nuevosDatos });
       await api.evento(mesaId, { tipo: 'movimiento', texto, visibilidad: p.oculto ? 'dm' : 'todos', datos: { oaNpd: atacantes.filter((x) => x.tipo === 'npd').map((x) => x.id) } });
-      await Promise.all((atacantes.filter((a) => a.tipo === 'pj')).map((x) => api.evento(mesaId, { tipo: 'orden', texto: `${x.datos?.nombre} puede atacar a ${p.datos?.nombre} al pasar.`, datos: { objetivo: x.id, oportunidad: { de: p.datos?.nombre } } })));
+      await Promise.all((atacantes.filter((a) => a.tipo === 'pj')).map((x) => api.evento(mesaId, { tipo: 'orden', texto: `${x.datos?.nombre} puede atacar a ${p.datos?.nombre} al pasar.`, datos: { objetivo: x.id, oportunidad: { de: p.datos?.nombre, deId: p.id } } })));
     });
   };
   useEffect(() => { if (esDm) api.plantillas().then(setPlantillas).catch(() => {}); }, [esDm]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1017,14 +1060,14 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       const nuevo = typeof f === 'function' ? f(todos[id] || {}) : { ...(todos[id] || {}), ...f };
       return hacer(() => api.cambiarMesa(mesaId, { ...e, usosNpd: { ...todos, [id]: nuevo } }));
     },
-    iniciarCombate: (sorprendidos) => hacer(async () => {
+    iniciarCombate: (sorprendidos, suman = null) => hacer(async () => {
       const tiradas = new Map();
       const textos = [];
       const nuevos = [];
       // Los jugadores de verdad tiran su iniciativa con su mazo; el DM tira por monstruos, NPD y personajes de prueba
       const esJugador = (p) => p.tipo === 'pj' && !p.datos?.prueba;
       // Solo entran los que están en esta pelea: ni los ocultos ni los que esperan en otro piso
-      const entran = entranAlCombate(participantes);
+      const entran = entranAlCombate(participantes, suman);
       const esperan = entran.filter(esJugador);
       const escrituras = [];
       for (const p of esperan) {
@@ -1271,16 +1314,32 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       if (oculta) await api.evento(mesaId, { tipo: 'nota', texto: `CD de ${texto}: ${cd}.`, visibilidad: 'dm' });
     }),
     // Tirada grupal: la misma prueba a varios; la tarjeta del DM junta los resultados y el del grupo
-    pedirGrupal: (prueba, lista) => hacer(async () => {
+    // extra: { grupo (resultado del grupo, por defecto sí), titulo, efecto: { dano, tipo, cond, mitad } }. Las criaturas
+    // del DM (y los personajes de prueba) tiran solas al pedirla; los jugadores tiran con su mazo.
+    pedirGrupal: (prueba, lista, extra = {}) => hacer(async () => {
       const desde = Math.max(0, ...ref.current.eventos.map((e) => e.id));
-      await acc.pedirPrueba(prueba, lista);
-      await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: { texto: textoPrueba(prueba.que), cd: Number(prueba.cd) || 10, ids: lista.map((p) => p.id), desde, oculta: !!prueba.oculta } });
+      const jugadores = lista.filter((p) => p.tipo === 'pj' && !p.datos?.prueba);
+      const propias = lista.filter((p) => !jugadores.includes(p));
+      const [tipo, cual] = String(prueba.que).split(':');
+      const npd = {};
+      for (const p of propias) {
+        const sec = secretos[p.id] || {};
+        const mod = Number(tipo === 's' ? (sec.salv?.[cual] ?? sec.mods?.[cual]) : tipo === 'c' ? sec.mods?.[cual] : 0) || 0;
+        const t = tirarD20(); npd[p.id] = { total: t.usado + mod, detalle: `${t.usado}${mod ? ` ${firma(mod)}` : ''}` };
+      }
+      if (jugadores.length) await acc.pedirPrueba(prueba, jugadores);
+      await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: { texto: textoPrueba(prueba.que), cd: Number(prueba.cd) || 10, ids: lista.map((p) => p.id), desde, oculta: !!prueba.oculta, npd, grupo: extra.grupo !== false, titulo: extra.titulo || '', efecto: extra.efecto || null } });
     }),
     expulsar: (lista) => hacer(async () => { await Promise.all((lista).map((p) => api.expulsar(p.id))); setMarc([]); setSel(null); }),
     elegirGrupo: (p) => setMarc(participantes.filter((x) => x.grupo === p.grupo).map((x) => x.id)),
     marcar: (ids) => { setMarc(ids); setSel(ids[0] || null); },
     tiradaOculta: (texto, mod) => { const t = tirarD20(); hacer(() => api.evento(mesaId, { tipo: 'tirada', texto: `${texto}: ${t.usado}${mod ? ` ${firma(mod)}` : ''} = ${t.usado + mod}${t.usado === 20 ? ' (20 natural)' : t.usado === 1 ? ' (1 natural)' : ''}`, visibilidad: 'dm' })); },
     nota: (texto) => hacer(() => api.evento(mesaId, { tipo: 'nota', texto })),
+    // Inspiración Heroica: le llega al mazo del jugador ya marcada
+    darInspiracion: (lista) => hacer(async () => {
+      await Promise.all(lista.filter((p) => p.tipo === 'pj').map((p) => api.evento(mesaId, { tipo: 'orden', texto: `El DM le da Inspiración Heroica a ${p.datos?.nombre}.`, datos: { objetivo: p.id, inspiracion: true } })));
+      setAviso(`Inspiración Heroica enviada a ${lista.map((p) => p.datos?.nombre).join(', ')}.`);
+    }),
     descansoGrupo: (tipo) => hacer(async () => {
       await Promise.all((participantes.filter((x) => x.tipo === 'pj')).map((p) => api.evento(mesaId, { tipo: 'orden', texto: `${p.datos?.nombre || 'Alguien'} hace un descanso ${tipo}.`, datos: { objetivo: p.id, descanso: tipo } })));
       setAviso(`Descanso ${tipo} enviado a todo el grupo.`);
@@ -1292,7 +1351,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       const tactico = tacticoDesdeEscena(esc);
       // Las del juego se buscan por id; las del DM (o las públicas) van enteras para poder cambiarlas
       const propia = !CAMPANAS.some((x) => x.id === camp.id) || meta.plantillaId;
-      await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, vista: 'tactico', tactico, campana: { id: camp.id, titulo: camp.titulo, actual: esc.id, guardadas: {}, puestos: [], ...(propia ? { def: camp } : {}), ...meta }, misiones: desdeCampana(camp.misiones || MISIONES_CAMPANA[camp.id]), zonaEnc: Object.fromEntries((camp.escenas || []).filter((x) => x.zonaEnc).map((x) => [x.id, x.zonaEnc])), escena: { id: esc.id, nombre: esc.nombre, campana: camp.titulo, resumen: esc.resumen || '' } });
+      await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, vista: 'tactico', tactico, campana: { id: camp.id, titulo: camp.titulo, actual: esc.id, guardadas: {}, puestos: [], ...(propia ? { def: camp } : {}), ...meta }, misiones: desdeCampana(camp.misiones || MISIONES_CAMPANA[camp.id]), zonaEnc: Object.fromEntries((camp.escenas || []).filter((x) => x.zonaEnc).map((x) => [x.id, x.zonaEnc])), escena: { id: esc.id, nombre: esc.nombre, campana: camp.titulo, resumen: esc.resumen || '' }, guarida: esc.guarida || null });
       await api.evento(mesaId, { tipo: 'nota', texto: `Campaña: ${camp.titulo}. Primera escena: ${esc.nombre}${esc.resumen ? ` — ${esc.resumen}` : ''}` });
       setAviso(`Campaña cargada con ${camp.escenas.length} escenario${camp.escenas.length === 1 ? "" : "s"}. Pasa de uno a otro desde «La escena»; sus lugares están en la barra de abajo.`);
     }),
@@ -1303,7 +1362,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       if (!esc || e0.campana.actual === escId) return;
       const guardadas = { ...(e0.campana.guardadas || {}), [e0.campana.actual]: e0.tactico };
       const tactico = guardadas[escId] || tacticoDesdeEscena(esc);
-      await api.cambiarMesa(mesaId, { ...e0, vista: 'tactico', tactico, modo: e0.modo === 'combate' ? 'exploracion' : e0.modo, turno: null, campana: { ...e0.campana, actual: escId, guardadas }, escena: { id: esc.id, nombre: esc.nombre, campana: camp.titulo, resumen: esc.resumen || '' } });
+      await api.cambiarMesa(mesaId, { ...e0, vista: 'tactico', tactico, modo: e0.modo === 'combate' ? 'exploracion' : e0.modo, turno: null, campana: { ...e0.campana, actual: escId, guardadas }, escena: { id: esc.id, nombre: esc.nombre, campana: camp.titulo, resumen: esc.resumen || '' }, ...(esc.guarida ? { guarida: esc.guarida } : {}) });
       await api.evento(mesaId, { tipo: 'nota', texto: `Escena: ${esc.nombre}${esc.resumen ? ` — ${esc.resumen}` : ''}` });
       // El grupo llega a la escena nueva (junto a la escalera o al centro del primer nivel)
       const nv = tactico.niveles[0];
@@ -1748,6 +1807,20 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   // Las tarjetas flotantes del DM van todas a una misma columna (con un portal), así no se pisan entre ellas
   const [pila, setPila] = useState(null);
   const enPila = (nodo) => (pila ? createPortal(nodo, pila) : nodo);
+  // Bandeja de pendientes del DM: cuántas tarjetas esperan (ataques, salvaciones, la guarida, pedidos) y plegarla
+  const [nPendientes, setNPendientes] = useState(0);
+  const [pilaMin, setPilaMin] = useState(false);
+  // Mi golpe espera el veredicto del DM: se marca en mi carta de la tira de iniciativa
+  const [esperaDm, setEsperaDm] = useState(null);
+  useEffect(() => escuchar('esperaDm', setEsperaDm), []);
+  useEffect(() => { if (!combate) setEsperaDm(null); }, [combate]);
+  useEffect(() => {
+    if (!pila) return undefined;
+    const contar = () => setNPendientes([...pila.children].filter((c) => !c.classList.contains('zmesa-pila-cab')).reduce((n, c) => n + (c.classList.contains('zmesa-peticiones') ? Math.max(1, c.children.length) : 1), 0));
+    contar();
+    const mo = new MutationObserver(contar); mo.observe(pila, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [pila]);
   // ---------- Señales en el mapa: viajan por el aviso del canal y se borran solas a los pocos segundos
   const [senales, setSenales] = useState([]);
   const recibirSenal = (sn) => {
@@ -1803,16 +1876,19 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     clearTimeout(tArea.current);
     tArea.current = setTimeout(() => hacer(() => api.cambiarParticipante(q.id, { datos: { ...(ref.current.participantes.find((p) => p.id === q.id)?.datos || {}), apunta: datos.apunta } })), 220);
   };
+  // La guarida no está en el mapa: su zona (niebla, oscuridad…) se pone donde el DM elija, sin alcance
+  const origenArea = (p) => (esGuarida(p) ? { x: p.datos.apunta.px, y: p.datos.apunta.py, s: 1 } : origenDe(p));
+  const pisoArea = (p) => (esGuarida(p) ? p.datos.apunta.tn : p.pos.tn);
   const celdasDeApunta = (p) => {
     const a = p.datos?.apunta;
-    if (!a || !tienePosT(p) || a.px == null) return [];
-    return celdasArea(nivelDe(p.pos.tn), a.area, origenDe(p), { x: a.px, y: a.py });
+    if (!a || (!tienePosT(p) && !esGuarida(p)) || a.px == null) return [];
+    return celdasArea(nivelDe(pisoArea(p)), a.area, origenArea(p), { x: a.px, y: a.py });
   };
-  const areasMapa = participantes.filter((p) => p.datos?.apunta?.px != null && tienePosT(p)).map((p) => {
+  const areasMapa = participantes.filter((p) => p.datos?.apunta?.px != null && (tienePosT(p) || (esGuarida(p) && p.datos.apunta.tn))).map((p) => {
     const a = p.datos.apunta;
-    const fuera = !areaEnAlcance(a.area, origenDe(p), { x: a.px, y: a.py });
+    const fuera = !esGuarida(p) && !areaEnAlcance(a.area, origenDe(p), { x: a.px, y: a.py });
     const cura = !!a.cura;
-    return { id: p.id, tn: p.pos.tn, celdas: celdasDeApunta(p), fija: !!a.fija, fuera, etiqueta: `${a.carta}${a.fija ? '' : '…'}`,
+    return { id: p.id, tn: pisoArea(p), celdas: celdasDeApunta(p), fija: !!a.fija, fuera, etiqueta: `${a.carta}${a.fija ? '' : '…'}`,
       color: cura ? 'rgba(34,197,94,.28)' : a.persistente ? 'rgba(168,85,247,.28)' : 'rgba(239,68,68,.3)', borde: cura ? '#4ade80' : a.persistente ? '#c084fc' : '#f87171' };
   });
   const miArea = areasMapa.find((a) => a.id === (apuntando?.pid || yo?.id));
@@ -1821,7 +1897,10 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     if (!apuntando || !miArea || miArea.fuera) return;
     const objetivos = afectadosMios.filter((p) => p.id !== apuntando.pid).map((p) => ({ id: p.id, nombre: p.datos?.nombre || '?' }));
     const pid = apuntando.pid || yo?.id;
-    if (apuntando.dm) {
+    if (apuntando.soloZona) {
+      // Zona de la guarida (niebla, oscuridad…): no hace daño; queda en el mapa hasta su próximo turno
+      hacer(() => api.evento(mesaId, { tipo: 'nota', texto: `${apuntando.carta} cubre la zona${objetivos.length ? `: ${objetivos.map((o) => o.nombre).join(', ')} quedan dentro` : ''}.` }));
+    } else if (apuntando.dm) {
       // Ataque en área de un monstruo: el DM tira el daño y le sale la tarjeta para resolver salvaciones
       const d = tirarExpr(apuntando.dano || '0');
       const quien = participantes.find((p) => p.id === pid);
@@ -1904,6 +1983,31 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   const cerrarHilo = (h) => { setPorResolver((l) => l.filter((x) => hiloDe(x) !== h)); setHilos((m) => { const n = { ...m }; delete n[h]; return n; }); };
   // El DM anuncia el resultado de un golpe: a todos como nota y, si atacó un jugador, a su mazo para que se abra
   // (o se cierre) la ventana del daño
+  // Acción de guarida que pide salvación («todos en el suelo salvan DES CD 15 o caen derribados»): la piden los
+  // jugadores, las criaturas del DM tiran solas y la tarjeta de resultados aplica el efecto a quien falla. Si es
+  // un área (un cuadrado de 10 pies…), entran todos los del piso y el DM saca de la lista a los que quedan fuera.
+  const salvacionGuarida = (g, a) => {
+    const sv = leerSalvacion(a.t);
+    if (!sv) {
+      // Sin salvación pero con tamaño («una nube de 20 pies»): una zona en el mapa que el DM pone donde quiera
+      const pies = Number(/(\d+)\s*pies/i.exec(a.t || '')?.[1]);
+      if (pies > 0) {
+        const forma = /cubo|cuadrado/i.test(a.t) ? 'cubo' : /l[ií]nea/i.test(a.t) ? 'linea' : 'esfera';
+        acc.apuntarAreaDm(g, { carta: a.n, soloZona: true, persistente: true, area: { forma, pies, casillas: Math.max(1, Math.round(pies / 5)), alcance: { tipo: 'distancia', pies: 9999, casillas: 2000 } } });
+      }
+      return;
+    }
+    const tn = participantes.find((p) => p.tipo === 'pj' && tienePosT(p))?.pos.tn;
+    const lista = participantes.filter((p) => !esGuarida(p) && tienePosT(p) && (!tn || p.pos.tn === tn) && !p.oculto && !p.datos?.caido && !(Number(p.datos?.altura) > 0));
+    if (!lista.length) return;
+    acc.pedirGrupal({ que: `s:${sv.car}`, cd: sv.cd, oculta: false }, lista, { grupo: false, titulo: `${g.datos?.nombre || 'Guarida'} · ${a.n}`, efecto: { dano: sv.dano, tipo: sv.tipo, cond: sv.cond, mitad: sv.mitad } });
+    if (sv.area) setAviso(`${a.n}: afecta a un área. En la tarjeta de resultados saca con × a quien quedó fuera.`);
+  };
+  // La zona de la guarida dura hasta su próximo turno
+  useEffect(() => {
+    if (!esDm || !turno || !esGuarida(turno) || !turno.datos?.apunta?.lanzada) return;
+    publicarArea(null, turno.id);
+  }, [estado.turno]); // eslint-disable-line react-hooks/exhaustive-deps
   const anunciarGolpe = (a, texto, veredicto) => {
     const atacante = participantes.find((p) => p.id === a.deId);
     hacer(() => (atacante?.tipo === 'pj'
@@ -1920,11 +2024,26 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   // Una tarjeta para lo que el DM tiene que resolver (ataque, daño, curación o área)
   const cartaAtq = (e) => {
                 const a = e.datos.ataque;
-                if (a.area) return <TarjetaArea key={e.id} e={e} participantes={participantes} secretos={secretos} acc={acc} onCerrar={() => cerrarAtq(e)} />;
+                if (a.area) return <TarjetaArea key={e.id} e={e} participantes={participantes} secretos={secretos} acc={acc} eventos={eventos} onCerrar={() => cerrarAtq(e)} />;
                 const obj0 = participantes.find((p) => p.id === a.objetivoId);
                 const desviado = a.fase === 'dano' && desvio[a.deId] ? participantes.find((p) => p.id === desvio[a.deId]) : null;
                 const obj = desviado || obj0;
                 if (!obj) return null;
+                if (a.fase === 'golpe' && a.golpes?.length > 1) {
+                  // Varios golpes (Rayo Abrasador, Estallido Sobrenatural…) contra un objetivo: cuántos impactan
+                  const ca = caDe(obj) + (Number(a.cob) || 0);
+                  const da = a.golpes.map((g) => !g.nat1 && (g.nat20 || g.total >= ca));
+                  const n = da.filter(Boolean).length; const crit = a.golpes.some((g, i) => da[i] && g.nat20);
+                  return (
+                    <div key={e.id} className={`zmesa-peticion zflot is-ataque ${n ? 'is-impacta' : 'is-falla'}`}>
+                      <span><b>{a.de}</b> → {obj.datos?.nombre} con {a.carta}, {a.golpes.length} golpes contra CA {ca}{a.cob ? ` (+${a.cob} cobertura)` : ''}: {a.golpes.map((g, i) => <i key={i} className={da[i] ? 'is-da' : 'is-no'}>{g.total}{g.nat20 ? '!' : ''}</i>)} · <b>{n ? `impactan ${n}` : 'fallan todos'}</b></span>
+                      <div className="zmesa-fila">
+                        <button className="zmesa-btn is-oro" onClick={() => { anunciarGolpe(a, `${a.de} ${n ? `impacta ${n} de ${a.golpes.length} veces a ${obj.datos?.nombre}${crit ? ' (con un crítico)' : ''}: que tire el daño` : `falla todos sus golpes a ${obj.datos?.nombre}`}.`, { impacta: n > 0, impactan: n, critico: crit, objetivoNombre: obj.datos?.nombre }); cerrarAtq(e, { t: `${n} de ${a.golpes.length} impactan`, tono: n ? 'ok' : 'mal', espera: n ? `el daño de ${a.de}` : null }); }}>{n ? `Anunciar ${n} impacto${n > 1 ? 's' : ''}` : 'Anunciar fallo'}</button>
+                        <button className="zmesa-btn is-tenue" onClick={() => cerrarAtq(e)}>Ocultar</button>
+                      </div>
+                    </div>
+                  );
+                }
                 if (a.fase === 'golpe') {
                   const ca = caDe(obj) + (Number(a.cob) || 0);
                   const impacta = !a.nat1 && (a.nat20 || a.total >= ca);
@@ -2124,21 +2243,40 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
           )}
           {esDm && estado.grupal && enPila((() => {
             // Tirada grupal: quién pasa, quién falla y el resultado del grupo (la mitad o más)
+            // Sin «grupo»: una salvación o prueba pedida a varios (o la de una guarida): quién pasa, quién falla y
+            // el efecto para los que fallan (daño y condición), que el DM aplica con un toque
             const g = estado.grupal; const r = resultadosGrupal(g, eventos, participantes);
             const cerrar = () => acc.cambiarEstado({ grupal: null });
+            const ef = g.efecto;
+            const sacar = (id) => acc.cambiarEstado({ grupal: { ...g, ids: g.ids.filter((x) => x !== id) } });
             const anunciar = () => hacer(async () => {
-              await api.evento(mesaId, { tipo: 'nota', texto: `Tirada grupal de ${g.texto}${g.oculta ? '' : ` (CD ${g.cd})`}: ${r.pasan} de ${r.filas.length} la superan · ${r.grupoPasa ? 'el grupo lo logra' : 'el grupo falla'}.` });
+              const fallan = r.filas.filter((f) => f.pasa === false); const pasan = r.filas.filter((f) => f.pasa);
+              const lista = (l) => l.map((f) => f.nombre).join(', ') || 'nadie';
+              await api.evento(mesaId, { tipo: 'nota', texto: g.grupo
+                ? `Tirada grupal de ${g.texto}${g.oculta ? '' : ` (CD ${g.cd})`}: ${r.pasan} de ${r.filas.length} la superan · ${r.grupoPasa ? 'el grupo lo logra' : 'el grupo falla'}.`
+                : `${g.titulo ? `${g.titulo}: ` : ''}${g.texto}${g.oculta ? '' : ` (CD ${g.cd})`}. La superan: ${lista(pasan)}. Fallan: ${lista(fallan)}.` });
+              if (ef) {
+                const fall = participantes.filter((p) => fallan.some((f) => f.id === p.id));
+                const pas = participantes.filter((p) => pasan.some((f) => f.id === p.id));
+                const dano = ef.dano ? Number(tirarExpr(ef.dano)?.total) || 0 : 0;
+                if (dano && fall.length) await acc.aplicar({ dano }, fall);
+                if (dano && ef.mitad && pas.length && Math.floor(dano / 2) > 0) await acc.aplicar({ dano: Math.floor(dano / 2) }, pas);
+                if (ef.cond && fall.length) await acc.aplicar({ cond: { id: ef.cond, on: true } }, fall);
+              }
               await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: null });
             });
+            const quePasa = ef ? [ef.dano ? `${ef.dano}${ef.tipo ? ` ${ef.tipo}` : ''}${ef.mitad ? ' (mitad si la supera)' : ''}` : '', ef.cond ? nombreCondicion(ef.cond).toLowerCase() : ''].filter(Boolean).join(' y ') : '';
             return (
-              <section className="zmesa-peticion zmesa-legendaria is-grupal" aria-label="Tirada grupal">
-                <p><small>Tirada grupal · CD {g.cd}</small><b>{g.texto}</b></p>
+              <section className="zmesa-peticion zmesa-legendaria is-grupal" aria-label={g.grupo ? 'Tirada grupal' : 'Resultados de la tirada'}>
+                <p><small>{g.grupo ? 'Tirada grupal' : g.titulo || 'Tirada pedida'} · CD {g.cd}</small><b>{g.texto}</b></p>
+                {quePasa && <p className="zmesa-ayuda">Si falla: {quePasa}.</p>}
                 <ul className="zmesa-px-lista">
-                  {r.filas.map((f) => <li key={f.id}><span>{f.nombre}</span><b className={f.pasa == null ? '' : f.pasa ? 'is-pasa' : 'is-falla'}>{f.total == null ? 'esperando…' : `${f.total} · ${f.pasa ? 'pasa' : 'falla'}`}</b></li>)}
+                  {r.filas.map((f) => <li key={f.id}><span>{f.nombre}{f.propia ? <small> · tiró la app{f.detalle ? ` (${f.detalle})` : ''}</small> : null}</span><b className={f.pasa == null ? '' : f.pasa ? 'is-pasa' : 'is-falla'}>{f.total == null ? 'esperando…' : `${f.total} · ${f.pasa ? 'pasa' : 'falla'}`}</b>
+                    {!g.grupo && <button className="zmesa-hilo-x" onClick={() => sacar(f.id)} title="No le afecta: sacarlo de la lista" aria-label={`Sacar a ${f.nombre}`}>×</button>}</li>)}
                 </ul>
-                <p className="zmesa-grupal-res">{r.listo ? <b>{r.grupoPasa ? `El grupo lo logra (${r.pasan} de ${r.filas.length})` : `El grupo falla (${r.pasan} de ${r.filas.length})`}</b> : `Faltan ${r.filas.length - r.tiraron} por tirar.`}</p>
+                <p className="zmesa-grupal-res">{r.listo ? (g.grupo ? <b>{r.grupoPasa ? `El grupo lo logra (${r.pasan} de ${r.filas.length})` : `El grupo falla (${r.pasan} de ${r.filas.length})`}</b> : <b>{r.pasan} de {r.filas.length} la superan</b>) : `Faltan ${r.filas.length - r.tiraron} por tirar.`}</p>
                 <div className="zmesa-fila">
-                  {r.listo && <button className="zmesa-btn is-oro" onClick={anunciar}>Anunciar el resultado</button>}
+                  {(r.listo || (!g.grupo && r.tiraron > 0)) && <button className="zmesa-btn is-oro" onClick={anunciar}>{ef && (ef.dano || ef.cond) ? (r.listo ? 'Anunciar y aplicar' : 'Aplicar a los que ya tiraron') : 'Anunciar el resultado'}</button>}
                   <button className="zmesa-btn is-tenue" onClick={cerrar}>{r.listo ? 'Cerrar sin anunciar' : 'Cancelar'}</button>
                 </div>
               </section>
@@ -2181,7 +2319,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               <p><small>Iniciativa {INICIATIVA_GUARIDA} · {turno.datos?.nombre}</small><b>¿Qué hace la guarida?</b></p>
               <div className="zmesa-leg-jefe">
                 {(estado.guarida?.acciones || []).map((a) => (
-                  <button key={a.n} className="zmesa-btn zmesa-guarida-acc" onClick={() => { acc.nota(`${turno.datos?.nombre}: ${a.n}.${a.t ? ` ${a.t}` : ''}`); acc.pasarTurno(); }}>
+                  <button key={a.n} className="zmesa-btn zmesa-guarida-acc" onClick={() => { acc.nota(`${turno.datos?.nombre}: ${a.n}.${a.t ? ` ${a.t}` : ''}`); salvacionGuarida(turno, a); acc.pasarTurno(); }}>
                     <b>{a.n}</b>{a.t ? <small>{a.t}</small> : null}
                   </button>
                 ))}
@@ -2234,8 +2372,8 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               onAmbiente={setAmbiente} secretos={secretos} pixel sinNiebla={!!estado.sinNiebla} hora={estado.hora || ''}
               apuntando={!!apuntando && !apuntando.fija} areasMapa={areasMapa} claveMemoria={mesaId}
               senales={senales} onSenal={enviarSenal} magiaIlusion={magiaIlu} onIlusion={(x, y, tn) => setCreandoIlu({ x, y, tn })} onQuitarIlusion={quitarIlusionDe} onInvestigarIlusion={investigarIlusion}
-              onApuntar={(x, y, tn) => { if (lanzador && tn === lanzador.pos?.tn) publicarArea({ carta: apuntando.carta, area: apuntando.area, cura: apuntando.cura, persistente: apuntando.persistente, conc: apuntando.conc, px: x, py: y, fija: false, lanzada: false }); }}
-              onFijarArea={(x, y, tn) => { if (lanzador && tn === lanzador.pos?.tn) { publicarArea({ carta: apuntando.carta, area: apuntando.area, cura: apuntando.cura, persistente: apuntando.persistente, conc: apuntando.conc, px: x, py: y, fija: true, lanzada: false }); setApuntando((a) => ({ ...a, fija: true })); } }}
+              onApuntar={(x, y, tn) => { if (lanzador && (tn === lanzador.pos?.tn || esGuarida(lanzador))) publicarArea({ carta: apuntando.carta, area: apuntando.area, cura: apuntando.cura, persistente: apuntando.persistente, conc: apuntando.conc, px: x, py: y, tn, fija: false, lanzada: false }); }}
+              onFijarArea={(x, y, tn) => { if (lanzador && (tn === lanzador.pos?.tn || esGuarida(lanzador))) { publicarArea({ carta: apuntando.carta, area: apuntando.area, cura: apuntando.cura, persistente: apuntando.persistente, conc: apuntando.conc, px: x, py: y, tn, fija: true, lanzada: false }); setApuntando((a) => ({ ...a, fija: true })); } }}
               declaraciones={combate ? participantes.filter((p) => p.datos?.declara?.obj && p.datos.declara.k === claveTurno(estado)).map((p) => ({ de: p.id, a: p.datos.declara.obj, carta: p.datos.declara.carta })) : []}
               onPostura={subirAMueble}
               onRevisar={(p, it, tn) => {
@@ -2274,15 +2412,16 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
                     const nom = String(p.datos?.grupoNombre || p.datos?.nombre || '?');
                     const est = estadosDe(p.datos).filter((e) => e.k !== 'reac' && e.k !== 'post');
                     return (
-                      <li key={p.id} className={`zmt2-carta lado-${p.lado}${activa ? ' is-activa' : ''}${p.id === yo?.id ? ' is-yo' : ''}${p.datos?.caido ? ' is-caido' : ''}`}
+                      <li key={p.id} className={`zmt2-carta lado-${p.lado}${esGuarida(p) ? ' is-guarida' : ''}${activa ? ' is-activa' : ''}${p.id === yo?.id ? ' is-yo' : ''}${p.datos?.caido ? ' is-caido' : ''}`}
                         onClick={(ev) => onElegir(p, ev)} title={`${nom} · iniciativa ${p.iniciativa ?? '—'} · ${v.texto}${est.length ? ` · ${est.map((e) => e.t).join(', ')}` : ''}`}>
                         <span className="zmt2-retrato">
                           <Retrato datos={p.datos} />
                         </span>
                         <span className="zmt2-ini">{p.iniciativa ?? '—'}</span>
                         {est.length > 0 && <span className="zmt2-est" style={{ '--c': est[0].color }}>{est.length > 1 ? est.length : est[0].letra}</span>}
-                        <span className="zmt2-nom">{nom.split(' ')[0].replace(/:$/, '').slice(0, 11)}</span>
-                        <span className="zmt2-vida"><i style={{ width: `${v.pct}%`, background: v.gris ? '#6b7280' : v.pct > 50 ? '#84cc16' : v.pct > 25 ? '#f59e0b' : '#ef4444' }} /></span>
+                        {p.id === yo?.id && esperaDm && <span className="zmt2-espera" title={`Tu ${esperaDm.carta} contra ${esperaDm.contra}: esperando al DM`}>…</span>}
+                        <span className="zmt2-nom">{esGuarida(p) ? 'Lugar' : nom.split(' ')[0].replace(/:$/, '').slice(0, 11)}</span>
+                        {!esGuarida(p) && <span className="zmt2-vida"><i style={{ width: `${v.pct}%`, background: v.gris ? '#6b7280' : v.pct > 50 ? '#84cc16' : v.pct > 25 ? '#f59e0b' : '#ef4444' }} /></span>}
                       </li>
                     );
                   })}
@@ -2329,9 +2468,20 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               <div className="zmesa-asa" title="Arrastra para mover la ficha" onPointerDown={arrastrarFoco} onDoubleClick={() => { setPosFoco(null); try { localStorage.removeItem('zazu_mesa_foco'); } catch { /* nada */ } }} />
               <button className="zmesa-foco-cerrar" onClick={() => { setSel(null); setMarc([]); }} title="Cerrar ficha" aria-label="Cerrar ficha">×</button>
               {esDm && marcados.length ? (
-                <FocoDM elegidos={marcados} participantes={participantes} secretos={secretos} acc={acc} combate={combate} flanqueados={flanqueados} duraciones={estado.duraciones || []}
+                <FocoDM elegidos={marcados} participantes={participantes} secretos={secretos} acc={acc} combate={combate} flanqueados={flanqueados} duraciones={estado.duraciones || []} guarida={estado.guarida || null} turnoId={estado.turno || null}
                   coberturaDe={estado.sinCobertura ? null : (de, a) => coberturaT(nivelDe(a.pos?.tn), de, a, participantes)}
                   distanciaDe={(a, b) => { const d = distanciaT(a, b); return d && !d.otroNivel ? d.pies : null; }} />
+              ) : esGuarida(elegido) ? (
+                <div className="zfd zfd-guarida">
+                  <div className="zfd-cab">
+                    <span className="zfd-guarida-ico"><Retrato datos={elegido.datos} iconoClase="zmesa-unidad-ico" /></span>
+                    <div className="zfd-cuerpo">
+                      <small className="zfd-lado lado-neutral">El lugar · iniciativa {INICIATIVA_GUARIDA}</small>
+                      <h3>{elegido.datos?.nombre}</h3>
+                      <span className="zfd-sub">No es una criatura: no se le ataca. Una vez por ronda, el lugar hace algo (tiembla, se llena de niebla, se derrumba…) y el DM te dice si te toca salvarte.</span>
+                    </div>
+                  </div>
+                </div>
               ) : (
                 <>
                   <CartaMesa p={elegido} secreto={secretos[elegido.id]} verNumeros={esDm} yo={elegido.id === yo?.id} flanqueado={flanqueados.has(elegido.id)} />
@@ -2385,8 +2535,8 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
           {apuntando && (
             <div className="zmesa-apuntar zflot" role="dialog" aria-label={`Área de ${apuntando.carta}`}>
               <b>{apuntando.carta}</b>
-              <small>{apuntando.area.forma} de {apuntando.area.pies} pies{apuntando.area.alcance?.tipo === 'distancia' ? ` · hasta ${apuntando.area.alcance.pies} pies` : apuntando.dm ? ` · sale de ${lanzador?.datos?.nombre || 'él'}` : ' · sale de ti'}{apuntando.dm && apuntando.salv ? ` · ${apuntando.salv} · ${apuntando.dano}` : ''}</small>
-              {!lanzador || !tienePosT(lanzador) ? <p>{apuntando.dm ? 'Ese monstruo no está en el mapa.' : 'Ponte en el mapa para apuntarla.'}</p> : !miArea ? <p>Mueve el mouse por el mapa: todos ven el área mientras la apuntas.</p> : (
+              <small>{apuntando.area.forma} de {apuntando.area.pies} pies{apuntando.soloZona ? ' · donde elijas' : apuntando.area.alcance?.tipo === 'distancia' ? ` · hasta ${apuntando.area.alcance.pies} pies` : apuntando.dm ? ` · sale de ${lanzador?.datos?.nombre || 'él'}` : ' · sale de ti'}{apuntando.dm && apuntando.salv ? ` · ${apuntando.salv} · ${apuntando.dano}` : ''}</small>
+              {!lanzador || (!tienePosT(lanzador) && !esGuarida(lanzador)) ? <p>{apuntando.dm ? 'Ese monstruo no está en el mapa.' : 'Ponte en el mapa para apuntarla.'}</p> : !miArea ? <p>Mueve el mouse por el mapa: todos ven el área mientras la apuntas.</p> : (
                 <p>{miArea.fuera ? 'No llega hasta ahí.' : afectadosMios.length ? <>Afecta a: {afectadosMios.map((p) => <span key={p.id} className={`zmesa-apuntar-q lado-${p.lado}`}>{p.datos?.nombre}{p.lado === 'grupo' ? ' (aliado)' : ''}</span>)}</> : 'No hay nadie dentro.'}</p>
               )}
               <div className="zmesa-fila">
@@ -2444,7 +2594,9 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
           )}
           <div className="zmesa-grande-slot" ref={refGrande} />
           {/* Pila de tarjetas del DM (peticiones, ataques, trampas, legendarias…): una debajo de otra, sin encimarse */}
-          <div className="zmesa-pila" ref={setPila} />
+          <div className={`zmesa-pila${pilaMin ? ' is-min' : ''}${nPendientes ? ' con-pendientes' : ''}`} ref={setPila}>
+            {esDm && nPendientes > 0 && <button className="zmesa-pila-cab" onClick={() => setPilaMin((v) => !v)} aria-expanded={!pilaMin}><b>Pendientes</b><i>{nPendientes}</i><span>{pilaMin ? 'mostrar' : 'plegar'}</span></button>}
+          </div>
           {izqAbierto !== 'cronica' && (
             <section className={`zmesa-cronica-flotante zflot${cronicaMin ? ' is-minimizada' : ''}`} aria-label="Crónica reciente">
               <button className="zmesa-cronica-cab" onClick={() => setCronicaMin((v) => !v)} aria-expanded={!cronicaMin}>
@@ -2584,7 +2736,8 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               <p className="zmesa-ayuda">
                 {b.motivo ? <>Está <b>{b.motivo}</b>: su velocidad es 0.</> : <>
                   {ruta.volando ? 'Vuelo' : 'Velocidad'} {b.velocidad} pies{b.corrio ? ', ya corrió (×2)' : ''} · usó {b.usado} este turno · <b>le quedan {Math.max(0, tope - b.usado)}</b>{!b.corrio ? ` (corriendo, ${Math.max(0, b.velocidad * 2 - b.usado)})` : ''}.
-                  {b.arrastra ? ' Derribado: se arrastra, cada casilla cuesta el doble.' : ''}
+                  {b.arrastra ? (ruta.arrastrarse ? ' Derribado: se arrastra, cada casilla cuesta el doble.' : ` Derribado: se levanta primero (la mitad de su velocidad) y camina.`) : ''}
+                  {ruta.p.datos?.postura ? ` Está ${ruta.p.datos.postura === 'encima' ? 'encima de' : 'debajo de'} un mueble: salir cuesta 5 pies más.` : ''}
                 </>}
               </p>
               {(() => { // Enemigos pegados que ya gastaron su reacción: no pueden atacarle al irse
@@ -2592,6 +2745,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
                   && Math.max(Math.abs(o.pos.tx - ruta.p.pos.tx), Math.abs(o.pos.ty - ruta.p.pos.ty)) <= 1 && o.datos?.reaccion);
                 return sinReac.length > 0 && !ruta.destrabarse ? <p className="zmesa-ayuda zmesa-sinreac">{sinReac.map((o) => o.datos?.nombre).join(', ')} ya {sinReac.length > 1 ? 'usaron su reacción' : 'usó su reacción'} esta ronda: al irte no {sinReac.length > 1 ? 'pueden' : 'puede'} hacerte un ataque de oportunidad.</p> : null;
               })()}
+              {(ruta.p.datos?.condiciones || []).includes('derribado') && !ruta.volando && <label className="zmesa-check"><input type="checkbox" checked={!!ruta.arrastrarse} onChange={(e) => recalcularT({ arrastrarse: e.target.checked })} /> Arrastrarse sin levantarse (sigue derribado; cada casilla cuesta el doble)</label>}
               {Number(ruta.p.datos?.vuelo) > 0 && <label className="zmesa-check"><input type="checkbox" checked={ruta.volando} onChange={(e) => recalcularT({ volando: e.target.checked })} /> Volando ({ruta.p.datos.vuelo} pies, ignora terreno difícil y muebles bajos)</label>}
               {pegado && (
                 <div className="zmesa-destrabar" role="group" aria-label="Destrabarse">

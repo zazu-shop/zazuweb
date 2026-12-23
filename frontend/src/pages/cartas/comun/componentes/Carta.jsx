@@ -4,6 +4,7 @@ import { vectorArt, dibujo, esVectorial } from '../arte/arteVectorial';
 import { alcanceDe, dibujoArea, dibujoAlcance, textosReverso, PIES_CASILLA } from '../../dnd/datos/dndAlcance';
 import { libroDe } from '../../dnd/datos/ligaT3';
 import { usePixelArte } from '../retro/pixelArte';
+import { conSaltos } from '../saltos';
 
 // Multiclase: abreviatura, color y nombre de cada clase
 export const SELLO_CLASE = {
@@ -180,7 +181,7 @@ function CartaFrente({ card, art, onClick, completa = null, pixel = false }) {
           <div
             ref={bodyRef}
             className="zc-body"
-            dangerouslySetInnerHTML={{ __html: reaccionHtml(card) + (card.desc || (card.sinTexto ? `<span class="zc-sintexto">${card.sinTexto}</span>` : '')) + (card.req ? `<div class="zc-req"><b>Requisitos:</b> ${card.req}</div>` : '') + usosHtml(card.uses) }}
+            dangerouslySetInnerHTML={{ __html: reaccionHtml(card) + (conSaltos(card.desc) || (card.sinTexto ? `<span class="zc-sintexto">${card.sinTexto}</span>` : '')) + (card.req ? `<div class="zc-req"><b>Requisitos:</b> ${card.req}</div>` : '') + usosHtml(card.uses) }}
           />
           <div className="zc-footer">
             <span className={`zc-badge-left ${largo(card.left, 22)}`}>{card.left}</span>

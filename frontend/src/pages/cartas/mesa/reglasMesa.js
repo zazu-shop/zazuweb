@@ -229,13 +229,21 @@ export function numerarRepetidos(existentes, nuevas) {
 // ---------- Quién entra a la iniciativa: los jugadores y los NPD a la vista que están en un piso con jugadores.
 // Los ocultos (emboscadas que aún no se ven) y los que esperan en otra parte del mapa no tiran: se suman al
 // aparecer. Sin nadie ubicado en el mapa, entran todos los que están a la vista.
-export function entranAlCombate(participantes) {
+// Los NPD que no son enemigos (la posadera, un mensajero, un aliado) no tiran iniciativa salvo que el DM los sume
+// con «incluir» (ids); así el combate empieza solo con quienes pelean.
+export function entranAlCombate(participantes, incluir = null) {
   const lista = participantes || [];
   const pisos = new Set(lista.filter((p) => p.tipo === 'pj' && p.pos?.tn).map((p) => p.pos.tn));
   return lista.filter((p) => {
     if (p.tipo === 'pj') return true;
     if (p.oculto) return false;
+    if (p.lado !== 'enemigo' && !(incluir && incluir.has(p.id))) return false;
     if (!pisos.size || !p.pos?.tn) return true;
     return pisos.has(p.pos.tn);
   });
+}
+// Los que podrían sumarse al combate pero no pelean por defecto (neutrales y aliados del DM, a la vista y en el piso)
+export function fueraDelCombate(participantes) {
+  const todos = entranAlCombate(participantes, new Set((participantes || []).map((p) => p.id)));
+  return todos.filter((p) => p.tipo !== 'pj' && p.lado !== 'enemigo' && !p.datos?.guarida);
 }

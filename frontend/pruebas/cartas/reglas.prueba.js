@@ -81,6 +81,26 @@ export default function probar() {
   ok(detalleDe({ key: 'cl_no-existe' }, ['bardo']) === null, 'carta sin detalle da null');
   for (const sp of SPELLS) ok(detalleDe({ spellId: sp.id })?.texto, `conjuro ${sp.id} sin detalles`);
   ok(/12d6/.test(detalleDe({ spellId: 'rociada-prismatica' })?.texto || ''), 'Rociada Prismática con su tabla');
+  const { detalleDeCarta } = await import('../../src/pages/cartas/dnd/datos/detalles.js');
+  const { conSaltos } = await import('../../src/pages/cartas/comun/saltos.js');
+  const dm = detalleDeCarta({ key: 'sp_dual-mind', name: 'Dual Mind', cost: 'Pasiva', right: 'Ventaja SAB/CAR', lib: 'EFA', desc: 'Ventaja en salvaciones de <b>SAB</b> y <b>CAR</b>.' });
+  ok(dm?.fuente === 'carta' && /SAB/.test(dm.texto) && /Pasiva/.test(dm.texto), 'rasgo de la biblioteca: detalle desde su carta');
+  ok(/<br>/.test(detalleDeCarta({ desc: 'Primera línea\nSegunda línea' }).texto), 'el detalle respeta los saltos de línea');
+  ok(conSaltos('uno\ndos\n\ntres') === 'uno<br>dos<br><br>tres' && conSaltos('<p>a</p>\n<p>b</p>') === '<p>a</p><p>b</p>', 'conSaltos: saltos escritos sí, los del formato HTML no');
+  // Lo cargado de otros libros (biblioteca del club): resumen con nuestras palabras para cada entrada
+  const { LIBROS_DET } = await import('../../src/pages/cartas/dnd/datos/detallesLibros.js');
+  for (const [lb, lib] of Object.entries(LIBROS_DET)) for (const [k, e] of Object.entries(lib)) {
+    ok(/^<p><i>[^<]+<\/i><\/p><p>/.test(e.texto) && e.texto.replace(/<[^>]+>/g, '').length > 40, `${lb}/${k}: detalle vacío o sin cabecera`);
+    ok(!e.padre || lib[e.padre], `${lb}/${k}: su especie o subclase no tiene detalle`);
+  }
+  const kal = detalleDe({ key: 'sp_dual-mind', kind: 'species', name: 'Dual Mind', costSub: 'Kalashtar', libro: 'efa', desc: 'x' });
+  ok(kal?.fuente === 'resumen' && /Rasgo de Kalashtar/.test(kal.texto) && /Sobre Kalashtar/.test(kal.texto), 'Dual Mind: resumen del libro con su especie');
+  ok(/Sobre Grave Domain/.test(detalleDe({ key: 'sc_path-to-the-grave', kind: 'subclass', name: 'Path to the Grave', tag: 'Grave Domain · Nv 3', libro: 'rhw' })?.texto || ''), 'rasgo de subclase del club con detalle');
+  ok(/Dote general/.test(detalleDe({ key: 'feat_club-cold-caster', name: 'Cold Caster', libro: 'phb' })?.texto || ''), 'dote del club marcada como PHB: se encuentra igual');
+  ok(/Nivel 1 · Evocación/.test(detalleDe({ key: 'spell_x', kind: 'spell', custom: true, spellId: 'x', name: 'Frost Nova', libro: 'wow' })?.texto || ''), 'conjuro del club con detalle');
+  const bg = detalleDe({ key: 'bg_alert', kind: 'background', name: 'Alerta', featId: 'alerta', trasfondo: { name: 'Ice Fisher', abilities: [], skills: [] }, libro: 'hof' });
+  ok(/Diez Ciudades/.test(bg?.texto || ''), 'trasfondo del club: dote del PHB + trasfondo del libro');
+  ok(/Shadowmoor/.test(detalleDe({ key: 'bg_shadowmoor-hexer', kind: 'background', name: 'Shadowmoor Hexer', trasfondo: { name: 'Shadowmoor Expert', abilities: [], skills: [] }, libro: 'lfl', desc: '' })?.texto || ''), 'trasfondo y dote del club');
   console.log('  ✔ detalles de cartas (todos los conjuros)');
 }
 

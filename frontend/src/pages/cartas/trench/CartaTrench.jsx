@@ -4,6 +4,7 @@
 import { Brillo } from '../comun/componentes/Carta';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { dibujo, esVectorial } from '../comun/arte/arteVectorial';
+import { conSaltos } from '../comun/saltos';
 
 // Etiquetas y títulos largos: letra más compacta en vez de cortarlos
 const largo = (t, n) => (String(t || '').length > n + 8 ? 'is-muy-largo' : String(t || '').length > n ? 'is-largo' : '');
@@ -52,7 +53,7 @@ export default function CartaTrench({ card, art, onClick, completa = null }) {
         </div>
         <div className={`zc-ribbon ${largo(card.name, 24)}`}><h3>{card.name}</h3></div>
         <div className="zc-parchment">
-          <div ref={bodyRef} className="zc-body" dangerouslySetInnerHTML={{ __html: card.desc || '' }} />
+          <div ref={bodyRef} className="zc-body" dangerouslySetInnerHTML={{ __html: conSaltos(card.desc) }} />
           <div className="zc-footer">
             <span className={`zc-badge-left ${largo(card.left, 22)}`}>{card.left}</span>
             <span className={`zc-badge-right ${largo(card.right, 14)}`}>{card.right}</span>

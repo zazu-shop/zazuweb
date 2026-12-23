@@ -628,3 +628,23 @@ html:has(.zc-page) { overflow-anchor: none; }
   .zm-roll-name small { overflow-wrap: normal; }
   .zm-roll .zm-die { width: 100%; min-width: 0; }
 }
+/* Mis personajes en el celular (dos columnas angostas): «Su mazo» y «Editar» comparten la fila a lo ancho y el
+   menú «⋯» sube a la esquina del retrato, así ningún botón se corta */
+@media (max-width: 560px) {
+  .zmp-carta { position: relative; }
+  .zmp-botones { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 6px; }
+  .zmp-botones .zc-btn { font-size: 12.5px !important; letter-spacing: 0 !important; padding-inline: 4px !important; text-overflow: clip !important; }
+  .zmp-botones .zmp-mesa { font-size: 13px !important; }
+  .zmp-botones .zmp-more { position: absolute; top: 8px; right: 8px; z-index: 3; }
+  .zmp-botones .zmp-more > summary { width: 36px !important; height: 36px !important; border-radius: 999px; background: rgba(8, 18, 14, .82) !important; border-color: rgba(232, 196, 104, .55) !important; font-size: 18px !important; }
+}
+.zm-insp-mini { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; background: none; border: 0; color: inherit; opacity: .72; font: italic 14px 'EB Garamond', serif; text-align: left; cursor: pointer; }
+.zm-insp-mini svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.zm-insp-mini:hover { opacity: 1; }
+/* Extras al impactar (Furia, Ataque Furtivo…): no se tiran solos, así que una sola casilla «se suma al daño» */
+.zm-roll .zm-die-extra { grid-column: span 2; }
+@container (max-width: 460px) { .zm-roll .zm-die-extra { grid-column: 1 / -1; } }
+/* Tus tiradas en la mesa: lo que este turno ya no se puede usar */
+.zm-roll.is-bloq { opacity: .55; }
+.zm-roll.is-bloq .zm-roll-name b { color: #b9ae95; }
+.zm-candado { width: 13px; height: 13px; margin-right: 5px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; }

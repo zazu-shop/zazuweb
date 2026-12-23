@@ -9,7 +9,7 @@ import Retrato from './retrato';
 import ModoPrueba from './ModoPrueba';
 import Bestiario from './Bestiario';
 import { confirmar } from './dialogoMesa';
-import { entranAlCombate } from './reglasMesa';
+import { entranAlCombate, fueraDelCombate } from './reglasMesa';
 // Bestiario propio del DM: criaturas que crea o importa (en su cuenta, con copia en el navegador)
 import { leerLocal as leerBestiario, leerExtraLocal, traerBestiario, guardarBestiario as guardarEnCuenta } from './bestiarioCuenta';
 import { leerAcciones, textoAcciones, INICIATIVA_GUARIDA } from './guarida';
@@ -151,6 +151,7 @@ export default function PanelDM({ estado, participantes, secretos, marcados, acc
   const [nueva, setNueva] = useState(null); // criatura que se está creando
   const [npd, setNpd] = useState(null); // criatura elegida en el bestiario
   const [sorpresa, setSorpresa] = useState(null); // lista de sorprendidos mientras se prepara la iniciativa
+  const [suman, setSuman] = useState([]); // neutrales o aliados que el DM suma a la iniciativa
   const [lugares, setLugares] = useState((estado.lugares || []).join(', '));
   const [tir, setTir] = useState({ texto: 'Percepción del guardia', mod: '2' });
   const [nota, setNota] = useState('');
@@ -189,7 +190,7 @@ export default function PanelDM({ estado, participantes, secretos, marcados, acc
           <div className="zmesa-sorpresa">
             <p className="zmesa-sorpresa-txt">¿A quién toman por sorpresa? Tocar marca: tira iniciativa con desventaja. Cada uno empieza donde estaba. Entran los que están a la vista en el piso de los jugadores: los ocultos se suman cuando los muestres.</p>
             <ul className="zmesa-sorpresa-lista">
-              {entranAlCombate(participantes).map((p) => {
+              {entranAlCombate(participantes, new Set(suman)).map((p) => {
                 const on = sorpresa.includes(p.id);
                 return (
                   <li key={p.id}>
@@ -202,9 +203,26 @@ export default function PanelDM({ estado, participantes, secretos, marcados, acc
                 );
               })}
             </ul>
+            {fueraDelCombate(participantes).length > 0 && <>
+              <p className="zmesa-sorpresa-txt">No pelean (neutrales y aliados): no tiran iniciativa. Toca a quien sí entra.</p>
+              <ul className="zmesa-sorpresa-lista is-fuera">
+                {fueraDelCombate(participantes).map((p) => {
+                  const on = suman.includes(p.id);
+                  return (
+                    <li key={p.id}>
+                      <button className={`lado-${p.lado}${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => { setSuman(on ? suman.filter((x) => x !== p.id) : [...suman, p.id]); if (on) setSorpresa(sorpresa.filter((x) => x !== p.id)); }}>
+                        <Retrato datos={p.datos} iconoClase="zmesa-unidad-ico" />
+                        <span>{String(p.datos?.nombre || '').split(' ').slice(0, 2).join(' ')}</span>
+                        <i>{on ? 'pelea' : 'no pelea'}</i>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>}
             <div className="zmesa-fila">
-              <button className="zmesa-btn is-rojo" onClick={() => { acc.iniciarCombate(new Set(sorpresa)); setSorpresa(null); }}>Tirar iniciativa y empezar</button>
-              <button className="zmesa-btn" onClick={() => setSorpresa(null)}>Cancelar</button>
+              <button className="zmesa-btn is-rojo" onClick={() => { acc.iniciarCombate(new Set(sorpresa), new Set(suman)); setSorpresa(null); setSuman([]); }}>Tirar iniciativa y empezar</button>
+              <button className="zmesa-btn" onClick={() => { setSorpresa(null); setSuman([]); }}>Cancelar</button>
             </div>
           </div>
         )}

@@ -6,6 +6,7 @@
 //                 que la carta pero sin copiar el libro.
 // Conjuros por su id; rasgos por clase y por la clave de su carta (cl_… de clase, sc_… de subclase).
 import { CONJUROS_MAS } from './detallesConjuros';
+import { LIBROS_DET } from './detallesLibros';
 
 export const ATRIBUCION_SRD = 'Este texto incluye material del System Reference Document 5.2.1 («SRD 5.2.1») de Wizards of the Coast LLC, disponible en https://www.dndbeyond.com/srd, con licencia Creative Commons Atribución 4.0 Internacional (https://creativecommons.org/licenses/by/4.0/legalcode). Traducción al español de Zazu.';
 
@@ -1291,6 +1292,40 @@ const ELECCIONES_DET = {
 // Los conjuros escritos a mano arriba tienen prioridad; el resto viene de detallesConjuros.js
 Object.entries(CONJUROS_MAS).forEach(([k, v]) => { if (!CONJUROS[k]) CONJUROS[k] = v; });
 
+// Lo cargado de otros libros (biblioteca del club): se busca por «Especie/Rasgo», «Subclase/Rasgo» o el nombre,
+// primero en el libro de la carta y luego en los demás. El rasgo lleva debajo la presentación de su especie o subclase.
+const nrm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const librosEn = (libro) => (LIBROS_DET[libro] ? [libro, ...Object.keys(LIBROS_DET).filter((l) => l !== libro)] : Object.keys(LIBROS_DET));
+function buscaLibro(libro, clave, filtro) {
+  if (!clave) return null;
+  for (const l of librosEn(libro)) {
+    const e = LIBROS_DET[l][clave];
+    if (e && (!filtro || filtro(e))) return { e, l };
+  }
+  return null;
+}
+const sinCabecera = (t) => t.replace(/^<p><i>[^<]*<\/i><\/p>/, '');
+function padreDe(card) {
+  if (card.kind === 'species' || card.kind === 'class') return card.costSub || '';
+  if (card.kind === 'subclass') return String(card.tag || '').split(' · ')[0];
+  return '';
+}
+export function detalleDeLibro(card) {
+  if (!card) return null;
+  const nombres = [card.name, card.en].map(nrm).filter(Boolean);
+  const padre = padreDe(card);
+  let r = null;
+  for (const n of nombres) { r = (padre && buscaLibro(card.libro, nrm(padre) + n)) || buscaLibro(card.libro, n, (e) => !e.trasfondo); if (r) break; }
+  if (!r) return null;
+  const p = r.e.padre && LIBROS_DET[r.l][r.e.padre];
+  return { fuente: 'resumen', texto: r.e.texto + (p ? `<hr><p><i>Sobre ${padre || 'su origen'}</i></p>${sinCabecera(p.texto)}` : '') };
+}
+// El texto del trasfondo de otro libro (equipo y trasfondo con nuestras palabras), para sumarlo al bloque del trasfondo
+const trasfondoDeLibro = (card) => {
+  const r = card.trasfondo?.name ? buscaLibro(card.libro, nrm(card.trasfondo.name), (e) => e.trasfondo) : null;
+  return r ? r.e.texto : '';
+};
+
 // El detalle de una carta (o null). claseIds: las clases del personaje, la principal primero.
 export function detalleDe(card, claseIds = []) {
   if (!card) return null;
@@ -1302,9 +1337,13 @@ export function detalleDe(card, claseIds = []) {
   if (featId && DOTES[featId]) {
     const d = DOTES[featId];
     // La dote del trasfondo trae también el trasfondo entero
-    return card.trasfondo ? { fuente: d.fuente, texto: d.texto + bloqueTrasfondo(card.trasfondo) } : d;
+    return card.trasfondo ? { fuente: d.fuente, texto: d.texto + bloqueTrasfondo(card.trasfondo) + trasfondoDeLibro(card) } : d;
   }
-  if (card.trasfondo?.name) return { fuente: 'resumen', texto: `<p>${card.desc || ''}</p>${bloqueTrasfondo(card.trasfondo)}` };
+  if (card.trasfondo?.name) {
+    const dote = detalleDeLibro({ ...card, trasfondo: null });
+    return { fuente: 'resumen', texto: `${dote ? dote.texto : `<p>${card.desc || ''}</p>`}${bloqueTrasfondo(card.trasfondo)}${trasfondoDeLibro(card)}` };
+  }
+  if (card.libro && card.libro !== 'phb') { const lb = detalleDeLibro(card); if (lb) return lb; }
   if (/^(cl|sc)_/.test(card.key || '')) {
     // Multiclase: la clave puede venir como cl_<clase>_<rasgo>; el texto es el de esa clase. Sin clase conocida,
     // se busca en todas (y solo entonces, para no mostrar la Pericia del bardo en un pícaro).
@@ -1316,6 +1355,23 @@ export function detalleDe(card, claseIds = []) {
       if (d) return d;
     }
   }
-  return null;
+  // Dotes y conjuros del club que llegan marcados como del PHB
+  return detalleDeLibro(card);
+}
+
+// Lo que no está en nuestros datos (especies, rasgos, dotes y objetos de la biblioteca del club, cartas propias o
+// importadas): su ficha completa sale de la misma carta, con su coste, sus indicaciones y su texto entero.
+const COSTE_TXT = { '1A': 'Acción', BA: 'Acción adicional', '1R': 'Reacción', Gratis: 'Gratis', '1/Turno': 'Una vez por turno', Pasiva: 'Pasiva' };
+// (aparte de detalleDe, para que las pruebas de cobertura sigan pidiendo un texto propio para todo lo nuestro)
+export function detalleDeCarta(card) {
+  const desc = String(card?.desc || '').trim();
+  if (!desc) return null;
+  const tipo = card.libro || card.lib || (card.custom || card.propia ? 'Creada por ti' : '');
+  const meta = [card.cost ? `<b>Coste:</b> ${COSTE_TXT[card.cost] || card.cost}` : '', card.left && card.left !== card.cost ? `<b>Cuándo:</b> ${card.left}` : '', card.right ? `<b>Efecto:</b> ${card.right}` : ''].filter(Boolean).join(' · ');
+  const texto = desc.includes('\n') ? desc.replace(/\r\n?/g, '\n').replace(/>\s*\n\s*</g, '><').split(/\n{2,}/).map((x) => `<p>${x.replace(/\n/g, '<br>')}</p>`).join('') : `<p>${desc}</p>`;
+  return {
+    fuente: 'carta',
+    texto: `${tipo ? `<p><i>${tipo}</i></p>` : ''}${meta ? `<p>${meta}</p>` : ''}${texto}${card.req ? `<p><b>Requisitos:</b> ${card.req}</p>` : ''}`,
+  };
 }
 export const conDetalle = { conjuros: Object.keys(CONJUROS), especies: Object.keys(ESPECIES), dotes: Object.keys(DOTES), clases: Object.fromEntries(Object.entries(CLASES).map(([k, v]) => [k, Object.keys(v)])) };

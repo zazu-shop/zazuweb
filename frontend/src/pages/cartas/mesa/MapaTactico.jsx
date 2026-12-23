@@ -912,7 +912,7 @@ export default function MapaTactico({
             <div className="zmt-objetos">
               {lista.map(([k, d]) => (
                 <button key={k} className={herr === 'objeto' && obj === k ? 'is-on' : ''} title={`${d.nombre}${d.cobertura ? ` · ${COBERTURA[d.cobertura].texto}` : ''}`} onClick={() => { setObj(k); setHerr('objeto'); setObjSel(null); }}>
-                  <svg width="34" height="34" viewBox={`0 0 ${Math.max(d.w, d.h) * 17} ${Math.max(d.w, d.h) * 17}`} aria-hidden="true"><Mueble o={{ k, x: (Math.max(d.w, d.h) - d.w) / 2, y: (Math.max(d.w, d.h) - d.h) / 2, w: d.w, h: d.h }} C={17} /></svg>
+                  <svg width="34" height="34" viewBox={`0 0 ${Math.max(d.w, d.h) * 17} ${Math.max(d.w, d.h) * 17}`} aria-hidden="true"><Mueble o={{ k, x: (Math.max(d.w, d.h) - d.w) / 2, y: (Math.max(d.w, d.h) - d.h) / 2, w: d.w, h: d.h }} C={17} pixel={pixel} /></svg>
                   <span>{d.nombre}</span>
                 </button>
               ))}
@@ -1285,7 +1285,7 @@ export default function MapaTactico({
                 ))}
               </g>
             )}
-            {herr === 'objeto' && hover && dibuja && (() => { const d = OBJETOS[obj]; return <g opacity=".6" pointerEvents="none"><Mueble o={{ k: obj, x: hover.x, y: hover.y, w: girado % 180 === 90 ? d.h : d.w, h: girado % 180 === 90 ? d.w : d.h, rot: girado }} C={C} /></g>; })()}
+            {herr === 'objeto' && hover && dibuja && (() => { const d = OBJETOS[obj]; return <g opacity=".6" pointerEvents="none"><Mueble o={{ k: obj, x: hover.x, y: hover.y, w: girado % 180 === 90 ? d.h : d.w, h: girado % 180 === 90 ? d.w : d.h, rot: girado }} C={C} pixel={pixel} /></g>; })()}
             {seleccion && <rect x={seleccion.x0 * C} y={seleccion.y0 * C} width={seleccion.w * C} height={seleccion.h * C} fill="rgba(76,42,122,.2)" stroke="#cbb6f0" strokeDasharray="6 4" pointerEvents="none" />}
             {visibles && (
               <g filter={luz !== 'dia' ? 'url(#zmt-niebla-suave)' : undefined} pointerEvents="none">
@@ -1522,7 +1522,7 @@ export default function MapaTactico({
             {presentes.objetos.map(([k, d]) => (
               <li key={k}><svg width="26" height="26" viewBox={`0 0 ${Math.max(d.w, d.h) * 13} ${Math.max(d.w, d.h) * 13}`} aria-hidden="true">
                 <rect width="100%" height="100%" fill={amb.suelo} />
-                <Mueble o={{ k, x: (Math.max(d.w, d.h) - d.w) / 2, y: (Math.max(d.w, d.h) - d.h) / 2, w: d.w, h: d.h }} C={13} />
+                <Mueble o={{ k, x: (Math.max(d.w, d.h) - d.w) / 2, y: (Math.max(d.w, d.h) - d.h) / 2, w: d.w, h: d.h }} C={13} pixel={pixel} />
               </svg><span><b>{d.nombre}</b> {d.cobertura ? `${COBERTURA[d.cobertura].texto} (+${COBERTURA[d.cobertura].ca} CA)` : 'sin cobertura'} · {d.paso === 'bloquea' ? 'no se cruza' : d.paso === 'dificil' ? 'cruzarlo cuesta el doble' : 'se pisa'}</span></li>
             ))}
           </ul>

@@ -12,6 +12,7 @@ import DadosTrench from './DadosTrench';
 import { fmtD, varianteDe, keywordsDe } from './trenchCalc';
 import { arteTC } from './trenchArte';
 import { formato } from './datos/trenchData';
+import { conSaltos } from '../comun/saltos';
 
 const ESTADO_KEY = 'zazu_cartas_tc_estado_v1';
 const estadoVacio = () => ({ ronda: 1, modelos: {}, enemigos: [] });
@@ -439,7 +440,7 @@ export default function ModoMazoTrench({ banda, cards, rolls, artFor, completaFo
               {k ? (
                 <>
                   {k.cuando && <p className="zt-kw-cuando">{k.cuando}</p>}
-                  <p className="zt-kw-desc" dangerouslySetInnerHTML={{ __html: k.desc }} />
+                  <p className="zt-kw-desc" dangerouslySetInnerHTML={{ __html: conSaltos(k.desc) }} />
                 </>
               ) : <p className="zt-kw-desc">Esta palabra no está en el glosario. Puedes agregarla en el editor, paso «Glosario y counters».</p>}
               <div className="zt-kw-acc">

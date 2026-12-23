@@ -333,3 +333,15 @@ html:not([data-retro]) .zmesa .zmt-menu .zmt-menu-senales button { color: var(--
 /* Con una tirada abierta (la iniciativa al empezar el combate) el cartel no tapa la ventana: baja al pie */
 body:has(.zd-back) .zrpg-cartel { place-items: end center; padding-bottom: 4vh; }
 body:has(.zd-back) .zrpg-cartel span { font-size: clamp(26px, 4vw, 44px); }
+/* Ventanas de dados en la mesa: con el azul de la interfaz (como las demás ventanas), no con el color del escenario */
+@media screen {
+  html:not([data-retro]) .zmesa .zd-back {
+    --t-fondo: #121433; --t-panel: rgba(28, 31, 69, .97); --t-borde: rgba(232, 196, 104, .34); --t-acento: #e8c468; --t-texto: #f3ead2;
+    background: rgba(7, 5, 12, .62) !important;
+  }
+  html:not([data-retro]) .zmesa .zd-panel {
+    border: 10px solid transparent !important; border-image: var(--rpg-m-ventana) 4 fill / 10px / 0 stretch !important; border-radius: 0 !important;
+    background: #1c1f45 padding-box !important; box-shadow: 6px 6px 0 rgba(0, 0, 0, .55) !important; color: var(--rpg-texto);
+  }
+  html:not([data-retro]) .zmesa .zd-panel :is(.zd-prep, .zd-mesa, .zd-detalle, .zd-espera) { background-color: rgba(10, 11, 34, .55); }
+}

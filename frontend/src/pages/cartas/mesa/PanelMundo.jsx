@@ -201,6 +201,11 @@ export default function PanelMundo({ estado, participantes, acc, parte = 'mundo'
   const verAliados = niveles.every((n) => n.verAliados !== false);
   const pjs = participantes.filter((p) => p.tipo === 'pj');
   const [prueba, setPrueba] = useState({ que: 'h:Percepción', cd: 12, oculta: true });
+  // Criaturas del DM en el piso de los jugadores: en una salvación pueden entrar y la app tira por ellas
+  const pisoPj = pjs.find((p) => p.pos?.tn)?.pos.tn;
+  const mias = participantes.filter((p) => (p.tipo !== 'pj' || p.datos?.prueba) && !p.datos?.guarida && !p.oculto && p.pos?.tn && (!pisoPj || p.pos.tn === pisoPj));
+  const [conMias, setConMias] = useState(false);
+  const esSalv = prueba.que.startsWith('s:');
   // La hora manda: al elegirla se quitan las luces fijadas a mano en cada piso
   const elegirHora = (hora) => acc.cambiarEstado({ hora, ...(estado.tactico ? { tactico: { ...estado.tactico, niveles: niveles.map(({ oscuro, ...n }) => n) } } : {}) }); // eslint-disable-line no-unused-vars
   const ponerUno = (id, cambio) => acc.cambiarEstado({ tactico: { ...estado.tactico, niveles: niveles.map((n) => (n.id === id ? { ...n, ...cambio } : n)) } });
@@ -338,9 +343,10 @@ export default function PanelMundo({ estado, participantes, acc, parte = 'mundo'
           <label>CD <input type="number" value={prueba.cd} onChange={(e) => setPrueba({ ...prueba, cd: Number(e.target.value) || 10 })} /></label>
           <label className="zmesa-check"><input type="checkbox" checked={prueba.oculta} onChange={(e) => setPrueba({ ...prueba, oculta: e.target.checked })} /> CD oculta</label>
           <label className="zmesa-check" title="El grupo pasa si la mitad o más la supera"><input type="checkbox" checked={!!prueba.grupal} onChange={(e) => setPrueba({ ...prueba, grupal: e.target.checked })} /> Grupal</label>
-          <button className="zmesa-btn is-oro" disabled={!pjs.length} onClick={() => { const l = quienes.length ? pjs.filter((p) => quienes.includes(p.id)) : pjs; if (prueba.grupal) acc.pedirGrupal(prueba, l); else acc.pedirPrueba(prueba, l); }}>{prueba.grupal ? 'Pedir tirada grupal' : 'Pedir tirada'}{quienes.length ? ` (${quienes.length})` : ' a todos'}</button>
+          {esSalv && mias.length > 0 && <label className="zmesa-check" title="La app tira la salvación de tus criaturas con su bonificador"><input type="checkbox" checked={conMias} onChange={(e) => setConMias(e.target.checked)} /> Y mis criaturas ({mias.length})</label>}
+          <button className="zmesa-btn is-oro" disabled={!pjs.length && !(esSalv && conMias && mias.length)} onClick={() => { const l = [...(quienes.length ? pjs.filter((p) => quienes.includes(p.id)) : pjs), ...(esSalv && conMias ? mias : [])]; acc.pedirGrupal(prueba, l, { grupo: !!prueba.grupal }); }}>{prueba.grupal ? 'Pedir tirada grupal' : 'Pedir tirada'}{quienes.length ? ` (${quienes.length})` : ' a todos'}</button>
         </div>
-        <p className="zmesa-ayuda">A cada uno se le abre su tirada con su bonificador; el resultado aparece en la crónica. Grupal: ves quién pasa y si el grupo lo logra (la mitad o más).</p>
+        <p className="zmesa-ayuda">A cada uno se le abre su tirada con su bonificador. Te sale una tarjeta con quién pasa y quién falla a medida que tiran (tus criaturas, al instante). Grupal: además, si el grupo lo logra (la mitad o más).</p>
       </section>
       </>}
     </div>

@@ -9,6 +9,8 @@ import { CONDICIONES } from '../dnd/reglas/condiciones';
 import { OPCIONES_DURACION, CARACTERISTICAS as CARS_DUR, textoDuracion } from './duraciones';
 import { tirarDados, tirarD20, hostiles, fuera } from './reglasMesa';
 import FichaMonstruo from './FichaMonstruo';
+import Retrato from './retrato';
+import { esGuarida, INICIATIVA_GUARIDA } from './guarida';
 
 // El bestiario SRD se descarga una sola vez, cuando hace falta ver una ficha
 let srdCache = null;
@@ -205,7 +207,37 @@ const IC = {
 };
 const Ic = ({ d }) => <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-export default function FocoDM({ elegidos, participantes, secretos, acc, coberturaDe, distanciaDe, combate, flanqueados, duraciones = [] }) {
+// La guarida no es una criatura: no tiene PG, CA ni velocidad. Su ficha muestra qué puede hacer el lugar y
+// cuándo juega; sus acciones se eligen en su turno (la tarjeta «¿Qué hace la guarida?»).
+function FichaGuarida({ p, guarida, acc, enTurno }) {
+  const acciones = guarida?.acciones || [];
+  return (
+    <div className="zfd zfd-guarida">
+      <div className="zfd-cab">
+        <span className="zfd-guarida-ico"><Retrato datos={p.datos} iconoClase="zmesa-unidad-ico" /></span>
+        <div className="zfd-cuerpo">
+          <small className="zfd-lado lado-neutral">El lugar · iniciativa {INICIATIVA_GUARIDA}</small>
+          <h3>{p.datos?.nombre || 'Guarida'}</h3>
+          <span className="zfd-sub">{enTurno ? 'Es su turno: elige qué hace en la tarjeta de la guarida.' : 'Una vez por ronda, en su turno (pierde los empates), hace una de estas cosas.'}</span>
+        </div>
+      </div>
+      {acciones.length
+        ? <ul className="zfd-guarida-lista">{acciones.map((a) => <li key={a.n}><b>{a.n}</b>{a.t ? <span>{a.t}</span> : null}</li>)}</ul>
+        : <p className="zmesa-ayuda">Todavía no tiene acciones.</p>}
+      <p className="zmesa-ayuda">Sus acciones se cambian en Combate → «En este lugar, el lugar también pelea». Si una pide salvación (por ejemplo «DES CD 15 o caen derribados»), la mesa la pide y tira por tus criaturas.</p>
+      <div className="zmt-fila">
+        <button className="zmesa-btn is-tenue" onClick={() => confirmar('¿Sacar la guarida de la iniciativa? El lugar deja de actuar en este combate.', { si: 'Sacarla' }).then((ok) => ok && acc.ponerGuarida?.({ ...(guarida || {}), activa: false }))}>Sacar de la iniciativa</button>
+      </div>
+    </div>
+  );
+}
+
+export default function FocoDM({ elegidos, participantes, secretos, acc, coberturaDe, distanciaDe, combate, flanqueados, duraciones = [], guarida = null, turnoId = null }) {
+  if (elegidos.length === 1 && esGuarida(elegidos[0])) return <FichaGuarida p={elegidos[0]} guarida={guarida} acc={acc} enTurno={turnoId === elegidos[0].id} />;
+  return <FocoDMCriaturas elegidos={elegidos.filter((p) => !esGuarida(p))} participantes={participantes} secretos={secretos} acc={acc} coberturaDe={coberturaDe} distanciaDe={distanciaDe} combate={combate} flanqueados={flanqueados} duraciones={duraciones} />;
+}
+
+function FocoDMCriaturas({ elegidos, participantes, secretos, acc, coberturaDe, distanciaDe, combate, flanqueados, duraciones = [] }) {
   // Duración del estado que se va a poner (y su salvación al final de cada turno)
   const [dur, setDur] = useState('');
   const [salvCar, setSalvCar] = useState('');
@@ -220,7 +252,9 @@ export default function FocoDM({ elegidos, participantes, secretos, acc, cobertu
   const pjs = elegidos.filter((p) => p.tipo === 'pj');
   const atacanteManual = participantes.find((p) => p.id === manual.de) || null;
   const condsDe = new Set(elegidos.flatMap((p) => p.datos?.condiciones || []));
-  const chips = [['vida', 'Daño o cura', IC.vida], ['estado', 'Estados', IC.estado], ...(pjs.length ? [['tirada', 'Pedir tirada', IC.tirada]] : []), ['ataque', 'Ataque manual', IC.ataque], ['mas', 'Ocultar o quitar', IC.mas]];
+  // Neutrales fuera de combate (la posadera, un mercader): sin «Ataque manual», que solo estorba
+  const soloNeutrales = elegidos.length > 0 && elegidos.every((p) => p.lado === 'neutral') && !combate;
+  const chips = [['vida', 'Daño o cura', IC.vida], ['estado', 'Estados', IC.estado], ...(pjs.length ? [['tirada', 'Pedir tirada', IC.tirada]] : []), ...(soloNeutrales ? [] : [['ataque', 'Ataque manual', IC.ataque]]), ['mas', 'Ocultar o quitar', IC.mas]];
   return (
     <div className="zfd">
       {uno ? (
@@ -259,6 +293,7 @@ export default function FocoDM({ elegidos, participantes, secretos, acc, cobertu
             <button className="zmesa-btn is-verde" onClick={() => acc.aplicar({ cura: cant }, elegidos)}>+ {cant} PG</button>
           </div>
           {pjs.length > 0 && <p className="zmesa-ayuda">Al jugador le llega en su mazo (resistencias, PG temporales y concentración se calculan allá).</p>}
+          {pjs.length > 0 && acc.darInspiracion && <button className="zmesa-btn is-oro" onClick={() => acc.darInspiracion(pjs)}>Dar Inspiración Heroica{pjs.length > 1 ? ` (${pjs.length})` : ''}</button>}
         </div>
       )}
 
@@ -314,7 +349,7 @@ export default function FocoDM({ elegidos, participantes, secretos, acc, cobertu
             <label className="zmesa-num">CD<input type="number" value={prueba.cd} onChange={(e) => setPrueba({ ...prueba, cd: e.target.value })} /></label>
             <label className="zmesa-check"><input type="checkbox" checked={prueba.oculta} onChange={(e) => setPrueba({ ...prueba, oculta: e.target.checked })} /> CD oculta</label>
           </div>
-          <button className="zmesa-btn is-oro" onClick={() => acc.pedirPrueba({ que: prueba.que[0] === 'l' ? `l:${prueba.libre.trim() || 'Tirada libre'}` : prueba.que, cd: Number(prueba.cd) || 10, oculta: prueba.oculta }, pjs)}>
+          <button className="zmesa-btn is-oro" onClick={() => acc.pedirGrupal({ que: prueba.que[0] === 'l' ? `l:${prueba.libre.trim() || 'Tirada libre'}` : prueba.que, cd: Number(prueba.cd) || 10, oculta: prueba.oculta }, pjs, { grupo: false })}>
             Pedir a {pjs.length === 1 ? pjs[0].datos?.nombre : `${pjs.length} jugadores`}
           </button>
         </div>

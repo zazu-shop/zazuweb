@@ -6,6 +6,10 @@
 import { SPRITES_OBJ } from './spritesObjetos';
 
 export const SPRITES = {
+  // La guarida (el lugar mismo, que juega en la iniciativa): una casa
+  casa: { p: {"k": "#1b1420", "r": "#b5523a", "R": "#7a2f24", "w": "#d9c39a", "W": "#a8906a", "d": "#6b4626", "D": "#4a2e18", "y": "#f5c84a", "c": "#7a7068"}, f: [
+    "................", ".......kk.......", "......kRRk..kk..", ".....kRrrRk.kck.", "....kRrrrrRkkck.", "...kRrrrrrrRkck.", "..kRrrrrrrrrRkk.", ".kRRRRRRRRRRRRk.", "..kwwwwwwwwwwk..", "..kwkkkwwkkkwk..", "..kwkyykwkyykk..", "..kwkkkwwkkkwk..", "..kwwwkddkwwwk..", "..kWwwkdDkwwWk..", "..kWWWkdDkWWWk..", "..kkkkkkkkkkkk.."
+  ] },
   aldeano: { p: {"k": "#1b1420", "s": "#eab48c", "S": "#c4865e", "y": "#e0bb5e", "Y": "#a8842f", "b": "#8a6440", "B": "#4a3420", "p": "#5a4632"}, f: [
     "................", ".....kkkkkk.....", "....kyyyyyyk....", "..kkYYYYYYYYkk..", ".kYYYYYYYYYYYYk.", "...kssssssssk...", "...kssksskssk...", "...kSssssssSk...", "....kSssssSk....", "...kbbbbbbbbk...", "..kbbbbbbbbbbk..", "..ksBBBBBBBBsk..", "..kkbbbbbbbbkk..", "...kbbbkkbbbk...", "....kpp..ppk....", "....kkk..kkk....",
   ] },
@@ -236,6 +240,7 @@ const PIELES = ['#eab48c', '#f2cfa8', '#c98a5a', '#a8724a', '#7a4f30', '#5a3a26'
 const hashNombre = (x) => [...String(x)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 export const spriteDeFicha = (datos = {}) => {
   if (datos.sprite) return datos.sprite;
+  if (datos.guarida) return 'casa';
   const base = DE_ICONO[datos.icono];
   if (base && datos.nombre && TONOS_CLASE[datos.icono]) {
     const { t, p } = leerClave(base);

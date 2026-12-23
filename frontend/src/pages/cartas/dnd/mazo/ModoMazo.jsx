@@ -353,18 +353,18 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       if (o.veredicto) {
         const v = o.veredicto; const pend = esperaGolpe.current;
         if (!pend || pend.hilo !== v.hilo) return;
-        esperaGolpe.current = null;
+        esperaGolpe.current = null; emitir('esperaDm', null);
         if (v.impacta) {
           sonar('golpe');
           setTirada((x) => (x?.mesaAtaque?.hilo === v.hilo && x.tipo === 'dano' ? x
-            : { ...pend.tirada, tipo: 'dano', critico: !!v.critico, mesaAtaque: { ...pend.tirada.mesaAtaque, ...(v.objetivoId ? { objetivoId: v.objetivoId, objetivoNombre: v.objetivoNombre } : {}) } }));
-          setAvisoEstado(v.critico ? `¡Crítico contra ${v.objetivoNombre || pend.tirada.mesaAtaque.objetivoNombre}! Prepara el daño.` : `Impactas a ${v.objetivoNombre || pend.tirada.mesaAtaque.objetivoNombre}: prepara el daño.`);
+            : { ...pend.tirada, tipo: 'dano', critico: !!v.critico, ...(v.impactan ? { impactan: v.impactan } : {}), mesaAtaque: { ...pend.tirada.mesaAtaque, ...(v.objetivoId ? { objetivoId: v.objetivoId, objetivoNombre: v.objetivoNombre } : {}) } }));
         } else {
           setTirada((x) => (x?.mesaAtaque?.hilo === v.hilo ? null : x));
           setAvisoEstado(`Fallas a ${pend.tirada.mesaAtaque.objetivoNombre}.`);
         }
         return;
       }
+      if (o.inspiracion) { set({ inspiracion: true }); setAvisoEstado(`El DM te da Inspiración Heroica${o.motivo ? `: ${o.motivo}` : ''}. Úsala para repetir un d20.`); sonar('curar'); return; }
       if (o.iniciativa) { setTimeout(() => tirarIniciativaRef.current?.(), 1900); return; } // espera a que pase el cartel «¡Combate!» para no encimarse
       // Aviso para este jugador (por ejemplo, su Percepción pasiva notó algo)
       if (o.aviso) { setAvisoEstado(o.aviso); emitir('avisoMesa', o.aviso); return; }
@@ -626,15 +626,16 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     return e.a ? (e.at ? `Ya hiciste ${porAccion > 1 ? `tus ${porAccion} ataques` : 'tu ataque'} de la acción.` : 'Ya usaste tu acción.') : '';
   };
   const nuevoHilo = () => `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  const declarar = (c, obj) => {
-    { const bloq = bloqueoTurno(c); if (bloq) { setDeclarando(null); setAvisoEstado(bloq); return; } }
+  // extra.coste: 'r' para un ataque de oportunidad (fuera de tu turno, gasta la reacción)
+  const declarar = (c, obj, extra = {}) => {
+    { const bloq = extra.coste === 'r' ? (estado.reaccion ? 'Ya usaste tu reacción esta ronda.' : '') : bloqueoTurno(c); if (bloq) { setDeclarando(null); setAvisoEstado(bloq); return; } }
     if (obj && esCuracionPorPuntos(c)) { curarPorPuntos(c, obj); return; }
     // Un conjuro con nivel necesita espacio (o uso gratis): si no hay, no se declara
     const opc = c.kind === 'spell' && c.spellLevel ? opcionLanzar(c) : null;
     if (opc?.tipo === 'nada') { setDeclarando(null); set({ concAviso: `${c.name}: ${opc.label}.` }); return; }
     const alc = alcanceCarta(c);
     const m = obj ? modoAtaque(obj, alc) : null;
-    const coste = costeTurno(c);
+    const coste = extra.coste || costeTurno(c);
     const r = rollDe(c);
     const hilo = nuevoHilo();
     mesaObj.current = obj ? { obj, m, hilo } : null;
@@ -824,7 +825,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if (areaDeCarta(c) && !esApoyo(c)) apuntarArea(c); else setDeclarando(c);
     return true;
   };
-  const esperaVeredicto = (t) => !!(enMesa && t?.tipo === 'golpe' && t.mesaAtaque && !t.mesaAtaque.area && !t.mesaAtaque.salv && (t.veces || 1) <= 1 && t.dano);
+  const esperaVeredicto = (t) => !!(enMesa && t?.tipo === 'golpe' && t.mesaAtaque && !t.mesaAtaque.area && !t.mesaAtaque.salv && t.dano);
   const rollMarca = (key) => (stats?.rolls || []).find((x) => x.key === key && x.grupo === 'Extras al impactar');
   const esMarca = (c) => !!(c?.conc && rollMarca(c.key));
   const marcaActiva = estado.conc ? rollMarca(estado.conc.key) : null;
@@ -1321,12 +1322,18 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
 
       <SeccionMesa activo={enMesa} id="suerte" titulo="Suerte e inspiración">
         <section className="zm-panel zm-suerte">
-          <div className="zm-suerte-fila">
+          {/* En la mesa, sin Inspiración ni un rasgo que la dé, queda como una línea: el DM la da desde la ficha */}
+          {enMesa && !estado.inspiracion && !esIngenioso ? (
+            <button className="zm-insp-mini" onClick={() => set({ inspiracion: true })} title="Márcala si el DM te la dio de palabra">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z" /></svg>
+              Sin Inspiración Heroica · te llega cuando el DM te la da
+            </button>
+          ) : <div className="zm-suerte-fila">
             <button className={`zm-insp${estado.inspiracion ? ' is-on' : ''}`} onClick={() => set((e) => ({ inspiracion: !e.inspiracion }))} aria-pressed={!!estado.inspiracion}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z" /></svg>
               <span><b>Inspiración Heroica</b><small>{estado.inspiracion ? 'La tienes: repite un d20 justo después de tirarlo.' : esIngenioso ? 'La recuperas en cada descanso largo (Ingenioso).' : 'Te la da el DM o un rasgo. Tócala para marcarla.'}</small></span>
             </button>
-          </div>
+          </div>}
           {suerteMax > 0 && (
             <div className="zm-suerte-fila">
               <span className="zm-suerte-pips" aria-label={`${suerteQueda} de ${suerteMax} puntos de suerte`}>{Array.from({ length: suerteMax }, (_, i) => <i key={i} className={i < suerteQueda ? 'is-on' : ''} />)}</span>
@@ -1388,13 +1395,21 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                 {lista.map((r) => {
                   const golpe = leerGolpe(r.hit);
                   const dano = leerTirada(r.dmg) ? r.dmg : null;
-                  return (
-                    <div key={r.name} className={`zm-roll${r.conEstado ? ' is-estado' : ''}`}>
+                    // En la mesa: si este turno ya no se puede usar (acción gastada, no es tu turno…), queda con candado
+                    const cartaR = enMesa && r.key && g !== 'Extras al impactar' ? cards.find((c) => c.key === r.key) : null;
+                    const bloqR = cartaR ? bloqueoTurno(cartaR) : '';
+                    return (
+                    <div key={r.name} className={`zm-roll${r.conEstado ? ' is-estado' : ''}${bloqR ? ' is-bloq' : ''}`} title={bloqR || undefined}>
                       <button className="zm-roll-name" onClick={() => r.key && abrirCarta(r.key)} disabled={!r.key} title={r.key ? 'Ver la carta' : ''}>
-                        <b>{r.name}{r.key ? <span className="zm-ir" aria-hidden="true"> ›</span> : null}</b>
+                        <b>{bloqR && <svg className="zm-candado" viewBox="0 0 24 24" aria-label={bloqR}><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" /></svg>}{r.name}{r.key ? <span className="zm-ir" aria-hidden="true"> ›</span> : null}</b>
                         {r.coste && <em className={`zm-coste ${r.nivel === 0 ? 'is-libre' : 'is-espacio'}`}>{r.coste}</em>}
                         {r.nota && <small>{r.nota}</small>}
                       </button>
+                      {g === 'Extras al impactar' ? (
+                        dano
+                          ? <button className="zm-die zm-die-dmg zm-die-extra is-roll" title="Normalmente lo sumas en «Preparar daño»; aquí lo tiras solo" onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: r.tipo })}><span>{r.hit && !/^d20|^salv/i.test(r.hit) ? `${String(r.hit).toLowerCase()} · ` : ''}se suma al daño <IconoDado /></span><b>{r.dmg}</b></button>
+                          : <div className="zm-die zm-die-dmg zm-die-extra"><span>{r.hit && !/^d20|^salv/i.test(r.hit) ? `${String(r.hit).toLowerCase()} · ` : ''}se suma al daño</span><b>{r.dmg}</b></div>
+                      ) : <>
                       {cura || r.hit === 'sin tirada'
                         ? <div className="zm-die zm-die-hit"><span>tirada</span><b>no</b></div>
                         : golpe != null
@@ -1407,6 +1422,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                         : dano
                           ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? (r.tipo === 'PG temporales' ? 'PG temporales' : 'PG recuperados') : r.tipo, veces: r.veces, nombreVez: r.nombreVez, opciones: r.opciones, gwf: r.gwf, tipos: r.tipos, partes: r.partes, tipoAzar: r.tipoAzar })}><span>{cura ? (r.tipo === 'PG temporales' ? 'PG temp.' : 'cura') : r.partes ? 'daños' : r.tipos ? (r.tipoAzar ? 'tipo al azar' : 'tipo a elegir') : (r.tipo || 'daño')} <IconoDado /></span><b>{r.veces ? `${r.veces}× ${r.dmg}` : r.dmg}</b></button>
                           : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : (r.tipo || 'daño')}</span><b>{r.dmg}</b></div>}
+                      </>}
                     </div>
                   );
                 })}
@@ -1648,7 +1664,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const estadoCarta = actual ? disponibles.find((x) => x.card?.key === actual.key) : null; // Furia, Arma Sagrada… desde su carta
 
   // «Detalles»: el texto completo de la regla de la carta que se está viendo (si lo tenemos)
-  const detalleActual = actual && det ? det.detalleDe(actual, [stats?.claseId].filter(Boolean)) : null;
+  const detalleActual = actual && det ? (det.detalleDe(actual, [stats?.claseId].filter(Boolean)) || det.detalleDeCarta(actual)) : null;
   const cuerpoCarta = !verCarta ? null : (
       <div className="zm-stage" ref={stageRef}>
         {detalleActual && (
@@ -2157,14 +2173,14 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
 
       {verDetalle && det && (() => {
         const c = cards.find((x) => x.key === verDetalle);
-        const d = det.detalleDe(c, [stats?.claseId].filter(Boolean));
+        const d = det.detalleDe(c, [stats?.claseId].filter(Boolean)) || det.detalleDeCarta(c);
         if (!c || !d) return null;
         return enCentro(
           <div className="zm-detalle-velo" onClick={(e) => { if (e.target === e.currentTarget) setVerDetalle(null); }}>
             <section className="zm-detalle" role="dialog" aria-modal="true" aria-label={`Detalles de ${c.name}`}>
               <header><div><small>{c.tag || 'Detalles'}</small><h3>{c.name}</h3></div><button onClick={() => setVerDetalle(null)} aria-label="Cerrar">×</button></header>
               <div className="zm-detalle-texto" dangerouslySetInnerHTML={{ __html: d.texto }} />
-              <footer>{d.fuente === 'srd' ? det.ATRIBUCION_SRD : 'Resumen con nuestras palabras: para el texto exacto, consulta tu libro.'}</footer>
+              <footer>{d.fuente === 'srd' ? det.ATRIBUCION_SRD : d.fuente === 'carta' ? 'Texto de la carta, tal como está en tu mazo o en la biblioteca del club.' : 'Resumen con nuestras palabras: para el texto exacto, consulta tu libro.'}</footer>
             </section>
           </div>,
         );
@@ -2176,10 +2192,10 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       )}
       {tirada && enCentro(<Dados key={JSON.stringify(tirada)} tirada={{ ...conApoyos(ajustarTirada(tirada, condiciones, cansancio)), mediano: esMediano }} onCerrar={() => setTirada(null)}
         esperaDm={esperaVeredicto(tirada)}
-        suerte={suerteQueda} onSuerte={() => set((e) => ({ suerteUsada: (Number(e.suerteUsada) || 0) + 1 }))} inspiracion={!!estado.inspiracion} onInspiracion={() => set({ inspiracion: false })} onResultado={(t, r) => { trasTirada(r); if (r?.tipo === 'golpe' && esperaVeredicto(tirada)) esperaGolpe.current = r.nat1 ? null : { hilo: tirada.mesaAtaque.hilo, tirada }; if (tirada.mesaIniciativa && r?.total != null) setTimeout(() => setTirada((x) => (x?.mesaIniciativa ? null : x)), 1800); if (tirada.mesaAtaque && r?.tipo === 'dano' && !r.repite) setTimeout(() => setTirada((x) => (x?.mesaAtaque?.hilo === tirada.mesaAtaque.hilo ? null : x)), 2200); if (enMesa) emitir('tirada', { texto: tirada.mesaAtaque ? `${t} · contra ${tirada.mesaAtaque.objetivoNombre}` : t, oculta: !!tirada.mesaOculta,
+        suerte={suerteQueda} onSuerte={() => set((e) => ({ suerteUsada: (Number(e.suerteUsada) || 0) + 1 }))} inspiracion={!!estado.inspiracion} onInspiracion={() => set({ inspiracion: false })} onResultado={(t, r) => { trasTirada(r); if (r?.tipo === 'golpe' && esperaVeredicto(tirada)) { esperaGolpe.current = r.nat1 ? null : { hilo: tirada.mesaAtaque.hilo, tirada }; emitir('esperaDm', r.nat1 ? null : { carta: tirada.titulo, contra: tirada.mesaAtaque.objetivoNombre }); } if (tirada.mesaIniciativa && r?.total != null) setTimeout(() => setTirada((x) => (x?.mesaIniciativa ? null : x)), 1800); if (tirada.mesaAtaque && r?.tipo === 'dano' && !r.repite) setTimeout(() => setTirada((x) => (x?.mesaAtaque?.hilo === tirada.mesaAtaque.hilo ? null : x)), 2200); if (enMesa) emitir('tirada', { texto: tirada.mesaAtaque ? `${t} · contra ${tirada.mesaAtaque.objetivoNombre}` : t, oculta: !!tirada.mesaOculta,
         iniciativa: tirada.mesaIniciativa && r?.total != null ? r.total : null,
         res: r?.total != null ? { total: r.total, tipo: r.tipo, caras: r.tipo === 'golpe' ? 20 : (r.partes?.[0]?.caras || r.caras || 6), nat20: !!r.nat20, nat1: !!r.nat1, critico: !!r.critico, titulo: tirada.titulo || '' } : null,
-        ataque: tirada.mesaAtaque && (r?.tipo === 'golpe' || r?.tipo === 'dano') ? { ...tirada.mesaAtaque, repite: !!r.repite, fase: r.tipo, total: r.total, nat20: !!r.nat20, nat1: !!r.nat1, critico: !!r.critico, cura: /^PG/i.test(tirada.tipoDano || ''), tipoDano: r.partes?.[0]?.tipo || tirada.tipoDano || '' } : null }); }}
+        ataque: tirada.mesaAtaque && (r?.tipo === 'golpe' || r?.tipo === 'dano') ? { ...tirada.mesaAtaque, repite: !!r.repite, fase: r.tipo, total: r.total, ...(r.tipo === 'golpe' && r.golpes?.length > 1 ? { golpes: r.golpes.map((g) => ({ total: g.total, nat20: !!g.nat20, nat1: !!g.nat1 })) } : {}), nat20: !!r.nat20, nat1: !!r.nat1, critico: !!r.critico, cura: /^PG/i.test(tirada.tipoDano || ''), tipoDano: r.partes?.[0]?.tipo || tirada.tipoDano || '' } : null }); }}
         onAplicar={(n, tipo) => { if (tirada.mesaAtaque) { setAvisoEstado(`La curación le llega a ${tirada.mesaAtaque.objetivoNombre}.`); return; } if (tipo === 'PG temporales') ponerTemp(n, tirada.titulo); else set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) })); }} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar' && (!esMarca(cards.find((c) => c.key === r.key)) || marcaActiva?.key === r.key))
             .map((r) => ({ id: r.name, name: marcaActiva?.key === r.key ? `${r.name} · solo al marcado` : r.name, dmg: r.dmg, tipo: r.tipo, tipos: r.tipos }))} />)}
 
@@ -2212,7 +2228,13 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                 <h2>{o.de} sale de tu alcance</h2>
                 <p className="zm-small">{estado.reaccion ? 'Ya usaste tu reacción esta ronda.' : 'Puedes hacerle un ataque de oportunidad con un arma cuerpo a cuerpo: gasta tu reacción.'}</p>
                 <div className="zd-botones">
-                  {!estado.reaccion && <button className="zd-btn zd-btn-main" onClick={() => { set({ reaccion: true }); setAvisoMesa(null); emitir('reporte', `hace un ataque de oportunidad a ${o.de}.`); setView('cards'); }}><span>gasta tu reacción</span><b>Lo ataco</b></button>}
+                  {!estado.reaccion && (() => {
+                    // Con qué arma cuerpo a cuerpo: el ataque se declara contra quien sale (y le llega al DM)
+                    const armas = cards.filter((c) => !c.hidden && c.kind === 'weapon' && !alcanceCarta(c).distancia && rollDe(c));
+                    const obj = objetivosMesa.find((x) => x.id === o.deId) || { id: o.deId, nombre: o.de, pies: 5, conds: [] };
+                    if (!armas.length || !o.deId) return <button className="zd-btn zd-btn-main" onClick={() => { set({ reaccion: true }); setAvisoMesa(null); emitir('reporte', `hace un ataque de oportunidad a ${o.de}.`); setView('cards'); }}><span>gasta tu reacción</span><b>Lo ataco</b></button>;
+                    return armas.slice(0, 4).map((c) => <button key={c.key} className="zd-btn zd-btn-main" onClick={() => { setAvisoMesa(null); declarar(c, obj, { coste: 'r' }); }}><span>gasta tu reacción</span><b>Con {c.name}</b></button>);
+                  })()}
                   <button className="zd-btn" onClick={() => setAvisoMesa(null)}><span>sin gastar nada</span><b>Dejarlo ir</b></button>
                 </div>
               </section>

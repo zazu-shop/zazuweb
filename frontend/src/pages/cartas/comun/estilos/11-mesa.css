@@ -1707,3 +1707,38 @@ svg.zpx { stroke: none !important; opacity: 1 !important; }
 .zmt-tip b { font-weight: 700; color: #f3d98b; }
 .zmt-tip span { font-weight: 600; }
 .zmt-tip b + span { font-size: 12px; opacity: .85; }
+/* Crónica flotante: sin barra horizontal encima del texto (los nombres largos se parten en vez de desbordar) */
+.zmesa-cronica-flotante, .zmesa-cronica-flotante ol { overflow-x: hidden !important; min-width: 0; }
+.zmesa-cronica-flotante li { overflow-wrap: anywhere; min-width: 0; }
+.zmesa-cronica-flotante ol { scrollbar-width: thin; }
+/* Ficha de la guarida: el lugar con su casa y lo que puede hacer, sin PG ni CA */
+.zfd-guarida .zfd-guarida-ico { width: 72px; height: 72px; flex: none; display: grid; place-items: center; background: rgba(10, 11, 34, .55); border: 2px solid rgba(232, 196, 104, .4); }
+.zfd-guarida .zfd-guarida-ico :is(svg, img) { width: 60px; height: 60px; image-rendering: pixelated; }
+.zfd-guarida-lista { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.zfd-guarida-lista li { display: grid; gap: 2px; padding: 6px 10px; border-left: 3px solid var(--t-acento, #e8c468); background: rgba(10, 11, 34, .45); }
+.zfd-guarida-lista b { font-weight: 700; color: var(--t-acento, #e8c468); }
+.zfd-guarida-lista span { font-size: 14px; opacity: .9; }
+/* La guarida en la tira de iniciativa: un marcador más chico, sin barra de vida, para que no parezca un personaje */
+.zmt2-carta.is-guarida { width: 44px; height: 60px; align-self: center; border-style: dashed !important; opacity: .92; }
+.zmt2-carta.is-guarida .zmt2-nom { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
+.zmesa-peticion.is-ataque i.is-da, .zmesa-peticion.is-ataque i.is-no { font-style: normal; margin: 0 3px; padding: 0 4px; border: 1px solid; }
+.zmesa-peticion.is-ataque i.is-da { color: #bef264; border-color: rgba(190, 242, 100, .5); }
+.zmesa-peticion.is-ataque i.is-no { color: #fca5a5; border-color: rgba(252, 165, 165, .45); text-decoration: line-through; }
+/* Bandeja de pendientes del DM: una cabecera con el número y plegable */
+.zmesa-pila:not(.con-pendientes) { display: none; }
+.zmesa-pila-cab { order: -1; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 2px solid rgba(232, 196, 104, .45); background: #1c1f45; color: #f3ead2; font: 400 18px 'VT323', ui-monospace, monospace; letter-spacing: .05em; text-transform: uppercase; cursor: pointer; box-shadow: 3px 3px 0 rgba(0, 0, 0, .5); }
+.zmesa-pila-cab i { font-style: normal; min-width: 22px; padding: 0 6px; background: #e8c468; color: #1b1420; text-align: center; }
+.zmesa-pila-cab span { margin-left: auto; font-size: 14px; opacity: .75; text-transform: none; }
+.zmesa-pila.is-min > :not(.zmesa-pila-cab) { display: none !important; }
+/* Mi golpe espera al DM: un globo «…» en mi carta de la tira de iniciativa */
+.zmt2-espera { position: absolute; left: 3px; bottom: 16px; z-index: 2; padding: 0 5px; background: #e8c468; color: #1b1420; font: 700 13px/1.1 ui-monospace, monospace; animation: zmt2-espera 1.2s ease-in-out infinite; }
+@keyframes zmt2-espera { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .zmt2-espera { animation: none; } }
+/* Celular: la barra de piso y zoom en una sola fila a lo ancho (antes quedaba con 420px de menos y se partía),
+   y «Agarrar cartas» en una línea y oculto mientras hay un panel abierto encima del mapa */
+@media (max-width: 760px) {
+  .zmesa .zmt-barra { max-width: calc(100% - 20px) !important; flex-wrap: nowrap !important; }
+  .zmesa .zmt-barra .zmesa-btn { white-space: nowrap; padding-inline: 8px; }
+  .zmesa .zm-mano-boton { white-space: nowrap; }
+  .zmesa:has(.zmesa-panel:not(.is-cerrado)) .zm-mano-boton { display: none; }
+}

@@ -957,6 +957,12 @@ CAMPANAS.push({
   escenas: [
     {
       id: 'esc-os-posada', nombre: 'La noche del asedio',
+      // El lugar también pelea: la posada vieja cruje, humea y se inunda de cerveza (iniciativa 20)
+      guarida: { nombre: 'El Jabalí Tuerto', activa: true, acciones: [
+        { n: 'Humo de la chimenea', t: 'una nube de 15 pies tapa la vista hasta su próximo turno.' },
+        { n: 'Viga que cae', t: 'caen tablas en un cuadrado de 10 pies; DES CD 12 o 2d6 contundente.' },
+        { n: 'Barril reventado', t: 'la cerveza encharca el suelo: todos en el suelo salvan DES CD 10 o caen derribados.' },
+      ] },
       resumen: 'Fuego en la chimenea, cerveza tibia y cinco desconocidos mirándose de reojo. Un golpe en la puerta: «Entreguen al mensajero y nadie sale herido».',
       secretos: ['El mensajero Elric lleva una carta sellada que prueba que el barón local paga a los bandidos.', 'Uno de los huéspedes, «el buhonero», es un espía de los bandidos: abrirá la ventana trasera cuando empiece el ataque.', 'La capitana Sable negocia: se va con 100 po o con la carta. Si cae ella, los demás huyen.', 'La bodega (trampilla tras la barra) tiene una salida al establo.'],
       npcs: [
@@ -985,6 +991,12 @@ CAMPANAS.push({
   escenas: [
     {
       id: 'esc-os-arana', nombre: 'El nido',
+      // La cueva es parte de la viuda: seda, veneno y crías (iniciativa 20)
+      guarida: { nombre: 'El nido de la viuda', activa: true, acciones: [
+        { n: 'Lluvia de seda', t: 'cae seda pegajosa: todos en el suelo salvan DES CD 12 o quedan apresados.' },
+        { n: 'Gotas de veneno', t: 'gotean del techo en un cuadrado de 10 pies; CON CD 11 o 2d6 veneno (mitad si la supera) y envenenado.' },
+        { n: 'Velo de telarañas', t: 'una cortina de seda de 20 pies tapa la vista hasta su próximo turno.' },
+      ] },
       resumen: 'La seda cruje bajo las botas. Bultos envueltos cuelgan del techo y, al fondo, unos ojos brillan en racimos de ocho.',
       secretos: ['Dos de los bultos son mercaderes vivos (envenenados, 1 PG). El tercero es la carga de especias: 200 po en total.', 'La araña madre ataca desde el techo: la primera vez, con Ventaja si nadie la buscó (Percepción CD 14).', 'Quemar las telarañas abre camino pero puede alcanzar a los mercaderes.'],
       npcs: [

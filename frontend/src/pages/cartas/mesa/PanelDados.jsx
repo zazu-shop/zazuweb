@@ -96,7 +96,7 @@ export default function PanelDados({ esDm, eventos = [], onTirar }) {
         <input type="number" value={fisico} onChange={(e) => setFisico(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && anotarFisico()} placeholder="17" aria-label="Resultado del dado físico" />
         <button className="zmesa-btn" onClick={anotarFisico} disabled={!fisico}>Anotar</button>
       </div>
-      {recientes.length > 0 && (
+      {esDm && recientes.length > 0 && ( /* el jugador ya las ve en la crónica; al DM le sirve por las «solo DM» */
         <>
           <h3 className="zmd-sub">Últimas tiradas</h3>
           <ol className="zmesa-cronica-lista">
