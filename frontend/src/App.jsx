@@ -1,4 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\App.jsx
+import { lazy, Suspense } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import SvgDefs from "./components/SvgDefs";
 import Navbar from "./components/Navbar";
@@ -43,11 +44,14 @@ import Personaje from "./pages/bitacora/Personaje";
 import Bitacora from "./pages/bitacora/Bitacora";
 import Cronica from "./pages/bitacora/Cronica";
 import AdminEditores from "./pages/admin/AdminEditores";
+import AdminMesas from "./pages/admin/AdminMesas";
 import EditorPanel from "./pages/bitacora/EditorPanel";
 import EditarCronica from "./pages/bitacora/EditarCronica";
 import EditarPersonaje from "./pages/bitacora/EditarPersonaje";
 import CartasDnd from "./pages/cartas/CartasDnd";
 import CartasTrench from "./pages/cartas/trench/CartasTrench";
+// Manual del jugador del modo mesa: se abre en su propia ventana y se descarga solo entonces
+const ManualMesa = lazy(() => import("./pages/cartas/mesa/ManualMesa"));
 
 export default function App() {
   const location = useLocation();
@@ -198,11 +202,13 @@ export default function App() {
                 />
                 
                 <Route path="/bitacora/cartas" element={<CartasDnd />} />
+                <Route path="/manual-mesa" element={<Suspense fallback={null}><ManualMesa /></Suspense>} />
                 <Route path="/bitacora/cartas/trench" element={<CartasTrench />} />
                 <Route path="/bitacora" element={<Bitacora />} />
                 <Route path="/bitacora/personaje/:slug" element={<Personaje />} />
                 <Route path="/bitacora/cronica/:slug" element={<Cronica />} />
                 <Route path="/admin/editores" element={<AdminEditores />} />
+                <Route path="/admin/mesas" element={<ProtectedRoute><AdminMesas /></ProtectedRoute>} />
                 
                 <Route path="*" element={<NotFound />} />
               </Routes>

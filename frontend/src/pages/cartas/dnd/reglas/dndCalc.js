@@ -496,7 +496,12 @@ export function derive(ch) {
     else if (pies > numEfecto(senses[i].slice(nombre.length).replace(/[^\d]/g, ''))) senses[i] = `${nombre} ${pies} p`;
   });
   deTipo(efectos, 'resist').forEach((x) => { const t = String(x.e.texto || '').trim(); if (t && !resist.includes(t)) resist.push(t); });
-  const herramientasExtra = [...new Set(deTipo(efectos, 'herr').map((x) => String(x.e.texto || '').trim()).filter(Boolean))];
+  // Herramientas: las de la clase (y de las otras clases, si es multiclase), las de las dotes de origen y las de efectos
+  const herramientasExtra = [...new Set([
+    cl.tools, ...extrasMc.map((x) => CLASSES[x.classId].toolsMc),
+    bgInfo.feat?.tools, speciesFeat?.tools,
+    ...deTipo(efectos, 'herr').map((x) => String(x.e.texto || '').trim()),
+  ].filter(Boolean))];
   const idiomasExtra = [...new Set(deTipo(efectos, 'idioma').map((x) => String(x.e.texto || '').trim()).filter(Boolean))];
 
   // Salvaciones competentes (clase + dotes + rasgos)
@@ -993,7 +998,9 @@ export function buildDeck(ch) {
   if (d.bgInfo.feat) {
     const f = { ...d.bgInfo.feat.card, name: d.bgInfo.feat.name };
     cards.push({
-      key: `bg_${slug(f.name)}`, kind: 'background', theme: 'custom',
+      key: `bg_${slug(f.name)}`, kind: 'background', theme: 'custom', featId: d.bgInfo.feat.id,
+      // Para «Detalles»: el trasfondo completo (lo que da además de la dote)
+      trasfondo: { id: BACKGROUNDS[ch.backgroundId] ? ch.backgroundId : '', name: d.bgInfo.name || '', abilities: d.bgInfo.abilities || [], skills: d.bgInfo.skills || [], tool: d.bgInfo.tool || '' },
       cost: f.cost, costSub: 'Trasfondo', tag: `Trasfondo${d.bgInfo.name ? ' · ' + d.bgInfo.name : ''}`, name: f.name,
       req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d), desc: fill(f.desc, d),
       left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
@@ -1005,7 +1012,7 @@ export function buildDeck(ch) {
   if (d.speciesFeat) {
     const f = d.speciesFeat;
     cards.push({
-      key: `spf_${slug(f.name)}`, kind: 'background', theme: 'custom',
+      key: `spf_${slug(f.name)}`, kind: 'background', theme: 'custom', featId: f.id,
       cost: f.card.cost, costSub: d.sp.name, tag: `Dote de origen · ${d.sp.name} (Versátil)`, name: f.name,
       req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d), desc: fill(f.card.desc, d),
       left: fill(f.card.left, d), right: fill(f.card.right, d), passive: f.card.cost === 'Pasiva',

@@ -43,6 +43,7 @@ import { DosManos, IconoAviso } from '../comun/componentes/Iconos';
 import SelectorPuntos, { ARRAY_ESTANDAR, COSTO_PUNTOS } from './editor/SelectorPuntos';
 import CabeceraFija from './editor/CabeceraFija';
 import MisPersonajes from './editor/MisPersonajes';
+import { publicoDePj } from '../mesa/reglasMesa';
 import CargandoCartas from '../comun/componentes/CargandoCartas';
 import { importarSeguro } from '../comun/cargaSegura';
 
@@ -54,6 +55,9 @@ const GaleriaPregenerados = lazy(importarSeguro(() => import('./editor/GaleriaPr
 // Ventanas que se abren a pedido: se descargan la primera vez que se usan
 const MisImagenes = lazy(importarSeguro(() => import('../comun/componentes/MisImagenes')));
 const EditorArte = lazy(importarSeguro(() => import('../comun/componentes/EditorArte')));
+// Modo mesa: partida compartida en vivo (se descarga al entrar)
+const MesaJuego = lazy(importarSeguro(() => import('../mesa/MesaJuego')));
+const EntrarMesa = lazy(importarSeguro(() => import('../mesa/EntrarMesa')));
 const SubirNivel = lazy(importarSeguro(() => import('./editor/SubirNivel')));
 import { NOMBRE_CAR } from './datos/caracteristicas';
 
@@ -87,6 +91,9 @@ const nombreConjuro = (x) => `${x.name}${x.en ? ` · ${x.en}` : ''}`;
 
 const NOMBRE_CORTO = { FUE: 'FUE', DES: 'DES', CON: 'CON', INT: 'INT', SAB: 'SAB', CAR: 'CAR' };
 
+// Arte de un personaje que se puede mostrar (no los dibujos vectoriales «vec:…», que no son imágenes)
+const arteReal = (c) => [c?.art?.full_hero, c?.art?.hero].find((x) => x && !String(x).startsWith('vec:')) || '';
+
 export default function CartasDnd() {
   const [store, setStore] = useState(loadStore);
   const [step, setStep] = useState(0);
@@ -117,9 +124,12 @@ export default function CartasDnd() {
   const [pregenAbierta, setPregenAbierta] = useState(false); // personajes pregenerados
   const [subida, setSubida] = useState(null); // nivel al que acaba de subir (asistente)
   // «Mis personajes»: inicio para quien tiene cuenta y al menos un personaje guardado (se muestra al entrar)
-  const [inicio, setInicio] = useState(false);
+  // Al entrar siempre se ve «Mis personajes» (los de la cuenta y los de este navegador); la configuración solo
+  // aparece al tocar «Editar» o «Nuevo personaje». La lista se pone al día cuando llegan los de la cuenta.
+  const [inicio, setInicio] = useState(() => new URLSearchParams(window.location.search).get('mazo') !== '1' && hayPersonajes(store.characters));
   const [forzarEditor, setForzarEditor] = useState(false); // tocó «Nuevo personaje» sin tener otros: mostrar el editor
-  const inicioVisto = useRef(false);
+  const [listaLista, setListaLista] = useState(false); // ya llegaron los personajes de la cuenta (o no hay cuenta)
+  const inicioVisto = useRef(inicio); // ya se mostró: al llegar la lista no se vuelve a abrir encima de lo que estés haciendo
   const volverAlInicio = useRef(false); // si jugaste desde el inicio, al cerrar el modo mazo vuelves ahí
   useEffect(() => {
     if (!mazoOpen && volverAlInicio.current) { volverAlInicio.current = false; setInicio(true); }
@@ -129,6 +139,8 @@ export default function CartasDnd() {
   const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
   // «Mis personajes» se ve al entrar con personajes guardados, al pedirlo, o siempre que no haya ninguno propio
   const mostrarInicio = !mazoOpen && (inicio || (!hayPersonajes(store.characters) && !forzarEditor));
+  // Mientras llegan los personajes de la cuenta no se muestra la configuración (antes aparecía un momento y luego la lista)
+  const esperandoLista = !!supabase && !mazoOpen && !mostrarInicio && !forzarEditor && (cargandoAuth || (!!userId && !listaLista && !inicioVisto.current));
   // Un personaje guardado en la cuenta queda bloqueado (solo lectura) hasta tocar «Editar»:
   // así mover algo sin querer no lo marca como cambiado.
   const [editando, setEditando] = useState(false);
@@ -139,6 +151,24 @@ export default function CartasDnd() {
   const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
   const usarImagen = (key, src) => { update((x) => ({ art: { ...x.art, [key]: src } })); setMisImg(null); };
   const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
+  // ---------- Modo mesa: la mesa abierta (se recuerda en esta pestaña) y el hueco donde va el modo mazo
+  const [mesaId, setMesaId] = useState(() => { try { return sessionStorage.getItem('zazu_mesa_abierta') || null; } catch { return null; } });
+  // ?mesa=CÓDIGO abre la entrada con el código, salvo que ya se esté dentro de una mesa (al recargar)
+  const [entrarMesa, setEntrarMesa] = useState(() => (params.get('mesa') != null && !mesaId ? params.get('mesa') : null));
+  const [slotMesa, setSlotMesa] = useState(null);
+  const [slotCartas, setSlotCartas] = useState(null); // en la mesa, las cartas van en su propio panel
+  const [slotGrande, setSlotGrande] = useState(null); // y la carta elegida se abre grande en el centro
+  const publicoMesa = useMemo(() => publicoDePj(ch, d, cards), [ch, d, cards]);
+  const abrirMesa = (id) => {
+    if (mazoOpen) closeMazo();
+    setMesaId(id);
+    try { sessionStorage.setItem('zazu_mesa_abierta', id); } catch { /* sin almacenamiento */ }
+  };
+  const salirMesa = () => {
+    setMesaId(null); setSlotMesa(null);
+    try { sessionStorage.removeItem('zazu_mesa_abierta'); } catch { /* sin almacenamiento */ }
+    if (params.get('mesa') != null) setParams((p) => { p.delete('mesa'); return p; }, { replace: true });
+  };
   // Ventajas en salvaciones que dan tus propias cartas (Dual Mind, Astucia Gnómica, Sentido del Peligro…)
   const ventajas = useMemo(() => ventajasEnSalvaciones(cards), [cards]);
   // Lo de la biblioteca del club que es de los libros de esta partida: sale directo en cada lista de elección
@@ -188,6 +218,7 @@ export default function CartasDnd() {
   useEffect(() => {
     if (cargandoAuth || !supabase) return;
     if (!userId) {
+      setListaLista(true);
       setStore((s) => {
         const locales = s.characters.filter((c) => !c.ownerId);
         const characters = locales.length ? locales : [vacioNuevo()];
@@ -219,11 +250,12 @@ export default function CartasDnd() {
         return mazos;
       })
       .then((mazos) => {
+        setListaLista(true);
         if (!mazos || inicioVisto.current) return;
         inicioVisto.current = true;
         if (mazos.some((m) => m.datos?.juego !== 'trench') && new URLSearchParams(window.location.search).get('mazo') !== '1') setInicio(true);
       })
-      .catch((err) => setNotice('No se pudieron cargar tus personajes guardados: ' + err.message));
+      .catch((err) => { setListaLista(true); setNotice('No se pudieron cargar tus personajes guardados: ' + err.message); });
     return () => { activo = false; };
   }, [userId, cargandoAuth]);
 
@@ -298,9 +330,9 @@ export default function CartasDnd() {
     if (nuevo) setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, level: nuevo, dirty: true } : c)) }));
     if (userId && ch.cloudId) setEditando(true);
     closeMazo();
-    setStep(0);
-    if (nuevo) setSubida(nuevo);
-    setNotice(nuevo ? `Subiste a nivel ${nuevo}: revisa lo que da el nivel nuevo y guarda.` : 'Sube de nivel en la clase que quieras y guarda.');
+    // Con un nivel nuevo, el asistente muestra lo que da y deja elegir ahí mismo (no se salta al primer paso del editor)
+    if (nuevo) setSubida(nuevo); else setStep(1);
+    setNotice(nuevo ? `Subiste a nivel ${nuevo}: elige en el asistente lo que da el nivel y guarda.` : 'Sube de nivel en la clase que quieras y guarda.');
   };
 
   const toggleIn = (field, value) => update((c) => ({
@@ -714,6 +746,7 @@ export default function CartasDnd() {
           </label>
           <div className="zc-char-actions">
             <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
+            <button className="zc-btn zc-btn-ghost" onClick={() => setEntrarMesa('')} title="Jugar en vivo con tu grupo">Mesa</button>
             {supabase && (userId ? (
               bloqueado
                 ? <button className="zc-btn zc-btn-gold" onClick={() => setEditando(true)}>Editar</button>
@@ -762,6 +795,7 @@ export default function CartasDnd() {
         <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
       )}
 
+      {esperandoLista && <p className="zc-cargando-lista no-print" role="status">Cargando tus personajes…</p>}
       {mostrarInicio && (
         <MisPersonajes
           personajes={store.characters.filter((c) => !c.isExample && !vacio(c))}
@@ -774,11 +808,14 @@ export default function CartasDnd() {
           onEliminar={(pj) => borrarPersonaje(pj)}
           onNuevo={() => { createCharacter(); setInicio(false); }}
           onPregenerados={() => setPregenAbierta(true)}
+          onMesa={() => setEntrarMesa('')}
+          onElegir={(id) => cambiarA(id)}
+          onMesaCon={(id) => { cambiarA(id); setEntrarMesa(entrarMesa || ''); }}
           club={club}
           visitante={!userId} />
       )}
       {/* Personaje guardado: en escritorio las cartas ocupan todo el ancho hasta tocar «Editar» arriba */}
-      <div className={`zc-layout${bloqueado ? ' is-bloqueado' : ''}${mostrarInicio ? ' is-oculto' : ''}`}>
+      <div className={`zc-layout${bloqueado ? ' is-bloqueado' : ''}${mostrarInicio || esperandoLista ? ' is-oculto' : ''}`}>
         {/* ---------------- Asistente ---------------- */}
         <aside className="zc-wizard no-print">
           {bloqueado ? (
@@ -802,7 +839,7 @@ export default function CartasDnd() {
 
           <div className="zc-panel">
 
-            {step === 0 && <PanelLibros ch={ch} d={d} update={update} userId={userId} />}
+            {step === 0 && <PanelLibros ch={ch} d={d} update={update} userId={userId} esAdmin={!!esAdmin} />}
             {step === 0 && <PanelLiga ch={ch} d={d} metodo={metodo} update={update} />}
             {step === 0 && (
               <div className="zc-choice-grid">
@@ -849,7 +886,7 @@ export default function CartasDnd() {
                       <span>{sp.lineageLabel || 'Linaje'}</span>
                       <select value={ch.lineage && sp.lineages[ch.lineage] ? ch.lineage : ''} onChange={(e) => update({ lineage: e.target.value })}>
                         <option value="">— Elige —</option>
-                        {Object.entries(sp.lineages).map(([id, l]) => <option key={id} value={id}>{l.name}</option>)}
+                        {Object.entries(sp.lineages).filter(([id, l]) => !l.libro || libroEn(l.libro, d.libros) || id === ch.lineage).map(([id, l]) => <option key={id} value={id}>{l.name}{l.libro ? ` · ${libroDe(l.libro)?.abrev || l.libro}` : ''}</option>)}
                       </select>
                     </label>
                   )}
@@ -858,7 +895,7 @@ export default function CartasDnd() {
                   {d.lineage?.cantripSwap && (
                     <label className="zc-field">
                       <span>Truco del {d.lineage.name}</span>
-                      <select value={ch.lineageCantrip || 'prestidigitacion'} onChange={(e) => update({ lineageCantrip: e.target.value })}>
+                      <select value={ch.lineageCantrip || d.lineage.spells?.[0]?.[0] || 'prestidigitacion'} onChange={(e) => update({ lineageCantrip: e.target.value })}>
                         {SPELLS.filter((x) => x.lvl === 0 && x.cls.includes(d.lineage.cantripSwap)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
                       </select>
                     </label>
@@ -1096,7 +1133,7 @@ export default function CartasDnd() {
                     </button>
                   ))}
                 </div>
-                {(ch.classId === 'propia' || (ch.multiclaseOn && (ch.multiclase || []).some((x) => x.classId === 'propia'))) && <PanelClasePropia ch={ch} update={update} userId={userId} />}
+                {(ch.classId === 'propia' || (ch.multiclaseOn && (ch.multiclase || []).some((x) => x.classId === 'propia'))) && <PanelClasePropia ch={ch} update={update} userId={userId} esAdmin={!!esAdmin} />}
                 <div className="zc-box">
                   <h4>Subclase</h4>
                   {d.lvl < 3 ? (
@@ -1650,6 +1687,36 @@ export default function CartasDnd() {
                 })()}
                 <ConjurosPropios ch={ch} d={d} update={update} ligaOn={ligaOn} userId={userId} setMsg={setNotice} />
 
+                {d.nv('mago') >= 18 && (() => {
+                  // Mago 18 y 20: conjuros del libro que quedan siempre preparados (no ocupan preparados)
+                  const alto = ch.magoAlto || {};
+                  const delLibro = (L, soloAccion) => (ch.spells || []).map((id) => SPELLS.find((x) => x.id === id))
+                    .filter((x) => x && x.lvl === L && (!soloAccion || x.t === '1A')).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+                  const poner = (campo, v) => update((c) => ({ magoAlto: { ...(c.magoAlto || {}), [campo]: v } }));
+                  const ponerDist = (i, v) => update((c) => { const l = [...((c.magoAlto || {}).distintivos || [])]; l[i] = v; return { magoAlto: { ...(c.magoAlto || {}), distintivos: l } }; });
+                  const selector = (valor, lista, onChange, etiqueta, otros = []) => (
+                    <select value={valor || ''} onChange={(e) => onChange(e.target.value)} aria-label={etiqueta}>
+                      <option value="">— elige de tu libro —</option>
+                      {lista.filter((x) => x.id === valor || !otros.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
+                    </select>
+                  );
+                  const dist = alto.distintivos || [];
+                  return (
+                    <div className="zc-box zc-tomo zc-alto">
+                      <h4>Conjuros dominados · Mago</h4>
+                      <p className="zc-hint">Salen de tu libro y quedan <b>siempre preparados</b>: no ocupan tus preparados ni aparecen como «sin preparar» en la ficha.</p>
+                      <div className="zc-alto-grid">
+                        <b>Maestría · nv 18</b>
+                        <span>{selector(alto.maestria1, delLibro(1, true), (v) => poner('maestria1', v), 'Maestría en Conjuros: nivel 1')}</span>
+                        <span>{selector(alto.maestria2, delLibro(2, true), (v) => poner('maestria2', v), 'Maestría en Conjuros: nivel 2')}</span>
+                        {d.nv('mago') >= 20 && <b>Distintivos · nv 20</b>}
+                        {d.nv('mago') >= 20 && [0, 1].map((i) => <span key={i}>{selector(dist[i], delLibro(3), (v) => ponerDist(i, v), `Conjuro Distintivo ${i + 1}`, dist)}</span>)}
+                      </div>
+                      <p className="zc-hint">Maestría: uno de nivel 1 y otro de nivel 2 que se lancen con una acción; los lanzas a su nivel más bajo sin gastar espacio.{d.nv('mago') >= 20 ? ' Distintivos: dos de nivel 3; cada uno, 1 vez gratis por Descanso Corto o Largo.' : ''}</p>
+                    </div>
+                  );
+                })()}
+
                 {d.preparaEnDL && (
                   <div className="zc-box">
                     <h4>Preparados hoy</h4>
@@ -2165,15 +2232,20 @@ export default function CartasDnd() {
               </div>
             </div>
           )}
-          {mazoOpen && (
-            <Suspense fallback={<div className="zm-overlay"><CargandoCartas texto="Barajando el mazo…" /></div>}>
+          {(mesaId ? !!slotMesa : mazoOpen) && (
+            <Suspense fallback={mesaId ? null : <div className="zm-overlay"><CargandoCartas texto="Barajando el mazo…" /></div>}>
             <ModoMazo
               liga={ligaOn ? { faccion: faccionLiga(ch.liga?.faccion) || null } : null}
               cards={cards}
               artFor={artFor}
               completaFor={completaFor}
-              startKey={mazoStart}
-              onClose={closeMazo}
+              startKey={mesaId ? null : mazoStart}
+              onClose={mesaId ? () => {} : closeMazo}
+              contenedor={mesaId ? slotMesa : null}
+              cartasAparte={!!mesaId}
+              contenedorCartas={mesaId ? slotCartas : null}
+              contenedorGrande={mesaId ? slotGrande : null}
+              enMesa={!!mesaId}
               title={ch.name}
               charId={ch.id}
               preparar={d.preparaEnDL ? {
@@ -2216,8 +2288,21 @@ export default function CartasDnd() {
             </Suspense>
           )}
       </div>
+      {entrarMesa !== null && (
+        <Suspense fallback={null}>
+          <EntrarMesa publico={publicoMesa} personaje={hayPersonajes([ch]) ? ch.name : ''} conCuenta={!!userId} codigoInicial={entrarMesa}
+            personajes={store.characters.filter((c) => !c.isExample && !vacio(c)).map((c) => ({ id: c.id, nombre: c.name, arte: arteReal(c) }))}
+            actualId={ch.id} onElegir={(id) => cambiarA(id)} onPregenerados={() => { setEntrarMesa(null); setPregenAbierta(true); }}
+            onEntrar={(id) => { setEntrarMesa(null); abrirMesa(id); }} onCerrar={() => setEntrarMesa(null)} />
+        </Suspense>
+      )}
+      {mesaId && (
+        <Suspense fallback={<div className="zm-overlay"><CargandoCartas texto="Abriendo la mesa…" /></div>}>
+          <MesaJuego key={mesaId} mesaId={mesaId} publico={publicoMesa} arteLocal={arteReal(ch)} onSalir={salirMesa} onSlot={setSlotMesa} onSlotCartas={setSlotCartas} onSlotGrande={setSlotGrande} />
+        </Suspense>
+      )}
       {subida && !mazoOpen && (
-        <Suspense fallback={null}><SubirNivel ch={ch} hasta={subida} onCerrar={() => setSubida(null)}
+        <Suspense fallback={null}><SubirNivel ch={ch} hasta={subida} update={update} onCerrar={() => setSubida(null)}
           onIr={(paso) => { setSubida(null); setInicio(false); setStep(paso); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); }} /></Suspense>
       )}
       {pregenAbierta && (

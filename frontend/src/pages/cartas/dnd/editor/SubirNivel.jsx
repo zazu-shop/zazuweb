@@ -1,8 +1,12 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\editor\SubirNivel.jsx
 // Asistente al subir de nivel: compara el personaje en el nivel anterior y en el nuevo, muestra lo que gana
-// (rasgos, PG, competencia, espacios, trucos, conjuros) y lleva al paso donde se elige lo que toca.
-import { useEffect, useMemo } from 'react';
+// (rasgos, PG, competencia, espacios, trucos, conjuros) y deja elegir AQUÍ MISMO lo que toca en ese nivel:
+// la subclase, la mejora de característica o la dote, y los trucos y conjuros nuevos. Lo menos común
+// (habilidades, pericias, maestrías, opciones de clase) lleva a su sección del editor.
+import { useEffect, useMemo, useState } from 'react';
 import { buildDeck, masteryCount } from '../reglas/dndCalc';
+import { CLASSES, FEATS, featById, SPELLS, ABILITIES } from '../datos/dndData';
+import { LIGA } from '../datos/ligaT3';
 
 const PASOS = { clase: 1, caracteristicas: 2, conjuros: 3 };
 const plano = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -24,10 +28,10 @@ function comparar(ch, hasta) {
   const ca = da.conjurosCuenta; const cb = db.conjurosCuenta;
 
   const elegir = [];
-  if (!da.sub && db.sub) elegir.push({ que: 'Tu subclase', detalle: `Empieza en el nivel ${hasta}.`, paso: PASOS.clase });
-  if ((db.asiLevels || []).includes(hasta)) elegir.push({ que: 'Mejora de característica o dote', detalle: 'En «Mejoras por nivel»: +2 a una característica, +1 a dos, o una dote.', paso: PASOS.caracteristicas });
-  if (cb && ca && cb.trucos > ca.trucos) elegir.push({ que: `${cb.trucos - ca.trucos} truco${cb.trucos - ca.trucos > 1 ? 's' : ''} más`, detalle: `Ahora conoces ${cb.trucos}.`, paso: PASOS.conjuros });
-  if (cb && ca && cb.preparados > ca.preparados) elegir.push({ que: `${cb.preparados - ca.preparados} conjuro${cb.preparados - ca.preparados > 1 ? 's' : ''} preparado${cb.preparados - ca.preparados > 1 ? 's' : ''} más`, detalle: `Ahora preparas ${cb.preparados}.`, paso: PASOS.conjuros });
+  if (!da.sub && db.sub) elegir.push({ que: 'Tu subclase', detalle: `Empieza en el nivel ${hasta}.`, paso: PASOS.clase, aqui: 'subclase' });
+  if ((db.asiLevels || []).includes(hasta)) elegir.push({ que: 'Mejora de característica o dote', detalle: '+2 a una característica, +1 a dos, o una dote.', paso: PASOS.caracteristicas, aqui: db.multi ? '' : 'mejora' });
+  if (cb && ca && cb.trucos > ca.trucos) elegir.push({ que: `${cb.trucos - ca.trucos} truco${cb.trucos - ca.trucos > 1 ? 's' : ''} más`, detalle: `Ahora conoces ${cb.trucos}.`, paso: PASOS.conjuros, aqui: db.multi ? '' : 'trucos' });
+  if (cb && ca && cb.preparados > ca.preparados) elegir.push({ aqui: db.multi ? '' : 'conjuros', que: `${cb.preparados - ca.preparados} conjuro${cb.preparados - ca.preparados > 1 ? 's' : ''} preparado${cb.preparados - ca.preparados > 1 ? 's' : ''} más`, detalle: `Ahora preparas ${cb.preparados}.`, paso: PASOS.conjuros });
   if (cb?.libro && ca?.libro && cb.libro > ca.libro) elegir.push({ que: `${cb.libro - ca.libro} conjuros para tu libro`, detalle: 'Copia los nuevos en tu libro de conjuros.', paso: PASOS.conjuros });
   if (db.skillBudget.total > da.skillBudget.total) elegir.push({ que: `${db.skillBudget.total - da.skillBudget.total} habilidad${db.skillBudget.total - da.skillBudget.total > 1 ? 'es' : ''} más`, detalle: 'Competencia nueva en una habilidad.', paso: PASOS.caracteristicas });
   if (db.expertiseBudget > da.expertiseBudget) elegir.push({ que: `${db.expertiseBudget - da.expertiseBudget} pericia${db.expertiseBudget - da.expertiseBudget > 1 ? 's' : ''} más`, detalle: 'Duplica la competencia en habilidades que ya tienes.', paso: PASOS.caracteristicas });
@@ -37,10 +41,99 @@ function comparar(ch, hasta) {
     const antes = (da.elecciones || []).find((x) => x.e.key === e.e.key)?.cuantas || 0;
     if (e.cuantas > antes) elegir.push({ que: `${e.e.titulo}: ${e.cuantas - antes} más`, detalle: `Ahora tienes ${e.cuantas}.`, paso: PASOS.clase });
   });
-  return { rasgos, gana, elegir, sub: db.sub?.name || '' };
+  return { rasgos, gana, elegir, sub: db.sub?.name || '', db };
 }
 
-export default function SubirNivel({ ch, hasta, onIr, onCerrar }) {
+// ---------- Lo que se elige dentro del asistente
+function ElegirSubclase({ ch, update }) {
+  const subs = CLASSES[ch.classId]?.subclasses || [];
+  if (!subs.length) return null;
+  return (
+    <div className="zsn-opciones">
+      {subs.map((x) => (
+        <button key={x.id} className={`zc-choice ${ch.subclassId === x.id ? 'is-on' : ''}`} onClick={() => update({ subclassId: x.id })}>
+          <b>{x.name}</b>{x.en ? <small className="zc-en">{x.en}</small> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ElegirMejora({ ch, hasta, update }) {
+  const entry = (ch.feats || {})[hasta] || {};
+  const feat = featById(entry.id);
+  const asi = FEATS.find((x) => x.asi);
+  const set = (patch) => update((c) => ({ feats: { ...(c.feats || {}), [hasta]: { ...((c.feats || {})[hasta] || {}), ...patch } } }));
+  const dotes = FEATS.filter((x) => !x.asi && (hasta === 19 || x.type !== 'epic'));
+  const modo = !entry.id ? '' : feat?.asi ? 'asi' : 'dote';
+  return (
+    <div className="zsn-mejora">
+      <div className="zsn-opciones">
+        <button className={`zc-choice ${modo === 'asi' ? 'is-on' : ''}`} onClick={() => asi && set({ id: asi.id, abilities: [], spell: '' })}><b>Subir características</b><small>+2 a una o +1 a dos</small></button>
+        <button className={`zc-choice ${modo === 'dote' ? 'is-on' : ''}`} onClick={() => set({ id: dotes[0]?.id || '', abilities: [], spell: '' })}><b>Tomar una dote</b><small>de las generales del PHB</small></button>
+      </div>
+      {modo === 'asi' && (
+        <div className="zc-row">
+          {[0, 1].map((k) => (
+            <label key={k} className="zc-field"><span>{k ? 'Otro +1 (repite para +2)' : '+1 a'}</span>
+              <select value={(entry.abilities || [])[k] || ''} onChange={(e) => { const a = [...(entry.abilities || [])]; a[k] = e.target.value; set({ abilities: a }); }}>
+                <option value="">Elige…</option>
+                {ABILITIES.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
+      {modo === 'dote' && (
+        <div className="zc-row">
+          <label className="zc-field"><span>Dote</span>
+            <select value={entry.id} onChange={(e) => set({ id: e.target.value, abilities: [], spell: '' })}>
+              {dotes.map((x) => <option key={x.id} value={x.id}>{x.name}{x.type === 'epic' ? ' (don épico)' : ''}</option>)}
+            </select>
+          </label>
+          {feat?.abil?.length > 0 && (
+            <label className="zc-field"><span>+1 a</span>
+              <select value={(entry.abilities || [])[0] || ''} onChange={(e) => set({ abilities: [e.target.value] })}>
+                <option value="">Elige…</option>
+                {feat.abil.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      {modo === 'dote' && feat?.card?.desc && <small className="zc-muted">{feat.card.desc.replace(/<[^>]+>/g, '').slice(0, 220)}</small>}
+    </div>
+  );
+}
+
+// Trucos o conjuros de tu lista que aún no tienes (los del nivel nuevo, primero)
+function ElegirConjuros({ ch, db, trucos, update }) {
+  const [todos, setTodos] = useState(false);
+  const cuenta = db.conjurosCuenta || {};
+  const liga = !!ch.liga?.activa;
+  const max = db.maxSpellLevel || 0;
+  const lista = SPELLS.filter((sp) => db.spellList && sp.cls.includes(db.spellList) && (trucos ? sp.lvl === 0 : sp.lvl > 0 && sp.lvl <= max)
+    && !db.granted?.has(sp.id) && !db.siempre?.has(sp.id) && !(liga && LIGA.conjurosProhibidos.includes(sp.id)));
+  const vista = trucos || todos ? lista : lista.filter((sp) => sp.lvl === max || (ch.spells || []).includes(sp.id));
+  const elegidos = trucos ? cuenta.trucosElegidos : cuenta.preparadosElegidos;
+  const tope = trucos ? cuenta.trucos : cuenta.preparados;
+  const toggle = (id) => update((c) => ({ spells: (c.spells || []).includes(id) ? c.spells.filter((x) => x !== id) : [...(c.spells || []), id] }));
+  return (
+    <div className="zsn-conjuros">
+      <p className="zc-hint">{trucos ? 'Trucos' : 'Conjuros'}: <b className={elegidos > tope ? 'zc-warn' : ''}>{elegidos} de {tope}</b>{!trucos && !todos && lista.length > vista.length ? ` · se ven los de nivel ${max}` : ''}</p>
+      <div className="zc-tags">
+        {vista.sort((a, b) => a.lvl - b.lvl || a.name.localeCompare(b.name, 'es')).map((sp) => (
+          <button key={sp.id} className={`zc-tag zc-tag-spell ${(ch.spells || []).includes(sp.id) ? 'is-on' : ''}`} onClick={() => toggle(sp.id)} title={sp.en || ''}>
+            {sp.name}{!trucos ? <small className="zc-en">nv {sp.lvl}</small> : null}
+          </button>
+        ))}
+      </div>
+      {!trucos && lista.length > vista.length && <button className="zc-link" onClick={() => setTodos(true)}>Ver los de todos los niveles</button>}
+    </div>
+  );
+}
+
+export default function SubirNivel({ ch, hasta, onIr, onCerrar, update = null }) {
   const r = useMemo(() => { try { return comparar(ch, hasta); } catch { return null; } }, [ch, hasta]);
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onCerrar();
@@ -70,9 +163,17 @@ export default function SubirNivel({ ch, hasta, onIr, onCerrar }) {
         {r.elegir.length ? (
           <ul className="zsn-elegir">
             {r.elegir.map((x, i) => (
-              <li key={i}>
+              <li key={i} className={x.aqui && update ? 'is-aqui' : ''}>
                 <div><b>{x.que}</b><small>{x.detalle}</small></div>
-                <button className="zc-btn" onClick={() => onIr(x.paso)}>Elegir</button>
+                {x.aqui && update ? (
+                  <div className="zsn-aqui">
+                    {x.aqui === 'subclase' && <ElegirSubclase ch={ch} update={update} />}
+                    {x.aqui === 'mejora' && <ElegirMejora ch={ch} hasta={hasta} update={update} />}
+                    {x.aqui === 'trucos' && <ElegirConjuros ch={ch} db={r.db} trucos update={update} />}
+                    {x.aqui === 'conjuros' && <ElegirConjuros ch={ch} db={r.db} update={update} />}
+                    <button className="zc-link" onClick={() => onIr(x.paso)}>Más opciones en el editor</button>
+                  </div>
+                ) : <button className="zc-btn" onClick={() => onIr(x.paso)}>Elegir en el editor</button>}
               </li>
             ))}
           </ul>

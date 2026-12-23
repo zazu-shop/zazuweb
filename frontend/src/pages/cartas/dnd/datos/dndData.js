@@ -48,6 +48,12 @@ export const SPECIES = {
         desc: 'Conoces un truco de Mago: <i>Prestidigitación</i> u otro que elijas (puedes cambiarlo tras un Descanso Largo); en nivel 3, <i>Detectar Magia</i>, y en nivel 5, <i>Paso Brumoso</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Alto elfo' },
       silvano: { name: 'Elfo silvano', speed: 35, spells: [['artesania-druidica', 1], ['zancada-prodigiosa', 3], ['pasar-sin-rastro', 5]],
         desc: 'Tu velocidad es <b>35 pies</b>. Conoces <i>Artesanía Druídica</i>; en nivel 3, <i>Zancada Prodigiosa</i>, y en nivel 5, <i>Pasar sin Rastro</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Elfo silvano' },
+      // Linajes de otros libros: solo aparecen si la partida usa ese libro (libro: id de LIBROS). Los elfos de WoW
+      // (de sangre, de la noche, nocheterna, del Vacío) ya están en la biblioteca del club como especies propias.
+      lorwyn: { name: 'Elfo de Lorwyn', libro: 'lfl', cantripSwap: 'druida', spells: [['latigo-espinas', 1], ['orden-imperiosa', 3], ['silencio', 5]],
+        desc: 'Conoces <i>Látigo de Espinas</i> u otro truco de Druida (puedes cambiarlo tras un Descanso Largo); en nivel 3, <i>Orden Imperiosa</i>, y en nivel 5, <i>Silencio</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Elfo de Lorwyn' },
+      shadowmoor: { name: 'Elfo de Shadowmoor', libro: 'lfl', darkvision: 120, spells: [['chispa-estelar', 1], ['heroismo', 3], ['reposo-apacible', 5]],
+        desc: 'Tu visión en la oscuridad llega a <b>120 pies</b>. Conoces <i>Chispa Estelar</i>; en nivel 3, <i>Heroísmo</i>, y en nivel 5, <i>Reposo Apacible</i>: <b>1 vez gratis</b> por DL cada uno.', right: 'Elfo de Shadowmoor' },
     },
   },
   enano: {

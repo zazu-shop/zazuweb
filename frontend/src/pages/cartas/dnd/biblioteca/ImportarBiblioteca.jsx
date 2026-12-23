@@ -6,7 +6,7 @@ import { LIBROS, LIBROS_NO_PERMITIDOS, libroDe, partesLibro } from '../datos/lig
 import { claveNombre, parecidas } from '../reglas/bibliotecaDiff';
 import { tipoDe } from '../reglas/bibliotecaTipos';
 import { ListaCambios, olvidarListasClub } from './BibliotecaDnd';
-import { actualizarEnBiblioteca, listarBiblioteca, obtenerDeBiblioteca, publicarEnBiblioteca } from '../../../../lib/cartasService';
+import { actualizarEnBiblioteca, listarBiblioteca, listarBibliotecaConDatos, obtenerDeBiblioteca, publicarEnBiblioteca } from '../../../../lib/cartasService';
 
 // Orden de publicación: las dotes primero (un trasfondo puede usar una como dote de origen)
 const ORDEN = { dote: 0, conjuro: 1, especie: 2, clase: 3, subclase: 4, trasfondo: 5 };
@@ -44,6 +44,24 @@ export const PLANTILLA = {
   ],
 };
 
+// Descarga lo publicado en la biblioteca del club (todo o de un libro) en el mismo formato que se importa:
+// sirve de respaldo y para revisar qué falta de cada libro
+export async function exportarBiblioteca(libro = '') {
+  const tipos = Object.keys(ORDEN);
+  const listas = await Promise.all(tipos.map((t) => listarBibliotecaConDatos(t).catch(() => [])));
+  const entradas = listas.flat()
+    .filter((x) => !libro || partesLibro(x.libro).includes(libro))
+    .sort((a, b) => (ORDEN[a.tipo] ?? 9) - (ORDEN[b.tipo] ?? 9) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
+    .map((x) => ({ tipo: x.tipo, libro: x.libro || '', ...(x.para_clase ? { paraClase: x.para_clase } : {}), version: x.version, datos: x.datos }));
+  return {
+    tipo: 'zazu-biblioteca', version: 1,
+    libro: libro ? libroDe(libro)?.name || libro : 'Toda la biblioteca del club',
+    exportado: new Date().toISOString(),
+    cuenta: Object.fromEntries(tipos.map((t) => [t, entradas.filter((e) => e.tipo === t).length])),
+    entradas,
+  };
+}
+
 export default function ImportarBiblioteca({ userId }) {
   const archivo = useRef(null);
   const [filas, setFilas] = useState(null);
@@ -51,7 +69,22 @@ export default function ImportarBiblioteca({ userId }) {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [verCambios, setVerCambios] = useState(null);
+  const [libroExp, setLibroExp] = useState('');
+  const [msgExp, setMsgExp] = useState('');
   if (!userId) return null;
+  const descargarBiblioteca = async () => {
+    setMsgExp('Juntando la biblioteca…');
+    try {
+      const j = await exportarBiblioteca(libroExp);
+      const blob = new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `biblioteca-${libroExp || 'club'}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      setMsgExp(`Listo: ${j.entradas.length} entradas (${Object.entries(j.cuenta).filter(([, n]) => n).map(([t, n]) => `${n} ${NOMBRE_TIPO[t]?.toLowerCase() || t}`).join(', ') || 'ninguna'}).`);
+    } catch (e) { setMsgExp(`No se pudo descargar: ${e.message}`); }
+  };
 
   const descargarPlantilla = () => {
     const blob = new Blob([JSON.stringify(PLANTILLA, null, 2)], { type: 'application/json' });
@@ -151,6 +184,16 @@ export default function ImportarBiblioteca({ userId }) {
         <button className="zc-btn zc-btn-ghost" onClick={descargarPlantilla}>Descargar plantilla</button>
         <input ref={archivo} type="file" accept="application/json,.json" hidden onChange={(e) => { if (e.target.files?.[0]) leer(e.target.files[0]); e.target.value = ''; }} />
       </div>
+      <p className="zl-sub">Descargar la biblioteca (.json)</p>
+      <p className="zc-hint">Lo publicado en el club, en el mismo formato que se importa: para respaldo o para revisar qué falta de un libro.</p>
+      <div className="zcp-acc">
+        <select value={libroExp} onChange={(e) => setLibroExp(e.target.value)} aria-label="Qué libro descargar">
+          <option value="">Todos los libros</option>
+          {LIBROS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+        <button className="zc-btn" onClick={descargarBiblioteca}>Descargar biblioteca en .json</button>
+      </div>
+      {msgExp && <p className="zc-hint" role="status">{msgExp}</p>}
       {error && <p className="zc-warn" role="alert">{error}</p>}
       {ocupado && !filas && <p className="zc-hint">Revisando…</p>}
       {filas && (

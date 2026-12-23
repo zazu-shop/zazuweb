@@ -1,6 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\datos\ligaT3.js
 // Reglas de la Liga de Aventureros Multiversales · Temporada 03 (El Café de Javier).
-// Fuente: «Liga de Aventureros T3 · Guía de Reglas». Para otra temporada, copiar este archivo y cambiar los datos.
+// Fuente: «Liga de Aventureros T3 · Guía de Reglas» (revisada con la versión en diapositivas) y «Religiones de
+// Meánbhit · T3». Para otra temporada, copiar este archivo y cambiar los datos.
 // Solo se incluye lo que afecta a la ficha y a las cartas; los objetos (píldoras, pergaminos, armas, oro) quedan fuera.
 
 export const LIGA = {
@@ -22,7 +23,7 @@ export const LIGA = {
     { id: 'edin', name: 'La Liga de Edín', lema: 'Mérito, Ley y Concordia', gobierno: 'Federación de naciones gobernada por una Asamblea de Representantes.',
       geografia: 'Planicies, valles al norte y desiertos secos hacia el sur.', religion: 'Libertad de culto; varía por región.',
       especies: ['elfo', 'gnomo', 'humano', 'tiflin'], escudo: '/liga/escudo-edin.webp', color: '#2f6b3a', color2: '#c3c9cc' },
-    { id: 'inundadas', name: 'Las Ciudades Inundadas', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval.',
+    { id: 'inundadas', name: 'Las Ciudades Inundadas', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval, gobernadas por familias reales o un Consejo de Notables.',
       geografia: 'Islas con ciudades bajo el nivel del mar, cruzadas por canales.', religion: 'Mayoritariamente agnóstica; templos a la Luna y las Mareas.',
       especies: ['draconido', 'mediano', 'enano'], escudo: '/liga/escudo-inundadas.webp', color: '#1f5f78', color2: '#d29a50' },
   ],
@@ -30,7 +31,7 @@ export const LIGA = {
   alineamientosMalvados: ['Legal malvado', 'Neutral malvado', 'Caótico malvado'],
   // Conjuros prohibidos del PHB (los de otros libros se reconocen por nombre en prohibidoLiga)
   conjurosProhibidos: ['buenas-bayas'],
-  prohibidosTexto: 'Silvery Barbs, Goodberry y Aura of Evasion; conjuros 2014 no republicados en 2024; dotes y trasfondos de Arcana Unleashed; del libro de WoW, las clases héroe (Death Knight, Demon Hunter y Evoker) con sus conjuros, la dote Hot Streak y el crafteo. Vale igual para la mesa de Rookies.',
+  prohibidosTexto: 'Silvery Barbs, Goodberry y Aura of Evasion; conjuros 2014 no republicados en 2024; dotes y trasfondos de Arcana Unleashed y los trasfondos que piden una ambientación; los objetos Enspelled, Goblin Jumper Ropes, Repeating Shot y Spiked Shield; del libro de WoW, las clases héroe (Death Knight, Demon Hunter y Evoker) con sus conjuros, la dote Hot Streak y el crafteo. Vale igual para la mesa de Rookies.',
   houseRules: [
     'No hay flanqueo.',
     'Poción en uno mismo: Acción adicional; en otro: Acción.',
@@ -38,21 +39,113 @@ export const LIGA = {
     'Los espacios de sintonía se comparten con familiares e invocaciones.',
     'Los familiares actúan siempre después de su dueño.',
     'Se requiere competencia para usar las propiedades mágicas de un objeto.',
-    'El downtime en el Café sucede en tiempo real.',
+    'El downtime en el Café sucede en tiempo real: no se permiten «desfases» (por ejemplo, hijos que crecen un año en un mes).',
+    'Los Artificers no pueden prestar armaduras ni equipo +1 a otro personaje.',
+  ],
+  // Progresión, loot y objetos propios de la Liga (guía T3)
+  progresion: [
+    'Se sube de nivel por experiencia: cada sesión da experiencia, haya combate o no. El DM puede dar algo extra a quien destaque en la mesa.',
+    'Un personaje suma la experiencia de dos partidas por semana. Si juega una tercera, cuentan las dos más altas.',
+    'Se permite multiclase.',
+    'Campaña West Marches: mejor un trasfondo corto; los DM no pueden armar arcos individuales para cada personaje. Nada de metagaming.',
+  ],
+  lootTienda: [
+    'En la tienda se puede comprar cualquier objeto del PHB y los componentes materiales (por ejemplo, gemas de 300 po).',
+    'El loot con valor en oro (un collar de 200 po) se reparte entre todo el grupo al terminar la sesión: nadie se lo queda solo.',
+    'Todo el loot lo ven todos los personajes: no se puede lootear a escondidas.',
+    'Robar a un compañero, hacer trampa o metagamear en exceso se penaliza.',
+  ],
+  homebrew: [
+    ['Scroll dorado', 'Un pergamino que puede usar cualquier personaje con la dote «Spellcaster».'],
+    ['Arma masterwork', 'Arma con +1, +2 o +3 que no cuenta como mágica.'],
+  ],
+  // Objetos uncommon que no se pueden tener al empezar (tampoco por la tabla de beneficios)
+  itemsInicioRestringidos: [
+    'Objetos que mejoran tu CA (por ejemplo, Cloak of Protection)',
+    'Objetos que suben una característica o la llevan a 19',
+    'Objetos que dan velocidad de vuelo (Broom of Flying, Winged Boots)',
+    'Armas o armaduras de un mineral especial (adamantina…)',
+    'Objetos Enspelled',
+    'Objetos del Deck of Many Things',
+    'Instrument of the Bards',
+    'Robe of Useful Items',
+  ],
+  // Bastiones de la T3: islotes o islas artificiales en el Mar del Medio
+  bastionReglas: [
+    'Crear un bastión pide como mínimo 3 personajes de nivel 5; al empezar la temporada, como máximo 5 jugadores.',
+    'El segundo personaje de un jugador que quiera sumarse paga una cuota de 1500 po.',
+    'Un personaje solo puede estar en un bastión a la vez; pueden vivir en él personajes de cualquier nivel.',
+    'Cada personaje que entra reduce 4 días la construcción de un edificio (mínimo una semana).',
+    'Islote: tierra recién alzada; necesita el patronazgo de Edín, Pravia o una Ciudad Inundada, y todos sus miembros deben ser de la misma facción.',
+    'Isla artificial: plataforma sobre pilotes o cascos; puede ser independiente o aceptar un patrón.',
+    'Las reglas de construcción son las del Manual de Outposts (solo cambia la ambientación). Los eventos de bastión usan tablas propias.',
+    'Es opcional: quien entra se compromete a leer sus reglas y a mantener el roleplay con los pies en la tierra.',
+  ],
+  // Religiones de Meánbhith (documento «Religiones de Meánbhit · T3»). Cada una con las clases y subclases que
+  // le van; es ambientación: no bloquea nada. Para sumar otra, agrega una entrada con la misma forma.
+  religiones: [
+    { id: 'luz', nombre: 'La Luz', alineamiento: 'Legal neutral', region: 'Religión principal de Pravia',
+      texto: 'La Iglesia Ortodoxa de la Revelación Divina mediante la Luz Celestial adora los mensajes del Arcángel Armisael, que llevaron a un pueblo antiguo a cruzar el mar hasta el norte de Meánbhith. Es monoteísta y niega a los demás dioses. Predica que la realidad está por acabarse y que solo la disciplina y el orden frenan a la oscuridad que devora mundos.',
+      detalles: ['Los Archimandritas interpretan los rayos de luz que caen sobre la Gran Basílica de Svetgrad.', 'La Cofradía de Sombras (clérigos, paladines, asesinos y bárbaros zelotes) caza amenazas infernales: en Pravia a la vista, en Edín en secreto.'],
+      clases: [['clerigo', 'Vida, Luz, Disciplina, Guerra'], ['barbaro', 'Senda del Zelote'], ['paladin', 'Devoción, Gloria, Venganza, lo Sagrado'], ['bardo', 'Conocimiento, Valor'], ['brujo', 'Patrón Celestial']],
+      notaDm: 'Si la Canción del Creador se inspira en el cristianismo medieval, la Luz es su contraparte ortodoxa: más barroca e intransigente.' },
+    { id: 'mareas', nombre: 'Culto a las Mareas', alineamiento: 'Caótico neutral', region: 'Ciudades Inundadas y norte de Edín',
+      texto: 'Casi todo navegante se encomienda a las mareas antes de zarpar, a menudo con canciones alegres en las primeras horas de viaje. No tiene institución y sus ritos son dispersos; las navieras contratan druidas y chamanes para bendecir los barcos nuevos.',
+      detalles: ['Las religiones organizadas lo ven como superstición, pero muchos capitanes juran haber visto intervenciones en alta mar.', 'Los más devotos dicen recibir instrucciones del mar y creen que el culto mantiene a las bestias del océano lejos del Mar del Medio.'],
+      clases: [['brujo', 'Patrón Primigenio (Great Old One)'], ['druida', 'Círculo del Mar, de las Estrellas, de la Luna']] },
+    { id: 'ingenios', nombre: 'El Señor de los Ingenios', alineamiento: 'Neutral bueno', region: 'Ciudades de Edín',
+      texto: 'Patrón de obreros, orfebres y artífices. Sus fieles creen que el mundo era una llanura hasta que el Señor tomó su martillo y dio forma a continentes, montañas y ríos. Es la deidad principal de Carvalhal; sus ritos son simples, porque le importan las obras y no las palabras.',
+      detalles: ['Las facciones nacionalistas de Edín lo atan a la identidad sureña.', 'Dicen que visita los talleres de sus devotos como un trabajador que todos sienten conocido, pero cuyo nombre nadie recuerda.'],
+      clases: [['clerigo', 'Conocimiento, Vida, Arcano'], ['paladin', 'Devoción'], ['bardo', 'Valor'], ['druida', 'Círculo de las Alimañas']] },
+    { id: 'cazadora', nombre: 'La Cazadora', alineamiento: 'Neutral', region: 'Bosques de Pravia y Edín',
+      texto: 'Los círculos druídicos adoran a la Cazadora, guerrera salvaje con lanza y arco que rastrea y castiga a quien profana los bosques. Es deidad de venganza y de protección de la naturaleza.',
+      detalles: ['Su flecha persigue al pecador y lo alcanza en el corazón, tarde o temprano.', 'Resiente al Señor de los Ingenios por haberse llevado a la gente a las ciudades: ambos cultos se detestan.'],
+      clases: [['clerigo', 'Luz'], ['paladin', 'Venganza, los Ancestros'], ['bardo', 'Valor'], ['druida', 'Círculo de la Tierra, del Mar'], ['barbaro', 'Senda del Árbol del Mundo, de los Elementos']] },
+    { id: 'viajero', nombre: 'El Viajero', alineamiento: 'Caótico bueno', region: 'Ciudades de todo el mundo',
+      texto: 'Patrón de las artes, la ilusión y el engaño, adorado sobre todo por trovadores e ilusionistas. Vaga entre los planos y pasa largas temporadas en el Feywild. Se presenta como un consejero amable, alguien que reescribe leyes a favor de los desposeídos o un bardo que pide monedas.',
+      detalles: ['Vela por la gente común… pero nunca aceptes un favor del Viajero: lo cobrará tarde o temprano, para fines difíciles de entender.'],
+      clases: [['clerigo', 'Engaño'], ['brujo', 'Patrón Feérico (Archfey)'], ['bardo', 'Danza, Glamour']] },
+    { id: 'mecanismo', nombre: 'El Mecanismo', alineamiento: 'Legal neutral', region: 'Torre Resonante',
+      texto: 'Al terminar la unificación de Pravia, el Zar Gustav decretó que la Torre Resonante seguiría independiente mientras sirviera a la Luz. Es el único lugar del continente norte donde la Cofradía no puede entrar. Sus discípulos bendicen y agradecen a algo vago que llaman «el Mecanismo», que mantiene el andar del mundo.',
+      detalles: ['Los pocos que los vieron en acción los han visto lanzar invocaciones en su nombre.', 'Su secretismo deja poca documentación, pero los eruditos no dudan en llamarlo deidad.'],
+      clases: [['clerigo', 'Conocimiento'], ['brujo', 'Patrón Vestigio'], ['bardo', 'Conocimiento']] },
+    { id: 'timno', nombre: 'Timnó', alineamiento: 'Neutral malvado', region: 'Norte de Pravia; cultos en el resto del mundo',
+      texto: 'Dios de la muerte, la oscuridad y el más allá. Antes de la Luz, las regiones remotas de la Desolación lo adoraban abiertamente. Una pintura antigua de la familia Vostok lo muestra como un mago esquelético que guía hordas de no muertos por la nieve contra una escuadra de ángeles.',
+      detalles: ['La Luz quemó en las plazas a los caciques y chamanes que decían servirle, pero quedan rezagos.', 'Se dice que quien le rinde culto y cruza la Desolación de noche es protegido por los espíritus de sus antepasados.', 'En Edín es costumbre encender una vela y rogarle que no se lleve aún a los seres queridos.'],
+      clases: [['clerigo', 'Arcano, Tumba, Sombra'], ['brujo', 'Patrón Imperecedero (Undying)'], ['bardo', 'Espíritus'], ['paladin', 'Juramento de la Hoja de Ébano (prohibido en la Liga: clase héroe de WoW)']] },
+  ],
+  // Lo que queda fuera de la Liga, en detalle (se muestra en «Detalles baneados para la Liga»)
+  baneados: [
+    { que: 'Conjuros', items: ['Silvery Barbs (Púas Plateadas)', 'Goodberry (Buenas Bayas): se oculta de la lista', 'Aura of Evasion (Aura de Evasión)', 'Conjuros de 2014 que no se republicaron en 2024', 'Los conjuros de las clases héroe del libro de WoW (Death Knight, Demon Hunter y Evoker)'] },
+    { que: 'Clases y subclases', items: ['Clases héroe del libro de WoW: Death Knight (Juramento de la Hoja de Ébano), Demon Hunter y Evoker', 'Cualquier clase o subclase de un libro de 2014'] },
+    { que: 'Dotes', items: ['Todas las dotes de Arcana Unleashed', 'Hot Streak (libro de WoW)', 'Inscription Adept y el resto del crafteo del libro de WoW', 'Dotes que piden una ambientación: Marcas de Dragón (y sus versiones mayores), Boon of Siberys y los Dones Oscuros de Ravenloft'] },
+    { que: 'Trasfondos', items: ['Los que dan una dote de Arcana Unleashed', 'Los que piden una ambientación: herederos de casa de Eberron (House … Heir) y Aberrant Heir; Mist Wanderer y Spirit Medium de Ravenloft', 'Sí se permiten Haunted One e Investigator, con su dote normal (Survivor o Sharp Eye), no con el Don Oscuro'] },
+    { que: 'Libros', items: ['Todo lo de los libros de 2014', 'Se permiten los libros de D&D 2024: PHB, Heroes of Faerûn, Astarion’s Book of Hungers, Eberron: Forge of the Artificer, Lorwyn: First Light, Netheril’s Fall, Ravenloft: The Horrors Within, Arcana Unleashed (con sus baneos) y el de WoW (con sus baneos). Sin excepciones.'] },
+    { que: 'Personaje', items: ['Alineamientos malvados (legal, neutral o caótico malvado)', 'Características que no se hagan con compra de 27 puntos', 'Personajes sin facción de origen'] },
+    { que: 'Objetos', items: ['Objetos Enspelled', 'Goblin Jumper Ropes', 'Repeating Shot', 'Spiked Shield', 'Los Artificers no pueden prestar armaduras ni equipo +1 a otro personaje'] },
+    { que: 'Objetos de inicio (personajes del reset)', items: ['Objetos que mejoran tu CA (Cloak of Protection…)', 'Objetos que suben una característica o la llevan a 19', 'Objetos que dan vuelo (Broom of Flying, Winged Boots)', 'Armas o armaduras de mineral especial (adamantina…)', 'Objetos Enspelled o del Deck of Many Things', 'Instrument of the Bards y Robe of Useful Items'] },
+    { que: 'Libro de WoW', items: ['Clases héroe: Death Knight, Demon Hunter y Evoker, con los conjuros propios de esas subclases', 'La dote Hot Streak', 'Las opciones de crafteo (se evaluarán para la próxima temporada)', 'Sí se permiten los demás conjuros del libro'] },
   ],
   // Rangos por XP combinada de la temporada anterior. Los beneficios se acumulan, salvo el nivel de inicio (se usa el más alto).
+  // objetos: lo que da el rango y no es carta (va al Baúl; los mágicos los aprueba el DM y respetan los de inicio restringidos)
   rangos: [
     { n: 0, nombre: 'Sin rango', xp: 0 },
-    { n: 1, nombre: 'Rango I', xp: 2700, cartas: ['recomendacion'] },
-    { n: 2, nombre: 'Rango II', xp: 6500 },
-    { n: 3, nombre: 'Rango III', xp: 14000, nivelInicio: 4 },
-    { n: 4, nombre: 'Rango IV', xp: 23000, cartas: ['favor'] },
+    { n: 1, nombre: 'Rango I', xp: 2700, cartas: ['recomendacion'], objetos: ['2 pociones de curación menor', '50 po'] },
+    { n: 2, nombre: 'Rango II', xp: 6500, cartas: ['pildora-ii'], objetos: ['Un objeto mágico común a elegir'] },
+    { n: 3, nombre: 'Rango III', xp: 14000, nivelInicio: 4, objetos: ['Un arma masterwork +1 o una Wand of the War Mage +1'] },
+    { n: 4, nombre: 'Rango IV', xp: 23000, cartas: ['favor', 'babel'] },
     { n: 5, nombre: 'Rango V', xp: 34000, nivelInicio: 5, cartas: ['nombre-conocido'] },
-    { n: 6, nombre: 'Rango VI', xp: 48000 },
-    { n: 7, nombre: 'Rango VII', xp: 64000, cartas: ['tablilla'] },
-    { n: 8, nombre: 'Rango VIII', xp: 85000, cartas: ['archivo'] },
-    { n: 9, nombre: 'Rango IX', xp: 100000 },
+    { n: 6, nombre: 'Rango VI', xp: 48000, objetos: ['Dos a elegir: 3 antitoxinas · 2 aguas benditas (25 po) · Sending Stones · Glamerweave (común) · Horn of Silent Alarm'] },
+    { n: 7, nombre: 'Rango VII', xp: 64000, cartas: ['tablilla'], objetos: ['Un objeto mágico uncommon'] },
+    { n: 8, nombre: 'Rango VIII', xp: 85000, cartas: ['archivo'], objetos: ['300 po', '1 punto de loot extra en el primer evento de la temporada'] },
+    { n: 9, nombre: 'Rango IX', xp: 100000, objetos: ['4500 PX para tu personaje', 'Un objeto mágico uncommon adicional'] },
   ],
+  // Rango II: una de tres opciones (cada una son 2 consumibles que se vuelven cartas)
+  pildorasII: {
+    esquizofrenia: { nombre: 'Píldora de la Esquizofrenia Salvaje', n: 2, efecto: 'el efecto de <i>Hablar con los Animales</i>; la puede usar cualquiera' },
+    disfraz: { nombre: 'Scroll dorado de Disfrazarse', n: 2, efecto: 'el efecto de <i>Disfrazarse</i>; lo puede usar cualquiera con la dote «Spellcaster»' },
+    heroico: { nombre: 'Píldora del Soldado Heroico', n: 2, efecto: 'el efecto de <i>Heroísmo</i> de nivel 1; la puede usar cualquiera (PG temporales según tu mod. de CON)' },
+  },
 };
 
 // Libros de D&D 2024 (para marcar de dónde sale una carta o conjuro propio). abrev = lo que se ve en la carta.
@@ -65,6 +158,7 @@ export const LIBROS = [
   { id: 'rhw', name: 'Ravenloft: The Horrors Within', abrev: 'RHW' },
   { id: 'au', name: 'Arcana Unleashed', abrev: 'AU' },
   { id: 'wow', name: 'Dungeons & Dragons: World of Warcraft', abrev: 'WoW' },
+  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' }, // la guía de la T3 lo cuenta entre los libros para crear personajes
   // Solo en D&D 2024 libre: la Liga no los permite (con la Liga activa no se ofrecen y lo que los use queda marcado)
   { id: '2014', name: 'Libros de 2014', abrev: '2014', soloGeneral: true },
   { id: 'otro', name: 'Otro / casero', abrev: '' },
@@ -75,7 +169,6 @@ export const LIBROS_NO_PERMITIDOS = [];
 // Se reconocen por si algo viejo los nombra.
 export const LIBROS_DM = [
   { id: 'aif', name: 'Adventures in Faerûn', abrev: 'AiF' },
-  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' },
 ];
 // Una entrada puede ser de varios libros a la vez («abh,rhw»: el Dhampir sale en los dos). Basta con marcar uno.
 export const partesLibro = (id) => String(id || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -157,6 +250,7 @@ export function prohibidoLiga(item, tipo) {
   const nombre = item?.name || item?.nombre || '';
   const k = n_(nombre);
   if (/hot\s*streak/i.test(nombre)) return 'La dote Hot Streak (libro de WoW) está prohibida.';
+  if (/enspelled|goblin jumper rope|repeating shot|spiked shield|escudo con p[uú]as/i.test(nombre)) return `«${nombre}» es un objeto baneado en la Liga.`;
   if (CONJUROS_PROHIBIDOS.test(nombre) && (tipo === 'conjuro' || tipo === 'carta' || tipo === 'dote')) return `«${nombre}» está prohibido en la Liga.`;
   if (WOW_HEROE.has(k) && (!l || /wow/.test(l))) return tipo === 'conjuro' ? `«${nombre}» es un conjuro de clase héroe del libro de WoW: prohibido.` : `«${nombre}» es de una clase héroe del libro de WoW (Death Knight, Demon Hunter o Evoker): prohibida.`;
   if (WOW_CRAFTEO.has(k)) return `«${nombre}» es de crafteo del libro de WoW: prohibido.`;
@@ -170,6 +264,9 @@ export function prohibidoLiga(item, tipo) {
 }
 
 export const faccionLiga = (id) => LIGA.facciones.find((f) => f.id === id) || null;
+export const religionLiga = (id) => (LIGA.religiones || []).find((r) => r.id === id) || null;
+// ¿La clase del personaje aparece entre las de esa religión? Devuelve las subclases sugeridas, o ''
+export const encajaReligion = (rel, classId) => (rel?.clases || []).find(([c]) => c === classId)?.[1] || '';
 
 // Nivel de inicio permitido según mesa y rango (no se suman: vale el más alto)
 export function nivelInicioLiga(liga) {
@@ -202,6 +299,13 @@ export function cartasLiga(ch) {
   out.push({ ...base, key: 'liga_pocion', cost: 'BA', tag: `Regla de la casa · ${LIGA.sede}`, name: 'Beber una poción',
     desc: '<b>En ti:</b> Acción adicional. <b>A otra criatura:</b> Acción.<br>No puedes tener más de <b>una poción activa</b> en ti a la vez.',
     left: 'En otro: Acción', right: 'Regla de la casa' });
+  // Fe del personaje (opcional): una carta con su dios y lo que enseña
+  const rel = religionLiga(liga.religion);
+  if (rel) {
+    out.push({ ...base, key: 'liga_fe', cost: 'Pasiva', passive: true, tag: `Fe · ${LIGA.mundo}`, name: rel.nombre,
+      desc: `${esc(rel.texto)}<br><b>Alineamiento:</b> ${esc(rel.alineamiento)} · <b>Región:</b> ${esc(rel.region)}`,
+      left: rel.alineamiento, right: 'Fe' });
+  }
   const ben = beneficiosLiga(liga);
   if (ben.includes('recomendacion')) {
     const patron = liga.recomendacion?.patron?.trim();
@@ -214,6 +318,17 @@ export function cartasLiga(ch) {
     out.push({ ...base, key: 'liga_favor', cost: 'Gratis', tag: 'Beneficio · Rango IV', name: 'Favor de Facción', uses: { n: 1, rest: 'T' },
       desc: `Una vez en la temporada, preséntalo ante un dirigente de ${f ? `<b>${f.name}</b>` : 'tu facción'} para pedir <b>refugio, salvoconducto, información o ayuda</b>.`,
       left: '1 por temporada', right: 'Consumible' });
+  }
+  if (ben.includes('pildora-ii')) {
+    const op = LIGA.pildorasII[liga.pildoraII];
+    out.push({ ...base, key: 'liga_pildora2', cost: '1A', tag: 'Beneficio · Rango II', name: op ? op.nombre : 'Beneficio del Rango II', uses: { n: op?.n || 2, rest: 'T' },
+      desc: op ? `Consumible (×${op.n}). Da ${op.efecto}.` : 'Elige en la Liga una de las tres opciones: Píldora de la Esquizofrenia Salvaje, Scroll dorado de Disfrazarse o Píldora del Soldado Heroico (2 de cada una).',
+      left: op ? `×${op.n} · consumible` : 'Elige la opción', right: 'Rango II' });
+  }
+  if (ben.includes('babel')) {
+    out.push({ ...base, key: 'liga_babel', cost: '1A', tag: 'Beneficio · Rango IV', name: 'Píldora de Babel', uses: { n: 3, rest: 'T' },
+      desc: 'Consumible (×3). Da el efecto de <i>Don de Lenguas</i>; la puede usar cualquiera.',
+      left: '×3 · consumible', right: 'Rango IV' });
   }
   if (ben.includes('nombre-conocido')) {
     const ciudad = liga.ciudad?.trim();

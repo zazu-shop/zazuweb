@@ -11,7 +11,7 @@ import EditorRasgos from './EditorRasgos';
 
 const ABS = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
 const ARMADURAS = [['Ligera', 'Ligera'], ['Media', 'Media'], ['Pesada', 'Pesada'], ['escudo', 'Escudo']];
-export default function PanelClasePropia({ ch, update, userId }) {
+export default function PanelClasePropia({ ch, update, userId, esAdmin = false }) {
   const def = { ...CLASE_PROPIA_VACIA, ...(ch.clasePropia || {}) };
   const set = (patch) => update((c) => ({ clasePropia: { ...CLASE_PROPIA_VACIA, ...(c.clasePropia || {}), ...patch } }));
   const [busca, setBusca] = useState('');
@@ -53,12 +53,12 @@ export default function PanelClasePropia({ ch, update, userId }) {
     <div className="zc-box zcp">
       <h4>{def?.bib ? 'Clase del club' : 'Clase propia'}</h4>
       <Plegable def={def} resumen={TIPO_CLASE.resumen(def)}>
-      <p className="zc-hint">Para clases de otros libros (por ejemplo, el Artificer). Escribe sus datos con el libro en la mano y publícala en la biblioteca del club, o pásala como archivo .json.</p>
+      <p className="zc-hint">Para clases de otros libros (por ejemplo, el Artificer). Escribe sus datos con el libro en la mano y publícala en la biblioteca del club{esAdmin ? ', o pásala como archivo .json' : ''}.</p>
       <BarraBiblioteca tipo={TIPO_CLASE} def={def} userId={userId} aplicar={aplicar} setMsg={setMsg} />
       <div className="zcp-acc">
         <button className="zc-btn" onClick={exportar}>Exportar clase (.json)</button>
-        <button className="zc-btn" onClick={() => archivo.current?.click()}>Importar clase</button>
-        <input ref={archivo} type="file" accept="application/json,.json" hidden onChange={(e) => { if (e.target.files?.[0]) importar(e.target.files[0]); e.target.value = ''; }} />
+        {esAdmin && <button className="zc-btn" onClick={() => archivo.current?.click()}>Importar clase</button>}
+        {esAdmin && <input ref={archivo} type="file" accept="application/json,.json" hidden onChange={(e) => { if (e.target.files?.[0]) importar(e.target.files[0]); e.target.value = ''; }} />}
       </div>
       {msg && <p className="zc-hint" role="status">{msg}</p>}
 

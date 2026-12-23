@@ -11,6 +11,7 @@ const SECCIONES = [
   { to: "/admin/festines", label: "Festines" },
   { to: "/bitacora/editar", label: "Bitácora" }, // Nota: esta ruta no empieza con /admin
   { to: "/admin/editores", label: "Editores" },
+  { to: "/admin/mesas", label: "Mesas" },
 ];
 
 export default function AdminBar() {

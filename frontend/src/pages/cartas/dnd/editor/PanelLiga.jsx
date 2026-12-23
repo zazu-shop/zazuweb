@@ -1,9 +1,10 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\editor\PanelLiga.jsx
 // Opción «Reglas de la Liga de Aventureros» (El Café de Javier): facción de origen, mesa, rango de beneficios y avisos.
-import { LIGA, faccionLiga, nivelInicioLiga, beneficiosLiga, avisosLiga } from '../datos/ligaT3';
+import { LIGA, faccionLiga, nivelInicioLiga, beneficiosLiga, avisosLiga, religionLiga, encajaReligion } from '../datos/ligaT3';
+import { CLASSES } from '../datos/dndData';
 import { SPECIES } from '../datos/dndData';
 
-const VACIA = { activa: false, mesa: 'regular', faccion: '', rango: 0, alineamiento: '', creacion: true, recomendacion: { patron: '', condicion: '' }, ciudad: '', secreto: '', bastion: { nombre: '', tipo: '' } };
+const VACIA = { activa: false, mesa: 'regular', faccion: '', religion: '', pildoraII: '', rango: 0, alineamiento: '', creacion: true, recomendacion: { patron: '', condicion: '' }, ciudad: '', secreto: '', bastion: { nombre: '', tipo: '' } };
 
 export default function PanelLiga({ ch, d, metodo, update }) {
   const liga = { ...VACIA, ...(ch.liga || {}) };
@@ -58,6 +59,29 @@ export default function PanelLiga({ ch, d, metodo, update }) {
           </div>
           {f && <p className="zc-muted zl-info">{f.gobierno} {f.geografia} <b>Religión:</b> {f.religion}</p>}
 
+          {(LIGA.religiones || []).length > 0 && (() => {
+            const rel = religionLiga(liga.religion);
+            const encaja = rel ? encajaReligion(rel, ch.classId) : '';
+            return (
+              <>
+                <p className="zl-sub">Fe <em>(opcional · se vuelve una carta)</em></p>
+                <label className="zc-field"><span>Religión o deidad</span>
+                  <select value={liga.religion || ''} onChange={(e) => set({ religion: e.target.value })}>
+                    <option value="">Sin fe declarada</option>
+                    {LIGA.religiones.map((r) => <option key={r.id} value={r.id}>{r.nombre} · {r.alineamiento}{encajaReligion(r, ch.classId) ? ' · encaja con tu clase' : ''}</option>)}
+                  </select>
+                </label>
+                {rel && (
+                  <div className="zl-religion">
+                    <p><b>{rel.nombre}</b> <small>{rel.alineamiento} · {rel.region}</small></p>
+                    <p className="zc-muted">{rel.texto}</p>
+                    {encaja && <p className="zl-info">Tu clase ({CLASSES[ch.classId]?.name || ch.classId}) es de las que siguen esta fe: <b>{encaja}</b>.</p>}
+                  </div>
+                )}
+              </>
+            );
+          })()}
+
           {(ben.includes('recomendacion') || ben.includes('nombre-conocido') || ben.includes('archivo')) && <p className="zl-sub">Tus beneficios (se vuelven cartas)</p>}
           {ben.includes('recomendacion') && (
             <div className="zl-fila">
@@ -79,6 +103,25 @@ export default function PanelLiga({ ch, d, metodo, update }) {
               <textarea rows={2} value={liga.secreto} maxLength={400} onChange={(e) => set({ secreto: e.target.value })} />
             </label>
           )}
+          {ben.includes('pildora-ii') && (
+            <label className="zc-field"><span>Rango II · elige una opción (2 consumibles, se vuelven carta)</span>
+              <select value={liga.pildoraII || ''} onChange={(e) => set({ pildoraII: e.target.value })}>
+                <option value="">Elige…</option>
+                {Object.entries(LIGA.pildorasII).map(([k, o]) => <option key={k} value={k}>{o.nombre} ×{o.n}</option>)}
+              </select>
+            </label>
+          )}
+          {(() => {
+            // Lo que da el rango y no es carta: va al Baúl (los mágicos los aprueba el DM)
+            const objs = liga.mesa === 'rookies' ? [] : LIGA.rangos.filter((r) => r.n <= (Number(liga.rango) || 0) && r.objetos).flatMap((r) => r.objetos.map((o) => `${r.nombre}: ${o}`));
+            return objs.length > 0 && (
+              <div className="zl-objetos">
+                <p className="zl-sub">Objetos de tu rango <em>(anótalos en el Baúl)</em></p>
+                <ul>{objs.map((o) => <li key={o}>{o}</li>)}</ul>
+                <p className="zc-muted">Los objetos mágicos y los favores los aprueba el DM, deben encajar en {LIGA.mundo} y respetar la lista de objetos de inicio restringidos.</p>
+              </div>
+            );
+          })()}
           {ben.some((b) => ['favor', 'tablilla'].includes(b)) && (
             <p className="zc-muted">{[ben.includes('favor') && 'Favor de Facción', ben.includes('tablilla') && 'Tablilla de Cera'].filter(Boolean).join(' y ')}: cartas de 1 uso por temporada (no se recuperan al descansar).</p>
           )}
@@ -98,11 +141,42 @@ export default function PanelLiga({ ch, d, metodo, update }) {
               </label>
             </div>
             {liga.bastion.tipo === 'islote' && <p className="zc-muted">En un islote, todos los miembros del bastión deben ser de la misma facción.</p>}
+            <ul>{(LIGA.bastionReglas || []).map((r) => <li key={r}>{r}</li>)}</ul>
+          </details>
+
+          <details className="zl-mas">
+            <summary>Religiones de {LIGA.mundo} (lore de la temporada)</summary>
+            <div className="zl-religiones">
+              {(LIGA.religiones || []).map((r) => (
+                <article key={r.id} className={liga.religion === r.id ? 'is-on' : ''}>
+                  <b>{r.nombre}</b> <small>{r.alineamiento} · {r.region}</small>
+                  <p>{r.texto}</p>
+                  {r.detalles?.length > 0 && <ul>{r.detalles.map((x) => <li key={x}>{x}</li>)}</ul>}
+                  <p className="zc-muted"><b>Clases y subclases afines:</b> {r.clases.map(([c, t]) => `${CLASSES[c]?.name || c}: ${t}`).join(' · ')}</p>
+                </article>
+              ))}
+            </div>
+          </details>
+
+          <details className="zl-mas">
+            <summary>Detalles baneados para la Liga</summary>
+            <p className="zc-muted">Lo que queda fuera de la {LIGA.nombre}. Vale igual para la mesa de Rookies. La app lo marca cuando aparece (en tus cartas, conjuros, dotes o en lo cargado del club), pero el DM tiene la última palabra.</p>
+            <dl className="zl-baneados">
+              {(LIGA.baneados || []).map((g) => (
+                <div key={g.que}><dt>{g.que}</dt><dd><ul>{g.items.map((x) => <li key={x}>{x}</li>)}</ul></dd></div>
+              ))}
+            </dl>
           </details>
 
           <details className="zl-mas">
             <summary>Reglas de la casa y prohibiciones</summary>
             <ul>{LIGA.houseRules.map((r) => <li key={r}>{r}</li>)}</ul>
+            <p className="zl-sub">Progresión</p>
+            <ul>{(LIGA.progresion || []).map((r) => <li key={r}>{r}</li>)}</ul>
+            <p className="zl-sub">Loot y tienda</p>
+            <ul>{(LIGA.lootTienda || []).map((r) => <li key={r}>{r}</li>)}</ul>
+            <p className="zl-sub">Objetos propios de la Liga</p>
+            <ul>{(LIGA.homebrew || []).map(([n, t]) => <li key={n}><b>{n}:</b> {t}</li>)}</ul>
             <p className="zc-muted"><b>Prohibido:</b> {LIGA.prohibidosTexto} <i>Buenas Bayas</i> queda oculta; lo prohibido de otros libros (cargado del club o en tus conjuros y cartas propias) se marca en rojo y sale en los avisos de arriba.</p>
           </details>
 

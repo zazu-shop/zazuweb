@@ -69,7 +69,21 @@ export const nombreTipo = (tipo) => {
 };
 const tonoDe = (tipo, cura) => (cura ? 'cura' : TONOS[String(tipo || '').toLowerCase()] || '');
 
-export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null }) {
+// Una línea para la crónica del modo mesa: «Ballesta ligera: 17 para impactar (con ventaja)»
+function resumenTirada(tirada, r, esCura) {
+  const t = tirada.titulo || 'Tirada';
+  if (r.tipo === 'golpe') {
+    const vals = (r.golpes || [r]).map((g) => `${g.total}${g.nat20 ? ' (¡20 natural!)' : g.nat1 ? ' (1 natural)' : ''}`).join(', ');
+    return `${t}: ${vals}${tirada.prueba ? '' : ' para impactar'}${r.ventaja && r.ventaja !== 'normal' ? ` con ${r.ventaja}` : ''}`;
+  }
+  if (r.tipo === 'libre') return `${t}: ${r.total} (${r.dados.join(' + ')}${r.fijo ? ` ${r.fijo > 0 ? '+' : '−'} ${Math.abs(r.fijo)}` : ''})`;
+  return `${t}: ${r.total} ${esCura ? 'PG recuperados' : 'de daño'}${r.critico ? ' (crítico)' : ''}`;
+}
+
+// suerte: puntos de Afortunado que quedan · inspiracion: tiene Inspiración Heroica · tirada.mediano: repite los 1 naturales
+// esperaDm: en la mesa, tras tirar el golpe la ventana espera a que el DM anuncie si impacta (se cierra sola y
+// vuelve abierta en «Preparar daño» cuando lo anuncia)
+export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null, onResultado = null, suerte = 0, onSuerte = null, inspiracion = false, onInspiracion = null, esperaDm = false }) {
   // tirada: { titulo, tipo: 'golpe'|'dano'|'libre', golpe, dano, tipoDano, caras, veces, nombreVez }
   // Flujo: golpe → preparar (elegir extras) → daño. El daño directo también pasa por «preparar», salvo curaciones.
   const esCura = /^PG/i.test(tirada.tipoDano || '');
@@ -78,7 +92,7 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
   // Nada se tira al abrir: primero se prepara (ventaja, dados que suman o restan, daño, etc.) y luego se lanza
   const inicial = tirada.tipo === 'dano' ? 'preparar' : tirada.tipo;
   const [modo, setModo] = useState(inicial);
-  const [critico, setCritico] = useState(false);
+  const [critico, setCritico] = useState(!!tirada.critico); // llega en true si el DM anunció un crítico
   const [impactan, setImpactan] = useState(veces);
   // Tipo de daño elegido cuando el conjuro deja escoger (Orbe Cromático, Estallido Hechicero, Arma Elemental…)
   const [tipoSel, setTipoSel] = useState({}); // { base | p0 | p1 | idExtra: 'fuego' }
@@ -101,13 +115,15 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
   const [tiros, setTiros] = useState([]); // dados visibles en daño y dados sueltos: [{ caras, v, tono }]
   const [dosDados, setDosDados] = useState(false);
   // Preparar el d20: dados que suman o restan (Bendición, Guía, Perdición, Inspiración…) y un número fijo
-  const [modD20, setModD20] = useState([]); // [{ id, signo: 1|-1, caras }]
+  const [modD20, setModD20] = useState(() => tirada.modD20Inicial || []); // [{ id, signo: 1|-1, caras }] (los dados que te dieron aliados vienen puestos)
   const [signoD20, setSignoD20] = useState(1);
   const fijoD20 = 0; // los bonos fijos situacionales los declara el DM
   // Dado suelto: cuántos y número fijo
   const [cantLibre, setCantLibre] = useState(1);
   const [fijoLibre, setFijoLibre] = useState(0);
   const timer = useRef(null);
+  const [suerteAntes, setSuerteAntes] = useState(false); // gastar un punto de suerte para tirar con Ventaja
+  const [cambio, setCambio] = useState(''); // qué cambió la tirada (Inspiración, Afortunado, Suerte del mediano)
 
   const tirarFuente = (fu, x2, gwf = false) => {
     const f = leerTirada(fu.dmg, true) || { grupos: [], suma: 0 };
@@ -121,8 +137,10 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
     return { name: fu.name, tipo: fu.tipo, tiros, carasT, dados, mod: f.suma, total: dados + f.suma };
   };
 
-  const tirar = (comoCritico = false, tipoForzado, ventajaUsada = ventaja) => {
+  // extraR: datos que viajan con el resultado (repite: reemplaza a la tirada anterior) · mejorDe: d20 que ya salió (Afortunado después de tirar)
+  const tirar = (comoCritico = false, tipoForzado, ventajaUsada = ventaja, extraR = {}, mejorDe = null) => {
     const tipo = tipoForzado || modo;
+    if (tipo === 'golpe' && suerteAntes) { onSuerte?.(); setSuerteAntes(false); setCambio('Afortunado: Ventaja'); ventajaUsada = 'ventaja'; }
     setModo(tipo);
     setGirando(true);
     setDosDados(tipo === 'golpe' && ventajaUsada !== 'normal');
@@ -130,15 +148,24 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
     if (tipo === 'golpe') {
       // Un d20 por proyectil/rayo (Rayo Abrasador, Estallido Sobrenatural); uno solo en lo demás
       const golpes = Array.from({ length: veces }, () => {
-        const a = azar(20);
-        const b = azar(20);
+        // Augurio (Adivinación): el d20 ya está decidido de antemano
+        // Suerte del mediano: un 1 natural se vuelve a tirar (y vale el nuevo)
+        const d20 = () => { const v = azar(20); if (v === 1 && tirada.mediano) { setCambio('Suerte del mediano: repitió un 1'); return azar(20); } return v; };
+        if (mejorDe != null) {
+          const c = d20(); const usado = Math.max(mejorDe, c);
+          const extras = modD20.map((m) => ({ ...m, v: azar(m.caras) * m.signo }));
+          return { dados: [mejorDe, c], usado, extras, fijo: fijoD20, total: usado + tirada.golpe + extras.reduce((t, x) => t + x.v, 0) + fijoD20, nat20: usado === 20, nat1: usado === 1 };
+        }
+        const a = tirada.d20Fijo != null ? tirada.d20Fijo : d20();
+        const b = tirada.d20Fijo != null ? tirada.d20Fijo : d20();
         const usado = ventajaUsada === 'ventaja' ? Math.max(a, b) : ventajaUsada === 'desventaja' ? Math.min(a, b) : a;
         const extras = modD20.map((m) => ({ ...m, v: azar(m.caras) * m.signo }));
         const sumaExtras = extras.reduce((t, x) => t + x.v, 0);
         return { dados: ventajaUsada === 'normal' ? [a] : [a, b], usado, extras, fijo: fijoD20, total: usado + tirada.golpe + sumaExtras + fijoD20, nat20: usado === 20, nat1: usado === 1 };
       });
-      const g0 = golpes[0];
-      r = { tipo, ventaja: ventajaUsada, golpes, ...g0, mod: tirada.golpe, nat20: golpes.some((g) => g.nat20), nat1: golpes.every((g) => g.nat1) };
+      const golpesP = golpes;
+      const g0 = golpesP[0];
+      r = { tipo, ventaja: mejorDe != null ? 'ventaja' : ventajaUsada, golpes: golpesP, ...g0, mod: tirada.golpe, nat20: golpesP.some((g) => g.nat20), nat1: golpesP.every((g) => g.nat1), ...extraR };
     } else if (tipo === 'libre') {
       const dadosL = Array.from({ length: cantLibre }, () => azar(tirada.caras));
       const sumaL = dadosL.reduce((t, x) => t + x, 0);
@@ -178,6 +205,7 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
         setGirando(false);
         setRes(r);
         setTiros(lista);
+        onResultado?.(resumenTirada(tirada, r, esCura), r);
         if (r.tipo === 'golpe' && r.dados.length > 1) { setVisto(r.dados[0]); setVisto2(r.dados[1]); } else setVisto(r.tipo === 'golpe' ? r.usado : r.total);
         if (r.tipo === 'golpe' && veces > 1) setImpactan(r.golpes.filter((g) => !g.nat1).length);
         if (navigator.vibrate) navigator.vibrate(r.nat20 ? [40, 40, 80] : 30);
@@ -186,6 +214,13 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
   };
 
   useEffect(() => () => clearInterval(timer.current), []);
+  // Golpe tirado en la mesa: se deja ver el resultado un momento y la ventana se va hasta que el DM decide
+  const esperando = esperaDm && !!tirada.dano && modo === 'golpe' && !!res && !girando && !res.nat1;
+  useEffect(() => {
+    if (!esperando) return undefined;
+    const t = setTimeout(() => onCerrar(), 2600);
+    return () => clearTimeout(t);
+  }, [esperando, res]); // eslint-disable-line react-hooks/exhaustive-deps
   // Volver a preparar el d20 o el dado suelto (sin tirar)
   const volverAPreparar = (v = ventaja) => { clearInterval(timer.current); setGirando(false); setRes(null); setVisto('?'); setVisto2('?'); setTiros([]); setDosDados(v !== 'normal'); };
   const agregarModD20 = (caras) => setModD20((l) => [...l, { id: `${Date.now()}-${l.length}`, signo: signoD20, caras }]);
@@ -350,6 +385,18 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
         )}
         <div className="zd-acciones">
           {modo === 'golpe' && tirada.notasVentaja?.length > 0 && <p className="zd-notas-vent">{tirada.notasVentaja.join(' · ')}</p>}
+          {modo === 'golpe' && suerte > 0 && !res && (
+            <button className={`zd-critico ${suerteAntes ? 'is-on' : ''}`} onClick={() => setSuerteAntes((v) => !v)}>
+              <span>{suerteAntes ? '✓' : ''}</span> Afortunado: tirar con Ventaja <small>(gasta 1 de {suerte} puntos)</small>
+            </button>
+          )}
+          {modo === 'golpe' && res && cambio && <p className="zd-notas-vent">{cambio}</p>}
+          {modo === 'golpe' && res && !girando && veces === 1 && (inspiracion || suerte > 0) && (
+            <div className="zd-cambiar" role="group" aria-label="Cambiar la tirada">
+              {inspiracion && <button className="zd-btn" onClick={() => { onInspiracion?.(); setCambio('Inspiración Heroica: tirada repetida'); tirar(false, 'golpe', res.ventaja, { repite: true }); }}><span>Inspiración Heroica</span><b>Repetir el d20</b></button>}
+              {suerte > 0 && <button className="zd-btn" onClick={() => { onSuerte?.(); setCambio(`Afortunado: otro d20 (quedan ${suerte - 1})`); tirar(false, 'golpe', 'normal', { repite: true }, res.usado); }}><span>Afortunado ({suerte})</span><b>Otro d20, el mayor</b></button>}
+            </div>
+          )}
           {modo === 'golpe' && (
             <div className="zd-ventaja" role="group" aria-label="Ventaja">
               {[['desventaja', 'Desventaja'], ['normal', 'Normal'], ['ventaja', 'Ventaja']].map(([k, l]) => (
@@ -408,7 +455,14 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null 
             </div>
           )}
           <div className="zd-botones">
-            {tirada.dano && modo === 'golpe' && res && !girando && !res.nat1 && (
+            {esperando && (
+              <div className="zd-espera" role="status">
+                <b>Esperando al DM</b>
+                <span>Le llegó tu {res.total}{res.nat20 ? ' (20 natural)' : ''}. Cuando anuncie que impacta, esta ventana se abre sola para preparar el daño.</span>
+                <button className="zd-espera-ya" onClick={() => prepararDano(res.nat20)}>El DM ya lo dijo: preparar daño</button>
+              </div>
+            )}
+            {!esperaDm && tirada.dano && modo === 'golpe' && res && !girando && !res.nat1 && (
               <button className="zd-btn zd-btn-main" onClick={() => prepararDano(res.nat20)}>
                 <span><IconoDado /> {res.nat20 ? '¡crítico!' : 'impacta'}</span><b>Preparar daño</b>
               </button>

@@ -81,12 +81,24 @@ const LISTA = [
   ['familiar', 'Familiar', 'Otros libros', '#7c3aed', '#ddd6fe', `<path d="M42 32l4-14 8 10h12l8-10 4 14v22c0 12-8 20-18 20s-18-8-18-20z" fill="#92400e" stroke="${ORO}" stroke-width="2" stroke-linejoin="round"/><circle cx="51" cy="38" r="7.5" fill="#fef3c7"/><circle cx="69" cy="38" r="7.5" fill="#fef3c7"/><circle cx="51" cy="38" r="3.5" fill="${OSCURO}"/><circle cx="69" cy="38" r="3.5" fill="${OSCURO}"/><path d="M57 46h6l-3 6z" fill="#f59e0b"/><path d="M52 60l4 3 4-3 4 3 4-3M52 66l4 3 4-3 4 3 4-3" fill="none" stroke="#fcd34d" stroke-width="1.5"/><g fill="#ddd6fe"><circle cx="30" cy="24" r="2"/><circle cx="92" cy="58" r="2"/><circle cx="88" cy="20" r="1.5"/></g>`],
   ['alambique', 'Alquimia', 'Otros libros', '#15803d', '#bbf7d0', `<path d="M45 56h30l7 14c2 4 0 6-4 6H42c-4 0-6-2-4-6z" fill="#4ade80"/><path d="M52 16h16M55 16v20L38 70c-2 4 0 6 4 6h36c4 0 6-2 4-6L65 36V16" fill="none" stroke="#dcfce7" stroke-width="2.5" stroke-linejoin="round"/><g fill="#dcfce7"><circle cx="56" cy="48" r="2.5"/><circle cx="63" cy="40" r="2"/><circle cx="58" cy="30" r="1.5"/></g><path d="M50 64h8" stroke="#166534" stroke-width="2" stroke-linecap="round"/>`],
   ['mapa', 'Mapa', 'Otros libros', '#a16207', '#fde68a', `<path d="M26 24l22-6 24 6 22-6v48l-22 6-24-6-22 6z" fill="#fef3c7" stroke="${ORO}" stroke-width="2" stroke-linejoin="round"/><path d="M48 18v48M72 24v48" stroke="#d6b97a" stroke-width="1.5"/><path d="M34 58c8-10 16 4 24-6s14-14 24-10" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="3 3"/><path d="M80 34l6 6M86 34l-6 6" stroke="#b91c1c" stroke-width="2.5" stroke-linecap="round"/><circle cx="36" cy="32" r="5" fill="none" stroke="#1e3a8a" stroke-width="1.5"/><path d="M36 27v10M31 32h10" stroke="#1e3a8a" stroke-width="1"/>`],
+  // ---------------- Magia y oficios (para que menos cartas compartan dibujo)
+  ['nube', 'Nube y niebla', 'Magia y oficios', '#64748b', '#e2e8f0', `<path d="M30 60a12 12 0 0 1 2-24 18 18 0 0 1 34-6 14 14 0 0 1 24 10 10 10 0 0 1-2 20z" fill="rgba(226,232,240,.35)" stroke="#f1f5f9" stroke-width="2.5" stroke-linejoin="round"/><path d="M34 70h22M62 70h20M44 78h28" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>`],
+  ['telarana', 'Telaraña', 'Magia y oficios', '#52525b', '#e4e4e7', `<g fill="none" stroke="#f4f4f5" stroke-width="1.8"><path d="M60 14v62M30 45h60M38 23l44 44M82 23L38 67"/><path d="M60 24l14 7 7 14-7 14-14 7-14-7-7-14 7-14z"/><path d="M60 34l7 4 4 7-4 7-7 4-7-4-4-7 4-7z"/></g><circle cx="74" cy="56" r="4" fill="#18181b" stroke="#f4f4f5" stroke-width="1.5"/>`],
+  ['enredadera', 'Enredadera', 'Magia y oficios', '#15803d', '#bbf7d0', `<path d="M60 80c0-18-14-22-14-36s14-16 14-28M60 80c0-14 16-18 16-32 0-8-6-12-6-18" fill="none" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/><path d="M46 44c-10-2-14 4-12 10 8 0 12-4 12-10zM76 48c10-4 16 2 14 8-8 1-12-2-14-8zM60 16c-8-6-14-2-14 4 8 2 12 0 14-4z" fill="#22c55e" stroke="#dcfce7" stroke-width="1.5"/>`],
+  ['campana', 'Alarma', 'Magia y oficios', '#a16207', '#fde68a', `<path d="M60 14v6M42 62c0-26 4-40 18-40s18 14 18 40l6 6H36z" fill="${ORO}" stroke="#fffbeb" stroke-width="2" stroke-linejoin="round"/><circle cx="60" cy="74" r="5" fill="#fde68a"/><path d="M28 34c-4 6-4 14 0 20M92 34c4 6 4 14 0 20" fill="none" stroke="#fde68a" stroke-width="2.5" stroke-linecap="round"/>`],
+  ['candado', 'Cerradura', 'Magia y oficios', '#334155', '#cbd5e1', `<path d="M46 42V32a14 14 0 0 1 28 0v10" fill="none" stroke="${METAL}" stroke-width="5"/><rect x="38" y="42" width="44" height="34" rx="4" fill="${ORO}" stroke="#fffbeb" stroke-width="2"/><path d="M60 52a5 5 0 0 0-3 9v7h6v-7a5 5 0 0 0-3-9z" fill="#1e293b"/>`],
+  ['bocadillo', 'Palabras', 'Magia y oficios', '#0e7490', '#a5f3fc', `<path d="M26 22h50a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H50l-14 12v-12H26a8 8 0 0 1-8-8V30a8 8 0 0 1 8-8z" fill="rgba(165,243,252,.25)" stroke="#cffafe" stroke-width="2.5" stroke-linejoin="round"/><path d="M90 40h6a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-4v8l-10-8H70" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linejoin="round"/><path d="M32 36h36M32 46h24" stroke="#ecfeff" stroke-width="3" stroke-linecap="round"/>`],
+  ['pluma', 'Pluma', 'Magia y oficios', '#0369a1', '#bae6fd', `<path d="M38 76c10-20 22-46 48-62-4 22-20 44-40 54" fill="rgba(224,242,254,.85)" stroke="#f0f9ff" stroke-width="2" stroke-linejoin="round"/><path d="M38 76L80 22M54 56l-8-2M62 46l-9-2M70 36l-8-2" stroke="#0c4a6e" stroke-width="1.6" stroke-linecap="round"/>`],
+  ['brujula', 'Rumbo', 'Magia y oficios', '#92400e', '#fde68a', `<circle cx="60" cy="45" r="28" fill="#fef3c7" fill-opacity=".15" stroke="${ORO}" stroke-width="3"/><circle cx="60" cy="45" r="21" fill="none" stroke="#fde68a" stroke-width="1" stroke-dasharray="2 3"/><path d="M60 22l7 23-7 23-7-23z" fill="#dc2626" stroke="#fffbeb" stroke-width="1.2"/><path d="M60 45l7 0-7 23-7-23z" fill="${METAL}"/><circle cx="60" cy="45" r="3" fill="#fffbeb"/>`],
+  ['portal', 'Portal', 'Magia y oficios', '#6d28d9', '#ddd6fe', `<ellipse cx="60" cy="45" rx="22" ry="32" fill="#1e1b4b" stroke="#c4b5fd" stroke-width="4"/><path d="M60 45m-4 0a4 4 0 1 1 8 0a8 8 0 0 1-12 6a12 12 0 0 1 16-16a16 16 0 0 1-18 24" fill="none" stroke="#e9d5ff" stroke-width="2.5" stroke-linecap="round"/><path d="M32 20l4 4M88 20l-4 4M30 70l4-4M90 70l-4-4" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round"/>`],
+  ['bola-cristal', 'Bola de cristal', 'Magia y oficios', '#0284c7', '#bae6fd', `<circle cx="60" cy="40" r="22" fill="rgba(186,230,253,.3)" stroke="#e0f2fe" stroke-width="2.5"/><path d="M50 32a12 12 0 0 1 10-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M42 74l6-14h24l6 14z" fill="${MADERA}" stroke="${ORO}" stroke-width="2" stroke-linejoin="round"/><circle cx="64" cy="44" r="4" fill="#7dd3fc"/>`],
+  ['herramientas', 'Oficio', 'Magia y oficios', '#78350f', '#fcd34d', `<path d="M34 74l26-26" stroke="${MADERA}" stroke-width="6" stroke-linecap="round"/><path d="M54 36l12-12 10 10-12 12z" fill="${METAL}" stroke="${ORO}" stroke-width="2" stroke-linejoin="round"/><path d="M86 74L58 46" stroke="${METAL}" stroke-width="5" stroke-linecap="round"/><path d="M56 30a10 10 0 0 0-12 14l4-2 4 4-2 4a10 10 0 0 0 14-12" fill="none" stroke="${METAL}" stroke-width="4" stroke-linejoin="round"/>`],
 ];
 
 export const GLIFOS = Object.fromEntries(LISTA.map(([id, nombre, grupo, c1, c2, g]) => [id, { nombre, grupo, svg: fondo(c1, c2, g) }]));
 
 // Grupos para la galería
-export const GRUPOS_EXTRA = ['Armas', 'Elementos', 'Rasgos', 'Otros libros'].map((grupo) => ({
+export const GRUPOS_EXTRA = ['Armas', 'Elementos', 'Rasgos', 'Magia y oficios', 'Otros libros'].map((grupo) => ({
   grupo, items: LISTA.filter((x) => x[2] === grupo).map(([id, nombre]) => [id, nombre]),
 }));
 
@@ -103,6 +115,10 @@ export const ARMA_DIBUJO = {
 
 // Palabras en el nombre (o en el texto de un conjuro) → dibujo. Gana la primera que coincida.
 export const REGLAS = [
+  [/pericia|aprendiz de todo|^h[aá]bil$|vers[aá]til|ingenioso|artesan|herramient|experto en/i, 'herramientas'],
+  [/linaje (el[ée]fico|feérico)|herencia fe/i, 'hoja'], [/linaje/i, 'arbol'],
+  [/idioma|ling[uü]ista|elocuen|actor|animador/i, 'bocadillo'],
+  [/viajero|explorador nato|cart[oó]graf|navegante/i, 'brujula'],
   [/estelar|c[oó]smic|constelaci|estrellas/i, 'estrella'],
   [/mar\b|acu[aá]tic|oce[aá]nic|marea/i, 'ola'],
   [/[aá]rbol|ra[ií]ces/i, 'arbol'],
@@ -214,4 +230,30 @@ export const DANO_CONJURO = [
   [/fuego/i, 'fuego'], [/fr[ií]o/i, 'frio'], [/rel[aá]mpago|el[eé]ctric|rayo/i, 'rayo'], [/trueno/i, 'trueno'],
   [/[aá]cido/i, 'acido'], [/veneno/i, 'veneno'], [/necr[oó]tic/i, 'necrotico'], [/radiante/i, 'radiante'],
   [/ps[ií]quic/i, 'psiquico'], [/de fuerza|da[ñn]o de fuerza/i, 'fuerza'], [/cura|recupera.*PG|puntos de golpe/i, 'pocion'],
+];
+
+// Conjuros por su nombre: se prueban antes que el tipo de daño (los que dicen qué hacen mejor que su escuela)
+export const NOMBRE_CONJURO = [
+  [/telara/i, 'telarana'], [/ceguera|visi[oó]n|ojo|mirada|ver lo/i, 'ojo'], [/arma m[aá]gica|arma espiritual|arma elemental|filo|espada/i, 'espada'],
+  [/polimorf|forma (animal|bestial|de)|agrandar|reducir|transformaci/i, 'garra'], [/enmara|zarcillo|espina|plantas|crecimiento|enredadera|lianas/i, 'enredadera'],
+  [/alarma/i, 'campana'], [/cerradura|^abrir|candado|cerrojo/i, 'candado'],
+  [/mensaje|idiomas|lenguas|hablar con|recado|susurr|comunica|sugesti|^amigos|palabra de/i, 'bocadillo'],
+  [/dominar|corona de locura|orden imperiosa|geas|mando/i, 'corona'],
+  [/ca[ií]da de pluma|saltar|levitar|^volar|zancada|trepar|caminar sobre/i, 'pluma'],
+  [/localizar|encontrar el camino|rastro|br[uú]jula/i, 'brujula'],
+  [/puerta dimensional|teletransport|c[ií]rculo de|portal|plano|traslado|retirada/i, 'portal'],
+  [/clarividencia|escudri|adivinaci[oó]n|augurio|ver invisib|detectar pensamientos|visi[oó]n verdadera|comuni[oó]n/i, 'bola-cristal'],
+  [/dormir|ensue[ñn]o|sue[ñn]o/i, 'luna'], [/acelerar|ralentizar|lentitud|detener el tiempo/i, 'reloj'],
+  [/inmovilizar|cadena|atadura|aprisionar/i, 'cadena'], [/confusi|locura|risa|fantasmal/i, 'espiral'],
+  [/disfraz|alterar|apariencia|invisib|m[aá]scara/i, 'mascara'],
+  [/curar|sanar|palabra curativa|regenera|restablecimiento|revivir|resucit|reencarnar|vigor/i, 'corazon'],
+  [/no muerto|muertos|esqueleto|zombi|falsa vida|reposo/i, 'calavera'],
+  [/luz|llama continua|luces danzantes|antorcha/i, 'antorcha'],
+  [/remendar|reparar|fabricar|crear comida|prestidigit|artesan/i, 'herramientas'],
+];
+// Después del tipo de daño: lo que es general (nubes, invocaciones, protecciones)
+export const NOMBRE_CONJURO_DESPUES = [
+  [/nube|niebla|neblina|tormenta|aguanieve|bruma|viento/i, 'nube'],
+  [/invocar|conjurar|sirviente|convocar/i, 'portal'],
+  [/armadura|protecci|escudo|santuario|guarda|resistencia/i, 'escudo'],
 ];

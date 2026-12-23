@@ -66,6 +66,7 @@ export const CLASSES = {
 
   // ---------------------------------------------------------------- BARDO
   bardo: {
+    tools: 'Tres instrumentos musicales (bardo)', toolsMc: 'Un instrumento musical (multiclase de bardo)',
     name: 'Bardo', hitDie: 8, saves: ['DES', 'CAR'], caster: 'full', castAbility: 'CAR', list: 'bardo',
     armor: 'Ligera', art: 'bardo con laúd y sombrero emplumado, taberna animada',
     features: [
@@ -116,6 +117,7 @@ export const CLASSES = {
 
   // ---------------------------------------------------------------- DRUIDA
   druida: {
+    tools: 'Útiles de herborista (druida)',
     name: 'Druida', hitDie: 8, saves: ['INT', 'SAB'], caster: 'full', castAbility: 'SAB', list: 'druida',
     armor: 'Ligera + escudo', art: 'druida con capa de hojas y báculo de raíces, bosque antiguo',
     features: [
@@ -171,6 +173,7 @@ export const CLASSES = {
 
   // ---------------------------------------------------------------- MONJE
   monje: {
+    tools: 'Unas herramientas de artesano o un instrumento musical (monje)',
     name: 'Monje', hitDie: 8, saves: ['FUE', 'DES'], caster: null, list: null,
     armor: 'Ninguna', art: 'monje con túnica sencilla en postura de combate, templo en la montaña',
     features: [
@@ -266,6 +269,7 @@ export const CLASSES = {
 
   // ---------------------------------------------------------------- PÍCARO
   picaro: {
+    tools: 'Herramientas de ladrón (pícaro)', toolsMc: 'Herramientas de ladrón (multiclase de pícaro)',
     name: 'Pícaro', hitDie: 8, saves: ['DES', 'INT'], caster: null, list: null,
     armor: 'Ligera', art: 'pícaro con capucha y dagas, callejón en penumbra',
     features: [

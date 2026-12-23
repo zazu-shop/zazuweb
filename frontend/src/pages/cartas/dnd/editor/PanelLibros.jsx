@@ -43,7 +43,7 @@ async function buscarActualizaciones(ch) {
 
 const DONDE = { clase: 'clase', especie: 'especie', subclase: 'subclase', trasfondo: 'trasfondo', carta: 'carta', conjuro: 'conjuro' };
 
-export default function PanelLibros({ ch, d, update, userId }) {
+export default function PanelLibros({ ch, d, update, userId, esAdmin = false }) {
   const activos = d.libros;
   const liga = !!ch.liga?.activa;
   const cambiar = (id) => update(() => {
@@ -104,7 +104,8 @@ export default function PanelLibros({ ch, d, update, userId }) {
           {estadoAct && <p className="zc-hint" role="status">{estadoAct}</p>}
         </div>
       )}
-      {activos.size > 1 && <Suspense fallback={null}><ImportarBiblioteca userId={userId} /></Suspense>}
+      {/* Cargar un libro entero por .json es tarea de administración: los jugadores no lo ven */}
+      {esAdmin && activos.size > 1 && <Suspense fallback={null}><ImportarBiblioteca userId={userId} /></Suspense>}
     </div>
   );
 }

@@ -1,0 +1,335 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\comun\estilos\13-rpg.css */
+/* Tema RPG de pixel art (la marca del juego, modo normal). Todo como en un juego de 16 bits:
+   - Ventanas, botones y campos con marcos de pixel art (borde negro grueso, bisel claro/oscuro y esquinas en
+     escalón), dibujados como imágenes de 9 partes (border-image), no con bordes redondeados.
+   - Nada redondo: esquinas rectas en todo (también las cartas); los íconos y dados se pixelan con el filtro #zz-px.
+   - Letra pixelada en títulos, botones, menús y nombres del mapa; el texto largo sigue legible.
+   El modo retro (12-retro.css) tiene su propio aspecto LCD y no usa nada de esto.
+   El modo mazo de la página (fuera de la mesa) conserva su estilo de siempre (colores de D&D 2024 o de la Liga):
+   aquí solo cuenta el mazo dentro de la mesa (.zm-overlay.zm-incrustado). Fuera de la mesa, «Cartas pixel» del panel
+   de búsqueda pone solo las cartas en pixel art (.zm-cartas-pixel). */
+
+:root {
+  --rpg-m-ventana: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' width='9' height='9' shape-rendering='crispEdges'%3E%3Cg%3E%3Crect x='2' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='6' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='7' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='2' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='3' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%231c1f45'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='4' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='3' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='4' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='8' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%2307050c'/%3E%3C/g%3E%3C/svg%3E");
+  --rpg-m-flota: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' width='9' height='9' shape-rendering='crispEdges'%3E%3Cg fill-opacity='0.93'%3E%3Crect x='2' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='6' y='1' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='7' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='2' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='3' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%231c1f45'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='4' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23f6e7b8'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%235a3d1c'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='3' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='4' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%23b88a3e'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='8' width='1' height='1' fill='%2307050c'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%2307050c'/%3E%3C/g%3E%3C/svg%3E");
+  --rpg-m-sub: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' width='7' height='7' shape-rendering='crispEdges'%3E%3Cg%3E%3Crect x='2' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%238f86c8'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%238f86c8'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%238f86c8'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%238f86c8'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%233c3470'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%238f86c8'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%2324265a'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%233c3470'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%238f86c8'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%233c3470'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%233c3470'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%233c3470'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%233c3470'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%2307050c'/%3E%3C/g%3E%3C/svg%3E");
+  --rpg-m-boton: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' width='7' height='7' shape-rendering='crispEdges'%3E%3Cg%3E%3Crect x='2' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%239a93c4'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%239a93c4'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%239a93c4'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%239a93c4'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%233b3566'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%233b3566'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%233b3566'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%2328224a'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%239a93c4'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%233b3566'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%233b3566'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%233b3566'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%2328224a'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%239a93c4'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%233b3566'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%233b3566'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%233b3566'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%2328224a'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%2328224a'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%2328224a'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%2328224a'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%2307050c'/%3E%3C/g%3E%3C/svg%3E");
+  --rpg-m-boton-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' width='7' height='7' shape-rendering='crispEdges'%3E%3Cg%3E%3Crect x='2' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23c9c2f0'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23c9c2f0'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23c9c2f0'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23c9c2f0'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%234b4480'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%234b4480'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%234b4480'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%233a3366'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23c9c2f0'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%234b4480'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%234b4480'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%234b4480'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%233a3366'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23c9c2f0'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%234b4480'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%234b4480'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%234b4480'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%233a3366'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%233a3366'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%233a3366'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%233a3366'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%2307050c'/%3E%3C/g%3E%3C/svg%3E");
+  --rpg-m-boton-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' width='7' height='7' shape-rendering='crispEdges'%3E%3Cg%3E%3Crect x='2' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23fff3c4'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23fff3c4'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23fff3c4'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23fff3c4'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%23a67a20'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23fff3c4'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%23a67a20'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23fff3c4'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23e8c468'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%23a67a20'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%23a67a20'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23a67a20'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23a67a20'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%2307050c'/%3E%3C/g%3E%3C/svg%3E");
+  --rpg-m-boton-rojo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' width='7' height='7' shape-rendering='crispEdges'%3E%3Cg%3E%3Crect x='2' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23ff9c9c'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23ff9c9c'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23ff9c9c'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23ff9c9c'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23a32626'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%23a32626'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23a32626'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%235e1111'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23ff9c9c'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23a32626'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23a32626'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23a32626'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%235e1111'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23ff9c9c'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23a32626'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23a32626'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23a32626'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%235e1111'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%235e1111'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%235e1111'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%235e1111'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%2307050c'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%2307050c'/%3E%3C/g%3E%3C/svg%3E");
+  --rpg-m-campo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' width='5' height='5' shape-rendering='crispEdges'%3E%3Cg%3E%3Crect x='2' y='0' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%230d0b1c'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%2307050c'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%230d0b1c'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23110f26'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%236a63a0'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%2307050c'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%236a63a0'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%2307050c'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%2307050c'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media screen {
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) {
+    --rpg-tinta: #07050c; --rpg-texto: #f3ead2; --rpg-oro: #e8c468;
+    --rpg-pixel: 'VT323', ui-monospace, monospace;
+  }
+
+  /* ---------- Nada redondo */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) *:not(svg):not(svg *) { border-radius: 0 !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zm-btn, .zm-fab, .zm-fab-ico, .zmc-ca, .zm-dg-btn) { clip-path: none !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zm-fab-ico) { transform: none !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zsm, .zmw-bloque, .zmesa-dm-caja, .zmesa-panel, .zm-fab, .zm-flip, .zm-home, .zm-incrustado)::before,
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zsm, .zmw-bloque, .zmesa-dm-caja, .zmesa-panel, .zm-fab, .zm-flip, .zm-home, .zm-incrustado)::after { display: none !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) img { image-rendering: pixelated; }
+
+  /* ---------- Íconos y dados en pixel art (las curvas, en escalones) */
+  html:not([data-retro]) :is(.zmesa-rail, .zmesa-panel, .zflot, .zmt-barra, .zmesa-turnos, .zm-mano, .zm-grande-caja, .zmesa-toast, .zmesa-mesa-cab) svg:not(.zpx):not(.zr-sprite):not(.zc-card svg):not(.zc-card *),
+  html:not([data-retro]) .zmesa-velo svg:not(.zpx):not(.zr-sprite),
+  /* Dados y escudo: bordes en escalón sin suavizado (pixelarlos borraría su número) */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zd-dado, .zm-shield svg, .zmesa-historial-dado svg, .zd-dado svg) { filter: none !important; shape-rendering: crispEdges; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zd-dado, .zm-shield svg) text { font-family: var(--rpg-pixel) !important; font-weight: 400 !important; }
+
+  /* ---------- Letra pixelada */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(h1, h2, h3, h4, h5, .eyebrow, .zsm-titulo, button:not(:has(.zc-card)), summary, .zmesa-chip, .zmt-chip, .zmesa-toast, .zmg-info b, .zm-hero h2, .zmc-nombre, .zmesa-cronica-cab) {
+    font-family: var(--rpg-pixel) !important; font-weight: 400 !important; letter-spacing: .03em !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(button:not(:has(.zc-card)):not(.zmc), summary) { font-size: max(17px, 1em) !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zm-lista-conj-fila, .zmesa-op, .zmesa-folletos button, .zbe-fila) { font-size: 1em !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zm-lista-conj-fila b, .zmesa-op b) { font: 400 20px/1.05 var(--rpg-pixel) !important; }
+  html:not([data-retro]) .zmesa .zmesa-panel h1 { font-size: 32px !important; line-height: 1 !important; text-shadow: 2px 2px 0 var(--rpg-tinta); }
+  html:not([data-retro]) .zmesa :is(.zmw-bloque > h3, .zmesa-folleto h3, .zmesa-ruta h3) { font-size: 24px !important; line-height: 1.05 !important; }
+  html:not([data-retro]) .zmesa .zsm-titulo { font-size: 19px !important; text-transform: uppercase; letter-spacing: .06em !important; }
+  html:not([data-retro]) .zmesa .zmesa-toast { font-size: 21px !important; }
+  html:not([data-retro]) .zmesa .zmesa-cronica-cab > :first-child { font-size: 22px !important; }
+  html:not([data-retro]) .zm-overlay.zm-incrustado :is(h1, h2) { text-shadow: none !important; }
+  html:not([data-retro]) .zmesa .zmesa-panel-cab :is(h1, h2) { font-family: var(--rpg-pixel) !important; font-size: 24px !important; letter-spacing: .06em !important; text-transform: uppercase; }
+  html:not([data-retro]) .zmesa :is(.zmt-niveles button, .zmt-zoom button) { white-space: nowrap; }
+  /* Nombres y rótulos del mapa */
+  html:not([data-retro]) .zmesa .zmt svg text { font-family: var(--rpg-pixel) !important; font-weight: 400 !important; letter-spacing: .03em; }
+
+  /* ---------- Ventanas (paneles, lo que flota sobre el mapa, diálogos) */
+  html:not([data-retro]) .zmesa :is(.zmesa-panel, .zmesa-peticion, .zmesa-legendaria, .zmesa-folleto, .zm-grande-caja, .zsm-flot),
+  html:not([data-retro]) .zmesa-velo :is(.zmesa-ruta, .zmesa-dialogo) {
+    border: 8px solid transparent !important; border-image: var(--rpg-m-ventana) 4 fill / 8px / 0 stretch !important;
+    background: #1c1f45 padding-box !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .55) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; color: var(--rpg-texto);
+  }
+  html:not([data-retro]) .zmesa :is(.zflot, .zmt-barra, .zmt-sin, .zmesa-cronica-flotante, .zmt-leyenda-flotante, .zmesa-toast) {
+    border: 8px solid transparent !important; border-image: var(--rpg-m-flota) 4 fill / 8px / 0 stretch !important;
+    background: rgba(28, 31, 69, .93) padding-box !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .5) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  /* Los paneles laterales son ventanas sobre el fondo del juego (no una página pegada al costado) */
+  html:not([data-retro]) .zmesa .zmesa-panel { margin: 6px; box-shadow: 4px 4px 0 rgba(0, 0, 0, .6) !important; }
+  html:not([data-retro]) .zmesa :is(.zmesa-cuerpo, .zmesa-escena) { background-color: #0b0914; }
+  html:not([data-retro]) .zmesa .zmesa-rail { background: #0b0914 !important; border: 0 !important; box-shadow: inset -3px 0 0 var(--rpg-tinta), inset -6px 0 0 #2a2350; }
+  html:not([data-retro]) .zmesa .zmesa-rail.is-der { box-shadow: inset 3px 0 0 var(--rpg-tinta), inset 6px 0 0 #2a2350; }
+  /* El mazo dentro del panel: sin su marco redondo propio (ya está en una ventana) */
+  html:not([data-retro]) .zmesa .zmesa-panel :is(.zm-overlay.zm-incrustado, .zm-home, .zm-incrustado > .zm-body) { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+
+  /* ---------- Sub-ventanas: secciones dentro de los paneles y del mazo */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zsm, .zmw-bloque, .zmesa-dm-caja, .zmesa-hilo, .zbe-vista, .zm-panel, .zmw-mision, .zmesa-mision, .zmw-enc-res, .zm-sheet, .zm-drawer) {
+    border: 6px solid transparent !important; border-image: var(--rpg-m-sub) 3 fill / 6px / 0 stretch !important;
+    background: #24265a padding-box !important; box-shadow: none !important; backdrop-filter: none !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zsm :is(.zsm, .zm-panel) { border-width: 4px !important; border-image-width: 4px !important; }
+  html:not([data-retro]) .zmesa .zsm-titulo small { font-family: var(--rpg-pixel) !important; font-size: 16px; background: var(--rpg-tinta) !important; }
+
+  /* ---------- Botones: bloque de pixel art que se hunde al tocarlo */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zmesa-btn, .zm-btn, .zm-filter-btn, .zm-mano-boton, .zm-grande-x, .zm-flip, .zm-fab, .zm-rests-big button, .zm-cast, .zm-init-tirar, .zm-preparar-toggle, .zmesa-op, .zm-baul-btn) {
+    border: 6px solid transparent !important; border-image: var(--rpg-m-boton) 3 fill / 6px / 0 stretch !important;
+    background: #3b3566 padding-box !important; box-shadow: 0 3px 0 rgba(0, 0, 0, .6) !important; color: var(--rpg-texto) !important; text-shadow: 1px 1px 0 var(--rpg-tinta);
+    transition: transform .05s, box-shadow .05s;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zmesa-chip, .zmt-chip, .zm-mano-tipos button, .zr-partes button, .zmw-chips button, .zm-tipos-chips button, .zm-drawer-list button,
+    .zmt-niveles button, .zmt-zoom button, .zm-dg-btn, .zm-ac-ctrl button, .zm-temp button, .zsm-pin, .zm-lista-conj-fila, .zmesa-folletos button, .zm-link) {
+    border: 3px solid transparent !important; border-image: var(--rpg-m-boton) 3 fill / 3px / 0 stretch !important;
+    background: #3b3566 padding-box !important; box-shadow: 0 2px 0 rgba(0, 0, 0, .6) !important; color: var(--rpg-texto) !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zmesa-btn, .zm-btn, .zm-filter-btn, .zm-mano-boton, .zm-grande-x, .zm-flip, .zm-fab, .zm-rests-big button, .zm-cast, .zm-preparar-toggle, .zmesa-op, .zmesa-chip, .zmt-chip, .zm-mano-tipos button, .zr-partes button, .zmw-chips button, .zm-tipos-chips button, .zmt-niveles button, .zmt-zoom button, .zm-lista-conj-fila, .zmesa-folletos button):hover:not(:disabled):not(.is-on):not([aria-pressed="true"]) {
+    border-image-source: var(--rpg-m-boton-hover) !important; background-color: #4b4480 !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zmesa-btn, .zm-btn, .zm-filter-btn, .zm-fab, .zm-rests-big button, .zm-cast, .zmesa-op, .zmesa-chip, .zr-partes button, .zmw-chips button, .zm-tipos-chips button, .zmt-niveles button, .zmt-zoom button, .zm-lista-conj-fila, .zm-ac-ctrl button):active:not(:disabled) {
+    transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .6) !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.is-oro, .is-principal, .is-on, [aria-pressed="true"], .zm-fab:not(.is-off), .zm-btn.is-main, .zm-cast:not(:disabled)):is(button, .zmesa-btn, .zmt-chip) {
+    border-image-source: var(--rpg-m-boton-on) !important; background-color: #e8c468 !important; color: #1a0f05 !important; text-shadow: none !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.is-oro, .is-principal, .is-on, [aria-pressed="true"], .zm-fab:not(.is-off), .zm-cast:not(:disabled)):is(button, .zmesa-btn, .zmt-chip) *:not(svg):not(svg *) { color: #1a0f05 !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.is-rojo, .is-peligro):is(button, .zmesa-btn, .zmesa-chip) { border-image-source: var(--rpg-m-boton-rojo) !important; background-color: #a32626 !important; color: #fff3f3 !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) button:disabled { opacity: .5; }
+  html:not([data-retro]) .zmesa .zm-mano-boton { box-shadow: 0 3px 0 rgba(0, 0, 0, .6), 4px 4px 0 rgba(0, 0, 0, .35) !important; }
+  /* El riel: íconos sueltos; el abierto, en un bloque */
+  html:not([data-retro]) .zmesa .zmesa-rail-btn { border: 0 !important; }
+  html:not([data-retro]) .zmesa .zmesa-rail-btn:hover, html:not([data-retro]) .zmesa .zmesa-rail-btn.is-on {
+    border: 4px solid transparent !important; border-image: var(--rpg-m-boton) 3 fill / 4px / 0 stretch !important; background: none !important; color: var(--rpg-texto) !important;
+  }
+  html:not([data-retro]) .zmesa .zmesa-rail-btn.is-on { border-image-source: var(--rpg-m-boton-on) !important; background: #e8c468 padding-box !important; color: #1a0f05 !important; }
+  html:not([data-retro]) .zmesa .zmesa-rail-btn > span { border: 4px solid transparent !important; border-image: var(--rpg-m-sub) 3 fill / 4px / 0 stretch !important; background: none !important; font-size: 18px !important; color: var(--rpg-texto) !important; }
+  html:not([data-retro]) .zmesa .zmesa-escudo { border-radius: 0 !important; }
+
+  /* ---------- Campos de texto: hundidos */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea) {
+    border: 4px solid transparent !important; border-image: var(--rpg-m-campo) 2 fill / 4px / 0 stretch !important; background: #110f26 padding-box !important; box-shadow: none !important; color: var(--rpg-texto) !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) select option { background: #110f26; }
+
+  /* ---------- Cursor ▶ en las listas */
+  html:not([data-retro]) .zmesa :is(.zm-lista-conj-fila, .zmesa-op, .zmesa-folletos button) { position: relative; padding-left: 22px !important; }
+  html:not([data-retro]) .zmesa :is(.zm-lista-conj-fila, .zmesa-op, .zmesa-folletos button)::before {
+    content: '▶'; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); font: 13px var(--rpg-pixel); color: var(--rpg-oro); opacity: 0;
+  }
+  html:not([data-retro]) .zmesa :is(.zm-lista-conj-fila, .zmesa-op, .zmesa-folletos button):is(:hover, :focus-visible)::before { opacity: 1; animation: zrpg-cursor .5s steps(2, jump-none) infinite; }
+  @keyframes zrpg-cursor { 50% { transform: translate(3px, -50%); } }
+
+  /* ---------- Barras de vida por bloques, con borde negro */
+  html:not([data-retro]) .zmesa :is(.zmesa-grupo-barra, .zmc-barra, .zfd-barra, .zmg-barra) { position: relative; height: 8px !important; border: 2px solid var(--rpg-tinta) !important; background: #2a0d12 !important; }
+  html:not([data-retro]) .zmesa :is(.zmesa-grupo-barra, .zmc-barra, .zfd-barra, .zmg-barra)::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 5px, rgba(0, 0, 0, .6) 5px 6px);
+  }
+  html:not([data-retro]) .zm-overlay.zm-incrustado .zm-hp-bar { border: 2px solid var(--rpg-tinta) !important; }
+
+  /* ---------- Fichas, avatares y orbes: cuadros con borde negro */
+  html:not([data-retro]) .zmesa .zmc { border: 3px solid var(--rpg-tinta) !important; box-shadow: inset 0 0 0 2px #8f86c8, 3px 3px 0 rgba(0, 0, 0, .55) !important; }
+  html:not([data-retro]) .zmesa .zmc::after { background: linear-gradient(180deg, transparent 45%, rgba(7, 5, 12, .9) 70%) !important; }
+  html:not([data-retro]) .zmesa :is(.zmesa-grupo-ava, .zmesa-historial-ret, .zmg-ret) { border: 2px solid var(--rpg-tinta) !important; box-shadow: inset 0 0 0 2px #8f86c8 !important; background: #24265a !important; padding: 2px !important; }
+  html:not([data-retro]) .zmesa .zmg-ret { background: linear-gradient(0deg, var(--col) calc(var(--pct) * 1%), #2a0d12 0) !important; }
+  html:not([data-retro]) .zmesa .zmg-ret :is(img, svg) { background: #24265a !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-orb { border: 2px solid var(--rpg-tinta) !important; background: #a855f7 !important; box-shadow: inset -3px -3px 0 #5b2196, inset 3px 3px 0 #e9d5ff !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-orb.is-used { background: #1b1730 !important; box-shadow: none !important; border-style: dashed !important; }
+
+  /* ---------- Cartas: esquinas rectas y borde negro; el arte, en pixel art de colores */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zc-card { outline: 3px solid var(--rpg-tinta); outline-offset: 0; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zc-card .zc-art-pixel { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block; }
+  html:not([data-retro]) .zm-overlay.zm-incrustado .zm-portrait .zm-portrait-pixel { image-rendering: pixelated; }
+}
+
+/* «Terminar turno» ya está en la barra de turnos de arriba */
+.zmesa:has(.zmesa-turnos) .zm-mano-boton.zm-fin-turno { display: none; }
+
+/* ---------- Carteles de RPG (en todos los modos): «¡Tu turno!», «¡Combate!» */
+.zrpg-cartel { position: absolute; inset: 0; z-index: 70; display: grid; place-items: center; pointer-events: none; }
+.zrpg-cartel span {
+  padding: 6px 30px 10px; font: 400 clamp(40px, 7vw, 76px)/1 'VT323', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase;
+  color: #fde68a; text-shadow: 3px 3px 0 #07050c, -2px -2px 0 #07050c, 2px -2px 0 #07050c, -2px 2px 0 #07050c;
+  border: 10px solid transparent; border-image: var(--rpg-m-ventana) 4 fill / 10px / 0 stretch; box-shadow: 6px 6px 0 rgba(0, 0, 0, .55);
+  animation: zrpg-cartel 1.8s steps(12, end) forwards;
+}
+.zrpg-cartel.is-rojo span { color: #fecaca; border-image-source: var(--rpg-m-boton-rojo); }
+.zrpg-cartel.is-calma span { color: #d9f99d; font-size: clamp(30px, 5vw, 54px); }
+@keyframes zrpg-cartel {
+  0% { transform: translateX(-60vw); opacity: 0; }
+  15% { transform: translateX(0); opacity: 1; }
+  80% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(60vw); opacity: 0; }
+}
+html[data-retro] .zmesa .zrpg-cartel span { color: var(--r-fondo) !important; background: var(--r-tinta) !important; border: 3px solid var(--r-tinta) !important; border-image: none !important; box-shadow: 6px 6px 0 var(--r-medio) !important; text-shadow: none !important; -webkit-text-fill-color: var(--r-fondo) !important; font-family: 'VT323', monospace !important; }
+@media (prefers-reduced-motion: reduce) { .zrpg-cartel span { animation: none; } }
+
+@media screen {
+  /* Adornos redondos hechos con ::before/::after (marcos de paneles del mazo, títulos, riel): fuera */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zm-panel, .zmesa-rail-btn, .zsm-titulo)::before,
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zm-panel, .zmesa-rail-btn)::after { display: none !important; }
+}
+/* Lista de objetos del editor del mapa: con el marco de pixel el nombre largo no se sale del botón */
+html:not([data-retro]) .zmesa .zmt-objetos button { overflow: hidden; }
+html:not([data-retro]) .zmesa .zmt-objetos button span { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media screen {
+  /* ---------- Texto legible sobre las ventanas azules: los tonos apagados del escenario se aclaran */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) {
+    --t-tenue: #b9b2d8; --t-suave: #d9d2ee; --t-texto: #f3ead2; --t-acento: #f2cf6b;
+    --muted: #b9b2d8; --faint: #a7a0c8; --ink: #f3ead2;
+    --zz-parchment: #f3ead2; --zz-parchment-dim: #d4cce8; --zz-gold-bright: #f5d27a; --zz-gold: #e8b85c;
+  }
+
+  /* ---------- Un menú abierto ocupa solo lo que muestra (no una columna entera vacía) */
+  @media (min-width: 901px) {
+    html:not([data-retro]) .zmesa .zmesa-panel { align-self: start; height: auto; max-height: calc(100% - 12px); }
+    html:not([data-retro]) .zmesa .zmesa-panel-cuerpo { flex: 0 1 auto; }
+    html:not([data-retro]) .zmesa .zmesa-panel :is(.zmesa-izq-scroll:not(.is-cartas), .zmesa-panel-cuerpo > .zmesa-dm, .zmesa-panel-cuerpo > .zmt-slot, .zmesa-panel-cuerpo > .zmesa-cronica-lista) { flex: 0 1 auto; }
+    html:not([data-retro]) .zmesa .zmesa-mazo { flex: 0 1 auto; display: flex; flex-direction: column; margin: 0; border: 0 !important; background: transparent !important; }
+    html:not([data-retro]) .zmesa .zmesa-mazo > .zm-overlay.zm-incrustado { position: relative; inset: auto; height: auto; min-height: 0; flex: 0 1 auto; }
+    html:not([data-retro]) .zmesa .zmesa-mazo .zm-incrustado :is(.zm-body, .zm-home) { flex: 0 1 auto; min-height: 0; }
+  }
+}
+
+@media screen {
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-baul-btn::before { display: none !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-baul-btn { clip-path: none !important; min-height: 36px; }
+  /* Nombre del mazo: dorado liso (el degradado recortado en la letra pixelada se perdía) */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-title h1 { background: none !important; -webkit-text-fill-color: #f5d27a !important; color: #f5d27a !important; }
+}
+
+@media screen {
+  /* Con las cartas a la vista (lista larga que se desplaza), el panel sí usa todo el alto */
+  @media (min-width: 901px) {
+    html:not([data-retro]) .zmesa .zmesa-panel:has(.zmesa-izq-scroll.is-cartas:not([hidden])) { align-self: stretch; max-height: none; height: auto; }
+    html:not([data-retro]) .zmesa .zmesa-panel:has(.zmesa-izq-scroll.is-cartas:not([hidden])) :is(.zmesa-panel-cuerpo, .zmesa-izq-scroll.is-cartas) { flex: 1 1 auto; }
+  }
+  /* Rótulos chicos (PUNTOS DE GOLPE, ARMADURA…) y botones con texto propio: tamaño y color que se lean */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .eyebrow { font-size: 15px !important; color: #f2cf6b !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zm-dg-btn, .zm-ac-ctrl button, .zm-temp button, .zmesa-chip, .zm-tipos-chips button) * { color: inherit !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-dg-btn::before { display: none !important; }
+}
+
+@media screen {
+  /* ---------- Menús emergentes: cada panel se abre como una ventana sobre el mapa (no reserva una columna) */
+  @media (min-width: 1101px) {
+    html:not([data-retro]) .zmesa .zmesa-cuerpo { position: relative; }
+    html:not([data-retro]) .zmesa .zmesa-panel {
+      position: absolute; top: 8px; z-index: 40; width: 380px; max-height: calc(100% - 16px); margin: 0;
+      animation: zrpg-pop .16s steps(4, end);
+    }
+    html:not([data-retro]) .zmesa .zmesa-panel.is-izq { left: 8px; transform-origin: top left; } /* su área de la grilla ya empieza después del riel */
+    html:not([data-retro]) .zmesa .zmesa-panel.is-der { right: 64px; transform-origin: top right; }
+    html:not([data-retro]) .zmesa .zmesa-panel:has(.zmesa-izq-scroll.is-cartas:not([hidden])) { bottom: 8px; }
+  }
+  @keyframes zrpg-pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* «Qué hay en esta escena» abierta va por encima de la barra del mapa */
+  html:not([data-retro]) .zmesa .zmt-leyenda-flotante[open] { z-index: 25; }
+
+  /* ---------- Sub-pestañas de cada sección del mazo (Héroe, Combate, Magia, Equipo) */
+  .zm-subpest { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px 2px; }
+  .zm-subpest button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 4px; cursor: pointer; font: 400 17px/1.1 'VT323', ui-monospace, monospace; letter-spacing: .03em; }
+  .zm-subpest button i { font-style: normal; min-width: 16px; padding: 0 3px; background: #a32626; color: #fff; font-size: 14px; text-align: center; }
+  html[data-retro] .zm-subpest button { border: 2px solid var(--r-tinta); background: var(--r-fondo); color: var(--r-tinta); }
+  html[data-retro] .zm-subpest button.is-on { background: var(--r-tinta); color: var(--r-fondo); -webkit-text-fill-color: var(--r-fondo); }
+
+  /* ---------- Más contraste en textos apagados con color propio */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) :is(.zm-roll-name small, .zm-roll-group h4 small, .zm-small, .zmesa-ayuda, .zm-sub, .zm-hint) { color: #cfc8ea !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll-group h4 { color: #f3ead2 !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) ::placeholder { color: #9c95c4 !important; opacity: 1; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) button:disabled { opacity: .62; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-preparar-toggle :is(b, span) { color: inherit !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-preparar-toggle .eyebrow { color: #f2cf6b !important; }
+
+  /* Íconos de pixel: ya son pixel art, sin filtro encima */
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) svg.zpx-ico { filter: none !important; }
+}
+
+@media screen {
+  /* Con un menú emergente abierto, lo que flota sobre el mapa de ese lado se corre para no quedar debajo */
+  @media (min-width: 1101px) {
+    html:not([data-retro]) .zmesa:has(.zmesa-panel.is-izq:not(.is-cerrado)) :is(.zmt-leyenda-flotante, .zmt-sin) { left: 406px !important; }
+    html:not([data-retro]) .zmesa:has(.zmesa-panel.is-der:not(.is-cerrado)) :is(.zmesa-historial, .zm-mano-tipos) { right: 406px !important; }
+    /* Con el panel derecho abierto, la crónica flotante se guarda (está completa en el menú «Crónica») */
+    html:not([data-retro]) .zmesa:has(.zmesa-panel.is-der:not(.is-cerrado)) .zmesa-cronica-flotante { display: none !important; }
+    /* Con el izquierdo abierto, «Qué hay en esta escena» sube arriba: abajo quedan la barra y «Agarrar cartas» */
+    html:not([data-retro]) .zmesa:has(.zmesa-panel.is-izq:not(.is-cerrado)) .zmt-leyenda-flotante { top: 10px !important; bottom: auto !important; }
+  }
+  /* Sub-pestañas: botones de pixel como los demás */
+  html:not([data-retro]) .zmesa .zm-subpest button {
+    border: 3px solid transparent !important; border-image: var(--rpg-m-boton) 3 fill / 3px / 0 stretch !important; background: #3b3566 padding-box !important;
+    color: var(--rpg-texto) !important; box-shadow: 0 2px 0 rgba(0, 0, 0, .6) !important;
+  }
+  html:not([data-retro]) .zmesa .zm-subpest button.is-on { border-image-source: var(--rpg-m-boton-on) !important; background-color: #e8c468 !important; color: #1a0f05 !important; }
+}
+
+/* ---------- Más botones en bloque de pixel (editor del mapa, pruebas, dados, baúl, grupo…) */
+@media screen {
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zmt-mas, .zmt-pestanas button, .zmt-mini, .zmt-herr button, .zmt-objetos button, .zmt-campana, .zmt-plantilla, .zmw-ico, .zmd-dado, .zmd-vis button, .zmd-dados ~ * button,
+    .zm-cond-chip, .zm-baul-cant button, .zm-prueba, .zm-pruebas-mas, .zmesa-grupo-fila, .zm-util-item, .zm-insp, .zm-die, .zm-moneda, .zmt-menu button, .zmesa-hilo-x, .zm-reac-nom, .zm-roll-name) {
+    border: 3px solid transparent !important; border-image: var(--rpg-m-boton) 3 fill / 3px / 0 stretch !important; border-radius: 0 !important;
+    background: #3b3566 padding-box !important; box-shadow: 0 2px 0 rgba(0, 0, 0, .6) !important; color: var(--rpg-texto) !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zmt-mas, .zmt-pestanas button, .zmt-mini, .zmt-herr button, .zmt-objetos button, .zmt-campana, .zmt-plantilla, .zmw-ico, .zmd-dado, .zm-cond-chip, .zm-prueba, .zm-pruebas-mas, .zmesa-grupo-fila, .zm-util-item, .zm-insp, .zm-die, .zm-moneda, .zmt-menu button, .zm-reac-nom, .zm-roll-name):hover:not(:disabled):not(.is-on):not([aria-pressed="true"]):not([aria-selected="true"]) {
+    border-image-source: var(--rpg-m-boton-hover) !important; background-color: #4b4480 !important;
+  }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zmt-pestanas button, .zmt-mini, .zmt-herr button, .zmt-objetos button, .zmd-dado, .zm-prueba, .zm-die, .zm-moneda, .zmt-menu button):active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .6) !important; }
+  html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado, .zmesa-velo) :is(.zmt-pestanas button, .zmt-herr button, .zmt-objetos button, .zmt-mini, .zmt-mas, .zm-moneda, .zm-cond-chip):is(.is-on, [aria-pressed="true"], [aria-selected="true"]) {
+    border-image-source: var(--rpg-m-boton-on) !important; background-color: #e8c468 !important; color: #1a0f05 !important;
+  }
+  /* Golpe y daño: el bloque con el color de su tipo, en pixel */
+  html:not([data-retro]) .zmesa .zm-die.zm-die-hit { background-color: #4a3f1c !important; }
+  html:not([data-retro]) .zmesa .zm-die.zm-die-dmg { background-color: #4a1f26 !important; }
+  /* Pestañas del editor: en una sola línea, que no se partan */
+  html:not([data-retro]) .zmesa .zmt-pestanas { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: none !important; border: 0 !important; padding: 0 !important; }
+  html:not([data-retro]) .zmesa .zmt-pestanas button { min-width: 0; padding: 4px 2px !important; font: 15px/1 var(--rpg-pixel) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Bloques del editor y del DM: sub-ventanas de pixel, sin los adornos curvos */
+  html:not([data-retro]) .zmesa .zmt-bloque { border: 6px solid transparent !important; border-image: var(--rpg-m-sub) 3 fill / 6px / 0 stretch !important; background: #24265a padding-box !important; box-shadow: none !important; border-radius: 0 !important; }
+  html:not([data-retro]) .zmesa :is(.zmw-bloque, .zmesa-dm-caja, .zsm, .zmt-bloque)::after,
+  html:not([data-retro]) .zmesa :is(.zflot, .zmesa-ruta, .zmesa-panel)::before,
+  html:not([data-retro]) .zmesa :is(.zflot, .zmesa-ruta)::after { display: none !important; }
+  html:not([data-retro]) .zmesa .zmt-menu { border: 8px solid transparent !important; border-image: var(--rpg-m-flota) 4 fill / 8px / 0 stretch !important; background: rgba(28, 31, 69, .97) padding-box !important; border-radius: 0 !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .55) !important; }
+  html:not([data-retro]) .zmesa .zmt-menu button { text-align: left; }
+
+  /* Sub-pestañas del mazo: siempre lado a lado (se reparten el ancho; el texto largo baja a dos líneas) */
+  html:not([data-retro]) .zmesa .zm-subpest { flex-wrap: nowrap !important; }
+  html:not([data-retro]) .zmesa .zm-subpest button { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; font-size: 15px !important; line-height: 1 !important; white-space: normal; }
+
+  @media (min-width: 1101px) {
+    /* La barra de niveles y zoom: centrada al pie del mapa (sobre «Agarrar cartas» en el jugador), como la barra de un
+       juego. Angosta: así cabe entre los menús de los costados y la crónica sin taparlos (si no entra, baja a dos filas) */
+    html:not([data-retro]) .zmesa .zmt-barra { left: 50% !important; right: auto !important; bottom: 12px !important; top: auto !important; transform: translateX(-50%); justify-content: center; max-width: min(560px, calc(100% - 40px)) !important; }
+    html:not([data-retro]) .zmesa:not(.es-dm) .zmt-barra { bottom: 62px !important; }
+    /* «Editar mapa» ya está en el riel de la derecha */
+    html:not([data-retro]) .zmesa .zmt-barra .zmt-editar { display: none !important; }
+    /* La pila de tarjetas se corre si el menú derecho está abierto */
+    html:not([data-retro]) .zmesa:has(.zmesa-panel.is-der:not(.is-cerrado)) .zmesa-pila { right: 406px; }
+  }
+}
+/* Señales del menú: cada ícono con su color; la ayuda de una acción, debajo */
+html:not([data-retro]) .zmesa .zmt-menu .zmt-menu-senales button { color: var(--sen) !important; }
+.zmt-menu button:has(small.is-info) { flex-direction: column; align-items: flex-start; }
+
+/* «Cartas pixel» en el modo mazo de la página: solo las cartas (esquinas rectas, borde negro y dibujo en pixel art) */
+@media screen {
+  html:not([data-retro]) .zm-overlay.zm-cartas-pixel .zc-card, html:not([data-retro]) .zm-overlay.zm-cartas-pixel .zc-card *:not(svg):not(svg *) { border-radius: 0 !important; }
+  html:not([data-retro]) .zm-overlay.zm-cartas-pixel .zc-card { outline: 3px solid #07050c; outline-offset: 0; }
+  html:not([data-retro]) .zm-overlay.zm-cartas-pixel .zc-card .zc-art-pixel { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block; }
+}
+/* Con una tirada abierta (la iniciativa al empezar el combate) el cartel no tapa la ventana: baja al pie */
+body:has(.zd-back) .zrpg-cartel { place-items: end center; padding-bottom: 4vh; }
+body:has(.zd-back) .zrpg-cartel span { font-size: clamp(26px, 4vw, 44px); }

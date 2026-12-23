@@ -143,7 +143,7 @@ export const featById = (id) => FEATS.find((f) => f.id === id);
 export const ORIGIN_FEATS = [
   { id: 'alerta', name: 'Alerta', initProf: true,
     card: { cost: 'Pasiva', desc: 'Sumas tu <b>bonificador de competencia (+{prof})</b> a la Iniciativa (ya incluido). Tras tirar Iniciativa puedes <b>intercambiarla</b> con un aliado voluntario.', left: 'Dote de origen', right: 'Inic. +{prof}' } },
-  { id: 'artesano', name: 'Artesano',
+  { id: 'artesano', name: 'Artesano', tools: 'Tres herramientas de artesano (dote Artesano)',
     card: { cost: 'Pasiva', desc: 'Competencia con <b>3 herramientas de artesano</b>, <b>20% de descuento</b> en objetos no mágicos y fabricas equipo rápido durante un Descanso Largo.', left: 'Dote de origen', right: '−20% compras' } },
   { id: 'sanador', name: 'Sanador',
     card: { cost: '1A', desc: '<b>Médico de batalla</b> (acción de Usar): gastas un uso de tu botiquín y atiendes a una criatura a 5 pies. Ella gasta uno de sus dados de golpe, tú lo tiras y recupera lo que salga <b>+ {prof}</b> PG.<br><b>Curación segura:</b> cuando tiras un dado para curar (con esta dote o con un conjuro) y sale <b>1</b>, puedes volver a tirarlo y te quedas con el nuevo resultado.', left: '5 pies · botiquín', right: 'Dado de golpe + {prof}' } },
@@ -155,7 +155,7 @@ export const ORIGIN_FEATS = [
     card: { cost: 'Dote', desc: 'Aprendes <b>2 trucos</b> y <b>1 conjuro de nivel 1</b> de Druida (ya agregados). El de nivel 1 lo lanzas <b>1 vez gratis</b> por DL o con espacios.', left: 'Dote de origen', right: '1 gratis/DL' } },
   { id: 'iniciado-mago', name: 'Iniciado en la Magia (Mago)', magicInitiate: 'mago',
     card: { cost: 'Dote', desc: 'Aprendes <b>2 trucos</b> y <b>1 conjuro de nivel 1</b> de Mago (ya agregados). El de nivel 1 lo lanzas <b>1 vez gratis</b> por DL o con espacios.', left: 'Dote de origen', right: '1 gratis/DL' } },
-  { id: 'musico', name: 'Músico',
+  { id: 'musico', name: 'Músico', tools: 'Tres instrumentos musicales (dote Músico)',
     card: { cost: 'Gratis', desc: 'Competencia con <b>3 instrumentos</b>. Al terminar un descanso, tocas para dar <b>Inspiración Heroica</b> (repetir una tirada de d20) a <b>{prof}</b> aliados.', left: 'Dote de origen', right: 'Inspiración' } },
   { id: 'atacante-salvaje', name: 'Atacante Salvaje',
     card: { cost: '1/Turno', desc: 'Una vez por turno, al impactar con un arma, puedes <b>tirar dos veces</b> los dados de daño del arma y usar el resultado que prefieras.', left: 'Dote de origen', right: 'Mejor de 2' } },

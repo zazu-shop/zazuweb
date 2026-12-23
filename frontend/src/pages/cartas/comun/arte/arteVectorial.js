@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\comun\arte\arteVectorial.js
-import { GLIFOS, GRUPOS_EXTRA, ARMA_DIBUJO, REGLAS, REGLAS_LIBROS, DANO_CONJURO } from './iconosExtra';
+import { GLIFOS, GRUPOS_EXTRA, ARMA_DIBUJO, REGLAS, REGLAS_LIBROS, DANO_CONJURO, NOMBRE_CONJURO, NOMBRE_CONJURO_DESPUES } from './iconosExtra';
 
 // Arte vectorial para las cartas: no ocupa espacio, se imprime nítido y no necesita subir nada.
 // Los íconos de Zazu vienen del mazo v11 (generador_carta_v11.html); el resto son emblemas por tipo y escuela.
@@ -110,8 +110,11 @@ export function idDibujo(card) {
     return parecida ? ARMA_DIBUJO[parecida] : (porReglas(card.name) || 'espada');
   }
   if (card.kind === 'spell') {
+    const nombre = String(card.name || '');
+    const porNombre = NOMBRE_CONJURO.find(([re]) => re.test(nombre))?.[1];
+    if (porNombre) return porNombre;
     const dano = DANO_CONJURO.find(([re]) => re.test(textoPlano(card.desc)))?.[1];
-    return dano || card.school || 'Conjuración';
+    return dano || NOMBRE_CONJURO_DESPUES.find(([re]) => re.test(nombre))?.[1] || card.school || 'Conjuración';
   }
   // Otros libros: nombres en inglés; si el nombre no dice nada, se mira su origen (clase, especie, subclase)
   if (card.libro && card.libro !== 'phb') {

@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { vectorArt, dibujo, esVectorial } from '../arte/arteVectorial';
 import { alcanceDe, dibujoArea, dibujoAlcance, textosReverso, PIES_CASILLA } from '../../dnd/datos/dndAlcance';
 import { libroDe } from '../../dnd/datos/ligaT3';
+import { usePixelArte } from '../retro/pixelArte';
 
 // Multiclase: abreviatura, color y nombre de cada clase
 export const SELLO_CLASE = {
@@ -87,9 +88,10 @@ export function Reverso({ card, onClick, fondo = null, modo = 'mixto' }) {
 // Etiquetas del pie: si el texto es largo, letra más compacta en vez de cortarlo con «…»
 const largo = (t, n) => (String(t || '').length > n + 8 ? 'is-muy-largo' : String(t || '').length > n ? 'is-largo' : '');
 
-export default function Carta({ card, art, onClick, reverso = false, fondoReverso = null, modoReverso = 'mixto', completa = null }) {
+// pixel: el arte en pixel art de colores (el estilo del juego en el modo mazo y la mesa; el editor y lo impreso no)
+export default function Carta({ card, art, onClick, reverso = false, fondoReverso = null, modoReverso = 'mixto', completa = null, pixel = false }) {
   if (reverso) return <Reverso card={card} onClick={onClick} fondo={fondoReverso} modo={modoReverso} />;
-  return <CartaFrente card={card} art={art} onClick={onClick} completa={completa} />;
+  return <CartaFrente card={card} art={art} onClick={onClick} completa={completa} pixel={pixel} />;
 }
 
 // Brillo holográfico y destellos de las cartas especiales (arte en toda la carta)
@@ -110,7 +112,7 @@ function reaccionHtml(card) {
   return `<div class="zc-reac"><b>⟲ Reacción</b> · también fuera de tu turno${cuando && !yaDice ? `: ${cuando}` : ''}</div>`;
 }
 
-function CartaFrente({ card, art, onClick, completa = null }) {
+function CartaFrente({ card, art, onClick, completa = null, pixel = false }) {
   const bodyRef = useRef(null);
 
   // Ajusta el tamaño del texto para que quepa (búsqueda binaria: pocas mediciones)
@@ -140,6 +142,8 @@ function CartaFrente({ card, art, onClick, completa = null }) {
   // o el dibujo elegido a mano ("vec:<id>")
   const elegido = esVectorial(art);
   const svg = useMemo(() => (elegido ? dibujo(art.slice(4)) : art ? '' : card.svg || vectorArt(card)), [art, elegido, card.key, card.kind, card.school, card.svg]);
+  const fuentePx = useMemo(() => (!pixel ? null : art && !elegido ? { img: art } : svg ? { svg } : null), [pixel, art, elegido, svg]);
+  const artePx = usePixelArte(fuentePx, 'color', card.kind === 'hero' ? [60, 60] : [64, 48]);
 
   return (
     <article className={`zc-card zc-theme-${card.theme} ${card.kind === 'hero' ? 'zc-hero' : ''} ${card.layout ? `zc-layout-${card.layout}` : ''} ${completa ? 'zc-full' : ''}`} onClick={onClick}
@@ -161,7 +165,9 @@ function CartaFrente({ card, art, onClick, completa = null }) {
         )}
 
         <div className="zc-art">
-          {art && !elegido ? (
+          {artePx ? (
+            <img className="zc-art-pixel" src={artePx} alt="" />
+          ) : art && !elegido ? (
             <img src={art} alt="" />
           ) : (
             <div className="zc-art-svg" dangerouslySetInnerHTML={{ __html: svg }} />

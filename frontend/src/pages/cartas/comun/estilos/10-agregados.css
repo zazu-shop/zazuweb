@@ -570,3 +570,61 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zc-alto-grid > b { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
 .zc-alto-grid select { width: 100%; }
 @media (max-width: 560px) { .zc-alto-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Mis personajes: «Jugar en una mesa» ocupa la fila de arriba; debajo, Su mazo · Editar · ⋯ */
+.zmp-botones { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; }
+.zmp-botones .zmp-mesa { grid-column: 1 / -1; }
+.zmp-botones .zc-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zmp-botones .zmp-more { min-width: 0; }
+.zmp-botones .zmp-more > summary { width: 100%; height: 40px; padding: 0; justify-content: center; }
+
+/* ---------- Subir de nivel: lo que toca se elige dentro del asistente */
+.zsn-caja { max-height: min(88vh, 900px); overflow-y: auto; }
+.zsn-elegir li.is-aqui { flex-direction: column; align-items: stretch; }
+.zsn-aqui { display: grid; gap: 8px; }
+.zsn-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.zsn-opciones .zc-choice { display: grid; gap: 2px; text-align: left; }
+.zsn-mejora { display: grid; gap: 8px; }
+.zsn-conjuros .zc-tags { max-height: 220px; overflow-y: auto; }
+.zsn-aqui > .zc-link { justify-self: start; }
+/* (la regla «.zsn-elegir li div» apilaba también las opciones: aquí van lado a lado) */
+.zsn-elegir li .zsn-opciones, .zsn-elegir li .zc-tags, .zsn-elegir li .zc-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.zsn-elegir li .zsn-opciones .zc-choice { flex: 1 1 200px; }
+.zsn-elegir li .zc-row .zc-field { flex: 1 1 160px; }
+.zsn-elegir li .zc-tags .zc-tag { width: auto; }
+
+/* Mientras llegan los personajes de la cuenta (en vez de mostrar un momento la configuración) */
+.zc-cargando-lista { margin: 48px auto; text-align: center; font-style: italic; color: var(--zc-muted, #9c917b); animation: zc-latir 1.2s ease-in-out infinite; }
+@keyframes zc-latir { 50% { opacity: .45; } }
+.zm-check-pixel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 2px; font-size: 14px; cursor: pointer; }
+.zm-check-pixel small { flex-basis: 100%; opacity: .7; font-size: 12px; }
+
+/* Detalles de una carta: la regla completa */
+.zm-detalle-btn { right: auto !important; left: 10px; }
+.zm-detalle-velo { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(5, 3, 10, .72); }
+.zm-detalle { width: min(620px, 100%); max-height: min(82vh, 760px); display: flex; flex-direction: column; background: #15111d; color: #f3ead2; border: 2px solid rgba(232, 196, 104, .55); border-radius: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, .6); }
+.zm-liga .zm-detalle, .zm-overlay.zm-liga ~ .zm-detalle-velo .zm-detalle { border-color: rgba(127, 200, 140, .6); }
+.zm-detalle header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 16px 8px; border-bottom: 1px solid rgba(232, 196, 104, .3); }
+.zm-detalle header small { font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: #c9a85a; }
+.zm-detalle header h3 { margin: 2px 0 0; font: 600 26px 'Cormorant Garamond', Georgia, serif; color: #f5d27a; }
+.zm-detalle header button { background: none; border: 0; color: #f3ead2; font-size: 26px; line-height: 1; cursor: pointer; }
+.zm-detalle-texto { overflow-y: auto; padding: 10px 16px; font: 17px/1.5 'EB Garamond', Georgia, serif; }
+.zm-detalle-texto p { margin: 0 0 10px; }
+.zm-detalle-texto b { color: #f5d27a; }
+.zm-detalle footer { padding: 8px 16px 12px; border-top: 1px solid rgba(232, 196, 104, .2); font-size: 11.5px; line-height: 1.35; color: #a59c88; }
+/* Botón «Cartas pixel» de la cabecera del modo mazo (fuera de la mesa) */
+.zm-boton-pixel.is-on { background: var(--zz-gold-bright, #e8c468) !important; color: #1a0f05 !important; }
+.zm-detalle-texto hr { border: 0; border-top: 1px solid rgba(232, 196, 104, .3); margin: 14px 0 10px; }
+/* Augurio: los botones de texto («Tirar 2 d20», «En mi tirada») no caben en el botón cuadrado de +/− */
+.zm-augurio .zm-mini, .zm-augurio-carta .zm-mini { width: auto; height: auto; min-height: 28px; padding: 4px 10px; font-size: 13px; line-height: 1.15; white-space: nowrap; }
+.zm-augurio-dado { min-width: 0; }
+/* Tus tiradas en un panel angosto (lateral de la mesa, celular): el nombre ocupa su propia fila y los dados
+   van debajo, lado a lado, para que «Hacha de Batalla» o «Golpe sin armas» no se partan letra por letra */
+.zm-rolls { container-type: inline-size; }
+@container (max-width: 460px) {
+  .zm-roll { grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+  .zm-roll-name { grid-column: 1 / -1; }
+  .zm-roll-name b { overflow-wrap: normal; word-break: normal; }
+  .zm-roll-name small { overflow-wrap: normal; }
+  .zm-roll .zm-die { width: 100%; min-width: 0; }
+}

@@ -20,7 +20,7 @@ function lineaPartida(id, hpMax) {
   return partes.length ? { texto: partes.join(' · '), herido: hp < hpMax } : { texto: `PG ${hpMax}/${hpMax} · descansado`, herido: false };
 }
 
-export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, club = null, visitante = false }) {
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false }) {
   const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
   const lista = useMemo(() => personajes.map((c) => {
     let d = null;
@@ -45,7 +45,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
           <p className="zpg-kicker">Taller de cartas</p>
           <h2>Mis personajes</h2>
           <p className="zc-hint">{lista.length
-            ? 'Elige con quién juegas hoy. La partida de cada uno sigue donde la dejaste en este dispositivo.'
+            ? 'Elige con quién juegas hoy: «Jugar en una mesa» te une a la partida de tu DM con su código; «Su mazo» abre sus cartas para jugar en persona o solo. La partida de cada uno sigue donde la dejaste.'
             : 'Todavía no tienes personajes. Arma uno desde cero o elige un pregenerado: en un minuto estás jugando.'}</p>
           {visitante && <p className="zc-hint zmp-visitante">Sin cuenta, tus personajes quedan solo en este navegador. <Link to="/cuenta/login?volver=/bitacora/cartas">Inicia sesión</Link> para guardarlos y jugarlos en cualquier dispositivo.</p>}
         </div>
@@ -54,7 +54,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
       <ul className="zpg-lista zmp-lista">
         {lista.map((x) => (
           <li key={x.c.id} className={`zpg-carta zmp-carta${x.c.id === actualId ? ' is-actual' : ''}`} style={{ '--sello': x.sello[1] }}>
-            <button className={`zpg-arte ${x.art ? 'con-imagen' : ''}`} onClick={() => onJugar(x.c.id)} aria-label={`Jugar con ${x.c.name}`}>
+            <button className={`zpg-arte ${x.art ? 'con-imagen' : ''}`} onClick={() => (onElegir ? onElegir(x.c.id) : onJugar(x.c.id))} aria-label={`Elegir a ${x.c.name}`} aria-pressed={x.c.id === actualId}>
               {x.art ? <img src={x.art} alt="" loading="lazy" decoding="async" /> : (
                 <span className="zpg-sello" aria-hidden="true"><b>{x.sello[0]}</b><small>{x.sello[2]}</small></span>
               )}
@@ -65,7 +65,8 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
               <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}</p>
               {x.partida && <p className={`zmp-partida${x.partida.herido ? ' is-herido' : ''}`}>{x.partida.texto}</p>}
               <div className="zmp-botones">
-                <button className="zc-btn zc-btn-gold" onClick={() => onJugar(x.c.id)}>Jugar</button>
+                {onMesaCon && <button className="zc-btn zc-btn-gold zmp-mesa" onClick={() => onMesaCon(x.c.id)} title="Unirte a la mesa de tu DM con este personaje">Jugar en una mesa</button>}
+                <button className={`zc-btn ${onMesaCon ? 'zc-btn-ghost' : 'zc-btn-gold'}`} onClick={() => onJugar(x.c.id)} title="Abrir su mazo de cartas">{onMesaCon ? 'Su mazo' : 'Jugar'}</button>
                 <button className="zc-btn zc-btn-ghost" onClick={() => onEditar(x.c.id)}>Editar</button>
                 <details className="zc-more zmp-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setBorrar(null); } }}>
                   <summary className="zc-btn zc-btn-ghost" aria-label={`Más acciones de ${x.c.name}`} title="Más acciones">⋯</summary>
@@ -94,6 +95,14 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             <b>Pregenerados</b><small>12 listos para jugar</small>
           </button>
         </li>
+        {onMesa && (
+          <li className="zpg-carta zmp-extra">
+            <button onClick={onMesa}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-2 4H5zM7 13v7M17 13v7M8 5h8" /></svg>
+              <b>Modo mesa</b><small>jugar en vivo con tu grupo</small>
+            </button>
+          </li>
+        )}
       </ul>
     </section>
   );

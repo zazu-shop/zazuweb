@@ -64,5 +64,57 @@ export default function probar() {
   igual('Mago 20: no salen como «sin preparar»', conjurosSinPreparar(mago20, r20.d, r20.cards).some((x) => [m1, ...d3].includes(x.id)), false);
   igual('Mago 20: siguen contando en el libro', r20.d.conjurosCuenta.enLista, libro20.length);
   igual('Mago 17: Maestría todavía no aplica', buildDeck({ ...mago20, level: 17 }).d.siempre.has(m1), false);
+  // Herramientas de la clase y de las dotes de origen
+  const bardoArt = buildDeck({ ...newCharacter(), classId: 'bardo', level: 2, speciesId: 'humano', speciesFeat: 'artesano', backgroundId: 'artista' }).d;
+  igual('Bardo artista humano (Artesano): instrumentos del bardo, de Músico y herramientas de Artesano', ['bardo', 'dote Músico', 'dote Artesano'].map((t) => bardoArt.herramientasExtra.some((h) => h.includes(t))), [true, true, true]);
+  igual('Pícaro: herramientas de ladrón', buildDeck({ ...newCharacter(), classId: 'picaro', level: 1 }).d.herramientasExtra.some((h) => /ladrón/.test(h)), true);
   return { nombre: 'Reglas sueltas', total, problemas };
+}
+
+// Detalles de las cartas: SRD traducido o resumen propio
+{
+  const { detalleDe } = await import('../../src/pages/cartas/dnd/datos/detalles.js');
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  ok(detalleDe({ spellId: 'palabra-curativa' })?.fuente === 'srd', 'Palabra Curativa con texto del SRD');
+  ok(detalleDe({ spellId: 'guarda-cuchillas' })?.fuente === 'resumen', 'Guarda de Cuchillas como resumen propio');
+  ok(/d6/.test(detalleDe({ key: 'cl_inspiracion-bardica' }, ['bardo'])?.texto || ''), 'Inspiración Bárdica tiene detalle');
+  ok(detalleDe({ key: 'cl_no-existe' }, ['bardo']) === null, 'carta sin detalle da null');
+  for (const sp of SPELLS) ok(detalleDe({ spellId: sp.id })?.texto, `conjuro ${sp.id} sin detalles`);
+  ok(/12d6/.test(detalleDe({ spellId: 'rociada-prismatica' })?.texto || ''), 'Rociada Prismática con su tabla');
+  console.log('  ✔ detalles de cartas (todos los conjuros)');
+}
+
+// Detalles de especies, dotes de origen y trasfondos
+{
+  const { detalleDe } = await import('../../src/pages/cartas/dnd/datos/detalles.js');
+  const { SPECIES, BACKGROUNDS } = await import('../../src/pages/cartas/dnd/datos/dndData.js');
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  for (const sp of Object.keys(SPECIES)) for (const bg of Object.keys(BACKGROUNDS)) {
+    const { cards } = buildDeck({ ...newCharacter(), classId: 'guerrero', level: 5, speciesId: sp, backgroundId: bg });
+    cards.filter((c) => /^(sp_|bg_|spf_)/.test(c.key)).forEach((c) => ok(detalleDe(c), `${sp}/${bg}: ${c.key} sin detalles`));
+  }
+  const { cards } = buildDeck({ ...newCharacter(), classId: 'bardo', level: 2, speciesId: 'humano', backgroundId: 'soldado' });
+  ok(/Atletismo y Intimidación/.test(detalleDe(cards.find((c) => c.key.startsWith('bg_'))).texto), 'la dote del trasfondo trae el trasfondo');
+  ok(detalleDe(cards.find((c) => c.key === 'sp_ingenioso')).fuente === 'srd', 'Ingenioso del SRD');
+  console.log('  ✔ detalles de especies y trasfondos');
+}
+
+// Detalles de las 12 clases: todos sus rasgos, subclases y elecciones; y ninguna clase toma prestado el texto de otra
+{
+  const { detalleDe } = await import('../../src/pages/cartas/dnd/datos/detalles.js');
+  const { CLASSES } = await import('../../src/pages/cartas/dnd/datos/dndData.js');
+  const { ELECCIONES } = await import('../../src/pages/cartas/dnd/datos/dndElecciones.js');
+  const ok = (c, m) => { if (!c) throw new Error(m); };
+  for (const [cls, def] of Object.entries(CLASSES)) {
+    if (cls === 'propia') continue;
+    for (const sub of def.subclasses || []) {
+      const { cards } = buildDeck({ ...newCharacter(), classId: cls, level: 20, subclassId: sub.id, speciesId: 'humano', backgroundId: 'sabio' });
+      cards.filter((c) => /^(cl|sc)_/.test(c.key)).forEach((c) => ok(detalleDe(c, [cls]), `${cls}/${sub.name}: ${c.key} sin detalles`));
+    }
+  }
+  for (const es of Object.values(ELECCIONES)) for (const e of es) for (const o of e.opciones) ok(detalleDe({ key: `el_${e.key}_${o.id}` }), `elección ${e.key}/${o.id} sin detalles`);
+  // La Pericia del pícaro (nivel 1 y 6) no es la del bardo
+  const pi = buildDeck({ ...newCharacter(), classId: 'picaro', level: 6, speciesId: 'humano', backgroundId: 'sabio' }).cards;
+  ok(/Juego de Manos y Sigilo/.test(detalleDe(pi.find((c) => c.key === 'cl_pericia'), ['picaro']).texto), 'la Pericia del pícaro es la suya');
+  console.log('  ✔ detalles de las 12 clases');
 }

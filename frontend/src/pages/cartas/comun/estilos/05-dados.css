@@ -221,3 +221,14 @@
 .zm-fx-aviso::before { content: ''; position: absolute; inset: 0; border: 1px solid var(--c2); opacity: .8; filter: url(#zz-roughen); }
 @keyframes zm-fx-aviso { 0% { opacity: 0; transform: translateY(10px); } 20% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .zm-fx-sello, .zm-fx-anillo, .zm-fx-chispa, .zm-scale.is-lanzando, .zm-scale.is-lanzando > div:first-child { animation: none; } .zm-fx-aviso { animation: zm-fx-aviso 1.5s linear forwards; } }
+
+/* Cambiar la tirada: Inspiración Heroica y Afortunado */
+.zd-cambiar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 8px; }
+.zd-cambiar .zd-btn { flex: 1 1 160px; border-color: #f59e0b; }
+/* Golpe en la mesa: espera a que el DM anuncie el impacto */
+.zd-espera { grid-column: 1 / -1; display: grid; gap: 4px; justify-items: center; text-align: center; padding: 10px 12px; border: 1px dashed rgba(232, 196, 104, .55); border-radius: 8px; background: rgba(232, 196, 104, .08); }
+.zd-espera b { font: 600 18px 'Cinzel', serif; color: #f3d98b; animation: zd-espera-pulso 1.4s ease-in-out infinite; }
+.zd-espera span { font-size: 14px; color: #d9cfb8; }
+.zd-espera-ya { margin-top: 4px; background: none; border: 0; padding: 2px 4px; color: #c9bfa6; font: italic 13px 'EB Garamond', serif; text-decoration: underline; cursor: pointer; }
+@keyframes zd-espera-pulso { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .zd-espera b { animation: none; } }
