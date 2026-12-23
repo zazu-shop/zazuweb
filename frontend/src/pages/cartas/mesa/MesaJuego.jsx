@@ -46,6 +46,8 @@ import { salvarConcentracion } from './conjurosNpd';
 import { esGuarida, fichaGuarida, INICIATIVA_GUARIDA } from './guarida';
 import { armarReparto, porCabeza } from './reparto';
 import { textoBotin } from './botin';
+import useMotorDm from './useMotorDm';
+import { frase } from './motorDm';
 import { textoPrueba, resultadosGrupal, leerSalvacion } from './grupal';
 import { nuevaSenal, senalesVigentes, senalValida, ponerIlusion, quitarIlusion, nombreIlusion } from './senalesMesa';
 import CrearIlusion from './CrearIlusion';
@@ -85,7 +87,7 @@ const TITULO_IZQ = { cartas: 'Mis cartas', grupo: 'El grupo', escena: 'La escena
 // Daño (o curación) de un área: el DM marca quién falla o supera su salvación y lo aplica a todos de una vez
 // Las salvaciones de un área se piden a los jugadores una sola vez por tarjeta (aunque la tarjeta se vuelva a dibujar)
 const areasPedidas = new Set();
-function TarjetaArea({ e, participantes, secretos, acc, onCerrar, eventos = [] }) {
+function TarjetaArea({ e, participantes, secretos, acc, onCerrar, eventos = [], auto = false }) {
   const a = e.datos.ataque;
   const lista = (a.objetivos || []).map((o) => participantes.find((p) => p.id === o.id)).filter(Boolean);
   const [res, setRes] = useState(() => Object.fromEntries(lista.map((p) => [p.id, a.salv ? 'falla' : 'todo'])));
@@ -129,6 +131,13 @@ function TarjetaArea({ e, participantes, secretos, acc, onCerrar, eventos = [] }
     });
     onCerrar();
   };
+  // DM automático: cuando están todas las salvaciones, se aplica sola
+  const faltanTiros = a.salv && !a.cura && lista.some((p) => !tiros[p.id]);
+  useEffect(() => {
+    if (!auto || faltanTiros) return undefined;
+    const t = setTimeout(aplicar, 1200);
+    return () => clearTimeout(t);
+  }, [auto, faltanTiros]); // eslint-disable-line react-hooks/exhaustive-deps
   const que = a.cura ? 'PG' : `de ${a.tipoDano || 'daño'}`;
   return (
     <div className="zmesa-peticion is-ataque is-area">
@@ -460,6 +469,12 @@ function PanelCampana({ estado, acc, participantes, codigo = '' }) {
   const cerrarPlan = (aplicado = false) => { setPlanear(null); if (c.planear && !aplicado) acc.planearCampana(null); };
   return (
     <SeccionMesa activo id="mesa-campana" titulo="Escenarios de la campaña" resumen={`${camp.escenas.findIndex((e) => e.id === c.actual) + 1}/${camp.escenas.length}`}>
+      <div className={`zmesa-autodm-caja${estado.autoDm ? ' is-on' : ''}`}>
+        <label className="zmesa-autodm-sw">
+          <input type="checkbox" checked={!!estado.autoDm} onChange={() => acc.modoAutoDm(!estado.autoDm)} />
+          <span><b>DM automático</b><small>{estado.autoDm ? 'Juega a los enemigos, resuelve las tiradas, narra y sigue el guion. Deja esta pestaña abierta.' : 'La app conduce la campaña por ti: enemigos, guarida, tiradas, narración y escenas.'}</small></span>
+        </label>
+      </div>
       {abiertoPlan ? <PlanCampana key={abiertoPlan} estado={estado} camp={camp} acc={acc} alCerrar={cerrarPlan} extraFila={abiertoPlan === 'nuevo'} /> : (
       <ol className="zmesa-campana">
         {camp.escenas.map((e, i) => {
@@ -1041,6 +1056,11 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       await api.evento(mesaId, { tipo: 'nota', texto: `${q.datos?.nombre} se concentra en ${conj}${antes && antes !== conj ? ` (deja ${antes})` : ''}.`, visibilidad: q.oculto ? 'dm' : 'todos' });
     }),
     cambiarEstado: (patch) => hacer(() => api.cambiarMesa(mesaId, { ...estado, ...patch })),
+    // DM automático: la app conduce la mesa desde este navegador (el del DM)
+    modoAutoDm: (on) => hacer(async () => {
+      await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, autoDm: !!on, ...(on && !ref.current.mesa.estado.motor ? { motor: { hechos: [] } } : {}) });
+      await api.evento(mesaId, { tipo: 'nota', texto: on ? 'El DM automático toma la mesa: él mueve a los enemigos, resuelve las tiradas y cuenta la historia.' : 'El DM vuelve a llevar la mesa a mano.', datos: { narra: true } });
+    }),
     // Acciones de la guarida de la escena; en pleno combate, la guarida entra (o sale) de la iniciativa al momento
     ponerGuarida: (g) => hacer(async () => {
       await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, guarida: g });
@@ -1328,7 +1348,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
         const t = tirarD20(); npd[p.id] = { total: t.usado + mod, detalle: `${t.usado}${mod ? ` ${firma(mod)}` : ''}` };
       }
       if (jugadores.length) await acc.pedirPrueba(prueba, jugadores);
-      await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: { texto: textoPrueba(prueba.que), cd: Number(prueba.cd) || 10, ids: lista.map((p) => p.id), desde, oculta: !!prueba.oculta, npd, grupo: extra.grupo !== false, titulo: extra.titulo || '', efecto: extra.efecto || null } });
+      await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: { texto: textoPrueba(prueba.que), cd: Number(prueba.cd) || 10, ids: lista.map((p) => p.id), desde, oculta: !!prueba.oculta, npd, grupo: extra.grupo !== false, titulo: extra.titulo || '', efecto: extra.efecto || null, desenlace: extra.desenlace || null } });
     }),
     expulsar: (lista) => hacer(async () => { await Promise.all((lista).map((p) => api.expulsar(p.id))); setMarc([]); setSel(null); }),
     elegirGrupo: (p) => setMarc(participantes.filter((x) => x.grupo === p.grupo).map((x) => x.id)),
@@ -1365,10 +1385,12 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       await api.cambiarMesa(mesaId, { ...e0, vista: 'tactico', tactico, modo: e0.modo === 'combate' ? 'exploracion' : e0.modo, turno: null, campana: { ...e0.campana, actual: escId, guardadas }, escena: { id: esc.id, nombre: esc.nombre, campana: camp.titulo, resumen: esc.resumen || '' }, ...(esc.guarida ? { guarida: esc.guarida } : {}) });
       await api.evento(mesaId, { tipo: 'nota', texto: `Escena: ${esc.nombre}${esc.resumen ? ` — ${esc.resumen}` : ''}` });
       // El grupo llega a la escena nueva (junto a la escalera o al centro del primer nivel)
-      const nv = tactico.niveles[0];
+      // Donde llega el grupo: la llegada del guion, o la escalera o el centro del primer nivel
+      const ll = esc.guion?.llegada;
+      const nv = (ll && tactico.niveles.find((l) => l.id === ll.nivel)) || tactico.niveles[0];
       if (nv) {
         const grupo = ref.current.participantes.filter((p) => p.lado === 'grupo' && p.tipo === 'pj');
-        const [x, y] = puntoDeLlegada(nv);
+        const [x, y] = ll && ll.nivel === nv.id ? [ll.x, ll.y] : puntoDeLlegada(nv);
         const sitios = casillasLibresCerca(nv, x, y, grupo.length);
         for (let i = 0; i < grupo.length && i < sitios.length; i++) {
           const pos = { ...grupo[i].pos, tn: nv.id, tx: sitios[i][0], ty: sitios[i][1] };
@@ -2024,7 +2046,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   // Una tarjeta para lo que el DM tiene que resolver (ataque, daño, curación o área)
   const cartaAtq = (e) => {
                 const a = e.datos.ataque;
-                if (a.area) return <TarjetaArea key={e.id} e={e} participantes={participantes} secretos={secretos} acc={acc} eventos={eventos} onCerrar={() => cerrarAtq(e)} />;
+                if (a.area) return <TarjetaArea key={e.id} e={e} participantes={participantes} secretos={secretos} acc={acc} eventos={eventos} auto={!!estado.autoDm} onCerrar={() => cerrarAtq(e)} />;
                 const obj0 = participantes.find((p) => p.id === a.objetivoId);
                 const desviado = a.fase === 'dano' && desvio[a.deId] ? participantes.find((p) => p.id === desvio[a.deId]) : null;
                 const obj = desviado || obj0;
@@ -2098,6 +2120,184 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       await api.evento(mesaId, { tipo: 'nota', texto, visibilidad: p.oculto ? 'dm' : 'todos' });
     });
   };
+
+  // ---------- DM automático (motorDm.js decide, useMotorDm ejecuta): lo que hace con cada cosa que espera al DM
+  // Tirada pedida (grupal o de varios): anunciar, aplicar el efecto a quien falla y, si viene del guion, su desenlace
+  const resolverGrupal = () => hacer(async () => {
+    const g = ref.current.mesa?.estado?.grupal; if (!g) return;
+    const ps = ref.current.participantes;
+    const r = resultadosGrupal(g, ref.current.eventos, ps);
+    const fallan = r.filas.filter((f) => f.pasa === false); const pasan = r.filas.filter((f) => f.pasa);
+    const lista = (l) => l.map((f) => f.nombre).join(', ') || 'nadie';
+    await api.evento(mesaId, { tipo: 'nota', texto: g.grupo
+      ? `Tirada grupal de ${g.texto}${g.oculta ? '' : ` (CD ${g.cd})`}: ${r.pasan} de ${r.filas.length} la superan · ${r.grupoPasa ? 'el grupo lo logra' : 'el grupo falla'}.`
+      : `${g.titulo ? `${g.titulo}: ` : ''}${g.texto}${g.oculta ? '' : ` (CD ${g.cd})`}. La superan: ${lista(pasan)}. Fallan: ${lista(fallan)}.` });
+    const ef = g.efecto;
+    if (ef) {
+      const fall = ps.filter((p) => fallan.some((f) => f.id === p.id));
+      const pas = ps.filter((p) => pasan.some((f) => f.id === p.id));
+      const dano = ef.dano ? Number(tirarExpr(ef.dano)?.total) || 0 : 0;
+      if (dano && fall.length) await acc.aplicar({ dano }, fall);
+      if (dano && ef.mitad && pas.length && Math.floor(dano / 2) > 0) await acc.aplicar({ dano: Math.floor(dano / 2) }, pas);
+      if (ef.cond && fall.length) await acc.aplicar({ cond: { id: ef.cond, on: true } }, fall);
+    }
+    await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: null });
+    if (g.desenlace) await hacerDesenlace(r.filas.length > 0 && (g.grupo ? r.grupoPasa : r.pasan > 0) ? g.desenlace.exito : g.desenlace.fallo, ps.filter((p) => g.ids.includes(p.id)));
+  });
+  // Lo que pasa tras una prueba del motor: { nota, puerta, objeto, pista, romper, revela, combate, dano, trampa }
+  const hacerDesenlace = async (d, quien = []) => {
+    if (!d) return;
+    if (d.nota) await api.evento(mesaId, { tipo: 'nota', texto: d.nota, datos: { narra: true } });
+    if (d.puerta) await acc.puerta(d.puerta.tn, d.puerta.x, d.puerta.y, d.puerta.est);
+    if (d.objeto) await acc.objeto(d.objeto.tn, d.objeto.id, d.objeto.patch, d.objeto.texto || '');
+    if (d.pista) await acc.pista(d.pista.tn, d.pista.que, { id: d.pista.id, para: quien[0]?.id });
+    if (d.romper) await acc.romper(d.romper.tn, d.romper.x, d.romper.y);
+    if (d.trampa) setTrampas((l) => [...l, { id: `t${Date.now()}`, quien: quien[0], tn: d.trampa.tn, o: d.trampa.o }]);
+    if (d.dano && quien.length) await acc.aplicar({ dano: Number(tirarExpr(d.dano)?.total) || 0 }, quien);
+    if (d.revela) await revelarEnemigos(d.revela);
+    if (d.combate) await acc.iniciarCombate(new Set());
+  };
+  const revelarEnemigos = async (que) => {
+    const ocultos = ref.current.participantes.filter((p) => p.lado === 'enemigo' && p.oculto && !fuera(p));
+    const lista = que === true ? ocultos : ocultos.filter((p) => (que || []).some((n) => (p.datos?.nombre || '').toLowerCase().startsWith(String(n).toLowerCase())));
+    if (lista.length) await acc.ocultar(lista, false);
+  };
+  // Una prueba pedida por el motor (de uno o del grupo), con lo que pasa si la logran o no
+  const pruebaMotor = (prueba, lista, { titulo = '', grupo = false, exito = null, fallo = null, efecto = null } = {}) =>
+    acc.pedirGrupal({ oculta: false, ...prueba }, lista, { grupo, titulo, efecto, desenlace: { exito, fallo } });
+  // Golpe, daño o curación de un jugador: como los botones de la bandeja
+  const resolverAtaqueAuto = async (e) => {
+    const a = e.datos.ataque;
+    const ps = ref.current.participantes;
+    const obj = ps.find((p) => p.id === a.objetivoId);
+    if (!obj) { cerrarAtq(e); return; }
+    if (a.fase === 'golpe') {
+      const ca = caDe(obj) + (Number(a.cob) || 0);
+      if (a.golpes?.length > 1) {
+        const da = a.golpes.map((g) => !g.nat1 && (g.nat20 || g.total >= ca));
+        const n = da.filter(Boolean).length; const crit = a.golpes.some((g, i) => da[i] && g.nat20);
+        anunciarGolpe(a, `${a.de} ${n ? `impacta ${n} de ${a.golpes.length} veces a ${obj.datos?.nombre}${crit ? ' (con un crítico)' : ''}: que tire el daño` : `falla todos sus golpes a ${obj.datos?.nombre}`}.`, { impacta: n > 0, impactan: n, critico: crit, objetivoNombre: obj.datos?.nombre });
+        cerrarAtq(e, { t: `${n} de ${a.golpes.length} impactan`, tono: n ? 'ok' : 'mal', espera: n ? `el daño de ${a.de}` : null });
+        return;
+      }
+      const impacta = !a.nat1 && (a.nat20 || a.total >= ca);
+      anunciarGolpe(a, `${a.de} ${impacta ? `impacta a ${obj.datos?.nombre}${a.nat20 ? ' con un crítico' : ''}: que tire el daño` : `falla a ${obj.datos?.nombre}`}.`, { impacta, critico: impacta && !!a.nat20, objetivoNombre: obj.datos?.nombre });
+      cerrarAtq(e, { t: `Ataque ${a.total} contra CA ${ca}: ${impacta ? (a.nat20 ? '¡crítico!' : 'impacta') : 'falla'}`, tono: impacta ? 'ok' : 'mal', espera: impacta ? `el daño de ${a.de}` : null });
+      return;
+    }
+    if (a.cura) { await acc.aplicar({ cura: a.total }, [obj]); cerrarAtq(e); return; }
+    // Daño con salvación (un conjuro contra un NPD): el NPD tira su salvación
+    let n = a.total || 0;
+    const sv = /salv\.?\s*(?:de\s*)?(FUE|DES|CON|INT|SAB|CAR)/i.exec(a.salv || '')?.[1]?.toUpperCase();
+    const cd = a.cd || Number(/CD\s*(\d+)/i.exec(a.salv || '')?.[1]) || 0;
+    if (sv && cd && obj.tipo !== 'pj') {
+      const sec = ref.current.secretos[obj.id] || {};
+      const mod = Number(sec.salv?.[sv] ?? sec.mods?.[sv] ?? 0) || 0;
+      const t = tirarD20().usado + mod;
+      if (t >= cd) n = a.mitad === false ? 0 : Math.floor(n / 2);
+      await api.evento(mesaId, { tipo: 'nota', texto: `${obj.datos?.nombre}: salvación de ${sv} ${t} contra CD ${cd} · ${t >= cd ? 'la supera' : 'falla'}.`, visibilidad: obj.oculto ? 'dm' : 'todos' });
+    }
+    if (n > 0) await acc.aplicar({ dano: n }, [obj]);
+    cerrarAtq(e);
+  };
+  // Trampa disparada: se marca, sube la alerta y, si pide salvación, el efecto se aplica solo a quien falla
+  const dispararTrampaAuto = async (t) => {
+    setTrampas((l) => l.filter((x) => x.id !== t.id));
+    const salv = t.o.salv || (t.o.terreno ? '' : '');
+    if (!t.o.terreno) {
+      await acc.objeto(t.tn, [t.o.id, ...(t.enlazada ? [t.enlazada.id] : [])], { disparada: true, descubierta: true }, `¡La trampa se dispara!${t.o.nombreT ? ` ${t.o.nombreT}.` : ''}${t.enlazada ? ` ${t.enlazada.nombreT}.` : ''}${(t.enlazada || t.o).efecto ? ` ${(t.enlazada || t.o).efecto}` : ''}`);
+      await acc.alerta((ref.current.mesa?.estado?.alerta || 0) + (Number(t.o.alerta) || 1));
+    }
+    const o = t.enlazada || t.o;
+    if (!o.dano) return;
+    if (salv && t.quien) { await pruebaMotor({ que: `s:${salv}`, cd: o.cd || 13 }, [t.quien], { titulo: o.nombreT || 'Trampa', efecto: { dano: String(o.dano), mitad: true } }); return; }
+    if (t.quien) await acc.aplicar({ dano: Number(tirarExpr(String(o.dano)).total) || 0 }, [t.quien]);
+  };
+  // Pedidos de los jugadores: abrir, forzar, buscar, investigar… (lo que pide tirada espera a que no haya otra)
+  const resolverPeticionAuto = async (e) => {
+    const d = e.datos || {}; const quien = ref.current.participantes.filter((p) => p.id === d.quien);
+    const nv = nivelDe(d.tn);
+    const o = d.objId ? nv?.obj?.find((x) => x.id === d.objId) : null;
+    const nombre = quien[0]?.datos?.nombre || 'Alguien';
+    const ocupado = !!ref.current.mesa?.estado?.grupal;
+    const listo = () => setResueltas((r) => new Set([...r, e.id]));
+    const conPrueba = (prueba, ex, fa) => { if (ocupado) return false; listo(); pruebaMotor({ ...prueba }, quien, { titulo: e.texto.replace(/\.$/, ''), exito: ex, fallo: fa }); return true; };
+    if (d.accion === 'activar') { await api.evento(mesaId, { tipo: 'orden', texto: `El DM permite a ${nombre} preparar su ${d.que}.`, datos: { objetivo: d.quien, activar: d.clave } }); listo(); return; }
+    if (d.accion === 'abrir-obj') {
+      if (o?.mimico) { listo(); await acc.mimico(d.tn, o); return; }
+      const abrir = { objeto: { tn: d.tn, id: d.objId, patch: { abierto: true }, texto: `${nombre} abre el cofre${o?.contenido ? `: ${o.contenido}` : '. Está vacío.'}` } };
+      if (o?.trampaCd > 0 && !o.trampaHecha) { if (conPrueba({ que: 's:DES', cd: o.trampaCd }, { ...abrir, nota: '¡Clic! Esquiva la aguja a tiempo.' }, { ...abrir, nota: `¡Clic! El cofre tenía una trampa.`, dano: o.trampaDano || '2d4' })) await acc.objeto(d.tn, o.id, { trampaHecha: true }, ''); return; }
+      if (o?.llave > 0 && !o.abierto) { conPrueba({ que: 'h:Juego de Manos', cd: o.llave }, abrir, { nota: `${nombre} no logra abrir la cerradura.` }); return; }
+      listo(); await hacerDesenlace(abrir); return;
+    }
+    if (d.accion === 'desactivar') { conPrueba({ que: 'h:Juego de Manos', cd: o?.cd || 13 }, { objeto: { tn: d.tn, id: d.objId, patch: { desactivada: true }, texto: `${nombre} desactiva la trampa.` } }, o ? { trampa: { tn: d.tn, o: datosTrampa(o) } } : { nota: 'Algo hace clic… pero no pasa nada.' }); return; }
+    if (d.accion === 'investigar' || d.accion === 'percibir') {
+      const q = pistaEn(nv, d.x, d.y, d.accion === 'percibir' ? 2 : 1);
+      if (!q || q.descubierta) { listo(); await api.evento(mesaId, { tipo: 'nota', texto: `${nombre} no encuentra nada.` }); return; }
+      conPrueba({ que: `h:${q.hab || (d.accion === 'percibir' ? 'Percepción' : 'Investigación')}`, cd: q.cd || 12, oculta: true }, { pista: { tn: d.tn, que: q.objeto && !q.entregado ? 'entregar' : 'revelar', id: q.id } }, { nota: `${nombre} no encuentra nada.` });
+      return;
+    }
+    if (d.accion === 'buscar') {
+      if (!o) { listo(); await api.evento(mesaId, { tipo: 'nota', texto: `${nombre} no encuentra nada.` }); return; }
+      conPrueba({ que: esTrampa(o) ? 'h:Investigación' : 'h:Percepción', cd: datosTrampa(o).cd || 13, oculta: true }, { objeto: { tn: d.tn, id: o.id, patch: { descubierta: true }, texto: `${nombre} encuentra ${esTrampa(o) ? 'una trampa' : 'una puerta secreta'}.` } }, { nota: `${nombre} no encuentra nada.` });
+      return;
+    }
+    if (d.accion === 'romper') {
+      if (/ventana/.test(d.nombre || '')) { listo(); await acc.romper(d.tn, d.x, d.y); return; }
+      const cdR = /barrotes|reja|muro/.test(d.nombre || '') ? 20 : /puerta/.test(d.nombre || '') ? 15 : 10;
+      conPrueba({ que: 'h:Atletismo', cd: cdR }, { romper: { tn: d.tn, x: d.x, y: d.y } }, { nota: `${nombre} golpea con fuerza, pero no cede.` });
+      return;
+    }
+    if (d.accion === 'abrir-secreta' || d.accion === 'cerrar-secreta') { listo(); await acc.objeto(d.tn, d.objId, { abierta: d.accion === 'abrir-secreta' }, d.accion === 'abrir-secreta' ? 'Se abre la puerta secreta.' : 'Se cierra la puerta secreta.'); return; }
+    if (d.accion === 'cerrar') { resolver(e, 'D'); return; }
+    // Abrir: si tiene llave (o la fuerzan) hace falta una prueba
+    const conLlave = celdaDe(nv, d.x, d.y) === 'L';
+    if (conLlave || d.accion === 'forzar') { conPrueba({ que: 'c:FUE', cd: 15 }, { puerta: { tn: d.tn, x: d.x, y: d.y, est: 'd' }, nota: `${nombre} la abre a la fuerza.` }, { nota: `${nombre} no consigue abrirla.` }); return; }
+    resolver(e, 'd');
+  };
+  // Experiencia del combate: a todos los que estaban
+  const repartirPx = (rp = reparto) => hacer(async () => {
+    if (!rp) return;
+    const reciben = rp.pjs.filter((p) => !rp.fuera.includes(p.id));
+    const total = rp.extra !== '' ? Math.max(0, Number(rp.extra) || 0) : rp.total;
+    const cada = porCabeza(total, reciben.length);
+    if (cada > 0) {
+      await Promise.all(reciben.map((p) => api.evento(mesaId, { tipo: 'orden', texto: `${p.nombre} recibe ${cada} PX.`, datos: { objetivo: p.id, xp: cada } })));
+      await api.evento(mesaId, { tipo: 'nota', texto: `Experiencia del combate: ${total} PX, ${cada} para cada uno (${reciben.map((p) => p.nombre).join(', ')}).` });
+    }
+    setReparto(null);
+  });
+  // Un paso de la misión principal queda hecho (índice del paso en la primera misión abierta)
+  const pasoMision = async (i) => {
+    const lista = ref.current.mesa?.estado?.misiones || [];
+    const m = lista.find((x) => x.estado === 'abierta') || lista[0];
+    const paso = m?.pasos?.[i];
+    if (!paso || paso.hecho) return;
+    const ultimo = m.pasos.every((p, k) => k === i || p.hecho);
+    await acc.cambiarMisiones(lista.map((x) => (x.id === m.id ? { ...x, ...(ultimo ? { estado: 'hecha' } : {}), pasos: x.pasos.map((p, k) => (k === i ? { ...p, hecho: true, oculto: false } : p)) } : x)));
+  };
+  // Un disparador del guion: lo cuenta, pide su prueba, revela a los ocultos y puede empezar el combate
+  const dispararGuion = async (d) => {
+    if (d.texto) await hacer(() => api.evento(mesaId, { tipo: 'nota', texto: d.texto, datos: { narra: true } }));
+    if (d.paso != null) await pasoMision(d.paso);
+    if (d.prueba) {
+      const pjs = ref.current.participantes.filter((p) => p.tipo === 'pj' && !fuera(p) && tienePosT(p) && p.pos.tn === d.nivel);
+      const lista = d.prueba.grupal ? pjs : pjs.sort((a, b) => Math.max(Math.abs(a.pos.tx - d.x), Math.abs(a.pos.ty - d.y)) - Math.max(Math.abs(b.pos.tx - d.x), Math.abs(b.pos.ty - d.y))).slice(0, 1);
+      if (lista.length) {
+        const { que, cd, exito, fallo, efecto } = d.prueba;
+        const conDano = (x) => (x && typeof x === 'string' ? { nota: x } : x);
+        await pruebaMotor({ que, cd }, lista, { grupo: !!d.prueba.grupal && lista.length > 1, titulo: d.titulo || '', exito: conDano(exito), fallo: { ...(conDano(fallo) || {}), ...(efecto?.dano && !d.prueba.grupal ? { dano: efecto.dano } : {}) }, efecto: d.prueba.grupal ? null : null });
+        return;
+      }
+    }
+    if (d.revela) await revelarEnemigos(d.revela);
+    if (d.combate) { await hacer(() => api.evento(mesaId, { tipo: 'nota', texto: frase('emboscada', { quien: 'el enemigo' }), datos: { narra: true } })); await acc.iniciarCombate(new Set()); }
+  };
+  useMotorDm({
+    activo: esDm && !!estado.autoDm && cargado, estado, participantes, secretos, porResolver, trampas, peticiones, reparto, turnoIds,
+    nivelDe, acc, api, mesaId, ref, hacer, actualizarLocal: actualizarParticipanteLocal, campanaDe,
+    resultadosGrupal: (g) => resultadosGrupal(g, eventos, participantes), resolverGrupal, resolverAtaqueAuto, dispararTrampaAuto, resolverPeticionAuto, repartirPx, salvacionGuarida, pasoMision, dispararGuion,
+  });
 
   // ---------- Pantallas de espera
   if (!cargado) return <div className="zmesa zmesa-centrar"><p>Abriendo la mesa…</p></div>;
@@ -2226,6 +2426,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
         </aside>
 
         <main className={`zmesa-escena${combate ? ' en-combate' : ''}`}>
+          {estado.autoDm && <div className="zmesa-autodm-sello" title="La app hace de DM: mueve a los enemigos, resuelve las tiradas y narra">DM automático</div>}
           {sesionVer && <TarjetaSesion s={sesionVer} onCerrar={cerrarSesionVer} />}
           {terminando && esDm && <TerminarSesion api={api} mesaId={mesaId} estado={estado} acc={acc} onCerrar={() => setTerminando(false)} />}
           {cartel && <div key={cartel.id} className={`zrpg-cartel${cartel.tono ? ` is-${cartel.tono}` : ''}`} role="status"><span>{cartel.t}</span></div>}
@@ -2249,22 +2450,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
             const cerrar = () => acc.cambiarEstado({ grupal: null });
             const ef = g.efecto;
             const sacar = (id) => acc.cambiarEstado({ grupal: { ...g, ids: g.ids.filter((x) => x !== id) } });
-            const anunciar = () => hacer(async () => {
-              const fallan = r.filas.filter((f) => f.pasa === false); const pasan = r.filas.filter((f) => f.pasa);
-              const lista = (l) => l.map((f) => f.nombre).join(', ') || 'nadie';
-              await api.evento(mesaId, { tipo: 'nota', texto: g.grupo
-                ? `Tirada grupal de ${g.texto}${g.oculta ? '' : ` (CD ${g.cd})`}: ${r.pasan} de ${r.filas.length} la superan · ${r.grupoPasa ? 'el grupo lo logra' : 'el grupo falla'}.`
-                : `${g.titulo ? `${g.titulo}: ` : ''}${g.texto}${g.oculta ? '' : ` (CD ${g.cd})`}. La superan: ${lista(pasan)}. Fallan: ${lista(fallan)}.` });
-              if (ef) {
-                const fall = participantes.filter((p) => fallan.some((f) => f.id === p.id));
-                const pas = participantes.filter((p) => pasan.some((f) => f.id === p.id));
-                const dano = ef.dano ? Number(tirarExpr(ef.dano)?.total) || 0 : 0;
-                if (dano && fall.length) await acc.aplicar({ dano }, fall);
-                if (dano && ef.mitad && pas.length && Math.floor(dano / 2) > 0) await acc.aplicar({ dano: Math.floor(dano / 2) }, pas);
-                if (ef.cond && fall.length) await acc.aplicar({ cond: { id: ef.cond, on: true } }, fall);
-              }
-              await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: null });
-            });
+            const anunciar = () => resolverGrupal();
             const quePasa = ef ? [ef.dano ? `${ef.dano}${ef.tipo ? ` ${ef.tipo}` : ''}${ef.mitad ? ' (mitad si la supera)' : ''}` : '', ef.cond ? nombreCondicion(ef.cond).toLowerCase() : ''].filter(Boolean).join(' y ') : '';
             return (
               <section className="zmesa-peticion zmesa-legendaria is-grupal" aria-label={g.grupo ? 'Tirada grupal' : 'Resultados de la tirada'}>
@@ -2287,11 +2473,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
             const reciben = reparto.pjs.filter((p) => !reparto.fuera.includes(p.id));
             const total = reparto.extra !== '' ? Math.max(0, Number(reparto.extra) || 0) : reparto.total;
             const cada = porCabeza(total, reciben.length);
-            const repartir = () => hacer(async () => {
-              await Promise.all((reciben).map((p) => api.evento(mesaId, { tipo: 'orden', texto: `${p.nombre} recibe ${cada} PX.`, datos: { objetivo: p.id, xp: cada } })));
-              await api.evento(mesaId, { tipo: 'nota', texto: `Experiencia del combate: ${total} PX, ${cada} para cada uno (${reciben.map((p) => p.nombre).join(', ')}).` });
-              setReparto(null);
-            });
+            const repartir = () => repartirPx();
             return (
               <section className="zmesa-peticion zmesa-legendaria is-px" aria-label="Repartir la experiencia">
                 <p><small>Fin del combate</small><b>Repartir la experiencia</b></p>

@@ -3,6 +3,7 @@
 // descripciones listas para mostrar en el modo mapa, NPCs y secretos del DM.
 import { sala, pintar, ponerObjeto, recortar, ZONAS_BASE_ORIG as ZONAS_BASE, OBJETOS, celda, esPuerta, estirar, tamanoMinimo, ponerPista, transitable, decorarTematica } from './reglasTablero';
 import { ZONAS_EXTRA } from './zonasExtra';
+import { CAMPANA_EPICA } from './campanaEpica';
 
 function construirNivel(id, nombre, ambiente, w, h, pasos, extra = {}) {
   let nv = {
@@ -1090,6 +1091,8 @@ function pulirCampana(c) {
   return c;
 }
 CAMPANAS.forEach(pulirCampana);
+// La campaña épica para el DM automático: sus mapas y su guion van tal cual (las coordenadas del guion no se mueven)
+CAMPANAS.push(CAMPANA_EPICA);
 
 export const TODAS_LAS_ESCENAS = CAMPANAS.flatMap((c) =>
   c.escenas.map((e) => ({

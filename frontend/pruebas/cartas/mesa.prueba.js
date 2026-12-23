@@ -533,6 +533,10 @@ export default function probar() {
   igual('Guarida: DES CD 15 y derribado', leerSalvacion('todos en el suelo salvan DES CD 15 o caen derribados.'), { car: 'DES', cd: 15, dano: '', tipo: '', cond: 'derribado', mitad: false, area: false });
   igual('Guarida: daño y área', [leerSalvacion('caen piedras en un cuadrado de 10 pies; DES CD 13 o 2d10 contundente.')].map((x) => [x.dano, x.tipo, x.area]), [['2d10', 'contundente', true]]);
   igual('Sin salvación, nada', leerSalvacion('una nube de 20 pies tapa la vista.'), null);
+  // Oneshots con guarida: cada acción se entiende (salvación) o es una zona con tamaño
+  for (const c of CAMPANAS.filter((x) => x.oneshot)) for (const e of c.escenas) for (const a of e.guarida?.acciones || []) {
+    igual(`${c.id}: «${a.n}» se resuelve sola`, !!leerSalvacion(a.t) || /\d+\s*pies/.test(a.t), true);
+  }
   // Percepción pasiva
   const nvP = { ...dibujarSala(nivelVacio('P', 12, 6), 0, 0, 12, 6), obj: [{ id: 't1', k: 'trampa', x: 5, y: 2, w: 1, h: 1, cdBuscar: 13 }, { id: 't2', k: 'foso', x: 10, y: 3, w: 1, h: 1, cdBuscar: 18 }, { id: 't3', k: 'trampa', x: 4, y: 2, w: 1, h: 1, descubierta: true }] };
   const pjP = (pasiva, tx) => ({ id: `p${pasiva}`, tipo: 'pj', pos: { tn: nvP.id, tx, ty: 2 }, datos: { nombre: 'X', pasiva } });
@@ -541,7 +545,7 @@ export default function probar() {
   igual('Lo ya descubierto no se vuelve a notar', descubrimientos(nvP, [pjP(20, 3)]).map((d) => d.obj.id), ['t1']);
   igual('CD para encontrarla: la propia, la de la trampa o 15', [cdBuscar({ cdBuscar: 12, cd: 14 }), cdBuscar({ cd: 14 }), cdBuscar({ k: 'puertasecreta' })], [12, 14, 15]);
   // Diario de misiones
-  igual('Cada campaña del juego trae misiones con pasos', CAMPANAS.filter((c) => !(Mi.MISIONES_CAMPANA[c.id] || []).every((m) => m.titulo && m.pasos.length) || !(Mi.MISIONES_CAMPANA[c.id] || []).length).map((c) => c.id), []);
+  igual('Cada campaña del juego trae misiones con pasos', CAMPANAS.filter((c) => !(c.misiones || Mi.MISIONES_CAMPANA[c.id] || []).every((m) => m.titulo && m.pasos.length) || !(c.misiones || Mi.MISIONES_CAMPANA[c.id] || []).length).map((c) => c.id), []);
   const miA = Mi.desdeCampana(Mi.MISIONES_CAMPANA['camp-cuervo']); const miB = Mi.desdeCampana(Mi.MISIONES_CAMPANA['camp-cuervo']);
   igual('Al cargar la campaña se copian por empezar, con lo oculto marcado e ids nuevos', [miA.length, miA.every((m) => m.estado === 'abierta'), miA[0].pasos[2].oculto, miA[2].oculta, miA[0].id === miB[0].id], [3, true, true, true, false]);
   const miV = Mi.misionesVisibles(miA, false);
