@@ -18,8 +18,8 @@ import { MONEDAS_BOTIN, repartirBotin, textoBotin } from './botin';
 // Acepta { n, t, ca, pg, vel, vuelo, ini, atq, i } o nombres largos (nombre, tipo, pv…)
 const normalizar = (x) => ({
   id: `b-${(x.id || x.n || x.nombre || 'criatura').toString().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-  n: String(x.n || x.nombre || 'Criatura').slice(0, 40), t: String(x.t || x.tipo || '').slice(0, 60),
-  ca: Number(x.ca) || 10, pg: Number(x.pg || x.pv) || 1, vel: Number(x.vel || x.velocidad) || 30, vuelo: Number(x.vuelo) || 0,
+  t: String(x.t || x.tipo || '').slice(0, 60),
+  vel: Number(x.vel || x.velocidad) || 30, vuelo: Number(x.vuelo) || 0,
   ini: Number(x.ini || x.iniciativa) || 0, atq: String(x.atq || x.ataque || '').slice(0, 120), i: ICONOS[x.i || x.icono] ? (x.i || x.icono) : 'humanoide',
   // La ficha completa (si la tiene) y el formulario con que se creó, para poder editarla
   ...fichaDe(x), ...(Array.isArray(x.a) ? { a: x.a } : {}), ...(x.noCombatiente ? { noCombatiente: true } : {}), ...(x.nota ? { nota: String(x.nota) } : {}), ...(x.formulario ? { formulario: x.formulario } : {}),

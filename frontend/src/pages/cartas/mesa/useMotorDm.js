@@ -1,0 +1,290 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\mesa\useMotorDm.js
+// DM automático: corre en el navegador del DM y, cuando está encendido, juega su parte de la mesa con las mismas
+// acciones que el DM usa a mano. Resuelve los golpes, daños, salvaciones, trampas y pedidos de los jugadores;
+// juega los turnos de los enemigos, aliados y la guarida; empieza y termina los combates; narra; y sigue el guion
+// de la escena (disparadores por zona, charlas, salida a la escena siguiente). Las decisiones salen de motorDm.js.
+// Todo pasa por una cola: una cosa a la vez, con pausas para que los jugadores vean lo que ocurre.
+import { useEffect, useRef, useState } from 'react';
+import { planTurno, elegirAccionGuarida, enemigosALaVista, emboscadosCerca, finDeCombate, disparadoresActivos, charlasCerca, salidaAlcanzada, frase, esJefe, PAUSA, rivalesDe } from './motorDm';
+import { tirarD20, tirarDados, fuera } from './reglasMesa';
+import { claveTurno, movimientoDelTurno, tienePosT, puntoDeLlegada, distanciaT } from './reglasTablero';
+import { ataquesPorAccionNpd } from './reglasCombate';
+import { numerosDe } from './FocoDM';
+import { esGuarida } from './guarida';
+import { leerSalvacion } from './grupal';
+import { repartirBotin } from './botin';
+
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export default function useMotorDm(ctx) {
+  const r = useRef(ctx); r.current = ctx; // siempre lo último (participantes, acciones…), aunque el efecto sea viejo
+  const cola = useRef(Promise.resolve());
+  const enCola = useRef(new Set()); // claves de lo que ya está esperando turno en la cola
+  const caidos = useRef(null); // quiénes estaban caídos (para narrar a los que caen)
+  const avisoSalida = useRef(0);
+  const { activo, estado = {}, participantes = [], porResolver = [], trampas = [], peticiones = [], reparto } = ctx;
+
+  // Una tarea a la vez; si ya hay una igual esperando, no se repite
+  const encolar = (clave, fn, espera = 0) => {
+    if (enCola.current.has(clave)) return;
+    enCola.current.add(clave);
+    cola.current = cola.current.then(async () => {
+      try { if (espera) await dormir(espera); if (r.current.activo) await fn(); } catch (e) { console.warn('DM automático:', e); } finally { enCola.current.delete(clave); }
+    });
+  };
+  // Toda escritura va por «hacer»: así los demás se enteran al momento (aviso por el canal)
+  const nota = (texto, extra = {}) => r.current.hacer(() => r.current.api.evento(r.current.mesaId, { tipo: 'nota', texto, datos: { narra: true }, ...extra }));
+  // Memoria del motor: lo que ya pasó (disparadores, presentaciones, salidas). La copia local manda; la de la mesa
+  // sirve para seguir igual si el DM recarga la página.
+  const memoria = useRef(null);
+  if (memoria.current == null && estado.motor) memoria.current = { ...estado.motor };
+  const mem = () => (memoria.current || (memoria.current = { ...(r.current.ref.current.mesa?.estado?.motor || {}) }));
+  const recordar = (patch) => {
+    Object.assign(mem(), patch);
+    const e0 = r.current.ref.current.mesa.estado;
+    return r.current.hacer(() => r.current.api.cambiarMesa(r.current.mesaId, { ...e0, motor: { ...mem() } }));
+  };
+  const hechos = () => mem().hechos || [];
+  const marcar = (...ids) => recordar({ hechos: [...new Set([...hechos(), ...ids])].slice(-400) });
+  const escenaActual = () => {
+    const e0 = r.current.ref.current.mesa?.estado || {};
+    const camp = r.current.campanaDe(e0);
+    return camp?.escenas?.find((x) => x.id === e0.campana?.actual) || null;
+  };
+
+  // ---------- 1. Lo que los jugadores tiran y espera al DM: golpes, daños, curaciones
+  const claveRes = porResolver.map((e) => e.id).join();
+  useEffect(() => {
+    if (!activo) return;
+    porResolver.filter((e) => !e.datos?.ataque?.area).forEach((e) => encolar(`res:${e.id}`, async () => r.current.resolverAtaqueAuto(e), PAUSA.resolver));
+  }, [activo, claveRes]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 2. Trampas que se disparan
+  const claveTr = trampas.map((t) => t.id).join();
+  useEffect(() => {
+    if (!activo) return;
+    trampas.forEach((t) => encolar(`tr:${t.id}`, async () => { if (!r.current.ref.current.mesa?.estado?.grupal) await r.current.dispararTrampaAuto(t); }, PAUSA.resolver));
+  }, [activo, claveTr, !!estado.grupal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 3. Tiradas pedidas (grupales o de uno): cuando están todas, se anuncian y se aplica su desenlace
+  const g = estado.grupal;
+  const listoGrupal = g ? r.current.resultadosGrupal(g).listo : false;
+  useEffect(() => {
+    if (!activo || !g || !listoGrupal) return;
+    encolar(`gr:${g.desde}:${g.texto}`, async () => r.current.resolverGrupal(), PAUSA.grupal);
+  }, [activo, g?.desde, listoGrupal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 4. Pedidos de los jugadores (abrir, forzar, buscar, investigar…)
+  const clavePet = peticiones.map((e) => e.id).join();
+  useEffect(() => {
+    if (!activo) return;
+    peticiones.forEach((e) => encolar(`pet:${e.id}`, async () => r.current.resolverPeticionAuto(e), PAUSA.resolver));
+  }, [activo, clavePet, !!estado.grupal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 5. Experiencia del combate: se reparte sola
+  useEffect(() => {
+    if (!activo || !reparto) return;
+    encolar('px', async () => r.current.repartirPx(), PAUSA.resolver);
+  }, [activo, !!reparto]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 6. Turnos en combate: los del DM (enemigos, aliados y la guarida)
+  const combate = estado.modo === 'combate';
+  const kTurno = claveTurno(estado);
+  useEffect(() => {
+    if (!activo || !combate || estado.esperaIni || !estado.turno) return;
+    const { participantes: ps, turnoIds } = r.current;
+    const actores = ps.filter((p) => turnoIds.has(p.id));
+    if (!actores.length || actores.some((p) => p.tipo === 'pj')) return; // turno de un jugador: él juega
+    encolar(`turno:${kTurno}`, async () => {
+      if (claveTurno(r.current.ref.current.mesa.estado) !== kTurno) return; // ya pasó
+      const turno = r.current.participantes.find((p) => p.id === estado.turno);
+      if (esGuarida(turno)) await jugarGuarida(turno);
+      else for (const p of actores) { await jugarNpd(p.id); await dormir(PAUSA.golpe); }
+      await dormir(PAUSA.pasar);
+      if (claveTurno(r.current.ref.current.mesa.estado) === kTurno) await r.current.acc.pasarTurno();
+    }, PAUSA.turno);
+  }, [activo, combate, kTurno, estado.esperaIni]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Jugadores que no tiran iniciativa: tras un rato, el DM tira por ellos
+  useEffect(() => {
+    if (!activo || !combate || !estado.esperaIni) return undefined;
+    const t = setTimeout(() => encolar('ini', async () => { if (r.current.ref.current.mesa?.estado?.esperaIni) await r.current.acc.tirarFaltantes(); }), PAUSA.iniFaltante);
+    return () => clearTimeout(t);
+  }, [activo, combate, estado.esperaIni]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function jugarNpd(id) {
+    const { participantes: ps, secretos, nivelDe, acc, api, mesaId, actualizarLocal } = r.current;
+    const yo = ps.find((p) => p.id === id);
+    if (!yo || fuera(yo) || !tienePosT(yo)) return;
+    const e0 = r.current.ref.current.mesa.estado;
+    const sec = secretos[yo.id] || {};
+    const n = numerosDe(yo, sec);
+    const nv = nivelDe(yo.pos.tn);
+    const plan = planTurno({ yo, participantes: ps, nv, ataques: n.ataques, nAtaques: ataquesPorAccionNpd(sec), velocidad: n.vel || 30, usado: movimientoDelTurno(yo, e0).usado, secreto: sec });
+    if (plan.accion === 'huir') await nota(frase('huye', { nombre: yo.datos?.nombre }));
+    if (plan.mover && (plan.mover.x !== yo.pos.tx || plan.mover.y !== yo.pos.ty)) {
+      const m = plan.mover;
+      const pos = { ...yo.pos, tx: m.x, ty: m.y, mk: claveTurno(e0), mu: m.pies, mc: !!plan.corre };
+      actualizarLocal(yo.id, { pos });
+      const oa = ps.filter((x) => (m.atacantes || []).includes(x.id));
+      await r.current.hacer(async () => {
+      await api.cambiarParticipante(yo.id, { pos });
+      await api.evento(mesaId, { tipo: 'movimiento', texto: `${yo.datos?.nombre} ${plan.corre ? 'corre' : 'avanza'} ${m.pies} pies${plan.corre ? ' (usa su acción)' : ''}${oa.length ? ` · provoca ataque de oportunidad de ${oa.map((x) => x.datos?.nombre).join(', ')}` : ''}.`, visibilidad: yo.oculto ? 'dm' : 'todos', datos: { oaNpd: oa.filter((x) => x.tipo === 'npd').map((x) => x.id) } });
+      await Promise.all(oa.filter((x) => x.tipo === 'pj').map((x) => api.evento(mesaId, { tipo: 'orden', texto: `${x.datos?.nombre} puede atacar a ${yo.datos?.nombre} al pasar.`, datos: { objetivo: x.id, oportunidad: { de: yo.datos?.nombre, deId: yo.id } } })));
+      });
+      await dormir(PAUSA.golpe);
+    }
+    for (const gl of plan.golpes) {
+      const ahora = r.current.participantes;
+      const quien = ahora.find((p) => p.id === yo.id);
+      if (!quien || fuera(quien)) return;
+      let obj = ahora.find((p) => p.id === gl.objetivoId);
+      // Si su objetivo ya cayó, sigue con otro que tenga a su alcance
+      if (!obj || fuera(obj)) {
+        const alc = Math.max(5, Number(gl.arma[4]) || 5);
+        const lejos = Number(gl.arma[5]) > 30 ? Number(gl.arma[6]) || Number(gl.arma[5]) : 0;
+        obj = rivalesDe(quien, ahora).filter((o) => (distanciaT(quien, o)?.pies ?? 999) <= Math.max(alc, lejos)).sort((a, b) => (distanciaT(quien, a)?.pies ?? 999) - (distanciaT(quien, b)?.pies ?? 999))[0];
+        if (!obj) return;
+      }
+      const d20 = tirarD20(!!gl.desventaja);
+      const critico = d20.usado === 20;
+      const dano = tirarDados(gl.arma[2], critico);
+      await acc.atacar({ total: d20.usado + Number(gl.arma[1]), dano: dano.total, critico, pifia: d20.usado === 1, de: `${quien.datos?.nombre} (${gl.arma[0]})`, deId: quien.id }, [obj]);
+      await dormir(PAUSA.golpe);
+    }
+  }
+
+  async function jugarGuarida(turno) {
+    const e0 = r.current.ref.current.mesa.estado;
+    const acciones = e0.guarida?.acciones || [];
+    if (!acciones.length) return;
+    const a = elegirAccionGuarida(acciones, mem().guarida || '');
+    if (!a) return;
+    await nota(frase('guarida', { accion: a.n.toLowerCase() }));
+    await r.current.acc.nota(`${turno.datos?.nombre}: ${a.n}.${a.t ? ` ${a.t}` : ''}`);
+    // Las que piden salvación se resuelven solas; las de zona sin salvación quedan narradas
+    if (leerSalvacion(a.t) && !r.current.ref.current.mesa?.estado?.grupal) r.current.salvacionGuarida(turno, a);
+    await recordar({ guarida: a.n });
+  }
+
+  // ---------- 7. Caídas: el narrador las cuenta (y si el jefe queda maltrecho)
+  const claveCaidos = participantes.map((p) => `${p.id}:${p.datos?.caido ? 1 : 0}:${p.datos?.salud || ''}`).join();
+  useEffect(() => {
+    if (!activo) { caidos.current = null; return; }
+    const ahora = new Map(participantes.map((p) => [p.id, p]));
+    const antes = caidos.current;
+    caidos.current = new Map(participantes.map((p) => [p.id, { caido: !!p.datos?.caido, salud: p.datos?.salud }]));
+    if (!antes || !combate) return;
+    ahora.forEach((p, id) => {
+      const a = antes.get(id); if (!a || p.oculto) return;
+      if (!a.caido && p.datos?.caido) encolar(`cae:${id}:${kTurno}`, () => nota(frase(p.tipo === 'pj' ? 'caePj' : 'cae', { nombre: p.datos?.nombre })));
+      else if (p.tipo !== 'pj' && esJefe(p, r.current.secretos[id]) && a.salud !== p.datos?.salud && ['Malherido', 'A punto de caer'].includes(p.datos?.salud)) encolar(`jefe:${id}:${p.datos?.salud}`, () => nota(frase('jefeHerido', { nombre: p.datos?.nombre })));
+    });
+  }, [activo, claveCaidos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 8. Fin del combate: victoria o derrota
+  useEffect(() => {
+    if (!activo || !combate) return;
+    const fin = finDeCombate(participantes);
+    if (!fin) return;
+    encolar(`fin:${kTurno}`, async () => {
+      const ps = r.current.participantes;
+      if (finDeCombate(ps) !== fin) return;
+      const esc = escenaActual();
+      const guion = esc?.guion || {};
+      await r.current.acc.terminarCombate();
+      if (fin === 'derrota') {
+        await nota(guion.derrota || frase('derrota'));
+        // Despiertan estables con 1 PG: la historia sigue (con su precio)
+        const caidosPj = ps.filter((p) => p.tipo === 'pj' && p.datos?.caido);
+        if (caidosPj.length) await r.current.acc.aplicar({ cura: 1 }, caidosPj);
+        return;
+      }
+      await nota(frase('victoria'));
+      // Escena limpia (sin enemigos en pie, ni ocultos): su desenlace, su botín y el paso de la misión
+      const quedan = ps.some((p) => p.lado === 'enemigo' && !fuera(p) && tienePosT(p) && !p.datos?.noCombatiente);
+      if (esc && !quedan && !hechos().includes(`limpia:${esc.id}`)) {
+        await marcar(`limpia:${esc.id}`);
+        if (guion.victoria) await nota(guion.victoria);
+        if (guion.botin) {
+          const pjs = ps.filter((p) => p.tipo === 'pj' && !p.datos?.prueba).map((p) => p.id);
+          const por = repartirBotin(guion.botin, pjs);
+          if (Object.keys(por).length) await r.current.acc.darBotin(por);
+        }
+        if (guion.paso != null) await r.current.pasoMision(guion.paso);
+        if (guion.salida?.texto) await nota(guion.salida.aviso || 'El camino sigue: busquen la salida para continuar.');
+      }
+    }, PAUSA.combate);
+  }, [activo, combate, claveCaidos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 9. Llegada a una escena: su presentación, sus personajes y el grupo en el mapa
+  const escId = estado.campana?.actual || '';
+  useEffect(() => {
+    if (!activo || !escId) return;
+    encolar(`intro:${escId}`, async () => {
+      if (hechos().includes(`intro:${escId}`)) return;
+      const esc = escenaActual(); if (!esc) return;
+      const e0 = r.current.ref.current.mesa.estado;
+      await marcar(`intro:${escId}`);
+      if (!(e0.campana?.puestos || []).includes(esc.id) && esc.npcs?.length) await r.current.acc.ponerNpcsEscena(esc);
+      // Si el grupo no está en esta escena, llega al punto de entrada
+      const ids = new Set((e0.tactico?.niveles || []).map((l) => l.id));
+      const pjs = r.current.participantes.filter((p) => p.lado === 'grupo' && p.tipo === 'pj');
+      if (pjs.length && !pjs.some((p) => ids.has(p.pos?.tn))) {
+        const ll = esc.guion?.llegada;
+        const nv = (ll && e0.tactico.niveles.find((l) => l.id === ll.nivel)) || e0.tactico.niveles[0];
+        if (nv) { const [x, y] = ll && nv.id === ll.nivel ? [ll.x, ll.y] : puntoDeLlegada(nv); await r.current.acc.traerGrupo(nv.id, x, y); }
+      }
+      if (esc.guion?.titulo) await nota(`— ${esc.guion.titulo} —`);
+      await nota(esc.guion?.intro || esc.resumen || `El grupo llega a ${esc.nombre}.`);
+    }, PAUSA.disparador);
+  }, [activo, escId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- 10. Explorando: emboscadas, enemigos a la vista, disparadores del guion, charlas y la salida
+  // Tras una charla o un disparador se vuelve a mirar la escena (puede haber más que hacer sin que nadie se mueva)
+  const [otraVuelta, setOtraVuelta] = useState(0);
+  const otraVez = () => setTimeout(() => setOtraVuelta((n) => n + 1), 60); // después de soltar la cola
+  const clavePos = participantes.filter((p) => p.tipo === 'pj').map((p) => `${p.pos?.tn}:${p.pos?.tx},${p.pos?.ty}`).join('|');
+  const claveVis = participantes.filter((p) => p.lado === 'enemigo').map((p) => `${p.id}${p.oculto ? 'o' : ''}${p.datos?.caido ? 'c' : ''}:${p.pos?.tx},${p.pos?.ty}`).join('|');
+  useEffect(() => {
+    if (!activo || combate || !escId && !participantes.some((p) => p.lado === 'enemigo')) return;
+    encolar('explorar', async () => {
+      const { participantes: ps, nivelDe, acc } = r.current;
+      const e0 = r.current.ref.current.mesa.estado;
+      if (e0.modo === 'combate' || e0.grupal) return;
+      const esc = escenaActual(); const guion = esc?.guion || {};
+      // Emboscada: un oculto al que alguien pasa pegado
+      const emb = emboscadosCerca(ps);
+      if (emb.length) {
+        const tn = emb[0].pos.tn;
+        const grupoOculto = ps.filter((p) => p.lado === 'enemigo' && p.oculto && !fuera(p) && p.pos?.tn === tn && (p.grupo ? emb.some((x) => x.grupo === p.grupo) : emb.includes(p)));
+        await acc.ocultar(grupoOculto, false);
+        await nota(frase('emboscada', { quien: emb[0].datos?.nombre }));
+        await dormir(400);
+        await acc.iniciarCombate(new Set());
+        return;
+      }
+      // Disparadores del guion (el primero que toque)
+      const [d] = disparadoresActivos(guion, ps, hechos());
+      if (d) { await marcar(d.id); await r.current.dispararGuion(d, esc); otraVez(); return; }
+      // Charlas: quien tiene algo que decir y un jugador está al lado
+      const [ch] = charlasCerca(guion, ps, hechos());
+      if (ch) { await marcar(ch.id); await nota(`${ch.npc.datos?.nombre}: «${ch.texto}»`); otraVez(); return; }
+      // Enemigos a la vista: empieza la pelea
+      const vistos = enemigosALaVista(ps, nivelDe);
+      if (vistos.length) {
+        await nota(frase('combate', { quien: vistos[0].datos?.nombre }));
+        await acc.iniciarCombate(new Set());
+        return;
+      }
+      // La salida de la escena
+      const s = salidaAlcanzada(guion, ps);
+      if (s?.bloqueada) { if (Date.now() - avisoSalida.current > 20000) { avisoSalida.current = Date.now(); await nota(frase('bloqueada')); } return; }
+      if (s && !hechos().includes(`salida:${esc.id}`)) {
+        await marcar(`salida:${esc.id}`);
+        if (guion.salida.texto) await nota(guion.salida.texto);
+        if (guion.salida.fin) { await nota(guion.salida.fin); await recordar({ terminada: true }); return; }
+        if (guion.salida.a) { await dormir(PAUSA.combate); await acc.irAEscena(guion.salida.a); }
+      }
+    }, PAUSA.disparador);
+  }, [activo, combate, clavePos, claveVis, escId, !!estado.grupal, otraVuelta]); // eslint-disable-line react-hooks/exhaustive-deps
+}
