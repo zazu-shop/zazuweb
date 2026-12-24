@@ -479,7 +479,7 @@ export const FEATURE_USES = {
   'forma-salvaje': { n: '{wildShape}', rest: 'DL', short: 1 }, 'recuperacion-natural': { n: 1, rest: 'DL' },
   'segundo-aliento': { n: '{secondWind}', rest: 'DL', short: 1 }, 'superioridad-en-combate': { n: '{supDice}', rest: 'DC' }, 'guerrero-de-los-dioses': { n: '{zealotDice}', rest: 'DL' }, 'oleada-de-accion': { n: '{actionSurge}', rest: 'DC' }, indomable: { n: '{indomitable}', rest: 'DL' },
   'concentracion-del-monje': { n: '{level}', rest: 'DC' }, 'metabolismo-asombroso': { n: 1, rest: 'DL' },
-  'imposicion-de-manos': { n: '{layOnHands}', rest: 'DL' }, 'golpe-del-paladin': { n: 1, rest: 'DL' }, // el Golpe Divino gratis del día 'corcel-fiel': { n: 1, rest: 'DL' }, 'nimbo-sagrado': { n: 1, rest: 'DL' },
+  'imposicion-de-manos': { n: '{layOnHands}', rest: 'DL' }, 'golpe-del-paladin': { n: 1, rest: 'DL' }, 'corcel-fiel': { n: 1, rest: 'DL' }, 'nimbo-sagrado': { n: 1, rest: 'DL' }, // golpe-del-paladin: el Golpe Divino gratis del día
   'enemigo-predilecto': { n: '{favoredFoe}', rest: 'DL' },
   'golpe-de-suerte': { n: 1, rest: 'DC' }, 'ladron-de-conjuros': { n: 1, rest: 'DL' },
   'hechiceria-innata': { n: 2, rest: 'DL' }, 'fuente-de-magia': { n: '{level}', rest: 'DL' }, 'restauracion-hechicera': { n: 1, rest: 'DL' },

@@ -38,12 +38,12 @@ export default function PanelLiga({ ch, d, metodo, update }) {
           <div className="zl-fila">
             <label className="zc-field"><span>Mesa</span>
               <select value={liga.mesa} onChange={(e) => set({ mesa: e.target.value })}>
-                {Object.entries(LIGA.mesas).map(([k, m]) => <option key={k} value={k}>{m.nombre} · empieza en nivel {m.nivel}</option>)}
+                {Object.entries(LIGA.mesas).map(([k, m]) => <option key={k} value={k}>{m.nombre} · nv {m.nivel}</option>)}
               </select>
             </label>
             {liga.mesa === 'rookies' && <p className="zc-muted zl-info">Rookies: mismas prohibiciones, compra de puntos y reglas de la casa que la sesión regular; solo cambia el nivel de inicio (y no hay rango).</p>}
             {liga.mesa !== 'rookies' && (
-              <label className="zc-field"><span>Rango de la temporada anterior · da cartas de beneficio</span>
+              <label className="zc-field" title="Rango que alcanzaste la temporada anterior: da cartas de beneficio"><span>Rango anterior</span>
                 <select value={liga.rango} onChange={(e) => set({ rango: Number(e.target.value) })}>
                   {LIGA.rangos.map((r) => <option key={r.n} value={r.n}>{r.nombre}{r.cartas ? ` · ${r.cartas.length} carta${r.cartas.length > 1 ? 's' : ''}` : ''}{r.nivelInicio ? ` · inicio nv ${r.nivelInicio}` : ''}</option>)}
                 </select>

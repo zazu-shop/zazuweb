@@ -9,7 +9,11 @@
 .zl-interruptor b { font-family: 'Cinzel', serif; font-size: 17px; color: #ddd6fe; }
 .zl-interruptor small { color: var(--zz-parchment-dim, #b9ae95); font-size: 14px; }
 .zl-cuerpo { display: grid; gap: 10px; margin-top: 14px; }
-.zl-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.zl-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: end; }
+.zl-fila .zc-field > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zl-fila select { min-width: 0; width: 100%; text-overflow: ellipsis; }
+.zl-premisa p { margin: 6px 0; }
+.zc-por-elegir { border-left: 3px solid var(--gold-2, #E8C468); padding-left: 10px; }
 .zl-check { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; cursor: pointer; }
 .zl-check input { margin-top: 4px; accent-color: #8b5cf6; }
 .zl-sub { margin: 6px 0 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #c4b5fd; }

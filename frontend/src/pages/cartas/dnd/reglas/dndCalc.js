@@ -740,9 +740,23 @@ export function masteryOptions(ch) {
 const featureReq = (name, d) => fill(FEATURE_REQS[slug(name)] || '', d);
 
 // Usos limitados: { n, rest } con n ya calculado
-const featureUses = (name, d) => {
+// Usos que se leen del pie de la carta cuando no están en FEATURE_USES: «1/DL», «1/DC», «8/DL»,
+// «SAB usos/DL», «mod. SAB usos/DC», «11d6/DL» (reserva de dados: cada uso es un dado)
+const PIE_USOS = /^(?:(\d+)(?:d\d+)?|(?:mod\. )?(FUE|DES|CON|INT|SAB|CAR) usos)\/(DL|DC)$/;
+function usosDelPie(src, d) {
+  const left = String(fill(String(src?.left ?? src?.card?.left ?? ''), d)).trim();
+  const desc = String(src?.desc ?? src?.card?.desc ?? '');
+  // También en el texto: «Usos = SAB por DL», «Usos = mod. SAB por Descanso Corto»
+  const t = desc.replace(/<[^>]+>/g, '').match(/Usos (?:=|igual a tu) (?:mod\. (?:de )?)?(FUE|DES|CON|INT|SAB|CAR) por (DL|DC|Descanso Largo|Descanso Corto)/);
+  const m = left.match(PIE_USOS) || (t ? [null, null, t[1], /corto|DC/i.test(t[2]) ? 'DC' : 'DL'] : null);
+  if (!m) return null;
+  const n = m[1] ? Number(m[1]) : Math.max(1, Number(d.m?.[m[2]]) || 0);
+  const short = m[3] === 'DL' && /recuperas? uno en (un )?descanso corto/i.test(desc) ? { short: 1 } : {};
+  return n > 0 ? { n, rest: m[3], ...short } : null;
+}
+const featureUses = (name, d, src = null) => {
   const u = FEATURE_USES[slug(name)];
-  if (!u) return null;
+  if (!u) return src ? usosDelPie(src, d) : null;
   const n = Number(fill(String(u.n), d));
   const nivelClase = u.restDesde ? (typeof d.nv === 'function' ? d.nv(u.restDesde.clase) : d.lvl) : 0;
   const rest = u.restDesde && nivelClase >= u.restDesde.nivel ? u.restDesde.rest : u.rest;
@@ -1015,7 +1029,7 @@ export function buildDeck(ch) {
   d.sp.traits.filter((t) => !t.minLevel || d.lvlTotal >= t.minLevel).forEach((t) => cards.push({
     key: `sp_${slug(t.name)}`, kind: 'species', theme: 'species',
     cost: t.cost, costSub: d.sp.name, tag: `Rasgo de ${d.sp.name}${t.tagExtra ? ` · ${t.tagExtra}` : ''}`, name: t.name,
-    desc: fill(t.desc, d), req: featureReq(t.name, d), uses: t.uses || featureUses(t.name, d), left: fill(t.left, d), right: fill(t.right, d), passive: t.cost === 'Pasiva',
+    desc: fill(t.desc, d), req: featureReq(t.name, d), uses: t.uses || featureUses(t.name, d, t), left: fill(t.left, d), right: fill(t.right, d), passive: t.cost === 'Pasiva',
     prompt: artPrompt(`${d.sp.art}, escena que muestra el rasgo "${t.name}"`),
   }));
 
@@ -1027,7 +1041,7 @@ export function buildDeck(ch) {
       // Para «Detalles»: el trasfondo completo (lo que da además de la dote)
       trasfondo: { id: BACKGROUNDS[ch.backgroundId] ? ch.backgroundId : '', name: d.bgInfo.name || '', abilities: d.bgInfo.abilities || [], skills: d.bgInfo.skills || [], tool: d.bgInfo.tool || '' },
       cost: f.cost, costSub: 'Trasfondo', tag: `Trasfondo${d.bgInfo.name ? ' · ' + d.bgInfo.name : ''}`, name: f.name,
-      req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d), desc: fill(f.desc, d),
+      req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d, f), desc: fill(f.desc, d),
       left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
       prompt: artPrompt(`${subjectBase(ch, d)}, con pasado de ${(d.bgInfo.name || 'aventurero').toLowerCase()}`),
     });
@@ -1039,7 +1053,7 @@ export function buildDeck(ch) {
     cards.push({
       key: `spf_${slug(f.name)}`, kind: 'background', theme: 'custom', featId: f.id,
       cost: f.card.cost, costSub: d.sp.name, tag: `Dote de origen · ${d.sp.name} (Versátil)`, name: f.name,
-      req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d), desc: fill(f.card.desc, d),
+      req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d, f), desc: fill(f.card.desc, d),
       left: fill(f.card.left, d), right: fill(f.card.right, d), passive: f.card.cost === 'Pasiva',
       prompt: artPrompt(`${subjectBase(ch, d)}, representando la dote "${f.name}"`),
     });
@@ -1049,7 +1063,7 @@ export function buildDeck(ch) {
   d.cl.features.filter((f) => f.level <= d.lvl).forEach((f) => cards.push({
     key: `cl_${slug(f.name)}`, kind: 'class', theme: 'class', ...(d.multi ? { clase: ch.classId } : {}),
     cost: f.cost, costSub: d.cl.name, tag: d.multi ? `${d.cl.name} · Nv ${f.level}` : `Rasgo de clase · Nv ${f.level}`, name: f.name,
-    desc: fill(f.desc, d), req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d), left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
+    desc: fill(f.desc, d), req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d, f), left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
     prompt: artPrompt(`${d.cl.art}, usando la habilidad "${f.name}" en plena acción`),
   }));
 
@@ -1059,7 +1073,7 @@ export function buildDeck(ch) {
     elegidas.forEach((op) => cards.push({
       key: `el_${e.key}_${op.id}`, kind: 'class', theme: 'class', ...(d.multi ? { clase: clase || ch.classId } : {}),
       cost: op.cost, costSub: dx.cl.name, tag: e.titulo, name: op.name,
-      desc: fill(op.desc, dx), req: featureReq(op.name, dx), uses: featureUses(op.name, dx), left: e.titulo, right: fill(op.right, dx), passive: op.cost === 'Pasiva',
+      desc: fill(op.desc, dx), req: featureReq(op.name, dx), uses: featureUses(op.name, dx, op), left: e.titulo, right: fill(op.right, dx), passive: op.cost === 'Pasiva',
       prompt: artPrompt(`${dx.cl.art}, usando "${op.name}"`),
     }));
   });
@@ -1073,7 +1087,7 @@ export function buildDeck(ch) {
     d.sub.features.filter((f) => f.level <= d.lvl && !(f.mergeInto && tieneConjuro(f.mergeInto))).forEach((f) => cards.push({
       key: `sc_${slug(f.name)}`, kind: 'subclass', theme: 'subclass', ...(d.multi ? { clase: ch.classId } : {}),
       cost: f.cost, costSub: 'Subclase', tag: `${d.sub.name} · Nv ${f.level}`, name: f.name,
-      desc: fill(f.desc, d), req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d), left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
+      desc: fill(f.desc, d), req: featureReq(f.name, d), uses: f.uses || featureUses(f.name, d, f), left: fill(f.left, d), right: fill(f.right, d), passive: f.cost === 'Pasiva',
       prompt: artPrompt(`${d.cl.art}, poder de ${d.sub.name}: "${f.name}"`),
     }));
   }
@@ -1087,14 +1101,14 @@ export function buildDeck(ch) {
       cards.push({
         key: `cl_${x.classId}_${slug(f.name)}`, kind: 'class', theme: 'class', clase: x.classId,
         cost: f.cost, costSub: x.cl.name, tag: `${x.cl.name} · Nv ${f.level}`, name: f.name,
-        desc: fill(f.desc, dx), req: featureReq(f.name, dx), uses: f.uses || featureUses(f.name, dx), left: fill(f.left, dx), right: fill(f.right, dx), passive: f.cost === 'Pasiva',
+        desc: fill(f.desc, dx), req: featureReq(f.name, dx), uses: f.uses || featureUses(f.name, dx, f), left: fill(f.left, dx), right: fill(f.right, dx), passive: f.cost === 'Pasiva',
         prompt: artPrompt(`${x.cl.art}, usando la habilidad "${f.name}" en plena acción`),
       });
     });
     if (x.sub) x.sub.features.filter((f) => f.level <= x.level).forEach((f) => cards.push({
       key: `sc_${x.classId}_${slug(f.name)}`, kind: 'subclass', theme: 'subclass', clase: x.classId,
       cost: f.cost, costSub: 'Subclase', tag: `${x.sub.name} · Nv ${f.level}`, name: f.name,
-      desc: fill(f.desc, dx), req: featureReq(f.name, dx), uses: f.uses || featureUses(f.name, dx), left: fill(f.left, dx), right: fill(f.right, dx), passive: f.cost === 'Pasiva',
+      desc: fill(f.desc, dx), req: featureReq(f.name, dx), uses: f.uses || featureUses(f.name, dx, f), left: fill(f.left, dx), right: fill(f.right, dx), passive: f.cost === 'Pasiva',
       prompt: artPrompt(`${x.cl.art}, poder de ${x.sub.name}: "${f.name}"`),
     }));
   });
@@ -1107,7 +1121,7 @@ export function buildDeck(ch) {
     cards.push({
       key: `feat_${feat.id}`, aliases: feat.aliases || [], kind: 'feat', theme: feat.type === 'epic' ? 'subclass' : 'custom',
       cost: feat.card.cost, costSub: feat.type === 'epic' ? 'Don épico' : 'Dote', tag: `Dote · ${etiqueta || `Nivel ${level}`}`, name: feat.name,
-      desc: sub(feat.card.desc), req: featureReq(feat.name, d), uses: featureUses(feat.name, d), left: sub(feat.card.left), right: sub(feat.card.right), passive: feat.card.cost === 'Pasiva',
+      desc: sub(feat.card.desc), req: featureReq(feat.name, d), uses: featureUses(feat.name, d, feat), left: sub(feat.card.left), right: sub(feat.card.right), passive: feat.card.cost === 'Pasiva',
       prompt: artPrompt(`${subjectBase(ch, d)}, representando la dote "${feat.name}"`),
     });
   });
@@ -1222,6 +1236,14 @@ export function buildDeck(ch) {
       ...(a.shl ? { shl: { hit: a.shl.hit, desglose: a.shl.desglose, dmg: a.shl.dmg, opciones: undefined, gwf: undefined, tiposExtra: 'fuerza',
         nota: [`Shillelagh (${a.shl.ab})`, a.shl.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.shl.cd})` : ''}` : '', 'daño contundente o de fuerza'].filter(Boolean).join(' · ') } } : {}) });
   });
+  // Cuchillas Psíquicas (Pícaro Cuchilla Psíquica): arma propia de la subclase, Sutil y arrojadiza
+  const cuchillas = cards.find((c) => c.kind === 'subclass' && /^(cuchillas ps[ií]quicas|psychic blades)$/i.test(c.name));
+  if (cuchillas) {
+    const ab = d.m.DES >= d.m.FUE ? 'DES' : 'FUE';
+    const mod = d.m[ab] ? fmt(d.m[ab]) : '';
+    rolls.push({ key: cuchillas.key, grupo: 'Armas', name: cuchillas.name, hit: fmt(d.m[ab] + d.prof), desglose: [[NOMBRE_CAR[ab], d.m[ab]], ['Competencia', d.prof]], dmg: `1d6${mod}`, tipo: 'psíquico',
+      opciones: [{ label: 'Primera (Acción)', dmg: `1d6${mod}` }, { label: 'Segunda (Acción Adicional)', dmg: `1d4${mod}` }], nota: 'Sutil · arrojadiza 60 pies · desaparece al impactar o fallar' });
+  }
   if (d.nv('monje')) {
     const ab = d.m.DES >= d.m.FUE ? 'DES' : 'FUE';
     rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m[ab] + d.prof), dmg: `1${d.valsDe(d.nv('monje'), 'monje').martialDie}${d.m[ab] ? fmt(d.m[ab]) : ''}`, tipo: 'contundente', nota: 'Artes Marciales' });

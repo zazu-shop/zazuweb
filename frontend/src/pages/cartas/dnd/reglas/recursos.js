@@ -17,6 +17,7 @@ export const RESERVAS = [
   { id: 'forma', re: /^(forma salvaje|wild shape)$/, uno: 'uso de Forma Salvaje', varios: 'usos de Forma Salvaje', corto: 'usos' },
   { id: 'superioridad', re: /^(superioridad en combate|combat superiority)$/, uno: 'dado de superioridad', varios: 'dados de superioridad', corto: 'dados' },
   { id: 'imposicion', re: /^(imposicion de manos|lay on hands)$/, uno: 'PG de la reserva', varios: 'PG de la reserva', corto: 'PG' },
+  { id: 'psionico', re: /^(poder psionico|psionic power)$/, uno: 'dado psiónico', varios: 'dados psiónicos', corto: 'dados' },
   { id: 'dioses', re: /^(guerrero de los dioses|warrior of the gods)$/, uno: 'd12 de curación', varios: 'd12 de curación', corto: 'd12' },
 ];
 export const nombreReserva = (r, n) => (n === 1 ? r.uno : r.varios);
@@ -55,6 +56,11 @@ export function costeDe(c, res) {
   let m = txt.match(/\bo (\d+) puntos( de hechiceria)?\b/);
   if (m && /\b1\/dl\b|\(o \d+ puntos/.test(`${izq} ${txt}`)) return con(reservaDePuntos(c, res), { n: Number(m[1]), alternativa: true });
   if (/o un dado de superioridad/.test(txt)) return con('superioridad', { n: 1, alternativa: true });
+  // Dados psiónicos (Guerrero Psiónico, Cuchilla Psíquica): «1/DC o un dado», «Gasta un dado», pie «Dado»
+  if (res.psionico) {
+    if (/\b1\/d[lc]\b o (gasta )?un dado\b/.test(txt)) return con('psionico', { n: 1, alternativa: true });
+    if (/\bgasta un dado\b/.test(txt) || izq === 'dado') return con('psionico', { n: 1 });
+  }
 
   // Puntos fijos: «1 punto», «3 puntos»
   m = cost.match(/^(\d+) puntos?$/) || izq.match(/^(\d+) puntos?$/);
@@ -71,7 +77,7 @@ export function costeDe(c, res) {
   // Forma Salvaje gastada por otra carta
   if ((izq === 'forma salvaje' || cost === 'forma salvaje') && /gasta (un uso de )?forma salvaje|gasta un espacio o un uso de forma salvaje/.test(txt)) return con('forma', { n: 1 });
   // Inspiración Bárdica gastada por otra carta
-  if (/gasta (tu |una? )?inspiracion bardica/.test(txt)) return con('inspiracion', { n: 1 });
+  if (/gasta (tu |una? )?inspiracion( bardica)?\b/.test(txt)) return con('inspiracion', { n: 1 });
   // Gasto opcional dentro del texto: «si llega a 0, gasta 1 punto», «si fallas una, gasta 1 punto»
   m = txt.match(/gasta (\d+) punto/);
   if (m) return con(reservaDePuntos(c, res), { n: Number(m[1]), opcional: true });

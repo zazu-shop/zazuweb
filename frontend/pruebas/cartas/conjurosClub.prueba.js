@@ -9,6 +9,7 @@ import { zonasSobre, nieblaContra, resisteA, seguirA, junto, dentroDeInvoca, cob
 import { modoAtaque, apoyoDe } from '../../src/pages/cartas/mesa/reglasCombate';
 import { ALLANZAR_PHB } from '../../src/pages/cartas/dnd/reglas/alLanzar';
 import { efectosActivos } from '../../src/pages/cartas/dnd/reglas/estadosMazo';
+import { reservasDe, costeDe } from '../../src/pages/cartas/dnd/reglas/recursos';
 import { derive, newCharacter, buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCalc';
 
 const BOLSTER = { temp: 15, tempNivel: 5, terminaSinTemp: true, vel: 15, ventSalv: ['FUE', 'DES', 'CON'], extra: { dmg: '2d6', nivel: '1d6', tipo: 'necrótico', cuando: '1 vez por ronda' } };
@@ -111,6 +112,27 @@ export default function probar() {
   ok('Sin el truco no hay versión Shillelagh', !shlPj(5, { spells: [] }).rolls.find((r) => r.key === 'wpn_baston').shl);
   const bShl = buffDeConjuro({ key: 'spell_shillelagh', name: 'Shillelagh', spellLevel: 0, left: 'Personal · 1 min' }, ALLANZAR_PHB.shillelagh, 0);
   ok('Lanzar Shillelagh deja el efecto activo', bShl?.shillelagh === true);
+
+  // ---------- Rasgos que no tenían cómo usarse: usos leídos del pie o del texto, dados psiónicos, Inspiración
+  const mazo = (classId, subclassId, level) => buildDeck({ ...newCharacter(), classId, subclassId, level, scoreMethod: 'compra', scoresAre: 'base', scores: { FUE: 10, DES: 14, CON: 12, INT: 15, SAB: 15, CAR: 15 } });
+  const carta = (m, n) => m.cards.find((c) => c.name === n);
+  const exp = mazo('explorador', 'cazador', 14);
+  igual('Velo de la Naturaleza: usos = SAB por DL', carta(exp, 'Velo de la Naturaleza')?.uses, { n: Math.max(1, exp.d.m.SAB), rest: 'DL' });
+  const psi = mazo('guerrero', 'guerrero-psionico', 15); const rp = reservasDe(psi.cards);
+  igual('Poder Psiónico es una reserva (2 × competencia, 1 vuelve en DC)', carta(psi, 'Poder Psiónico')?.uses, { n: 2 * psi.d.prof, rest: 'DL', short: 1 });
+  igual('Campo Protector gasta un dado psiónico', costeDe(carta(psi, 'Campo Protector'), rp), { reserva: 'psionico', n: 1 });
+  igual('Movimiento Telequinético: 1/DC o un dado', [carta(psi, 'Movimiento Telequinético')?.uses?.rest, costeDe(carta(psi, 'Movimiento Telequinético'), rp)?.alternativa], ['DC', true]);
+  const luz = mazo('clerigo', 'luz', 17);
+  igual('Corona de Luz: usos = SAB (leídos del texto)', carta(luz, 'Corona de Luz')?.uses?.n, Math.max(1, luz.d.m.SAB));
+  const gla = mazo('bardo', 'glamur', 6);
+  igual('Manto de Inspiración gasta Inspiración Bárdica', costeDe(carta(gla, 'Manto de Inspiración'), reservasDe(gla.cards))?.reserva, 'inspiracion');
+  const dev = mazo('paladin', 'devocion', 20);
+  igual('Nimbo Sagrado 1/DL', carta(dev, 'Nimbo Sagrado')?.uses, { n: 1, rest: 'DL' });
+  const cel = mazo('brujo', 'celestial', 6);
+  igual('Luz Sanadora: reserva de 1 + nivel d6', carta(cel, 'Luz Sanadora')?.uses?.n, 7);
+  const cps = mazo('picaro', 'cuchilla-psiquica', 5);
+  const rc = cps.rolls.find((r) => r.name === 'Cuchillas Psíquicas');
+  igual('Cuchillas Psíquicas se tiran desde la carta', [rc?.key, rc?.dmg, rc?.opciones?.[1]?.dmg], [carta(cps, 'Cuchillas Psíquicas')?.key, `1d6+${cps.d.m.DES}`, `1d4+${cps.d.m.DES}`]);
 
   return { nombre: 'Conjuros del club automáticos', total, problemas };
 }

@@ -56,7 +56,7 @@ const PESTANAS_MESA = [
   { k: 'libro', t: 'Libro de hechizos', ids: ['libro'], d: 'M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0zM12 5.5V19' },
   { k: 'conjuros', t: 'Arcanos y recursos', ids: ['usos', 'saber'], d: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z' },
   { k: 'utilidades', t: 'Utilidades', ids: ['utilidades'], d: 'M14 6a4 4 0 0 0-5.3 5.3L3 17l4 4 5.7-5.7A4 4 0 0 0 18 10l-2.5 2.5-3-3z' },
-  { k: 'baul', t: 'Baúl', ids: ['baul'], d: 'M4 9h16v10H4zM4 9l2-4h12l2 4M10 13h4' },
+  { k: 'baul', t: 'Mochila y baúl', ids: ['mochila', 'baul'], d: 'M4 9h16v10H4zM4 9l2-4h12l2 4M10 13h4' },
 ];
 
 // Las pestañas se agrupan en cuatro secciones, como el menú de un RPG: el riel muestra la sección y, al abrirla,
@@ -175,7 +175,7 @@ function TrucoLinaje({ t, onCambio }) {
   );
 }
 
-export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
+export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, mochila = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   // En la mesa las cartas van en su propio panel (a la izquierda) y aquí queda solo el personaje
   const partido = enMesa && cartasAparte;
@@ -1497,6 +1497,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       })()}
       </SeccionMesa>
 
+      {mochila && <SeccionMesa activo={enMesa} id="mochila" titulo="Mochila">{mochila}</SeccionMesa>}
+
       <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
       {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} />}
       </SeccionMesa>
@@ -1850,9 +1852,11 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const usableMesa = enMesa && actual && (costeTurno(actual) || esApoyo(actual)) && (apunta(actual) || esApoyo(actual) || (!!areaMesaDe(actual) && actual.kind === 'spell'));
   const u = actual?.uses && !actual.via ? actual.uses : null;
   const concTruco = actual?.kind === 'spell' && actual.spellLevel === 0 && actual.conc;
-  // Truco que deja un efecto sobre ti sin concentración (Shillelagh): se lanza desde la carta
-  const buffTruco = actual?.kind === 'spell' && actual.spellLevel === 0 && !actual.conc && !usableMesa && !!(actual.alLanzar || ALLANZAR_PHB[actual.spellId]);
-  const trucoActivo = buffTruco && buffs.some((b) => b.key === actual.key);
+  // Trucos sin concentración que no se tiran desde «Tus tiradas»: los que dejan un efecto sobre ti (Shillelagh)
+  // y los de utilidad (Luz, Mano de Mago, Mensaje, Taumaturgia…). Se lanzan desde la carta.
+  const conEfectoTruco = !!(actual?.alLanzar || ALLANZAR_PHB[actual?.spellId]);
+  const buffTruco = actual?.kind === 'spell' && actual.spellLevel === 0 && !actual.conc && !usableMesa && (conEfectoTruco || !rollDe(actual));
+  const trucoActivo = buffTruco && conEfectoTruco && buffs.some((b) => b.key === actual.key);
   const recCarta = actual ? recuperacionDe(actual, { cards, pact }) : null;
   const costeCarta = actual ? costeDe(actual, reservas) : null; // Golpe Aturdidor → 1 punto, Arma Sagrada → Canalizar…
   const recargaCarta = actual ? recargaDe(actual, reservas) : null; // Metabolismo Asombroso, Restauración Hechicera
@@ -1951,7 +1955,12 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
               </div>
             )}
             {buffTruco && (
-              <button className={`zm-fab ${trucoActivo ? 'is-free' : ''}`} onClick={() => { lanzar(actual); if (enMesa) emitir('reporte', `lanza ${actual.name}.`); setAvisoEstado(`${actual.name}: activo (lo ves en Efectos).`); }}>
+              <button className={`zm-fab ${trucoActivo ? 'is-free' : ''}`} onClick={() => {
+                lanzar(actual);
+                setHechizo({ key: actual.key, n: Date.now(), libre: true, aviso: '¡Lanzado!' }); clearTimeout(fxTimer.current); fxTimer.current = setTimeout(() => setHechizo(null), 1600);
+                if (enMesa) emitir('reporte', `lanza ${actual.name}.`);
+                if (conEfectoTruco) setAvisoEstado(`${actual.name}: activo (lo ves en Efectos).`);
+              }}>
                 <span className="zm-fab-ico" aria-hidden="true">✦</span>
                 <span className="zm-fab-txt"><small>{trucoActivo ? 'activo · tocar para relanzarlo' : `truco · ${String(actual.left || '').split(' · ').slice(-1)[0] || 'sin gasto'}`}</small><b>{trucoActivo ? 'Activo' : 'Lanzar'}</b></span>
               </button>

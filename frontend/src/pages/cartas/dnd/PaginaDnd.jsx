@@ -12,6 +12,7 @@ import { TIPO_DOTE, TIPO_TRASFONDO } from './reglas/bibliotecaTipos';
 import EditorEfectos, { EleccionesEfectos } from './editor/EditorEfectos';
 import { SelectorUsos } from './editor/EditorRasgos';
 import PanelLibros from './editor/PanelLibros';
+import Mochila from './mazo/Mochila';
 import Biblioteca, { LibrosCtx, useListaClub } from './biblioteca/BibliotecaDnd';
 import { TIPO_CLASE, TIPO_ESPECIE, tipoSubclase } from './reglas/bibliotecaTipos';
 import { CLASE_PROPIA_VACIA } from './reglas/clasePropia';
@@ -65,7 +66,17 @@ const STORE_KEY = 'zazu_cartas_dnd_v1';
 const STEPS = ['Especie y trasfondo', 'Clase y subclase', 'Características', 'Conjuros y equipo', 'Arte y revisión'];
 
 // Personaje en blanco que todavía nadie tocó: no se lista ni se guarda, solo sostiene la página vacía
-const vacioNuevo = () => ({ ...newCharacter(), nuevo: true });
+// Personaje nuevo: especie y clase quedan «por elegir» (por dentro hay valores provisionales para calcular, pero no se
+// marcan ni se muestran sus rasgos, ni se abre el asistente de subir de nivel hasta que el jugador los elige)
+const vacioNuevo = () => ({ ...newCharacter(), nuevo: true, porElegir: ['especie', 'clase'] });
+const sinElegir = (c, ...que) => que.filter((k) => (c?.porElegir || []).includes(k));
+// Al elegir especie o clase, deja de estar «por elegir»
+const marcarElegido = (c, p) => {
+  const quitar = [...(p.speciesId != null ? ['especie'] : []), ...(p.classId != null ? ['clase'] : [])];
+  if (!quitar.length || !c.porElegir?.length) return p;
+  const resto = c.porElegir.filter((k) => !quitar.includes(k));
+  return { ...p, porElegir: resto.length ? resto : undefined };
+};
 const esVacio = (c) => !!c?.nuevo && !c.dirty && !c.cloudId;
 // ¿Tiene algún personaje de verdad (propio, tocado o guardado)?
 const hayPersonajes = (lista) => lista.some((c) => !esVacio(c) && !(c.isExample && (!c.dirty || (c.name || '').trim() === 'Zazu')));
@@ -146,6 +157,8 @@ export default function CartasDnd() {
   const [editando, setEditando] = useState(false);
   useEffect(() => { setEditando(editarAlCambiar.current); editarAlCambiar.current = false; setConfirmDescartar(false); }, [store.currentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const bloqueado = !!(userId && ch.cloudId && !ch.dirty && !editando);
+  const faltaEsp = sinElegir(ch, 'especie').length > 0;
+  const faltaClase = sinElegir(ch, 'clase').length > 0;
   const fondoReverso = ch.art?.reverso || null; // arte propio para el dorso de las cartas
   const completaFor = (c) => ch.art?.[`full_${c.key}`] || null; // carta especial: arte en toda la carta
   const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
@@ -261,7 +274,7 @@ export default function CartasDnd() {
 
   const update = (patch) => (bloqueado ? setNotice('El personaje está guardado. Toca «Editar» para hacer cambios.') : setStore((s) => ({
     ...s,
-    characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...(typeof patch === 'function' ? patch(c) : patch), dirty: true } : c)),
+    characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...marcarElegido(c, typeof patch === 'function' ? patch(c) : patch), dirty: true } : c)),
   })));
 
   // modo: undefined = revisar nombre · 'reemplazar' = sobrescribir al del mismo nombre · 'otro' = guardar aparte
@@ -329,6 +342,19 @@ export default function CartasDnd() {
   // Baúl (XP, monedas, objetos): también es parte de jugar. Se guarda en el personaje aunque esté bloqueado
   // y, si ya está en la cuenta, se sube solo un momento después del último cambio.
   const baulTimer = useRef(null);
+  // Mochila desde el modo mazo: como el baúl, se guarda aunque el personaje esté bloqueado. El equipo inicial
+  // también toca armas, armadura y escudo, y el oro va al baúl.
+  const equipoTimer = useRef(null);
+  const equipoEnMesa = (patch) => {
+    const yaGuardado = userId && ch.cloudId && !ch.dirty;
+    setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...patch, dirty: yaGuardado ? c.dirty : true } : c)) }));
+    if (!yaGuardado) return;
+    clearTimeout(equipoTimer.current);
+    const pj = { ...ch, ...patch, isExample: false };
+    equipoTimer.current = setTimeout(() => {
+      guardarMazo(pj, userId).catch((err) => setNotice('No se pudo guardar la mochila: ' + err.message));
+    }, 1200);
+  };
   const baulEnMesa = (baul) => {
     const yaGuardado = userId && ch.cloudId && !ch.dirty;
     setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, baul, dirty: yaGuardado ? c.dirty : true } : c)) }));
@@ -747,7 +773,7 @@ export default function CartasDnd() {
             <div className="zc-stepper">
               <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={bloqueado || d.lvl <= 1} aria-label="Bajar nivel">−</button>
               <input type="number" min="1" max="20" value={ch.level} readOnly={bloqueado} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
-              <button type="button" onClick={() => { const n = Math.min(20, (Number(ch.level) || 1) + 1); update({ level: n }); if (n > (Number(ch.level) || 1)) setSubida(n); }} disabled={bloqueado || d.lvlTotal >= 20} aria-label="Subir nivel">+</button>
+              <button type="button" onClick={() => { const n = Math.min(20, (Number(ch.level) || 1) + 1); update({ level: n }); if (n > (Number(ch.level) || 1) && !faltaClase) setSubida(n); }} disabled={bloqueado || d.lvlTotal >= 20} aria-label="Subir nivel">+</button>
             </div>
           </div>
           <label className="zc-char-reglas">
@@ -868,7 +894,7 @@ export default function CartasDnd() {
                     );
                   }
                   return (
-                  <button key={id} className={`zc-choice ${ch.speciesId === id ? 'is-on' : ''}`} onClick={() => update({ speciesId: id })}>
+                  <button key={id} className={`zc-choice ${ch.speciesId === id && !faltaEsp ? 'is-on' : ''}`} onClick={() => update({ speciesId: id })}>
                     <b>{s.name}</b>
                     <small>{s.size} · {s.speed} pies{s.darkvision ? ` · Visión ${s.darkvision}` : ''}</small>
                     <small className="zc-muted">{s.propia ? (s.traits.length ? s.traits.map((t) => t.name).join(', ') : 'La escribes tú (otros libros)') : s.traits.map((t) => t.name).join(', ')}</small>
@@ -884,7 +910,7 @@ export default function CartasDnd() {
               </div>
             )}
             {step === 0 && ch.speciesId === 'propia' && <PanelEspeciePropia ch={ch} update={update} userId={userId} />}
-            {step === 0 && (() => {
+            {step === 0 && !faltaEsp && (() => {
               // Linaje de la especie y dote extra del humano
               const sp = SPECIES[ch.speciesId];
               const humano = ch.speciesId === 'humano';
@@ -938,7 +964,7 @@ export default function CartasDnd() {
                 </div>
               );
             })()}
-            {step === 0 && d.innatas?.size > 0 && (() => {
+            {step === 0 && !faltaEsp && !faltaClase && d.innatas?.size > 0 && (() => {
               // Magia de especie, linaje y dotes: en 2024 eliges con qué característica mental se lanza
               const ab = d.innataAb;
               const mod = (x) => d.m[x];
@@ -1151,7 +1177,7 @@ export default function CartasDnd() {
                       );
                     }
                     return (
-                    <button key={id} className={`zc-choice ${ch.classId === id ? 'is-on' : ''}`} onClick={() => update({ classId: id, spells: [], subclassId: '' })}>
+                    <button key={id} className={`zc-choice ${ch.classId === id && !faltaClase ? 'is-on' : ''}`} onClick={() => update({ classId: id, spells: [], subclassId: '' })}>
                       <b>{c.name}</b>
                       <small>d{c.hitDie} · Salv. {c.saves.join('/')}</small>
                       <small className="zc-muted">{c.propia ? 'La escribes tú (otros libros)' : `${c.castAbility ? `Conjuros (${c.castAbility})` : 'Sin conjuros'} · ${c.armor}`}</small>
@@ -1165,6 +1191,7 @@ export default function CartasDnd() {
                     </button>
                   ))}
                 </div>
+                {faltaClase ? <p className="zc-hint zc-por-elegir">Elige una clase para ver su subclase, rasgos y elecciones.</p> : (<>
                 {(ch.classId === 'propia' || (ch.multiclaseOn && (ch.multiclase || []).some((x) => x.classId === 'propia'))) && <PanelClasePropia ch={ch} update={update} userId={userId} esAdmin={!!esAdmin} />}
                 <div className="zc-box">
                   <h4>Subclase</h4>
@@ -1256,10 +1283,21 @@ export default function CartasDnd() {
                     </div>
                   );
                 })}
+                </>)}
               </>
             )}
 
-            {step === 2 && (
+            {step >= 2 && (faltaEsp || faltaClase) && (
+              <div className="zc-box zc-por-elegir">
+                <h4>Antes, lo básico</h4>
+                <p className="zc-hint">Para seguir, elige {faltaEsp && faltaClase ? 'la especie y la clase' : faltaEsp ? 'la especie' : 'la clase'} de tu personaje.</p>
+                <div className="zcp-acc">
+                  {faltaEsp && <button className="zc-btn zc-btn-gold" onClick={() => setStep(0)}>Elegir especie</button>}
+                  {faltaClase && <button className="zc-btn zc-btn-gold" onClick={() => setStep(1)}>Elegir clase</button>}
+                </div>
+              </div>
+            )}
+            {step === 2 && !faltaEsp && !faltaClase && (
               <>
                 <div className="zc-row">
                   <label className="zc-field"><span>PG manual (opcional)</span>
@@ -1643,7 +1681,7 @@ export default function CartasDnd() {
               </>
             )}
 
-            {step === 3 && (
+            {step === 3 && !faltaEsp && !faltaClase && (
               <>
                 <div className="zc-box">
                   <h4>Conjuros</h4>
@@ -1928,6 +1966,8 @@ export default function CartasDnd() {
                   )}
                 </div>
 
+                <Mochila ch={ch} d={d} onCambio={update} enEditor />
+
                 <div className="zc-box">
                   <h4>Cartas personalizadas</h4>
                   <p className="zc-hint">Para dotes, objetos mágicos, rasgos de una subclase propia o contenido de otros libros. Si la dote cambia números (características, CA, velocidad…), anótalo también en «Bonos de otras fuentes» (paso 3).</p>
@@ -1983,7 +2023,7 @@ export default function CartasDnd() {
               </>
             )}
 
-            {step === 4 && (
+            {step === 4 && !faltaEsp && !faltaClase && (
               <>
                 <div className="zc-box">
                   <h4>Arte de las cartas sin imagen</h4>
@@ -2153,8 +2193,9 @@ export default function CartasDnd() {
             </div>
           )}
           <p className="zc-hint no-print zc-deck-tip">Toca una carta para verla en grande. Las cartas ocultas no aparecen en el modo mazo ni se imprimen.</p>
+          {(faltaEsp || faltaClase) && <p className="zc-hint no-print zc-por-elegir">Tu mazo aparece cuando elijas {faltaEsp && faltaClase ? 'especie y clase' : faltaEsp ? 'la especie' : 'la clase'}.</p>}
           <div className="zc-deck">
-            {shownCards.map((c) => (
+            {(faltaEsp || faltaClase ? [] : shownCards).map((c) => (
               <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
                 <Carta card={c} art={artFor(c)} completa={completaFor(c)} reverso={verReversos} fondoReverso={fondoReverso} modoReverso={ch.reversoModo || 'mixto'} onClick={() => !c.hidden && openMazo(c.key)} />
                 <button className="zc-edit no-print" onClick={() => openEdit(c)} aria-label={`Editar ${c.name}`} title="Editar texto de la carta">{c.edited ? 'Editada' : 'Editar'}</button>
@@ -2304,6 +2345,7 @@ export default function CartasDnd() {
               onTrucoLinaje={(id) => cambiarEnMesa({ lineageCantrip: id })}
               baul={ch.baul || null}
               onBaul={baulEnMesa}
+              mochila={<Mochila ch={ch} d={d} onCambio={equipoEnMesa} />}
               onSubirNivel={subirNivelEnMesa}
               nube={userId && ch.cloudId && !ch.isExample ? { leer: () => leerPartida(ch.cloudId), guardar: (estado) => guardarPartida(ch.cloudId, estado) } : null}
               stats={{
