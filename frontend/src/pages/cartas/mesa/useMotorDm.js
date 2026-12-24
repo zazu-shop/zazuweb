@@ -5,9 +5,9 @@
 // de la escena (disparadores por zona, charlas, salida a la escena siguiente). Las decisiones salen de motorDm.js.
 // Todo pasa por una cola: una cosa a la vez, con pausas para que los jugadores vean lo que ocurre.
 import { useEffect, useRef, useState } from 'react';
-import { planTurno, elegirAccionGuarida, enemigosALaVista, emboscadosCerca, finDeCombate, disparadoresActivos, charlasCerca, salidaAlcanzada, frase, esJefe, PAUSA, rivalesDe } from './motorDm';
+import { planTurno, elegirAccionGuarida, enemigosALaVista, emboscadosCerca, finDeCombate, disparadoresActivos, charlasCerca, salidaAlcanzada, enTregua, elegirCura, frase, esJefe, PAUSA, rivalesDe } from './motorDm';
 import { tirarD20, tirarDados, fuera } from './reglasMesa';
-import { claveTurno, movimientoDelTurno, tienePosT, puntoDeLlegada, distanciaT } from './reglasTablero';
+import { claveTurno, movimientoDelTurno, tienePosT, puntoDeLlegada, distanciaT, casillasLibresCerca } from './reglasTablero';
 import { ataquesPorAccionNpd } from './reglasCombate';
 import { numerosDe } from './FocoDM';
 import { esGuarida } from './guarida';
@@ -17,7 +17,8 @@ import { repartirBotin } from './botin';
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default function useMotorDm(ctx) {
-  const r = useRef(ctx); r.current = ctx; // siempre lo último (participantes, acciones…), aunque el efecto sea viejo
+  const r = useRef(ctx); r.current = ctx;
+  const curasUsadas = useRef({}); // curas que gastó cada aliado en este combate // siempre lo último (participantes, acciones…), aunque el efecto sea viejo
   const cola = useRef(Promise.resolve());
   const enCola = useRef(new Set()); // claves de lo que ya está esperando turno en la cola
   const caidos = useRef(null); // quiénes estaban caídos (para narrar a los que caen)
@@ -119,6 +120,17 @@ export default function useMotorDm(ctx) {
     const sec = secretos[yo.id] || {};
     const n = numerosDe(yo, sec);
     const nv = nivelDe(yo.pos.tn);
+    // Un aliado que sabe curar levanta primero al compañero caído (si le llega). Con acción adicional aún puede atacar.
+    let sinAccion = false;
+    const cu = elegirCura(yo, ps, sec.curas, curasUsadas.current[yo.id] || 0);
+    if (cu) {
+      const t = tirarDados(cu.cura.dados);
+      curasUsadas.current[yo.id] = (curasUsadas.current[yo.id] || 0) + 1;
+      await acc.aplicar({ cura: t.total }, [cu.objetivo]);
+      await acc.nota(`${yo.datos?.nombre} lanza ${cu.cura.nombre} sobre ${cu.objetivo.datos?.nombre}: recupera ${t.total} PG y se levanta.`);
+      await dormir(PAUSA.golpe);
+      sinAccion = !cu.cura.adicional;
+    }
     const plan = planTurno({ yo, participantes: ps, nv, ataques: n.ataques, nAtaques: ataquesPorAccionNpd(sec), velocidad: n.vel || 30, usado: movimientoDelTurno(yo, e0).usado, secreto: sec });
     if (plan.accion === 'huir') await nota(frase('huye', { nombre: yo.datos?.nombre }));
     if (plan.mover && (plan.mover.x !== yo.pos.tx || plan.mover.y !== yo.pos.ty)) {
@@ -133,7 +145,7 @@ export default function useMotorDm(ctx) {
       });
       await dormir(PAUSA.golpe);
     }
-    for (const gl of plan.golpes) {
+    for (const gl of sinAccion ? [] : plan.golpes) {
       const ahora = r.current.participantes;
       const quien = ahora.find((p) => p.id === yo.id);
       if (!quien || fuera(quien)) return;
@@ -192,11 +204,23 @@ export default function useMotorDm(ctx) {
       const esc = escenaActual();
       const guion = esc?.guion || {};
       await r.current.acc.terminarCombate();
+      curasUsadas.current = {};
       if (fin === 'derrota') {
         await nota(guion.derrota || frase('derrota'));
-        // Despiertan estables con 1 PG: la historia sigue (con su precio)
-        const caidosPj = ps.filter((p) => p.tipo === 'pj' && p.datos?.caido);
+        // No se levantan en plena pelea: horas después despiertan estables con 1 PG en la entrada de la escena,
+        // y el motor no empieza otra pelea mientras se queden ahí (tregua), para que puedan descansar y curarse
+        await dormir(PAUSA.combate);
+        const e0 = r.current.ref.current.mesa.estado; const niveles = e0.tactico?.niveles || [];
+        const caidosPj = ps.filter((p) => p.lado === 'grupo' && (p.tipo === 'pj' || p.iniciativa != null) && p.datos?.caido);
+        const ll = guion.llegada;
+        const nv = (ll && niveles.find((l) => l.id === ll.nivel)) || r.current.nivelDe(caidosPj[0]?.pos?.tn) || niveles[0];
+        if (nv) {
+          const [x, y] = ll && nv.id === ll.nivel ? [ll.x, ll.y] : puntoDeLlegada(nv);
+          await r.current.acc.traerGrupo(nv.id, x, y);
+          await recordar({ tregua: { tn: nv.id, x, y } });
+        }
         if (caidosPj.length) await r.current.acc.aplicar({ cura: 1 }, caidosPj);
+        await nota(guion.despiertan || frase('despiertan'));
         return;
       }
       await nota(frase('victoria'));
@@ -251,6 +275,28 @@ export default function useMotorDm(ctx) {
       const { participantes: ps, nivelDe, acc } = r.current;
       const e0 = r.current.ref.current.mesa.estado;
       if (e0.modo === 'combate' || e0.grupal) return;
+      // Los personajes de prueba los maneja el motor: fuera de combate siguen al grupo (si se quedan a más de 30 pies
+      // o sin ubicar, aparecen junto a un jugador)
+      const guia = ps.find((p) => p.tipo === 'pj' && !fuera(p) && tienePosT(p));
+      const lejos = guia ? ps.filter((p) => p.tipo === 'npd' && p.lado === 'grupo' && p.datos?.prueba && !fuera(p)
+        && (!tienePosT(p) || p.pos.tn !== guia.pos.tn || (distanciaT(p, guia)?.pies ?? 999) > 30)) : [];
+      const nvGuia = guia && nivelDe(guia.pos.tn);
+      if (lejos.length && nvGuia) {
+        const ocupadas = new Set(ps.filter((p) => tienePosT(p) && p.pos.tn === guia.pos.tn).map((p) => `${p.pos.tx},${p.pos.ty}`));
+        const sitios = casillasLibresCerca(nvGuia, guia.pos.tx, guia.pos.ty, lejos.length, ocupadas);
+        await r.current.hacer(async () => {
+          for (let i = 0; i < lejos.length && i < sitios.length; i++) {
+            const pos = { ...(lejos[i].pos || {}), tn: guia.pos.tn, tx: sitios[i][0], ty: sitios[i][1] };
+            r.current.actualizarLocal(lejos[i].id, { pos });
+            await r.current.api.cambiarParticipante(lejos[i].id, { pos });
+          }
+        });
+      }
+      // Tregua tras una derrota: mientras el grupo siga en la entrada no pasa nada; al avanzar, se acaba
+      if (mem().tregua) {
+        if (enTregua(mem().tregua, ps)) return;
+        await recordar({ tregua: null });
+      }
       const esc = escenaActual(); const guion = esc?.guion || {};
       // Emboscada: un oculto al que alguien pasa pegado
       const emb = emboscadosCerca(ps);

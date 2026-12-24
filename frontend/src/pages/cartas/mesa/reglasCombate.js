@@ -14,7 +14,7 @@ export function objetivosDe({ yo, participantes, estado, nivelDe, flanqueados = 
   const nv = nivelDe(yo.pos.tn);
   if (!nv) return [];
   const vistas = estado.sinNiebla ? null : casillasVisiblesT(nv, yo, { radio: radioLuz(luzDe(nv, estado.hora)), diagonales: nv.diagonales || 'normal' });
-  const pegado = participantes.some((o) => o.id !== yo.id && hostiles(yo.lado, o.lado) && !o.oculto && !fueraDeJuego(o) && tienePosT(o) && o.pos.tn === yo.pos.tn && (distanciaT(yo, o)?.pies ?? 99) <= 5);
+  const pegado = participantes.some((o) => o.id !== yo.id && hostiles(yo.lado, o.lado) && !o.oculto && !fueraDeJuego(o) && !(o.datos?.condiciones || []).includes('cegado') && tienePosT(o) && o.pos.tn === yo.pos.tn && (distanciaT(yo, o)?.pies ?? 99) <= 5); // pegado: te ve y puede actuar
   return participantes
     .filter((p) => p.id !== yo.id && !p.oculto && tienePosT(p) && p.pos.tn === yo.pos.tn)
     .filter((p) => !vistas || ocupa(p).some(([x, y]) => vistas.has(`${x},${y}`)))
@@ -45,7 +45,9 @@ export function modoAtaque(obj, alc) {
   const pro = []; const contra = [];
   if (!obj) return { modo: 'normal', pro, contra, llega: 'si' };
   const llega = obj.pies <= alc.pies ? 'si' : alc.largo && obj.pies <= alc.largo ? 'largo' : 'no';
-  if (alc.distancia && obj.pegado) contra.push('disparas con un enemigo a 5 pies');
+  // Sin tirada de ataque (conjuro de salvación) no hay ventaja ni desventaja del que lanza
+  if (alc.ataque === false) return { modo: 'normal', pro, contra, llega };
+  if (alc.distancia && obj.pegado && !alc.sinDesvPegado) contra.push('disparas con un enemigo a 5 pies');
   if (llega === 'largo') contra.push('alcance largo');
   if (!alc.distancia && obj.flanqueado) pro.push('flanqueado');
   if (obj.espalda) pro.push(`está pendiente de ${obj.focoNombre}`);

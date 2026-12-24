@@ -103,7 +103,7 @@ export function planTurno({ yo, participantes, nv, ataques, nAtaques = 1, veloci
   const objetivo = elegirObjetivo(yo, rivales, rng);
   const dObj = pies(yo, objetivo);
   const cobertura = coberturaT(nv, yo, objetivo, participantes);
-  const pegado = rivales.some((o) => pies(yo, o) <= PIES);
+  const pegado = rivales.some((o) => pies(yo, o) <= PIES && !(o.datos?.condiciones || []).includes('cegado'));
 
   // A distancia: si tiene con qué, no está pegado a nadie (o no tiene arma de cuerpo) y lo ve
   const prefiereLejos = distancia && (!cuerpo || (!pegado && Number(distancia[1]) >= Number(cuerpo[1]) - 1));
@@ -189,12 +189,33 @@ export function emboscadosCerca(participantes, radio = 10) {
 }
 // Los que pelean ahora (los que tienen iniciativa)
 export const enCombate = (participantes) => participantes.filter((p) => p.iniciativa != null && !esGuarida(p));
+// Curar al aliado caído: la cura que llega (la de acción adicional primero) para el caído más cercano.
+// Máximo de curas por combate para que no gaste lo que no tiene (no lleva la cuenta de espacios de conjuro).
+export function elegirCura(yo, participantes, curas = [], usadas = 0, max = 2) {
+  if (!curas?.length || usadas >= max || !tienePosT(yo)) return null;
+  const caidos = participantes.filter((p) => p.id !== yo.id && !hostiles(yo.lado, p.lado) && p.lado === yo.lado && p.datos?.caido && enMapa(p, yo.pos.tn))
+    .sort((a, b) => pies(yo, a) - pies(yo, b));
+  const orden = [...curas].sort((a, b) => (b.adicional - a.adicional) || (b.alcance - a.alcance));
+  for (const p of caidos) {
+    const cura = orden.find((c) => pies(yo, p) <= c.alcance);
+    if (cura) return { cura, objetivo: p };
+  }
+  return null;
+}
+// Tras una derrota el grupo despierta en la entrada: nadie empieza una pelea mientras sigan ahí (3 casillas)
+export function enTregua(tregua, participantes) {
+  if (!tregua) return false;
+  const pjs = participantes.filter((p) => p.tipo === 'pj' && vivo(p) && tienePosT(p));
+  return !pjs.some((p) => p.pos.tn !== tregua.tn || Math.max(Math.abs(p.pos.tx - tregua.x), Math.abs(p.pos.ty - tregua.y)) > 3);
+}
 // Victoria: en la pelea no queda ningún enemigo en pie. Derrota: todos los jugadores caídos.
 export function finDeCombate(participantes) {
   const dentro = enCombate(participantes);
   if (!dentro.length) return null;
   const pjs = participantes.filter((p) => p.tipo === 'pj' && tienePosT(p));
-  if (pjs.length && pjs.every((p) => fuera(p))) return 'derrota';
+  // Derrota: cayeron todos los jugadores y no queda en pie ningún aliado que pelee (personajes de prueba, NPD del grupo)
+  const aliados = dentro.filter((p) => p.tipo !== 'pj' && p.lado === 'grupo');
+  if (pjs.length && pjs.every((p) => fuera(p)) && !aliados.some(vivo)) return 'derrota';
   const enemigos = participantes.filter((p) => p.lado === 'enemigo' && !esGuarida(p) && (p.iniciativa != null || (!p.oculto && tienePosT(p) && pjs.some((q) => q.pos.tn === p.pos.tn))));
   if (!enemigos.some(vivo)) return 'victoria';
   return null;
@@ -269,8 +290,12 @@ const FRASES = {
     'La batalla está ganada. Toca curar heridas y revisar el lugar.',
   ],
   derrota: [
-    'La oscuridad se cierra sobre el grupo… pero esta historia aún no ha terminado.',
-    'Todos han caído. Cuando despierten, el mundo habrá cambiado.',
+    'Todos han caído. Los enemigos los dan por muertos y se vuelven a lo suyo.',
+    'La oscuridad se cierra sobre el grupo. Nadie se molesta en rematarlos.',
+  ],
+  despiertan: [
+    'Horas después, el grupo despierta donde entró, magullado pero vivo (1 PG). Pueden descansar, curarse y volver a intentarlo cuando avancen.',
+    'Despiertan con el cuerpo molido y 1 PG, de vuelta en la entrada. Nada los persigue mientras se quedan ahí: cuando avancen, la pelea sigue.',
   ],
   guarida: [
     'El lugar mismo se rebela: {accion}.',

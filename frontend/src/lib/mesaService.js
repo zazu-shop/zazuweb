@@ -41,6 +41,8 @@ async function subirImagen(dataUrl, ruta) {
 
 export const ESTADO_INICIAL = { modo: "exploracion", ronda: 0, turno: null, carriles: 3, franjas: 3, celdas: {}, lugares: ["Entrada", "Sala", "Afuera"] };
 // Las mesas nuevas empiezan en el mapa táctico (vacío): el DM elige un lugar listo o dibuja
+// Tope de jugadores que elige el DM al crear la mesa (de 2 a 8)
+export const topeValido = (n) => Math.max(2, Math.min(8, Math.round(Number(n) || 6)));
 const estadoNuevo = () => ({ ...ESTADO_INICIAL, vista: "tactico", tactico: tacticoVacio() });
 
 // ---------------------------------------------------------------- Supabase
@@ -81,10 +83,10 @@ async function leerMesa(mesaId) {
 
 const remoto = {
   async miUid() { const { data } = await supabase.auth.getUser(); return data?.user?.id || null; },
-  async crearMesa(nombre) {
-    const [resto, pesado] = separar(estadoNuevo());
+  async crearMesa(nombre, { tope = 6 } = {}) {
+    const [resto, pesado] = separar({ ...estadoNuevo(), tope: topeValido(tope) });
     let r = conColumnaMapa ? await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: resto, mapa: pesado, mapa_ver: 1 }).select(COLS_MESA).single() : null;
-    if (!r || (r.error && /mapa/.test(r.error.message || ""))) { conColumnaMapa = false; r = await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: estadoNuevo() }).select().single(); lanzar(r.error); return r.data; }
+    if (!r || (r.error && /mapa/.test(r.error.message || ""))) { conColumnaMapa = false; r = await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: { ...estadoNuevo(), tope: topeValido(tope) } }).select().single(); lanzar(r.error); return r.data; }
     lanzar(r.error);
     mapas.set(r.data.id, { ver: 1, pesado, json: JSON.stringify(pesado) });
     guardarCache(`mapa:${r.data.id}`, { ver: 1, pesado });
@@ -196,9 +198,9 @@ const id = () => (crypto.randomUUID ? crypto.randomUUID() : "x" + Date.now() + M
 const espera = () => new Promise((r) => setTimeout(r, 20));
 const local = {
   async miUid() { return uidLocal(); },
-  async crearMesa(nombre) {
+  async crearMesa(nombre, { tope = 6 } = {}) {
     await espera(); const db = leerDb();
-    const m = { id: id(), codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", dm_id: uidLocal(), estado: estadoNuevo(), activa: true };
+    const m = { id: id(), codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", dm_id: uidLocal(), estado: { ...estadoNuevo(), tope: topeValido(tope) }, activa: true };
     db.mesas.push(m); guardarDb(db); return m;
   },
   async unirse(codigo, datos) {
@@ -208,6 +210,8 @@ const local = {
     if (m.dm_id === yo) return m.id;
     if ((db.exp || []).some((x) => x.mesa_id === m.id && x.user_id === yo)) throw new Error("El DM o un administrador te retiró de esta mesa");
     const p = db.part.find((x) => x.mesa_id === m.id && x.user_id === yo);
+    const dentro = db.part.filter((x) => x.mesa_id === m.id && x.tipo === "pj" && x.user_id).length;
+    if (!p && m.estado?.tope && dentro >= m.estado.tope) throw new Error(`La mesa está llena: el DM la dejó para ${m.estado.tope} jugadores`);
     if (p) p.datos = datos; else db.part.push({ id: id(), mesa_id: m.id, user_id: yo, tipo: "pj", lado: "grupo", grupo: null, datos, pos: {}, iniciativa: null, oculto: false, orden: 0 });
     guardarDb(db); return m.id;
   },

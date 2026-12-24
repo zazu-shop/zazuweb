@@ -7,6 +7,7 @@
 // tomando la mayor de las dos direcciones (como las diagonales de las reglas de 2024 en cuadrícula).
 
 import { ICONO_CLASE } from './npdGenericos';
+import { papelesDe } from './composicion';
 
 export const PIES_CASILLA = 15;
 const INCAPACITA = ['incapacitado', 'inconsciente', 'paralizado', 'petrificado', 'aturdido'];
@@ -200,6 +201,9 @@ export function publicoDePj(ch, d, cards) {
     // Percepción pasiva: la mesa la usa para notar trampas y secretos al pasar cerca
     pasiva: 10 + (Number(d.skillBonus?.('Percepción')) || 0),
     alcances: alcancesDe(cards),
+    // Para «Composición del grupo»: su clase principal y qué papeles cubre (0 a 3 cada uno)
+    clase: ch.classId || '',
+    papeles: papelesDe(d, cards),
   };
 }
 // ---------- Enemigos repetidos: «Esqueleto 1», «Esqueleto 2»… para que la mesa los distinga
@@ -237,7 +241,8 @@ export function entranAlCombate(participantes, incluir = null) {
   return lista.filter((p) => {
     if (p.tipo === 'pj') return true;
     if (p.oculto) return false;
-    if (p.lado !== 'enemigo' && !(incluir && incluir.has(p.id))) return false;
+    // Los aliados (NPD buenos) entran solo si el DM los suma; los personajes de prueba hacen de jugadores: entran siempre
+    if (p.lado !== 'enemigo' && !p.datos?.prueba && !(incluir && incluir.has(p.id))) return false;
     if (!pisos.size || !p.pos?.tn) return true;
     return pisos.has(p.pos.tn);
   });

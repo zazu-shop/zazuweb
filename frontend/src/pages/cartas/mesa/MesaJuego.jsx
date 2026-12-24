@@ -47,6 +47,10 @@ import { esGuarida, fichaGuarida, INICIATIVA_GUARIDA } from './guarida';
 import { armarReparto, porCabeza } from './reparto';
 import { textoBotin } from './botin';
 import useMotorDm from './useMotorDm';
+import PanelComposicion from './PanelComposicion';
+import BotonMusica from './BotonMusica';
+import { ponerMusica, golpeMusica, pararMusica } from '../comun/retro/musica8bit';
+import { temaMusica, golpesDeEventos, finalDeCombate, tieneTrono } from './musicaMesa';
 import { frase } from './motorDm';
 import { textoPrueba, resultadosGrupal, leerSalvacion } from './grupal';
 import { nuevaSenal, senalesVigentes, senalValida, ponerIlusion, quitarIlusion, nombreIlusion } from './senalesMesa';
@@ -456,6 +460,36 @@ function PlanCampana({ estado, camp, acc, alCerrar, extraFila = false }) {
   );
 }
 
+// El interruptor del DM automático: arriba de todo en la primera pestaña del DM, solo con una campaña cargada
+// Cada entrada de la crónica lleva su tipo (y si es narración o solo para el DM) para pintarla distinta
+const claseCronica = (e) => `is-${e.tipo}${e.datos?.narra ? ' is-narra' : ''}${e.visibilidad === 'dm' ? ' is-dm' : ''}${e.tipo === 'orden' && /\bataca\b/.test(e.texto || '') ? ' is-ataque' : ''}`;
+// Jugadores con cuenta en la mesa y el tope que eligió el DM (lo puede cambiar)
+function TopeJugadores({ estado, acc, participantes }) {
+  const dentro = participantes.filter((p) => p.tipo === 'pj' && p.user_id).length;
+  const tope = estado.tope || 0;
+  return (
+    <div className={`zmesa-tope-caja${tope && dentro >= tope ? ' is-llena' : ''}`}>
+      <span><b>Jugadores {dentro}{tope ? ` de ${tope}` : ''}</b><small>{tope ? (dentro >= tope ? 'Mesa llena: nadie más puede entrar.' : 'Quien ya entró puede volver aunque se llene.') : 'Sin tope: entra cualquiera con el código.'}</small></span>
+      <label className="zmesa-num">Tope<select value={tope || ''} onChange={(e) => acc.cambiarTope(e.target.value)} aria-label="Tope de jugadores">
+        {!tope && <option value="">—</option>}
+        {[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
+      </select></label>
+    </div>
+  );
+}
+
+function InterruptorAutoDm({ estado, acc }) {
+  if (!campanaDe(estado)) return null;
+  return (
+    <div className={`zmesa-autodm-caja${estado.autoDm ? ' is-on' : ''}`}>
+      <label className="zmesa-autodm-sw">
+        <input type="checkbox" checked={!!estado.autoDm} onChange={() => acc.modoAutoDm(!estado.autoDm)} />
+        <span><b>DM automático</b><small>{estado.autoDm ? 'Juega a los enemigos, resuelve las tiradas, narra y sigue el guion. Deja esta pestaña abierta.' : 'La app conduce la campaña por ti: enemigos, guarida, tiradas, narración y escenas.'}</small></span>
+      </label>
+    </div>
+  );
+}
+
 function PanelCampana({ estado, acc, participantes, codigo = '' }) {
   const c = estado.campana;
   const camp = campanaDe(estado);
@@ -469,12 +503,6 @@ function PanelCampana({ estado, acc, participantes, codigo = '' }) {
   const cerrarPlan = (aplicado = false) => { setPlanear(null); if (c.planear && !aplicado) acc.planearCampana(null); };
   return (
     <SeccionMesa activo id="mesa-campana" titulo="Escenarios de la campaña" resumen={`${camp.escenas.findIndex((e) => e.id === c.actual) + 1}/${camp.escenas.length}`}>
-      <div className={`zmesa-autodm-caja${estado.autoDm ? ' is-on' : ''}`}>
-        <label className="zmesa-autodm-sw">
-          <input type="checkbox" checked={!!estado.autoDm} onChange={() => acc.modoAutoDm(!estado.autoDm)} />
-          <span><b>DM automático</b><small>{estado.autoDm ? 'Juega a los enemigos, resuelve las tiradas, narra y sigue el guion. Deja esta pestaña abierta.' : 'La app conduce la campaña por ti: enemigos, guarida, tiradas, narración y escenas.'}</small></span>
-        </label>
-      </div>
       {abiertoPlan ? <PlanCampana key={abiertoPlan} estado={estado} camp={camp} acc={acc} alCerrar={cerrarPlan} extraFila={abiertoPlan === 'nuevo'} /> : (
       <ol className="zmesa-campana">
         {camp.escenas.map((e, i) => {
@@ -827,9 +855,23 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   const combatePrevio = useRef(combate);
   useEffect(() => {
     if (combate && !combatePrevio.current) lanzarCartel('¡Combate!', 'rojo');
-    else if (!combate && combatePrevio.current) lanzarCartel('Fin del combate', 'calma');
+    else if (!combate && combatePrevio.current) { lanzarCartel('Fin del combate', 'calma'); const fin = finalDeCombate(participantes); if (fin) golpeMusica(fin); }
     combatePrevio.current = combate;
   }, [combate]);
+  // Música y ambiente (en el equipo de cada uno): el lugar donde está el grupo, la hora, el combate y lo que elija el DM
+  const tnMusica = yo?.pos?.tn || participantes.find((p) => p.tipo === 'pj' && p.pos?.tn)?.pos.tn || estado.tactico?.niveles?.[0]?.id || '';
+  const nivelMusica = estado.tactico?.niveles?.find((l) => l.id === tnMusica) || null;
+  const temaAhora = temaMusica({ estado, participantes, nivel: nivelMusica, secretos });
+  const tronoVisto = useRef(new Set());
+  useEffect(() => {
+    // Al llegar a un lugar con trono suenan las trompetas antes de la marcha (una vez por lugar)
+    if (temaAhora && !combate && tieneTrono(nivelMusica) && !tronoVisto.current.has(tnMusica)) { tronoVisto.current.add(tnMusica); golpeMusica('trono'); }
+    ponerMusica(temaAhora);
+  }, [temaAhora, tnMusica]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => pararMusica(), []);
+  // El turno de la guarida trae su retumbo
+  const claveGuarida = combate && turno && esGuarida(turno) ? `${estado.ronda}:${turno.id}` : '';
+  useEffect(() => { if (claveGuarida) golpeMusica('guarida'); }, [claveGuarida]);
   // Sonidos de 8 bits: te toca, una tirada nueva, alguien cae, una misión cumplida
   useEffect(() => { if (miTurnoAhora) sonar('turno'); }, [miTurnoAhora]);
   const ultEvSonido = useRef(null);
@@ -840,6 +882,8 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     ultEvSonido.current = Math.max(ultEvSonido.current, ult);
     if (!nuevos.length) return;
     const t = nuevos.map((e) => e.texto || '').join(' ');
+    // 20 o 1 natural en un ataque: su golpe de música (uno, aunque lleguen varios juntos)
+    const [gm] = golpesDeEventos(nuevos); if (gm) golpeMusica(gm);
     if (/Misión cumplida|subir a nivel/i.test(t)) sonar('nivel');
     else if (/muere|tres fallos/i.test(t)) sonar('muerte');
     else if (/cr[ií]tico/i.test(t)) sonar('critico');
@@ -1057,6 +1101,10 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     }),
     cambiarEstado: (patch) => hacer(() => api.cambiarMesa(mesaId, { ...estado, ...patch })),
     // DM automático: la app conduce la mesa desde este navegador (el del DM)
+    // Tope de jugadores (2 a 8): lo revisa Supabase al entrar a la mesa; los que ya están no salen
+    // Música para toda la mesa: '' automática, 'off' sin música o un tema fijo (fuera de combate)
+    cambiarMusica: (v) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, musica: v || null })),
+    cambiarTope: (n) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, tope: Math.max(2, Math.min(8, Number(n) || 6)) })),
     modoAutoDm: (on) => hacer(async () => {
       await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, autoDm: !!on, ...(on && !ref.current.mesa.estado.motor ? { motor: { hechos: [] } } : {}) });
       await api.evento(mesaId, { tipo: 'nota', texto: on ? 'El DM automático toma la mesa: él mueve a los enemigos, resuelve las tiradas y cuenta la historia.' : 'El DM vuelve a llevar la mesa a mano.', datos: { narra: true } });
@@ -2362,6 +2410,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
           {!esDm && <button className="zmesa-rail-btn is-x" onClick={() => hacer(() => api.cartaX(mesaId)).then(() => setAviso('Carta X enviada al DM, sin tu nombre.'))} title="Carta X: aviso anónimo al DM para cambiar o cortar la escena"><Ico d={ICONO.x} /><span>Carta X</span></button>}
           <button className="zmesa-rail-btn is-codigo" onClick={() => { navigator.clipboard?.writeText(enlaceMesa(mesa.codigo)); setAviso(`Invitación a la mesa ${mesa.codigo} copiada.`); }} title={`Código de la mesa: ${mesa.codigo}. Toca para copiar la invitación.`}><b>{mesa.codigo}</b><span>Invitar</span></button>
           <button className="zmesa-rail-btn" onClick={() => abrirManual(esDm ? 'dm' : 'jugador')} title="Manual del jugador (se abre en otra ventana)"><Ico d="M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0zM12 5.5V19" /><span>Manual</span></button>
+          <BotonMusica esDm={esDm} estado={estado} acc={acc} suena={temaAhora} />
           <BotonRetro className="zmesa-rail-btn" conTexto />
           <button className="zmesa-rail-btn" onClick={onSalir} title="Salir de la mesa"><Ico d={ICONO.salir} /><span>Salir</span></button>
         </nav>
@@ -2397,8 +2446,8 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               {pestIzqIds.includes('combate') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'combate'}><PanelDM parte="combate" estado={estado} participantes={sinGuarida} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} /><PanelMundo parte="combate" estado={estado} participantes={participantes} acc={acc} /></div>}
               {pestIzqIds.includes('recompensas') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'recompensas'}><PanelDM parte="recompensas" estado={estado} participantes={sinGuarida} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} /></div>}
               {pestIzqIds.includes('rol') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'rol'}><PanelMundo parte="grupo" estado={estado} participantes={participantes} acc={acc} /><PanelDM parte="rol" estado={estado} participantes={participantes} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} /></div>}
-              {pestIzqIds.includes('dm') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'dm'}>{<PanelDM estado={estado} participantes={sinGuarida} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} />}</div>}
-              {pestIzqIds.includes('grupo') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'grupo'}>{<PanelGrupo estado={estado} sinNiebla={!!estado.sinNiebla} hora={estado.hora || ''} participantes={participantes} yo={yo} sel={sel} onElegir={onElegir} niveles={estado.tactico?.niveles || []} />}</div>}
+              {pestIzqIds.includes('dm') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'dm'}><InterruptorAutoDm estado={estado} acc={acc} /><TopeJugadores estado={estado} acc={acc} participantes={participantes} /><PanelComposicion participantes={participantes} plegado />{<PanelDM estado={estado} participantes={sinGuarida} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} />}</div>}
+              {pestIzqIds.includes('grupo') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'grupo'}>{<PanelGrupo estado={estado} sinNiebla={!!estado.sinNiebla} hora={estado.hora || ''} participantes={participantes} yo={yo} sel={sel} onElegir={onElegir} niveles={estado.tactico?.niveles || []} />}<PanelComposicion participantes={participantes} /></div>}
               {pestIzqIds.includes('escena') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'escena'}>{(
                 <PanelGrupo parte="escena" participantes={participantes} yo={yo} sel={sel} onElegir={onElegir} niveles={estado.tactico?.niveles || []} escena={estado.escena}
                   sinNiebla={!!estado.sinNiebla} hora={estado.hora || ''} extra={{ esDm, hora: estado.hora || '', chips: (
@@ -2415,7 +2464,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               {pestIzqIds.includes('cronica') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'cronica'}>{(
                 <SeccionMesa activo plano id="mesa-cronica" titulo="Crónica">
                   <ol className="zmesa-cronica-lista">
-                    {eventos.slice(-120).map((e) => <li key={e.id} className={`is-${e.tipo}${e.visibilidad === 'dm' ? ' is-dm' : ''}`}>{e.visibilidad === 'dm' && <i>solo DM</i>}{e.texto}</li>)}
+                    {eventos.slice(-120).map((e) => <li key={e.id} className={claseCronica(e)}>{e.visibilidad === 'dm' && <i>solo DM</i>}{e.texto}</li>)}
                     {!eventos.length && <li className="zmesa-ayuda">Todavía no pasó nada.</li>}
                   </ol>
                 </SeccionMesa>
@@ -2786,7 +2835,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               </button>
               {!cronicaMin && (
                 <ol>
-                  {recientes.map((e) => <li key={e.id} className={`is-${e.tipo}${e.visibilidad === 'dm' ? ' is-dm' : ''}`}>{e.visibilidad === 'dm' && <i>solo DM</i>}{e.texto}</li>)}
+                  {recientes.map((e) => <li key={e.id} className={claseCronica(e)}>{e.visibilidad === 'dm' && <i>solo DM</i>}{e.texto}</li>)}
                   {!recientes.length && <li className="zmesa-ayuda">Aquí aparecen tiradas, movimientos y lo que haga el DM.</li>}
                 </ol>
               )}

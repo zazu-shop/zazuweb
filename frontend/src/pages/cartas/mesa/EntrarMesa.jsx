@@ -15,6 +15,7 @@ export const guardarReciente = (m) => { try { localStorage.setItem(RECIENTE, JSO
 export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicial = '', onEntrar, onCerrar, personajes = [], actualId = null, onElegir = null, onPregenerados = null }) {
   const [codigo, setCodigo] = useState(codigoInicial);
   const [nombre, setNombre] = useState('');
+  const [tope, setTope] = useState(6); // jugadores como máximo en la mesa
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const reciente = leerReciente();
@@ -33,7 +34,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
   const crear = async (creativo = false) => {
     setOcupado(true); setError('');
     try {
-      const m = await api.crearMesa(creativo ? `Taller · ${nombre.trim() || 'Campaña nueva'}` : nombre.trim());
+      const m = await api.crearMesa(creativo ? `Taller · ${nombre.trim() || 'Campaña nueva'}` : nombre.trim(), { tope });
       // Modo creativo: al abrir la mesa se arranca una campaña en blanco con el editor de mapas abierto
       if (creativo) { try { localStorage.setItem(`zazu_creativo_${m.id}`, nombre.trim() || 'Campaña nueva'); } catch { /* sin almacenamiento */ } }
       guardarReciente({ id: m.id, codigo: m.codigo, nombre: m.nombre, rol: 'dm' });
@@ -85,7 +86,12 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
                 <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="La Cripta del Ogro" aria-label="Nombre de la mesa" />
                 <button className="zmesa-btn" disabled={ocupado} onClick={() => crear(false)}>Crear</button>
               </div>
-              <p className="zmesa-ayuda">Te dará un código para dictar a tus jugadores.</p>
+              <label className="zmesa-num zmesa-tope">Jugadores como máximo
+                <select value={tope} onChange={(e) => setTope(Number(e.target.value))} aria-label="Jugadores como máximo">
+                  {[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              <p className="zmesa-ayuda">Te dará un código para dictar a tus jugadores. Lo habitual son 4 o 5; con más de 6 los combates se alargan.</p>
               <button className="zmesa-op is-creativo" disabled={ocupado} onClick={() => crear(true)}>
                 <b>Preparar una campaña (modo creativo)</b>
                 <span>Solo tú: dibuja escenas, pon NPC y monstruos, y guárdala en tu cuenta, privada o pública. El día del juego la cargas en tu mesa.</span>

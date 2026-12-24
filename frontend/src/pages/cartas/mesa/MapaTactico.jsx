@@ -3,6 +3,8 @@
 // dibujados como piezas reconocibles. Al jugar solo se ve el mapa, grande y ajustado al dibujo. El DM abre
 // «Editar mapa» y la paleta pasa a la columna derecha: lugares listos y amueblados, construir, objetos, el mueble
 // elegido (moverlo, girarlo, enlazar escaleras) y el mapa (tamaño, guardar, deshacer).
+import { TEMAS_MUSICA } from '../comun/retro/musica8bit';
+import { MUSICA_DE_AMBIENTE } from './musicaMesa';
 import IconoPixel from '../comun/componentes/IconoPixel';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -926,6 +928,14 @@ export default function MapaTactico({
         <label className="zmt-campo">Ambiente (colores y luz)
           <select value={nv.ambiente || 'neutro'} onChange={(e) => ponerNivel({ ...nv, ambiente: e.target.value })}>
             {Object.entries(AMBIENTES).map(([k, a]) => <option key={k} value={k}>{a.nombre}</option>)}
+          </select>
+        </label>
+        {/* Música del lugar: automática según el ambiente, una fija o ninguna (en combate suena la de combate) */}
+        <label className="zmt-campo">Música del lugar
+          <select value={nv.musica || ''} onChange={(e) => { const { musica: _m, ...resto } = nv; ponerNivel(e.target.value ? { ...resto, musica: e.target.value } : resto); }}>
+            <option value="">Automática: {TEMAS_MUSICA.find((t) => t.id === (MUSICA_DE_AMBIENTE[nv.ambiente || 'neutro'] || 'pueblo'))?.nombre}</option>
+            <option value="off">Sin música</option>
+            {TEMAS_MUSICA.filter((t) => t.grupo === 'escenas').map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
           </select>
         </label>
         <div className="zmt-tematica">

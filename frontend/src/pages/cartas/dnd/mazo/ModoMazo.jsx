@@ -5,6 +5,7 @@ import Carta, { Brillo, SELLO_CLASE } from '../../comun/componentes/Carta';
 import { alcanceDe } from '../datos/dndAlcance';
 import PrepararConjuros from './PrepararConjuros';
 import Dados, { CaraDado, IconoDado, leerTirada, leerGolpe } from '../../comun/componentes/Dados';
+import { golpeMusica } from '../../comun/retro/musica8bit';
 import { estadosDisponibles, efectosActivos, sumarADano, usaFuerza, tinteEstado } from '../reglas/estadosMazo';
 import SaberArcano, { daSaber } from './SaberArcano';
 import PanelConc, { tiempoRondas } from './PanelConc';
@@ -169,9 +170,12 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   // «Agarrar cartas»: la mano en abanico al pie del mapa, como en los juegos de cartas
   const [mano, setManoRaw] = useState(() => { try { return localStorage.getItem('zazu_mesa_mano') === '1'; } catch { return false; } });
   const [anchoMano, setAnchoMano] = useState(800);
+  const [altoMano, setAltoMano] = useState(600);
+  // Tamaño de las cartas en abanico: más grandes cuanto más espacio hay (en el celular siguen a la mitad)
+  const escMano = anchoMano >= 1800 && altoMano >= 1000 ? 0.8 : anchoMano >= 1300 && altoMano >= 760 ? 0.68 : anchoMano >= 1000 && altoMano >= 640 ? 0.58 : 0.5;
   useEffect(() => {
     if (!contenedorGrande) return undefined;
-    const medir = () => setAnchoMano(contenedorGrande.clientWidth || 800);
+    const medir = () => { setAnchoMano(contenedorGrande.clientWidth || 800); setAltoMano(contenedorGrande.clientHeight || 600); };
     medir();
     const ro = new ResizeObserver(medir); ro.observe(contenedorGrande);
     return () => ro.disconnect();
@@ -298,13 +302,16 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     return patch;
   });
   // Salvación contra muerte: d20 sin modificadores. 10+ éxito, 1 = dos fallos, 20 = recuperas 1 PG
-  const tirarMuerte = () => set((e) => {
+  const tirarMuerte = () => {
     const r = 1 + Math.floor(Math.random() * 20);
+    if (r === 20) golpeMusica('critico'); else if (r === 1) golpeMusica('pifia'); // solo suena en la mesa
+    set((e) => {
     const m = e.muerte || { ok: 0, mal: 0 };
     if (r === 20) return { hp: 1, muerte: null, concAviso: '¡20 natural en la salvación contra muerte! Recuperas 1 PG y te levantas.' };
     if (r === 1) return { muerte: { ...m, mal: Math.min(3, m.mal + 2), ultima: `Sacaste 1: dos fallos.`, dado: r } };
     return { muerte: r >= 10 ? { ...m, ok: Math.min(3, m.ok + 1), ultima: `Sacaste ${r}: éxito.`, dado: r } : { ...m, mal: Math.min(3, m.mal + 1), ultima: `Sacaste ${r}: fallo.`, dado: r } };
-  });
+    });
+  };
   const marcarMuerte = (campo, i) => set((e) => { const m = e.muerte || { ok: 0, mal: 0 }; return { muerte: { ...m, [campo]: i < m[campo] ? i : i + 1, ultima: '' } }; });
   const curar = () => curarN(cantidad());
   const curarN = (n) => set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) }));
@@ -614,6 +621,14 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const [declarando, setDeclarando] = useState(null); // carta
   const porAccion = ataquesPorAccionPj(cards);
   const rollDe = (c) => (stats?.rolls || []).find((x) => x.key === c?.key);
+  // Alcance para la mesa, con lo que cambia la desventaja de tener un enemigo pegado: solo cuenta en tiradas de
+  // ataque (no en conjuros de salvación) y no la sufren Experto en Ballestas (ballestas) ni Francotirador de Conjuros
+  const tieneDote = (id) => cards.some((x) => x.key === `feat_${id}`);
+  const alcanceMesa = (c) => ({
+    ...alcanceCarta(c),
+    ataque: c?.kind === 'weapon' || leerGolpe(rollDe(c)?.hit) != null,
+    sinDesvPegado: (c?.kind === 'weapon' && /ballesta|crossbow/i.test(c.name || '') && tieneDote('experto-ballestas')) || (c?.kind === 'spell' && tieneDote('francotirador-conjuros')),
+  });
   const bloqueoTurno = (c) => {
     const coste = costeTurno(c);
     if (!econMesa?.combate || !coste) return '';
@@ -633,7 +648,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     // Un conjuro con nivel necesita espacio (o uso gratis): si no hay, no se declara
     const opc = c.kind === 'spell' && c.spellLevel ? opcionLanzar(c) : null;
     if (opc?.tipo === 'nada') { setDeclarando(null); set({ concAviso: `${c.name}: ${opc.label}.` }); return; }
-    const alc = alcanceCarta(c);
+    const alc = alcanceMesa(c);
     const m = obj ? modoAtaque(obj, alc) : null;
     const coste = extra.coste || costeTurno(c);
     const r = rollDe(c);
@@ -1926,7 +1941,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const enCentro = (el) => (partido && contenedorGrande ? createPortal(<div className="zm-centro zm-incrustado">{el}</div>, contenedorGrande) : el);
   // Elegir objetivo para la carta declarada
   const pickerMesa = declarando && (() => {
-    const alc = alcanceCarta(declarando);
+    const alc = alcanceMesa(declarando);
     const bloq = bloqueoTurno(declarando);
     return (
       <div className="zm-objetivos-velo" onClick={(e) => { if (e.target === e.currentTarget) setDeclarando(null); }}>
@@ -1937,7 +1952,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           {apoyoDe(declarando) ? (() => {
             const a = apoyoDe(declarando);
             const aliados = [{ id: econMesa?.yoId || 'yo', nombre: 'Yo mismo', pies: 0, lado: 'grupo' }, ...objetivosMesa.filter((o) => o.lado === 'grupo')];
-            const alc = alcanceCarta(declarando);
+            const alc = alcanceMesa(declarando);
             return (
               <>
                 <p className="zm-objetivos-nota">+1d{a.caras} a {a.cuando}{a.persistente ? ' mientras dure' : ' (un solo uso)'}. Elige hasta {a.max}.</p>
@@ -2100,7 +2115,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
         contenedorCartas,
       )}
       {partido && contenedorGrande && createPortal(
-        <div className={`zm-mano${mano ? ' is-abierta' : ''}`}>
+        <div className={`zm-mano${mano ? ' is-abierta' : ''}`} style={{ '--mw': `${Math.round(CARD_W * escMano)}px`, '--mh': `${Math.round(CARD_H * escMano)}px`, '--ls': Math.max(1.12, 0.78 / escMano) }}>
           <button className="zm-mano-boton" onClick={() => setMano(!mano)} aria-pressed={mano} title={mano ? 'Soltar las cartas' : 'Agarrar las cartas: tu mano en abanico'}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5l7-3 2.2 13.4-7 1.6zM13 4.5h6a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-4.5" /></svg>
             {mano ? 'Soltar cartas' : `Agarrar cartas (${visibles.length})`}
@@ -2119,7 +2134,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                 {visibles.slice(0, 16).map((c, i, l) => {
                   const n = l.length; const medio = (n - 1) / 2; const off = i - medio;
                   const giro = n > 1 ? off * Math.min(6, 40 / n) : 0;
-                  const paso = Math.min(92, Math.max(24, (anchoMano - 300) / Math.max(n - 1, 1)));
+                  const paso = Math.min(92 * escMano / 0.5, Math.max(24, (anchoMano - 420 - CARD_W * escMano) / Math.max(n - 1, 1)));
                   const caida = Math.abs(off) * Math.abs(off) * Math.min(2.2, 26 / Math.max(n, 1));
                   const gastada = c.uses && quedan(c) <= 0;
                   const jugable = econMesa?.combate && econMesa.miTurno && costeTurno(c) && costeTurno(c) !== 'r' && !bloqueoTurno(c) && !gastada && (apunta(c) || c.kind === 'spell' || disponibles.some((x) => x.card?.key === c.key));
@@ -2129,8 +2144,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                       onClick={() => { pendingKey.current = c.key; if (grande) { pendingKey.current = null; const k = visibles.findIndex((x) => x.key === c.key); requestAnimationFrame(() => irA(k, 'instant')); } else setGrande(true); }}
                       title={c.name} aria-label={`Ver ${c.name}`}>
                       <span className="zm-mano-lift">
-                        <span className="zm-mano-escala" style={{ width: CARD_W * 0.5, height: CARD_H * 0.5 }}>
-                          <span style={{ display: 'block', transform: 'scale(0.5)', transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
+                        <span className="zm-mano-escala" style={{ width: CARD_W * escMano, height: CARD_H * escMano }}>
+                          <span style={{ display: 'block', transform: `scale(${escMano})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
                             {pintarCarta({ card: c, art: artFor(c), completa: completaFor(c) })}
                           </span>
                         </span>

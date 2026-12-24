@@ -177,6 +177,18 @@
 .zmesa-cronica-flotante li { font-size: 14px; line-height: 1.3; color: var(--t-texto); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); animation: zmesaEntra .25s ease-out; }
 .zmesa-cronica-flotante li:not(:last-child) { opacity: .78; }
 .zmesa-cronica-lista li { font-size: 15px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+/* Cada entrada es una tarjetita con una franja del color de lo que pasó: así se separan a simple vista */
+.zmesa-cronica-lista { gap: 6px; }
+.zmesa-cronica-lista li:not(.zmesa-ayuda) { padding: 6px 10px 6px 12px; border: 0; border-left: 3px solid rgba(255, 255, 255, .18); border-radius: 4px; background: rgba(255, 255, 255, .035); }
+.zmesa-cronica-lista li:nth-child(even):not(.zmesa-ayuda) { background: rgba(255, 255, 255, .065); }
+.zmesa-cronica-lista li.is-turno { border-left-color: #7aa2f7; background: rgba(122, 162, 247, .1); font-weight: 600; }
+.zmesa-cronica-lista li.is-movimiento { border-left-color: rgba(255, 255, 255, .12); color: var(--t-tenue, #9c917b); font-size: 13.5px; }
+.zmesa-cronica-lista li.is-tirada, .zmesa-cronica-lista li.is-declara { border-left-color: var(--t-acento, #e8c468); }
+.zmesa-cronica-lista li.is-orden { border-left-color: #a78bfa; }
+.zmesa-cronica-lista li.is-orden.is-ataque { border-left-color: #f87171; background: rgba(248, 113, 113, .08); }
+.zmesa-cronica-lista li.is-golpe, .zmesa-cronica-lista li.is-distancia, .zmesa-cronica-lista li.is-trampa { border-left-color: #fb923c; }
+.zmesa-cronica-lista li.is-narra { border-left-color: #e8c468; background: rgba(232, 196, 104, .09); font-style: italic; color: #f3e6c4; }
+.zmesa-cronica-lista li.is-dm { border-left-color: #8b6fc4; }
 .zmesa-cronica-flotante li.is-tirada, .zmesa-cronica-lista li.is-tirada { color: var(--t-acento); }
 .zmesa-cronica-flotante li.is-orden, .zmesa-cronica-lista li.is-orden { color: #fecaca; }
 .zmesa-cronica-flotante li.is-dm, .zmesa-cronica-lista li.is-dm { color: #d8c8f5; }
@@ -762,15 +774,15 @@ li.is-cartax { color: var(--rojo) !important; font-weight: 700; }
 .zm-mano { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .zm-mano-boton { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--t-acento, #e8c468); background: color-mix(in srgb, var(--t-panel, #1b1520) 88%, transparent); backdrop-filter: blur(8px); color: var(--t-acento, #e8c468); font: 700 14px 'Cinzel', serif; cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
 .zm-mano-boton svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.zm-mano.is-abierta .zm-mano-boton { bottom: 190px; }
-.zm-mano.is-abierta::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 200px; background: linear-gradient(transparent, rgba(0, 0, 0, .45)); pointer-events: none; }
+.zm-mano.is-abierta .zm-mano-boton { bottom: calc(var(--mh, 168px) + 22px); }
+.zm-mano.is-abierta::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--mh, 168px) + 32px); background: linear-gradient(transparent, rgba(0, 0, 0, .45)); pointer-events: none; }
 .zm-mano-abanico { position: absolute; left: calc(50% + 50px); bottom: 0; width: 0; height: 0; }
-.zm-mano-carta { position: absolute; left: -60px; bottom: -36px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; border-radius: 10px;
+.zm-mano-carta { position: absolute; left: calc(var(--mw, 120px) / -2); bottom: calc(var(--mh, 168px) * -.21); padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; border-radius: 10px;
   transform: translateX(var(--x)) translateY(var(--y)) rotate(var(--r)); transform-origin: 50% 130%; transition: transform .25s ease-out, filter .18s; animation: zm-mano-entra .3s ease-out backwards; }
 /* El botón no se mueve (su zona de mouse queda fija); lo que sube es su interior: así no parpadea */
 .zm-mano-carta:hover, .zm-mano-carta:focus-visible { z-index: 200 !important; }
 .zm-mano-lift { display: block; transform-origin: 50% 100%; transition: transform .2s cubic-bezier(.2, .8, .3, 1.2), filter .2s; pointer-events: none; }
-.zm-mano-carta:hover .zm-mano-lift, .zm-mano-carta:focus-visible .zm-mano-lift { transform: translateY(-110px) rotate(calc(var(--r) * -1)) scale(1.55); filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .65)); transition-delay: 40ms; }
+.zm-mano-carta:hover .zm-mano-lift, .zm-mano-carta:focus-visible .zm-mano-lift { transform: translateY(calc(var(--mh, 168px) * -.65)) rotate(calc(var(--r) * -1)) scale(var(--ls, 1.55)); filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .65)); transition-delay: 40ms; }
 .zm-mano-escala { display: block; overflow: hidden; border-radius: 10px; pointer-events: none; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
 .zm-mano-carta.is-jugable .zm-mano-escala { box-shadow: 0 0 0 2px #4ade80, 0 0 20px 4px rgba(34, 197, 94, .7); }
 .zm-mano-carta.is-actual .zm-mano-escala { box-shadow: 0 0 0 3px var(--t-acento, #e8c468); }
@@ -779,7 +791,7 @@ li.is-cartax { color: var(--rojo) !important; font-weight: 700; }
 .zm-mano-tipos button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--t-borde, rgba(232, 196, 104, .3)); background: color-mix(in srgb, var(--t-panel, #1b1520) 90%, transparent); backdrop-filter: blur(6px); color: var(--t-texto, #f3ead2); font-size: 13px; cursor: pointer; }
 .zm-mano-tipos button small { font: 10px 'JetBrains Mono', monospace; color: var(--t-tenue, #9c917b); }
 .zm-mano-tipos button.is-on { border-color: var(--t-acento, #e8c468); color: var(--t-acento, #e8c468); }
-.zm-mano-mas { position: absolute; bottom: 150px; left: 0; transform: translateX(-50%); white-space: nowrap; font-style: italic; color: var(--t-suave, #cfc4ae); text-shadow: 0 1px 3px #000; }
+.zm-mano-mas { position: absolute; bottom: calc(var(--mh, 168px) - 18px); left: 0; transform: translateX(-50%); white-space: nowrap; font-style: italic; color: var(--t-suave, #cfc4ae); text-shadow: 0 1px 3px #000; }
 @keyframes zm-mano-entra { from { transform: translateX(0) translateY(160px) rotate(0deg); opacity: 0; } }
 .zmesa-grande-slot > .zm-grande { z-index: 5; }
 .zmesa:has(.zm-mano.is-abierta) .zmesa-cronica-flotante, .zmesa:has(.zm-mano.is-abierta) .zmt-leyenda-flotante, .zmesa:has(.zm-mano.is-abierta) .zmt-barra { visibility: hidden; }
@@ -851,6 +863,8 @@ li.is-cartax { color: var(--rojo) !important; font-weight: 700; }
 /* ---------- La barra del mapa (pisos, zoom, vista, traer al grupo…) va abajo a la izquierda: arriba quedan los turnos */
 .zmt-barra { top: auto; bottom: 54px; left: 10px; max-width: calc(100% - 420px); }
 .zm-mano-tipos { left: auto; right: 12px; align-items: flex-end; }
+/* Con las cartas grandes, los tipos quedan encima del abanico y no detrás */
+.zm-mano.is-abierta .zm-mano-tipos { bottom: calc(var(--mh, 168px) + 30px); }
 
 /* ---------- Turnos sin recuadro: solo las cartas flotando */
 .zmt2-tira { background: none; border: 0; box-shadow: none; padding: 4px 6px; }
@@ -1431,7 +1445,7 @@ svg.zpx { stroke: none !important; opacity: 1 !important; }
 .zmesa-peticion.is-area .zmesa-area-seg button { padding: 0 9px; min-height: 28px; }
 .zmesa-peticion.is-area .zmesa-area-quien b { flex: none; }
 /* Ficha del NPD resumida: los textos largos en dos líneas (tocar para leer todo) */
-.zfm-acc.is-texto.is-corto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.zfm-acc.is-texto.is-corto { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .zfm-acc.is-texto { cursor: pointer; }
 .zfm-mas { margin-top: 6px; }
 .zfm-mas > summary { cursor: pointer; font: 600 14px 'Cormorant Garamond', serif; color: var(--t-acento); padding: 4px 0; }
@@ -1751,3 +1765,41 @@ svg.zpx { stroke: none !important; opacity: 1 !important; }
 .zmesa-autodm-sw span { display: flex; flex-direction: column; gap: 2px; }
 .zmesa-autodm-sw small { opacity: .8; line-height: 1.3; }
 .zmesa-autodm-sello { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none; padding: 2px 10px; border: 1px solid #e8c468; border-radius: 999px; background: rgba(20, 14, 6, .85); color: #e8c468; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+
+/* ---------- Tope de jugadores (DM) y Composición del grupo */
+.zmesa-tope-caja { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--t-borde, rgba(232, 196, 104, .3)); border-radius: 6px; background: rgba(255, 255, 255, .03); }
+.zmesa-tope-caja > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.zmesa-tope-caja small { color: var(--t-tenue, #9c917b); font-size: 12.5px; }
+.zmesa-tope-caja.is-llena { border-color: #f87171; }
+.zmesa-tope-caja.is-llena b { color: #fca5a5; }
+.zmesa-tope { margin: 4px 0; }
+.zmesa-compo { display: flex; flex-direction: column; gap: 10px; }
+.zmesa-compo-roles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.zmesa-compo-roles li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 8px; border-left: 3px solid #4ade80; border-radius: 4px; background: rgba(255, 255, 255, .04); }
+.zmesa-compo-roles li.is-flojo { border-left-color: #e8c468; }
+.zmesa-compo-roles li.is-falta { border-left-color: #f87171; background: rgba(248, 113, 113, .07); }
+.zmesa-compo-roles li small { grid-column: 1 / -1; color: var(--t-tenue, #9c917b); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zmesa-compo-pips { display: inline-flex; gap: 3px; align-items: center; }
+.zmesa-compo-pips i { width: 8px; height: 8px; border: 1px solid currentColor; opacity: .45; }
+.zmesa-compo-pips i.on { background: currentColor; opacity: 1; }
+.zmesa-compo-roles li.is-bien .zmesa-compo-pips { color: #4ade80; }
+.zmesa-compo-roles li.is-flojo .zmesa-compo-pips { color: #e8c468; }
+.zmesa-compo-roles li.is-falta .zmesa-compo-pips { color: #f87171; }
+.zmesa-compo-miembros { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.zmesa-compo-miembros li { padding: 3px 8px; border: 1px solid var(--t-borde, rgba(232, 196, 104, .3)); border-radius: 999px; font-size: 13px; }
+.zmesa-compo-miembros small { margin-left: 5px; color: var(--t-tenue, #9c917b); }
+.zmesa-compo-avisos { display: flex; flex-direction: column; gap: 6px; }
+.zmesa-compo-avisos p { margin: 0; padding: 6px 9px; border-radius: 4px; font-size: 13.5px; line-height: 1.35; background: rgba(255, 255, 255, .04); border-left: 3px solid #e8c468; }
+.zmesa-compo-avisos p.is-falta { border-left-color: #f87171; }
+.zmesa-compo-avisos p.is-aviso { border-left-color: #7aa2f7; }
+@media (max-width: 420px) { .zmesa-compo-roles { grid-template-columns: 1fr; } }
+
+/* ---------- Música y ambiente: botón de la barra y su ventanita */
+.zmesa-musica-btn.is-off { opacity: .6; }
+.zmesa-musica-pop { position: fixed; z-index: 60; left: 70px; bottom: 120px; width: min(300px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: #1b1734; border: 3px solid var(--t-acento, #e8c468); box-shadow: 4px 4px 0 #000; color: #f3ead6; }
+.zmesa-musica-pop > b { font-size: 15px; }
+.zmesa-musica-pop small { color: var(--t-tenue, #9c917b); font-size: 13px; line-height: 1.35; }
+.zmesa-musica-vol, .zmesa-musica-dm { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.zmesa-musica-vol input { width: 100%; accent-color: var(--t-acento, #e8c468); }
+.zmesa-musica-dm select { min-height: 36px; font-size: 15px; }
+@media (max-width: 760px) { .zmesa-musica-pop { left: 12px; right: 12px; width: auto; bottom: 118px; } }

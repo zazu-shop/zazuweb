@@ -91,7 +91,7 @@ export default function SeccionMesa({ activo, id, titulo, resumen = '', abiertaI
             <button onClick={() => setSt((s) => ({ ...s, abierta: !s.abierta }))} title={st.abierta ? 'Plegar' : 'Desplegar'}>{st.abierta ? '–' : '+'}</button>
             <button onClick={fijar} title="Devolver al panel">{pin}</button>
           </header>
-          {(st.abierta || plano) && <div className="zsm-flot-cuerpo zm-home zm-incrustado">{fijadoComo || children}</div>}
+          {st.abierta && <div className="zsm-flot-cuerpo zm-home zm-incrustado">{fijadoComo || children}</div>}
           {st.abierta && <span className="zsm-flot-redim" onPointerDown={redimensionar} title="Arrastra para cambiar el tamaño" aria-hidden="true" />}
         </div>,
         destino,
