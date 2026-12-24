@@ -357,7 +357,9 @@ export function derive(ch) {
   const armor = ch.armorId === 'custom'
     ? { name: ca.name || 'Armadura propia', base: Number(ca.base) || 10, dexMax: ca.dexMax === '' || ca.dexMax == null ? 99 : Number(ca.dexMax) }
     : ARMORS[ch.armorId] || ARMORS.ninguna;
-  let ac = armor.base + Math.min(m.DES, armor.dexMax === 2 && armor.type === 'Media' && dotesFlag('mediumDex3') ? 3 : armor.dexMax);
+  // La armadura pesada (tope 0) no suma ni resta Destreza: una DES baja no baja la CA
+  const topeDes = armor.dexMax === 2 && armor.type === 'Media' && dotesFlag('mediumDex3') ? 3 : armor.dexMax;
+  let ac = armor.base + (topeDes === 0 ? 0 : Math.min(m.DES, topeDes));
   if (ch.armorId === 'ninguna') {
     // Defensa sin armadura: si dos clases la dan, vale solo la de la clase con la que empezaste
     const sinArmadura = [ch.classId, ...extrasMc.map((x) => x.classId)].find((id) => id === 'barbaro' || id === 'monje'
