@@ -729,3 +729,67 @@ html:has(.zc-page) { overflow-anchor: none; }
 /* Barra de abajo del modo mazo: Personaje · Cartas · Equipo (tantas columnas como botones) */
 .zm-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .zm-equipo { display: grid; gap: 12px; align-content: start; }
+
+/* ---------- Mochila: grupos por tipo (color y plegables) y filas compactas ---------- */
+.zmo-grupo { --g: var(--gold); margin-top: 8px; border-left: 3px solid var(--g); background: rgba(0, 0, 0, .16); }
+.zmo-grupo.is-arma { --g: #d0675a; } .zmo-grupo.is-armadura { --g: #8aa3c2; } .zmo-grupo.is-municion { --g: #e0a33c; }
+.zmo-grupo.is-consumible { --g: #7fbf7a; } .zmo-grupo.is-equipo { --g: #d4b373; } .zmo-grupo.is-foco { --g: #b38be0; }
+.zmo-grupo.is-herramienta { --g: #5fb3b0; } .zmo-grupo.is-instrumento { --g: #d989c4; } .zmo-grupo.is-ropa { --g: #c9a98a; } .zmo-grupo.is-propio { --g: #9d927c; }
+.zmo-grupo > summary { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; list-style: none; }
+.zmo-grupo > summary::-webkit-details-marker { display: none; }
+.zmo-grupo > summary i { width: 8px; height: 8px; transform: rotate(45deg); background: var(--g); flex: none; }
+.zmo-grupo > summary b { font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--g); }
+.zmo-grupo > summary small { margin-left: auto; font: 600 11px 'JetBrains Mono', monospace; color: #9d927c; }
+.zmo-grupo > summary::after { content: '▸'; color: var(--g); font-size: 12px; transition: transform .2s; }
+.zmo-grupo[open] > summary::after { transform: rotate(90deg); }
+.zmo-lista { list-style: none; margin: 0; padding: 0 6px 6px; display: grid; gap: 2px; }
+.zmo-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 6px; padding: 5px 4px; border-top: 1px solid rgba(255, 255, 255, .05); }
+.zmo-item-n { min-width: 0; display: grid; }
+.zmo-item-n > span { font: 600 15px/1.2 'Cormorant Garamond', serif; color: var(--parch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zmo-item-n > small { font: 500 11px 'JetBrains Mono', monospace; color: #9d927c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zmo-item .zmo-elegir { width: 100%; height: 30px; }
+.zmo-cantidad button { width: 26px; height: 26px; }
+.zmo-cantidad b { min-width: 22px; text-align: center; }
+.zmo-icono { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); background: transparent; color: #cfc4ae; cursor: pointer; }
+.zmo-icono svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.zmo-icono:hover { border-color: var(--gold); color: var(--gold-2); }
+.zmo-icono.is-tirar:hover { border-color: #c2553f; color: #e8a08a; }
+/* Equipo: se ve la mochila o el baúl, uno a la vez */
+.zm-equipo-sel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.zm-equipo-sel button { padding: 9px 6px; border: 1px solid var(--line); background: rgba(0, 0, 0, .25); color: #cfc4ae; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+.zm-equipo-sel button.is-on { border-color: var(--gold); color: var(--gold-2); background: rgba(232, 196, 104, .1); }
+.zm-equipo .zm-panel { max-width: 100%; overflow-x: hidden; }
+
+/* ---------- Compañeros: ficha resumida (lo demás en «i») ---------- */
+.zcom-cp { margin-top: 10px; padding: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .2); display: grid; gap: 8px; }
+.zcom-cab { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.zcom-ca { display: grid; justify-items: center; width: 40px; padding: 5px 0 6px; border: 1px solid var(--gold); clip-path: polygon(50% 0, 100% 14%, 100% 62%, 50% 100%, 0 62%, 0 14%); background: rgba(232, 196, 104, .08); }
+.zcom-ca b { font: 700 16px/1 'Cinzel', serif; color: var(--gold-2); }
+.zcom-ca small { font: 600 8px 'JetBrains Mono', monospace; letter-spacing: .1em; color: var(--gold); }
+.zcom-id { min-width: 0; display: grid; }
+.zcom-id b { font: 600 13px 'Cinzel', serif; letter-spacing: .06em; color: var(--gold-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zcom-id small { font: italic 500 13px 'Cormorant Garamond', serif; color: #b9ae95; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zcom-info { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--gold); font: italic 700 15px Georgia, serif; cursor: pointer; }
+.zcom-info.is-on { border-color: var(--gold); background: rgba(232, 196, 104, .14); }
+.zcom-vida { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.zcom-vida > b { font: 700 18px 'Cinzel', serif; color: var(--parch); white-space: nowrap; }
+.zcom-vida > b small { font: 600 11px 'JetBrains Mono', monospace; color: var(--gold); margin-left: 2px; }
+.zcom-vida > b.is-baja { color: #e8a08a; }
+.zcom-vida .zm-baul-barra { margin: 0 4px; }
+.zcom-pgbtn { display: flex; align-items: center; gap: 4px; }
+.zcom-pgbtn button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--gold-2); font: 700 15px/1 'JetBrains Mono', monospace; cursor: pointer; }
+.zcom-pgbtn input { width: 42px; height: 28px; padding: 0 4px; text-align: center; border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: var(--parch); font: 600 13px 'JetBrains Mono', monospace; appearance: textfield; }
+.zcom-detalle { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.zcom-atq { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); background: rgba(232, 196, 104, .05); color: var(--parch); text-align: left; cursor: pointer; }
+.zcom-atq b { font: 600 14px 'Cormorant Garamond', serif; }
+.zcom-atq span { font: 600 12px 'JetBrains Mono', monospace; color: var(--gold-2); white-space: nowrap; }
+.zcom-rasgos { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.35; color: #e0d6bf; display: grid; gap: 2px; }
+.zcom-pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.zcom-pie small { font: italic 500 12px 'Cormorant Garamond', serif; color: #9d927c; }
+.zcom-otra { margin-top: 10px; }
+/* Compañeros en pantallas angostas: nada se sale del panel */
+.zcom-cp, .zcom-detalle, .zcom-vida { min-width: 0; }
+.zcom-vida { grid-template-columns: auto minmax(30px, 1fr) auto; }
+.zcom-atq { display: grid; gap: 2px; justify-content: stretch; min-width: 0; }
+.zcom-atq span { white-space: normal; overflow-wrap: anywhere; }
+.zcom-rasgos li { overflow-wrap: anywhere; }

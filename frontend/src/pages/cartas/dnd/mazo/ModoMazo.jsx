@@ -331,6 +331,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const resistBuffs = [...new Set([...buffs.flatMap((b) => b.resist || []), ...(ef.resist || [])])];
   // Compañeros e invocaciones: los de concentración se van cuando la sueltas
   const [invocando, setInvocando] = useState(null);
+  const [ritual, setRitual] = useState(null); // { c, confirmado, objetivo }: ¿ritual o espacio?
   const companeros = (estado.companeros || []).filter((c) => !c.conc || estado.conc?.key === c.key);
   const ctxCompanero = { prof: stats?.prof || 2, spellAtk: Number(stats?.spellAtk) || 0, spellDC: stats?.spellDC || 10, mods: stats?.mods || {}, niveles: stats?.nivelesClase || {}, nivel: stats?.nivel || 1 };
   const pactoCadena = cards.some((c) => /pacto de la cadena|pact of the chain/i.test(c.name || ''));
@@ -1033,16 +1034,19 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if (v.tempTurno) ponerTemp(v.tempTurno, c.name);
     if (v.tempDados) { const t = tirarDados(v.tempDados).total + (Number(v.tempNivel) || 0) * n; ponerTemp(t, c.name); setAvisoEstado(`${c.name}: ${t} PG temporales.`); }
   };
-  const lanzar = (c, confirmado = false, objetivo = null) => {
+  const lanzar = (c, confirmado = false, objetivo = null, modo = '') => {
     if (ef.sinConjuros && c?.kind === 'spell') { set({ concAviso: `En ${ef.sinConjuros} no puedes lanzar conjuros ni concentrarte. Termínala primero.` }); return; }
     if (c?.conc && estado.conc && !confirmado) { setCambioConc(c); return; }
     if (c?.spellLevel === 0) { if (c.conc) concentrar(c); aplicarAlLanzar(c, 0, c.alLanzar || ALLANZAR_PHB[c.spellId]); return; } // truco con concentración: no gasta nada
     if ((PROPIOS[c?.spellId]?.aliado || ALLANZAR_PHB[c?.spellId]?.aliado) && !objetivo) { setAQuien(c); return; } // ¿sobre ti o sobre un aliado?
-    const op = opcionLanzar(c);
+    // Conjuros con la etiqueta Ritual: se pregunta si va como ritual (10 minutos más, sin gastar espacio) o con espacio
+    if (c?.ritual && c.spellLevel > 0 && !modo) { setRitual({ c, confirmado, objetivo }); return; }
+    const op = modo === 'ritual' ? { tipo: 'ritual', nivel: c.spellLevel, label: 'Como ritual' } : opcionLanzar(c);
     if (!op || op.tipo === 'nada') return;
     if (c.conc) concentrar(c);
-    const aviso = esMarca(c) ? 'Objetivo marcado' : op.tipo === 'gratis' ? 'Uso gratis gastado' : op.tipo === 'pacto' ? 'Espacio de pacto gastado' : op.tipo === 'espacio' ? `Espacio Nv ${op.nivel} gastado` : '¡Lanzado!';
-    setHechizo({ key: c.key, n: Date.now(), libre: op.tipo === 'gratis', aviso });
+    const aviso = op.tipo === 'ritual' ? 'Ritual · +10 min' : esMarca(c) ? 'Objetivo marcado' : op.tipo === 'gratis' ? 'Uso gratis gastado' : op.tipo === 'pacto' ? 'Espacio de pacto gastado' : op.tipo === 'espacio' ? `Espacio Nv ${op.nivel} gastado` : '¡Lanzado!';
+    setHechizo({ key: c.key, n: Date.now(), libre: op.tipo === 'gratis' || op.tipo === 'ritual', aviso });
+    if (op.tipo === 'ritual' && enMesa) emitir('reporte', `lanza ${c.name} como ritual (10 minutos más, sin gastar espacio).`);
     clearTimeout(fxTimer.current);
     fxTimer.current = setTimeout(() => setHechizo(null), 1600);
     if (navigator.vibrate) navigator.vibrate([20, 40, 60]);
@@ -1188,13 +1192,14 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
 
   // ======================================================================
   // Mochila y baúl: en la mesa van en su pestaña; fuera de ella, en la sección «Equipo» de abajo
+  const [equipoVer, setEquipoVer] = useState('mochila');
   const seccionesEquipo = (
     <>
-      {mochila && <SeccionMesa activo={enMesa} id="mochila" titulo="Mochila">{mochila && cloneElement(mochila, { abiertoInicial: !partido })}</SeccionMesa>}
+      {mochila && (partido || !onBaul || equipoVer === 'mochila') && <SeccionMesa activo={enMesa} id="mochila" titulo="Mochila">{mochila && cloneElement(mochila, { abiertoInicial: !partido })}</SeccionMesa>}
 
-      <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
+      {(partido || !mochila || equipoVer === 'baul') && <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
       {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} onAMochila={aMochila} abiertoInicial={!partido} />}
-      </SeccionMesa>
+      </SeccionMesa>}
     </>
   );
   const vistaPersonaje = (
@@ -2092,7 +2097,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                 <span className="zm-fab-txt"><small>{on ? `activo · ${estadoCarta.dur}` : estadoCarta.gastaUso && actual.uses ? (quedan(actual) > 0 ? 'gasta 1 uso' : 'sin usos') : estadoCarta.dur}</small><b>{on ? 'Terminar' : estadoCarta.id === 'furia' ? 'Entrar en Furia' : `Activar`}</b></span>
               </button>
             ); })()}
-            {op && !usableMesa && (() => { const t = textoFab(op); return <button className={`zm-fab ${op.tipo === 'nada' ? 'is-off' : ''} ${op.tipo === 'gratis' ? 'is-free' : ''}`} disabled={op.tipo === 'nada'} onClick={() => { if (enMesa) { anunciarMesa(actual); if (partido) cerrarGrande(); } lanzar(actual); }}><span className="zm-fab-ico" aria-hidden="true">✦</span><span className="zm-fab-txt"><small>{t.chico}</small><b>{t.grande}</b></span></button>; })()}
+            {op && !usableMesa && (() => { const t0 = textoFab(op); const t = actual.ritual ? (op.tipo === 'nada' ? { chico: 'sin espacios · como ritual', grande: 'Ritual' } : { ...t0, chico: `${t0.chico} · o ritual` }) : t0; return <button className={`zm-fab ${op.tipo === 'nada' && !actual.ritual ? 'is-off' : ''} ${op.tipo === 'gratis' ? 'is-free' : ''}`} disabled={op.tipo === 'nada' && !actual.ritual} onClick={() => { if (enMesa) { anunciarMesa(actual); if (partido) cerrarGrande(); } lanzar(actual); }}><span className="zm-fab-ico" aria-hidden="true">✦</span><span className="zm-fab-txt"><small>{t.chico}</small><b>{t.grande}</b></span></button>; })()}
           </div>
         )}
       </div>
@@ -2326,7 +2331,17 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             </nav>
           );
         })()}
-        <CtxSecciones.Provider value={ctxSec}>{partido || view === 'home' ? vistaPersonaje : view === 'equipo' ? <div className="zm-home zm-equipo">{seccionesEquipo}</div> : vistaCartas}</CtxSecciones.Provider>
+        <CtxSecciones.Provider value={ctxSec}>{partido || view === 'home' ? vistaPersonaje : view === 'equipo' ? (
+          <div className="zm-home zm-equipo">
+            {mochila && onBaul && (
+              <div className="zm-equipo-sel" role="tablist" aria-label="Mochila o baúl">
+                <button role="tab" aria-selected={equipoVer === 'mochila'} className={equipoVer === 'mochila' ? 'is-on' : ''} onClick={() => setEquipoVer('mochila')}>Mochila</button>
+                <button role="tab" aria-selected={equipoVer === 'baul'} className={equipoVer === 'baul' ? 'is-on' : ''} onClick={() => setEquipoVer('baul')}>Baúl</button>
+              </div>
+            )}
+            {seccionesEquipo}
+          </div>
+        ) : vistaCartas}</CtxSecciones.Provider>
       </main>
       {partido && railMazo && createPortal(
         GRUPOS_MESA.map((g) => {
@@ -2733,6 +2748,25 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                 </button>
                 <button className="zd-btn zd-btn-ghost" onClick={() => setCambioConc(null)}><span>mantener</span><b>Cancelar</b></button>
               </div>
+            </section>
+          </div>
+        );
+      })()}
+      {ritual && (() => {
+        const op = opcionLanzar(ritual.c);
+        const conEspacio = op && op.tipo !== 'nada';
+        const seguir = (modo) => { const r = ritual; setRitual(null); lanzar(r.c, r.confirmado, r.objetivo, modo); };
+        return (
+          <div className="zm-sheet-back" onClick={(e) => e.target === e.currentTarget && setRitual(null)}>
+            <section className="zm-sheet zm-ritual" role="dialog" aria-label="Lanzar como ritual">
+              <p className="eyebrow">{ritual.c.name} · ritual</p>
+              <h2>¿Lo lanzas como ritual?</h2>
+              <p className="zm-small">Como ritual tarda <b>10 minutos más</b> que su tiempo normal y <b>no gasta espacio</b>. No sirve en pleno combate.</p>
+              <button className="zm-cast" onClick={() => seguir('ritual')}>Como ritual · sin gastar espacio</button>
+              {conEspacio
+                ? <button className="zm-baul-btn" onClick={() => seguir('espacio')}>{op.label}</button>
+                : <p className="zm-small">{op?.label || 'No te quedan espacios'}: solo puedes lanzarlo como ritual.</p>}
+              <button className="zm-baul-btn is-tenue" onClick={() => setRitual(null)}>Cancelar</button>
             </section>
           </div>
         );

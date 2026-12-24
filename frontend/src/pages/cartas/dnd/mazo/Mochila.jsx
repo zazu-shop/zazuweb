@@ -17,7 +17,14 @@ const IconoMochila = () => (
 );
 const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
 const n_ = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const CAT = { equipo: 'Equipo', consumible: 'Consumibles', municion: 'Munición', foco: 'Canalizadores', ropa: 'Ropa', herramienta: 'Herramientas', artesano: 'Herramientas', instrumento: 'Instrumentos', juego: 'Juegos', arma: 'Armas de repuesto', armadura: 'Armaduras sin poner', propio: 'Otros' };
+// Grupos de la mochila: nombre, color y orden (cada tipo se distingue por su color y se puede plegar)
+const GRUPOS = [
+  ['arma', 'Armas de repuesto', 'arma'], ['armadura', 'Armaduras sin poner', 'armadura'], ['municion', 'Munición', 'municion'],
+  ['consumible', 'Consumibles', 'consumible'], ['equipo', 'Equipo', 'equipo'], ['foco', 'Canalizadores', 'foco'],
+  ['herramienta', 'Herramientas', 'herramienta'], ['artesano', 'Herramientas', 'herramienta'], ['instrumento', 'Instrumentos', 'instrumento'],
+  ['juego', 'Juegos', 'instrumento'], ['ropa', 'Ropa', 'ropa'], ['propio', 'Otros', 'propio'],
+];
+const grupoDe = (cat) => GRUPOS.find((g) => g[0] === cat) || GRUPOS[GRUPOS.length - 1];
 
 export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInicial = false }) {
   const mochila = { ...mochilaVacia(), ...(ch.mochila || {}) };
@@ -86,7 +93,8 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
     setAviso(r.oro ? `Listo: ${r.oro} po al baúl.` : '');
   };
 
-  const grupos = Object.entries(items.reduce((g, x) => { const k = CAT[x.cat] || 'Otros'; (g[k] = g[k] || []).push(x); return g; }, {}));
+  const grupos = Object.entries(items.reduce((g, x) => { const k = grupoDe(x.cat)[1]; (g[k] = g[k] || []).push(x); return g; }, {}))
+    .sort((a, b) => GRUPOS.findIndex((g) => g[1] === a[0]) - GRUPOS.findIndex((g) => g[1] === b[0]));
   const pct = Math.min(100, (carga.total / Math.max(1, carga.lb)) * 100);
 
   const cuerpo = (
@@ -141,35 +149,39 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
       <section className="zm-baul-sec">
         <h4>En la mochila <small>{fmtLb(carga.enMochila)}</small></h4>
         {!items.length && <p className="zm-small">Vacía.</p>}
-        {grupos.map(([g, lista]) => (
-          <div key={g} className="zmo-grupo">
-            <p className="zmo-grupo-t">{g}</p>
-            <ul className="zm-baul-objs">
-              {lista.map((it) => (
-                <li key={it.id}>
-                  <div className="zm-baul-obj">
-                    {it.elegir ? (
-                      <select className="zmo-elegir" value={it.ref} onChange={(e) => cambiarEleccion(it, e.target.value)} aria-label={`Elige ${it.nombre}`}>
-                        {opcionesElegible(it.elegir).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                      </select>
-                    ) : <span className="zm-baul-nombre">{it.nombre}</span>}
-                    <small className="zmo-peso">{fmtLb(it.peso * it.cant)}</small>
-                    <div className="zm-baul-cant">
+        {grupos.map(([g, lista]) => {
+          const color = grupoDe(lista[0].cat)[2];
+          return (
+            <details key={g} className={`zmo-grupo is-${color}`} open={lista.length <= 3}>
+              <summary><i aria-hidden="true" /><b>{g}</b><small>{lista.reduce((t, x) => t + x.cant, 0)} · {fmtLb(lista.reduce((t, x) => t + x.peso * x.cant, 0))}</small></summary>
+              <ul className="zmo-lista">
+                {lista.map((it) => (
+                  <li key={it.id} className="zmo-item">
+                    <div className="zmo-item-n">
+                      {it.elegir ? (
+                        <select className="zmo-elegir" value={it.ref} onChange={(e) => cambiarEleccion(it, e.target.value)} aria-label={`Elige ${it.nombre}`}>
+                          {opcionesElegible(it.elegir).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                        </select>
+                      ) : <span>{it.nombre}</span>}
+                      <small>{fmtLb(it.peso * it.cant)}{it.nota ? ` · ${it.nota}` : ''}</small>
+                    </div>
+                    <div className="zm-baul-cant zmo-cantidad">
                       <button onClick={() => cambiarCant(it, -1)} aria-label={it.cant > 1 ? `Uno menos de ${it.nombre}` : `Quitar ${it.nombre}`}>−</button>
                       <b>{it.cant}</b>
                       <button onClick={() => cambiarCant(it, 1)} aria-label={`Uno más de ${it.nombre}`}>+</button>
                     </div>
-                    <button className="zmo-al-baul" onClick={() => alBaul(it)} title="Guardarlo en el baúl (deja de pesar)">Al baúl</button>
-                    <button className="zm-baul-x" onClick={() => quitar(it)} aria-label={`Tirar ${it.nombre}`}>
+                    <button className="zmo-icono" onClick={() => alBaul(it)} title="Guardarlo en el baúl (deja de pesar)" aria-label={`Guardar ${it.nombre} en el baúl`}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v1H3zM3 11h18v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM10 9.5h4v4h-4z" /></svg>
+                    </button>
+                    <button className="zmo-icono is-tirar" onClick={() => quitar(it)} aria-label={`Tirar ${it.nombre}`}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                     </button>
-                  </div>
-                  {it.nota && <small className="zmo-de">{it.nota}</small>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
         <div className="zm-baul-fila zm-baul-nuevo">
           <input list="zmo-catalogo" placeholder="Buscar objeto, paquete, arma…" value={buscar} onChange={(e) => { setBuscar(e.target.value); setAviso(''); }} onKeyDown={(e) => e.key === 'Enter' && agregar()} aria-label="Objeto para la mochila" />
           <input type="number" inputMode="numeric" min="1" value={cant} onChange={(e) => setCant(e.target.value)} aria-label="Cantidad" className="zmo-cant" />
