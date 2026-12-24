@@ -248,3 +248,12 @@
 /* El nivel (− número +) no se encoge: antes el «+» quedaba tapado por «Reglas» en pantallas medianas */
 .zc-charbar .zc-char-level { min-width: max-content; }
 .zc-charbar .zc-stepper { flex-wrap: nowrap; }
+
+/* Conjuros del editor: cada nivel se pliega (con la búsqueda, todo abierto) */
+.zc-spell-group.is-plegable { border: 1px solid rgba(232, 196, 104, .18); margin-bottom: 6px; }
+.zc-spell-group.is-plegable.is-open { border-color: rgba(232, 196, 104, .35); }
+.zc-spell-cab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; background: rgba(0, 0, 0, .18); color: var(--gold-2, #E8C468); cursor: pointer; text-align: left; }
+.zc-spell-cab span { flex: 1; font: 600 14px 'Cinzel', serif; letter-spacing: .06em; }
+.zc-spell-cab b { font: 600 13px 'JetBrains Mono', monospace; color: var(--parch, #ECE3CE); }
+.zc-spell-cab i { font-style: normal; color: var(--gold, #C9A227); width: 12px; }
+.zc-spell-group.is-plegable > .zc-tags { padding: 8px 10px 10px; }

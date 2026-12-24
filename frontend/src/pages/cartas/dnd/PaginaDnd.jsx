@@ -135,6 +135,7 @@ export default function CartasDnd() {
   const closeMazo = () => { if (window.history.length > 1) window.history.back(); else setParams((p) => { p.delete('mazo'); return p; }, { replace: true }); };
   const { session, cargando: cargandoAuth, esAdmin } = useAuth();
   const [pregenAbierta, setPregenAbierta] = useState(false); // personajes pregenerados
+  const [spellAbiertos, setSpellAbiertos] = useState({}); // niveles de conjuros abiertos en el editor (sin búsqueda)
   const [definitivo, setDefinitivo] = useState(false); // deck definitivo (administradores)
   const [subida, setSubida] = useState(null); // nivel al que acaba de subir (asistente)
   // «Mis personajes»: inicio para quien tiene cuenta y al menos un personaje guardado (se muestra al entrar)
@@ -1722,10 +1723,24 @@ export default function CartasDnd() {
                   )}
                   {!d.conjurosCuenta && ch.spells.length > 0 && <p className="zc-hint">Elegidos: <b>{ch.spells.length}</b></p>}
                   {spellsByLevel.length === 0 && <p className="zc-hint">No hay conjuros que coincidan.</p>}
-                  {spellsByLevel.map((group) => (
-                    <div key={group[0].lvl} className="zc-spell-group">
-                      <h5>{group[0].lvl === 0 ? 'Trucos' : `Nivel ${group[0].lvl}`}</h5>
-                      <div className="zc-tags">
+                  {spellsByLevel.map((group) => {
+                    // Sin búsqueda, cada nivel se pliega (elegidos/límite en trucos, elegidos/en la lista en el resto);
+                    // buscando, se ve todo abierto como siempre
+                    const L = group[0].lvl;
+                    const elegidos = group.filter((s) => ch.spells.includes(s.id) && !grantedIds.has(s.id)).length; // los ✦ (de dotes o especie) no cuentan
+                    const tope = L === 0 && d.conjurosCuenta?.trucos ? d.conjurosCuenta.trucos : group.length;
+                    const abierto = spellQ.trim() ? true : (spellAbiertos[L] ?? L === 0);
+                    const titulo = L === 0 ? 'Trucos' : `Nivel ${L}`;
+                    return (
+                    <div key={L} className={`zc-spell-group${spellQ.trim() ? '' : ' is-plegable'}${abierto ? ' is-open' : ''}`}>
+                      {spellQ.trim() ? <h5>{titulo}</h5> : (
+                        <button type="button" className="zc-spell-cab" aria-expanded={abierto} onClick={() => setSpellAbiertos((m) => ({ ...m, [L]: !abierto }))}>
+                          <span>{titulo}</span>
+                          <b className={L === 0 && elegidos > tope ? 'zc-warn' : ''}>{elegidos}/{tope}</b>
+                          <i aria-hidden="true">{abierto ? '▾' : '▸'}</i>
+                        </button>
+                      )}
+                      {abierto && <div className="zc-tags">
                         {group.map((s) => (
                           grantedIds.has(s.id) ? (
                             <span key={s.id} className="zc-tag zc-tag-spell is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦<small className="zc-en">{s.en}</small></span>
@@ -1735,9 +1750,10 @@ export default function CartasDnd() {
                             </button>
                           )
                         ))}
-                      </div>
+                      </div>}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {d.elegida('pacto-tomo') && (() => {
