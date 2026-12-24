@@ -1367,8 +1367,12 @@ export function detalleDeCarta(card) {
   const desc = String(card?.desc || '').trim();
   if (!desc) return null;
   const tipo = card.libro || card.lib || (card.custom || card.propia ? 'Creada por ti' : '');
-  const meta = [card.cost ? `<b>Coste:</b> ${COSTE_TXT[card.cost] || card.cost}` : '', card.left && card.left !== card.cost ? `<b>Cuándo:</b> ${card.left}` : '', card.right ? `<b>Efecto:</b> ${card.right}` : ''].filter(Boolean).join(' · ');
-  const texto = desc.includes('\n') ? desc.replace(/\r\n?/g, '\n').replace(/>\s*\n\s*</g, '><').split(/\n{2,}/).map((x) => `<p>${x.replace(/\n/g, '<br>')}</p>`).join('') : `<p>${desc}</p>`;
+  // La carta del personaje no tiene coste ni efecto: su cabecera es nivel, CA, velocidad y PG
+  const meta = card.kind === 'hero'
+    ? [card.cost, card.left, card.right].filter(Boolean).map((x) => `<b>${x}</b>`).join(' · ')
+    : [card.cost ? `<b>Coste:</b> ${COSTE_TXT[card.cost] || card.cost}` : '', card.left && card.left !== card.cost ? `<b>Cuándo:</b> ${card.left}` : '', card.right ? `<b>Efecto:</b> ${card.right}` : ''].filter(Boolean).join(' · ');
+  // Texto con bloques (la carta del personaje): va tal cual, sin meterlo en un párrafo
+  const texto = /<div[\s>]/i.test(desc) ? `<div class="zm-detalle-bloques">${desc}</div>` : desc.includes('\n') ? desc.replace(/\r\n?/g, '\n').replace(/>\s*\n\s*</g, '><').split(/\n{2,}/).map((x) => `<p>${x.replace(/\n/g, '<br>')}</p>`).join('') : `<p>${desc}</p>`;
   return {
     fuente: 'carta',
     texto: `${tipo ? `<p><i>${tipo}</i></p>` : ''}${meta ? `<p>${meta}</p>` : ''}${texto}${card.req ? `<p><b>Requisitos:</b> ${card.req}</p>` : ''}`,

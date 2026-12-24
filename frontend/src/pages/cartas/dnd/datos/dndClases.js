@@ -97,7 +97,7 @@ export const CLASSES = {
     armor: 'Ligera, media + escudo', art: 'clérigo con símbolo sagrado radiante, catedral iluminada',
     features: [
       f(1, 'Orden Divina', 'Pasiva', '<b>Protector</b> (armadura pesada y maestría con armas) o <b>Taumaturgo</b> (un truco extra y bono a Arcanos/Religión).', 'Elección', 'Rol'),
-      f(2, 'Canalizar Divinidad', '1A', '<b>Chispa Divina</b>: curas o dañas <b>{divineSpark}</b> (salvación CON CD {spellDC}). <b>Expulsar No Muertos</b>: cada muerto viviente a 30 pies hace salvación de SAB (CD {spellDC}) o queda Asustado e Incapacitado 1 min (termina si recibe daño). Usos: <b>{channel}</b>.', '{channel} usos/DC', 'CD {spellDC}'),
+      f(2, 'Canalizar Divinidad', '1A', '<b>Chispa Divina</b>: curas o dañas <b>{divineSpark}</b> (salvación CON CD {spellDC}). <b>Expulsar No Muertos</b>: cada muerto viviente a 30 pies hace salvación de SAB (CD {spellDC}) o queda Asustado e Incapacitado 1 min (termina si recibe daño). Usos: <b>{channel}</b>.', '{channel} usos · 1 vuelve en DC', 'CD {spellDC}'),
       f(5, 'Abrasar No Muertos', 'Pasiva', 'Al Expulsar No Muertos, cada muerto viviente que falla recibe <b>{SABn}d8</b> de daño radiante.', 'Expulsar', 'Radiante'),
       f(7, 'Golpes Bendecidos', '1/Turno', '<b>Golpe Divino</b> (+1d8 radiante o necrótico con armas) o <b>Conjuro Potente</b> (suma SAB al daño de tus trucos).', 'Elección', '+1d8'),
       f(10, 'Intervención Divina', '1A', 'Lanzas cualquier conjuro de Clérigo de nivel <b>5 o menor</b> sin gastar espacio ni componentes. 1 vez por DL.', '1/DL', 'Conjuro gratis'),
@@ -216,7 +216,7 @@ export const CLASSES = {
       f(1, 'Imposición de Manos', 'BA', 'Tienes una reserva de <b>{layOnHands} PG</b> por Descanso Largo. Como Acción Adicional tocas a una criatura y le das los PG que quieras de la reserva, o gastas 5 de ella para quitarle <b>Envenenado</b>.', 'Reserva/DL', '{layOnHands} PG'),
       f(2, 'Estilo de Combate', 'Pasiva', 'Ganas una dote de Estilo de Combate (o la opción <b>Guerrero Bendito</b>: 2 trucos de Clérigo).', 'Dote', 'Estilo'),
       f(2, 'Golpe del Paladín', 'BA', 'Siempre preparas <i>Golpe Divino</i>: tras impactar, gasta un espacio para <b>+2d8 radiante</b> (+1d8 por nivel extra). 1 gratis por DL.', 'Tras impactar', '+2d8'),
-      f(3, 'Canalizar Divinidad', 'BA', '<b>Sentido Divino</b>: detectas celestiales, infernales y muertos vivientes a 60 pies durante 10 min. Usos: <b>{channel}</b>.', '{channel} usos/DC', 'Detectar'),
+      f(3, 'Canalizar Divinidad', 'BA', '<b>Sentido Divino</b>: detectas celestiales, infernales y muertos vivientes a 60 pies durante 10 min. Usos: <b>{channel}</b>.', '{channel} usos · 1 vuelve en DC', 'Detectar'),
       f(5, 'Ataque Extra', '1A', 'Atacas <b>dos veces</b> cuando realizas la acción de Atacar.', 'Acción de Atacar', '2 ataques'),
       f(5, 'Corcel Fiel', 'Pasiva', 'Siempre tienes preparado <i>Encontrar Corcel</i> y puedes lanzarlo gratis 1 vez por DL.', '1/DL', 'Montura'),
       f(6, 'Aura de Protección', 'Pasiva', 'Tú y tus aliados a <b>{auraRange} pies</b> suman <b>+{auraBonus}</b> a todas las salvaciones.', 'Aura {auraRange} pies', '+{auraBonus} salv.'),

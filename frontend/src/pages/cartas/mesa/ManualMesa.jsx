@@ -861,7 +861,7 @@ export default function ManualMesa() {
               <tr><td>Apunta a alguien (un ataque, un conjuro de ataque o de salvación)</td><td><b>Declaras</b>: eliges el objetivo en el mapa o en la lista. Todos ven una flecha de ti a él. Después tiras; la mesa suma tu bonificador, la cobertura y la ventaja o desventaja que corresponda.</td></tr>
               <tr><td>Tiene un área (Bola de Fuego, Manos Ardientes, un aliento)</td><td>La plantilla aparece en el mapa: la mueves y haces clic para fijarla. Todos la ven antes de que caiga; la tirada va contra todos los de dentro.</td></tr>
               <tr><td>No apunta (Furia, Esquivar, un conjuro sobre ti)</td><td><b>Usar</b>: gasta su parte del turno y su uso, queda en la crónica y, si es una activación, el efecto se te pone encima.</td></tr>
-              <tr><td>Ayuda a otro (Bendición, Inspiración Bárdica, Guía, curar)</td><td>Eliges al aliado y le llega a su mazo: un dado para su próxima tirada o los PG directo.</td></tr>
+              <tr><td>Ayuda a otro (Bendición, Inspiración Bárdica, Orientación, curar)</td><td>Eliges al aliado y le llega a su mazo: un dado para su próxima tirada o los PG directo.</td></tr>
               <tr><td>Es una reacción (⟲)</td><td>Se juega fuera de tu turno. Cuando te atacan, te sale una ventana con tus reacciones (Escudo, por ejemplo) antes de recibir el golpe.</td></tr>
               <tr><td>Es pasiva</td><td>No se juega: ya está sumada a tus números. La tienes para leerla y recordarla.</td></tr>
             </tbody>

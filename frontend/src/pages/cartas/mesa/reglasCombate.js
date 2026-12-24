@@ -101,8 +101,9 @@ export const econDe = (p, estado) => (p?.datos?.econ?.k === claveTurno(estado) ?
 export const APOYOS = [
   { re: /^(bendici[oó]n|bless)$/i, nombre: 'Bendición', caras: 4, persistente: true, max: 3, alcance: 30, cuando: 'ataques y salvaciones' },
   { re: /inspiraci[oó]n b[aá]rdica|bardic inspiration/i, nombre: 'Inspiración Bárdica', caras: null, max: 1, alcance: 60, cuando: 'una tirada de d20' },
-  { re: /^(gu[ií]a|guidance)$/i, nombre: 'Guía', caras: 4, max: 1, alcance: 5, cuando: 'una prueba de característica' },
-  { re: /^(resistencia|resistance)$/i, nombre: 'Resistencia', caras: 4, max: 1, alcance: 5, cuando: 'una salvación' },
+  // En la página el truco se llama «Orientación» (Guidance)
+  { re: /^(gu[ií]a|orientaci[oó]n|guidance)$/i, nombre: 'Orientación', caras: 4, max: 1, alcance: 5, cuando: 'una prueba de característica' },
+  // Resistencia (2024) ya no da un dado a la salvación: resta 1d4 al daño de un tipo (va en el texto de su carta)
 ];
 // El dado de Inspiración Bárdica sale del texto de la carta (d6, d8, d10, d12)
 export function apoyoDe(c) {

@@ -121,3 +121,9 @@
 .zm-die.is-roll:hover { box-shadow: 0 0 0 1px var(--gold-2, #E8C468), 0 0 14px rgba(232, 196, 104, .35); }
 .zm-tray-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .zm-tray-row button { min-height: 42px; border-radius: 8px; cursor: pointer; font-family: 'Cinzel', serif; font-weight: 700; font-size: 14px; color: var(--gold-2, #E8C468); background: rgba(18, 11, 24, .9); border: 1px solid var(--line, rgba(201,162,39,.35)); }
+
+/* Truco del linaje élfico: se cambia tras cada descanso largo */
+.zm-truco-linaje { display: grid; gap: 4px; margin: 6px 0 10px; }
+.zm-truco-linaje select { width: 100%; padding: 6px 8px; border-radius: 8px; background: rgba(0, 0, 0, .25); color: inherit; border: 1px solid rgba(201, 162, 39, .45); font: inherit; }
+.zm-cambio-uno { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.zm-cambio-uno select { flex: 1 1 140px; width: auto; }

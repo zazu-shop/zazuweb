@@ -6,7 +6,10 @@ import { limpiarAlLanzar, alNivel, sumarDados, textoAlLanzar, buffDeConjuro, tir
 import { TIPO_CONJURO } from '../../src/pages/cartas/dnd/reglas/bibliotecaTipos';
 import { alcanceDe } from '../../src/pages/cartas/dnd/datos/dndAlcance';
 import { zonasSobre, nieblaContra, resisteA, seguirA, junto, dentroDeInvoca, coberturaInvoca, mordiscos, mejorCobertura } from '../../src/pages/cartas/mesa/invocaciones';
-import { modoAtaque } from '../../src/pages/cartas/mesa/reglasCombate';
+import { modoAtaque, apoyoDe } from '../../src/pages/cartas/mesa/reglasCombate';
+import { ALLANZAR_PHB } from '../../src/pages/cartas/dnd/reglas/alLanzar';
+import { efectosActivos } from '../../src/pages/cartas/dnd/reglas/estadosMazo';
+import { derive, newCharacter } from '../../src/pages/cartas/dnd/reglas/dndCalc';
 
 const BOLSTER = { temp: 15, tempNivel: 5, terminaSinTemp: true, vel: 15, ventSalv: ['FUE', 'DES', 'CON'], extra: { dmg: '2d6', nivel: '1d6', tipo: 'necrótico', cuando: '1 vez por ronda' } };
 const NIEBLA = { zona: { desvDistancia: true, resist: ['fuego'], nivelPies: 10 } };
@@ -77,6 +80,23 @@ export default function probar() {
   igual('Muerde al que empieza su turno al lado', mordiscos({ participantes: ps, empiezan: ['Orco', 'Lobo'] }).map((x) => x.victima.id), ['Orco']);
   igual('Muerde al que entra', mordiscos({ participantes: ps, entran: ['Rata', 'Orco'] }).map((x) => x.victima.id), ['Rata']);
   igual('No muerde a los aliados', mordiscos({ participantes: [...ps, pj('Amigo', 7, 5)], empiezan: ['Amigo'] }).length, 0);
+
+  // ---------- Conjuros del Manual sobre ti, estados y apoyos
+  const mag4 = buffDeConjuro({ key: 'k', name: 'Arma Mágica', spellLevel: 2, left: 'Toque · 1 hora' }, ALLANZAR_PHB['arma-magica'], 2);
+  igual('Arma Mágica con espacio de nivel 4: +2', [mag4.atqArma, mag4.danoArma], [2, 2]);
+  const ayuda = buffDeConjuro({ key: 'k', name: 'Ayuda', spellLevel: 2, left: '8 horas' }, ALLANZAR_PHB.ayuda, 1);
+  igual('Ayuda con espacio de nivel 3: +10 PG máx.', ayuda.hpMax, 10);
+  igual('Favor Divino: +1d4 radiante al impactar', tiradaExtraDe(buffDeConjuro({ key: 'k', name: 'Favor Divino', spellLevel: 1 }, ALLANZAR_PHB['favor-divino'], 0)).dmg, '+1d4');
+  igual('Piel de Piedra: resistencias', buffDeConjuro({ key: 'k', name: 'Piel de Piedra', spellLevel: 4 }, ALLANZAR_PHB['piel-piedra'], 0).resist, ['contundente', 'cortante', 'perforante']);
+  ok('Escudo termina al empezar tu turno', buffDeConjuro({ key: 'k', name: 'Escudo', spellLevel: 1 }, ALLANZAR_PHB.escudo, 0)?.hastaTurno);
+  const ef = efectosActivos([{ id: 'furia' }, { id: 'hechiceria-innata' }, { id: 'cancion-espada' }], { mods: { INT: 3 }, rageDmg: 2 });
+  igual('Furia publica sus resistencias', ef.resist, ['contundente', 'cortante', 'perforante']);
+  igual('Hechicería Innata: +1 CD y Ventaja en conjuros', [ef.cdConj, ef.ventConj.length], [1, 1]);
+  igual('Canción de la espada: +10 pies', ef.vel, 10);
+  igual('Orientación da 1d4 a una prueba', apoyoDe({ name: 'Orientación' })?.caras, 4);
+  igual('Resistencia ya no es un dado de salvación', apoyoDe({ name: 'Resistencia' }), null);
+  const pal = derive({ ...newCharacter(), classId: 'paladin', subclassId: 'venganza', level: 6, scoreMethod: 'compra', scoresAre: 'base', scores: { FUE: 15, DES: 8, CON: 15, INT: 8, SAB: 8, CAR: 15 } });
+  ok('Aura de Protección suma CAR a las salvaciones del paladín', pal.bonoSalv.fuentes.some(([n, v]) => n === 'Aura de Protección' && v === pal.m.CAR));
 
   return { nombre: 'Conjuros del club automáticos', total, problemas };
 }

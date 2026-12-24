@@ -300,8 +300,22 @@ export default function CartasDnd() {
 
   // Preparar conjuros desde el modo mazo es parte de jugar: se permite aunque el personaje esté bloqueado
   // y, si ya estaba en la cuenta, se guarda solo.
-  const prepararEnMesa = async (ids) => {
-    const nuevo = { ...ch, prepared: ids };
+  const prepararEnMesa = (ids) => cambiarEnMesa({ prepared: ids });
+  // Paladín y Explorador (2024): tras un descanso largo cambian UN conjuro por otro de su lista que puedan lanzar
+  const unoDL = ['paladin', 'explorador'].includes(ch.classId) && !d.multi && !!d.conjurosCuenta && !!d.spellList;
+  const poolUno = unoDL ? [
+    ...SPELLS.filter((x) => x.lvl > 0 && x.lvl <= (d.maxSpellLevel || 0) && x.cls.includes(d.spellList) && !d.granted?.has?.(x.id) && !d.siempre?.has?.(x.id)),
+    ...(ch.classId === 'paladin' ? d.poolPreparar.filter((x) => x.custom) : []),
+  ] : [];
+  const prepararUno = (ids) => {
+    if (ch.classId === 'paladin') return cambiarEnMesa({ prepared: ids, spells: [...new Set([...(ch.spells || []), ...ids])] });
+    const enPool = new Set(poolUno.map((x) => x.id));
+    return cambiarEnMesa({ spells: [...(ch.spells || []).filter((id) => !enPool.has(id)), ...ids] });
+  };
+  const armaNombre = (id) => WEAPONS.find((w) => w.id === id)?.name || (ch.customWeapons || []).find((w) => w.id === id)?.name || id;
+  // Cambios que el modo mazo hace tras un descanso largo (preparados, truco del linaje élfico)
+  const cambiarEnMesa = async (patch) => {
+    const nuevo = { ...ch, ...patch };
     setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...nuevo, dirty: true } : c)) }));
     if (!userId || !ch.cloudId || ch.dirty) return;
     try {
@@ -900,15 +914,6 @@ export default function CartasDnd() {
                       </select>
                     </label>
                   )}
-                  {sp.lineageAbility && (d.lineage?.spells || []).length > 0 && (
-                    <label className="zc-field">
-                      <span>Característica para esa magia</span>
-                      <select value={ch.lineageAbility || ''} onChange={(e) => update({ lineageAbility: e.target.value })}>
-                        <option value="">La más alta (automático)</option>
-                        {['INT', 'SAB', 'CAR'].map((a) => <option key={a} value={a}>{a}</option>)}
-                      </select>
-                    </label>
-                  )}
                   {humano && (
                     <label className="zc-field">
                       <span>Versátil: dote de origen extra</span>
@@ -930,6 +935,33 @@ export default function CartasDnd() {
                       ))}
                     </div>
                   )}
+                </div>
+              );
+            })()}
+            {step === 0 && d.innatas?.size > 0 && (() => {
+              // Magia de especie, linaje y dotes: en 2024 eliges con qué característica mental se lanza
+              const ab = d.innataAb;
+              const mod = (x) => d.m[x];
+              const cd = (x) => 8 + d.prof + mod(x) + (d.bonoConj || 0);
+              const atq = (x) => fmt(d.prof + mod(x) + (d.bonoConj || 0));
+              const usa = ab || d.castAbility || ['INT', 'SAB', 'CAR'].sort((a2, b2) => mod(b2) - mod(a2))[0];
+              const distinta = d.caster && ab && ab !== d.castAbility;
+              return (
+                <div className="zc-box">
+                  <h4>Magia de especie y dotes</h4>
+                  <p className="zc-hint">De: <b>{[...d.innatas].join(', ')}</b>. Al crear el personaje eliges si estos conjuros usan Inteligencia, Sabiduría o Carisma.</p>
+                  <label className="zc-field">
+                    <span>Característica para esa magia</span>
+                    <select value={ab || ''} onChange={(e) => update({ lineageAbility: e.target.value })}>
+                      <option value="">{d.caster ? `La de tu clase (${d.castAbility})` : 'La más alta (automático)'}</option>
+                      {['INT', 'SAB', 'CAR'].map((x) => <option key={x} value={x}>{x} ({fmt(mod(x))})</option>)}
+                    </select>
+                  </label>
+                  <p className={`zc-hint ${distinta ? 'zc-warn' : ''}`}>
+                    {distinta
+                      ? <>Ojo: tu clase lanza con <b>{d.castAbility}</b>, pero estos conjuros usan <b>{ab}</b>: CD <b>{cd(ab)}</b> · ataque <b>{atq(ab)}</b>. Sus cartas y tiradas ya lo tienen en cuenta.</>
+                      : <>Se lanzan con <b>{usa}</b>: CD <b>{cd(usa)}</b> · ataque <b>{atq(usa)}</b>.{d.caster && !ab ? ' Si tu clase usa otra mental más baja, conviene elegirla aquí.' : ''}</>}
+                  </p>
                 </div>
               );
             })()}
@@ -2248,11 +2280,28 @@ export default function CartasDnd() {
               enMesa={!!mesaId}
               title={ch.name}
               charId={ch.id}
-              preparar={d.preparaEnDL ? {
+              preparar={unoDL ? {
+                pool: poolUno, preparados: ch.classId === 'paladin' ? [...d.preparados] : d.poolPreparar.filter((x) => !x.custom).map((x) => x.id),
+                max: d.conjurosCuenta.preparados, esMago: false, soloUno: true,
+              } : d.preparaEnDL ? {
                 pool: d.poolPreparar,
                 preparados: [...d.preparados], max: d.conjurosCuenta.preparados, esMago: ch.classId === 'mago',
+                memorizar: ch.classId === 'mago' && d.lvl >= 5,
               } : null}
-              onPreparar={prepararEnMesa}
+              onPreparar={unoDL ? prepararUno : prepararEnMesa}
+              // Maestría de armas: tras un descanso largo se cambia una (bárbaro, guerrero, paladín, explorador, pícaro)
+              maestrias={masteredIds(ch, d.lvl).length ? {
+                elegidas: masteredIds(ch, d.lvl).map((id) => ({ id, nombre: armaNombre(id) })),
+                opciones: masteryOptions(ch).map((w) => ({ id: w.id, nombre: `${w.name} (${w.mastery})` })),
+              } : null}
+              onMaestria={(fuera, entra) => cambiarEnMesa({ masteries: masteredIds(ch, d.lvl).map((id) => (id === fuera ? entra : id)) })}
+              // Alto elfo y elfo de Lorwyn: cambian su truco del linaje tras cada descanso largo
+              trucoLinaje={d.lineage?.cantripSwap ? {
+                nombre: d.lineage.name,
+                actual: ch.lineageCantrip || d.lineage.spells?.[0]?.[0] || 'prestidigitacion',
+                opciones: SPELLS.filter((x) => x.lvl === 0 && x.cls.includes(d.lineage.cantripSwap)).map((x) => ({ id: x.id, nombre: nombreConjuro(x) })),
+              } : null}
+              onTrucoLinaje={(id) => cambiarEnMesa({ lineageCantrip: id })}
               baul={ch.baul || null}
               onBaul={baulEnMesa}
               onSubirNivel={subirNivelEnMesa}

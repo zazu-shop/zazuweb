@@ -463,6 +463,7 @@ export const FEATURE_REQS = {
 // ---------------------------------------------------------------------------
 // USOS LIMITADOS por descanso (clave de nombre -> cantidad y descanso que los recupera)
 // rest: 'DL' = Descanso Largo · 'DC' = Descanso Corto (también se recuperan en uno largo)
+// short: n = un descanso corto devuelve n usos · restDesde: desde ese nivel de la clase se recupera con ese descanso
 // ---------------------------------------------------------------------------
 export const FEATURE_USES = {
   // Especies
@@ -471,12 +472,14 @@ export const FEATURE_USES = {
   'forma-grande': { n: 1, rest: 'DL' }, 'subidon-de-adrenalina': { n: '{prof}', rest: 'DC' }, 'aguante-implacable': { n: 1, rest: 'DL' },
   // Clases
   furia: { n: '{rages}', rest: 'DL', short: 1 }, 'furia-persistente': { n: 1, rest: 'DL' }, 'presencia-intimidante': { n: 1, rest: 'DL' },
-  'inspiracion-bardica': { n: '{chaUses}', rest: 'DL' },
-  'canalizar-divinidad': { n: '{channel}', rest: 'DC' }, 'intervencion-divina': { n: 1, rest: 'DL' },
-  'forma-salvaje': { n: '{wildShape}', rest: 'DL' }, 'recuperacion-natural': { n: 1, rest: 'DL' },
-  'segundo-aliento': { n: '{secondWind}', rest: 'DL' }, 'superioridad-en-combate': { n: '{supDice}', rest: 'DC' }, 'guerrero-de-los-dioses': { n: '{zealotDice}', rest: 'DL' }, 'oleada-de-accion': { n: '{actionSurge}', rest: 'DC' }, indomable: { n: '{indomitable}', rest: 'DL' },
+  // Fuente de Inspiración (bardo 5): desde ese nivel se recupera en descanso corto
+  'inspiracion-bardica': { n: '{chaUses}', rest: 'DL', restDesde: { clase: 'bardo', nivel: 5, rest: 'DC' } },
+  // 2024: un descanso corto devuelve UN uso; el largo, todos
+  'canalizar-divinidad': { n: '{channel}', rest: 'DL', short: 1 }, 'intervencion-divina': { n: 1, rest: 'DL' },
+  'forma-salvaje': { n: '{wildShape}', rest: 'DL', short: 1 }, 'recuperacion-natural': { n: 1, rest: 'DL' },
+  'segundo-aliento': { n: '{secondWind}', rest: 'DL', short: 1 }, 'superioridad-en-combate': { n: '{supDice}', rest: 'DC' }, 'guerrero-de-los-dioses': { n: '{zealotDice}', rest: 'DL' }, 'oleada-de-accion': { n: '{actionSurge}', rest: 'DC' }, indomable: { n: '{indomitable}', rest: 'DL' },
   'concentracion-del-monje': { n: '{level}', rest: 'DC' }, 'metabolismo-asombroso': { n: 1, rest: 'DL' },
-  'imposicion-de-manos': { n: '{layOnHands}', rest: 'DL' }, 'corcel-fiel': { n: 1, rest: 'DL' }, 'nimbo-sagrado': { n: 1, rest: 'DL' },
+  'imposicion-de-manos': { n: '{layOnHands}', rest: 'DL' }, 'golpe-del-paladin': { n: 1, rest: 'DL' }, // el Golpe Divino gratis del día 'corcel-fiel': { n: 1, rest: 'DL' }, 'nimbo-sagrado': { n: 1, rest: 'DL' },
   'enemigo-predilecto': { n: '{favoredFoe}', rest: 'DL' },
   'golpe-de-suerte': { n: 1, rest: 'DC' }, 'ladron-de-conjuros': { n: 1, rest: 'DL' },
   'hechiceria-innata': { n: 2, rest: 'DL' }, 'fuente-de-magia': { n: '{level}', rest: 'DL' }, 'restauracion-hechicera': { n: 1, rest: 'DL' },

@@ -41,7 +41,18 @@ function comparar(ch, hasta) {
     const antes = (da.elecciones || []).find((x) => x.e.key === e.e.key)?.cuantas || 0;
     if (e.cuantas > antes) elegir.push({ que: `${e.e.titulo}: ${e.cuantas - antes} más`, detalle: `Ahora tienes ${e.cuantas}.`, paso: PASOS.clase });
   });
-  return { rasgos, gana, elegir, sub: db.sub?.name || '', db };
+  // Cambios opcionales de las reglas 2024 al ganar un nivel de la clase
+  const opcional = [];
+  const cl = ch.classId;
+  if (cb?.trucos > 0 && ['bardo', 'clerigo', 'druida', 'hechicero', 'brujo', 'mago'].includes(cl)) opcional.push({ que: 'Cambiar 1 truco', detalle: 'Al ganar un nivel puedes reemplazar un truco que conoces por otro de tu lista.', paso: PASOS.conjuros, aqui: db.multi ? '' : 'trucos' });
+  if (cb?.preparados > 0 && ['bardo', 'hechicero', 'brujo'].includes(cl)) opcional.push({ que: 'Cambiar 1 conjuro', detalle: 'Al ganar un nivel puedes reemplazar un conjuro de tu lista por otro de un nivel que ya puedas lanzar.', paso: PASOS.conjuros, aqui: db.multi ? '' : 'conjuros' });
+  (db.elecciones || []).forEach((e) => {
+    if (e.e.key === 'invocaciones') opcional.push({ que: 'Cambiar 1 invocación', detalle: 'Al ganar un nivel de Brujo puedes reemplazar una invocación por otra que cumpla sus requisitos.', paso: PASOS.clase });
+    if (e.e.key === 'metamagia') opcional.push({ que: 'Cambiar 1 opción de Metamagia', detalle: 'Al ganar un nivel de Hechicero puedes reemplazar una opción por otra.', paso: PASOS.clase });
+    if (e.e.key === 'maniobras') opcional.push({ que: 'Cambiar 1 maniobra', detalle: 'Al ganar un nivel de Guerrero puedes reemplazar una maniobra por otra.', paso: PASOS.clase });
+  });
+  if (cl === 'guerrero' && ch.fightingStyle) opcional.push({ que: 'Cambiar tu estilo de combate', detalle: 'Al ganar un nivel de Guerrero puedes cambiar la dote de estilo de combate por otra.', paso: PASOS.conjuros });
+  return { rasgos, gana, elegir, opcional, sub: db.sub?.name || '', db };
 }
 
 // ---------- Lo que se elige dentro del asistente
@@ -178,6 +189,25 @@ export default function SubirNivel({ ch, hasta, onIr, onCerrar, update = null })
             ))}
           </ul>
         ) : <p className="zc-hint">Nada: este nivel no pide elecciones. Las cartas nuevas ya están en tu mazo.</p>}
+        {r.opcional?.length > 0 && (
+          <>
+            <p className="zsn-sub">Si quieres, también puedes</p>
+            <ul className="zsn-elegir is-opcional">
+              {r.opcional.map((x, i) => (
+                <li key={i} className={x.aqui && update ? 'is-aqui' : ''}>
+                  <div><b>{x.que}</b><small>{x.detalle}</small></div>
+                  {x.aqui && update ? (
+                    <details className="zsn-aqui">
+                      <summary>Cambiar aquí</summary>
+                      {x.aqui === 'trucos' && <ElegirConjuros ch={ch} db={r.db} trucos update={update} />}
+                      {x.aqui === 'conjuros' && <ElegirConjuros ch={ch} db={r.db} update={update} />}
+                    </details>
+                  ) : <button className="zc-btn" onClick={() => onIr(x.paso)}>Cambiar en el editor</button>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <div className="zc-nav"><button className="zc-btn zc-btn-gold" onClick={onCerrar}>Listo</button></div>
       </div>
     </div>

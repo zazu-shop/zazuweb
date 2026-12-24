@@ -648,3 +648,16 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zm-roll.is-bloq { opacity: .55; }
 .zm-roll.is-bloq .zm-roll-name b { color: #b9ae95; }
 .zm-candado { width: 13px; height: 13px; margin-right: 5px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Subir nivel: cambios opcionales (truco, conjuro, invocación, metamagia…) */
+.zsn-elegir.is-opcional li { border-style: dotted; border-color: rgba(201, 162, 39, .45); opacity: .95; }
+.zsn-elegir.is-opcional details.zsn-aqui > summary { cursor: pointer; color: var(--gold); font-size: 13px; }
+
+/* Detalles de la carta del personaje: la cuadrícula de características y sus secciones, legibles sobre fondo oscuro */
+.zm-detalle-texto .hc-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
+.zm-detalle-texto .hc-stat { text-align: center; border: 1px solid rgba(201, 162, 39, .55); border-radius: 8px; background: rgba(201, 162, 39, .1); padding: 6px 2px 5px; line-height: 1.1; }
+.zm-detalle-texto .hc-stat span { display: block; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #d9b45a; }
+.zm-detalle-texto .hc-stat b { display: block; font-size: 20px; color: #f6ead0 !important; }
+.zm-detalle-texto .hc-sec { border-top: 1px solid rgba(201, 162, 39, .3); padding: 7px 0 2px; margin-top: 6px; }
+.zm-detalle-texto .hc-sec b { color: #e8c468; }
+@media (max-width: 420px) { .zm-detalle-texto .hc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

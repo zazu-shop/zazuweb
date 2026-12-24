@@ -297,6 +297,8 @@ export function derive(ch) {
   const objMagicos = objetosActivos(ch.baul);
   const bonoConj = objMagicos.reduce((t, o) => t + o.conj, 0);
   const bonoSalv = { n: objMagicos.reduce((t, o) => t + o.salv, 0), fuentes: objMagicos.filter((o) => o.salv).map((o) => [o.nombre, o.salv]) };
+  // Aura de Protección (Paladín 6): tú también sumas tu CAR (mín. +1) a todas las salvaciones
+  if (nv('paladin') >= 6) { const aura = Math.max(1, m.CAR); bonoSalv.n += aura; bonoSalv.fuentes.push(['Aura de Protección', aura]); }
   let spellDC = 8 + prof + castMod + bonoConj;
   let spellAtk = prof + castMod + bonoConj;
 
@@ -397,28 +399,32 @@ export function derive(ch) {
 
   // Conjuros otorgados por dotes (id -> nombre de la dote)
   const granted = new Map();
+  // Magia de especie, linaje y dotes (Iniciado en la Magia, Tocado por las Hadas…): en 2024 se lanza con la
+  // característica mental que elijas (INT, SAB o CAR), que puede no ser la de tu clase
+  const innatas = new Set();
   feats.forEach(({ feat, entry }) => {
     if (!feat) return;
     (feat.spells || []).forEach((id) => granted.set(id, feat.name));
     if (feat.spellChoice && entry?.spell) granted.set(entry.spell, feat.name);
+    if ((feat.spells || []).length || feat.spellChoice) innatas.add(feat.name);
   });
   // Pacto del Tomo: 3 trucos y 2 rituales de nivel 1 de cualquier clase en el Libro de las Sombras (no cuentan en el límite)
   if (elegida('pacto-tomo')) {
     (ch.tomo?.trucos || []).filter(Boolean).slice(0, 3).forEach((id) => { if (!granted.has(id)) granted.set(id, 'Pacto del Tomo'); });
     (ch.tomo?.rituales || []).filter(Boolean).slice(0, 2).forEach((id) => { if (!granted.has(id)) granted.set(id, 'Pacto del Tomo (ritual)'); });
   }
-  if (bgInfo.feat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.bgSpells?.[k]; if (id) granted.set(id, bgInfo.feat.name); });
-  if (speciesFeat?.magicInitiate) ['c1', 'c2', 's1'].forEach((k) => { const id = ch.speciesSpells?.[k]; if (id && !granted.has(id)) granted.set(id, speciesFeat.name); });
+  if (bgInfo.feat?.magicInitiate) { innatas.add(bgInfo.feat.name); ['c1', 'c2', 's1'].forEach((k) => { const id = ch.bgSpells?.[k]; if (id) granted.set(id, bgInfo.feat.name); }); }
+  if (speciesFeat?.magicInitiate) { innatas.add(speciesFeat.name); ['c1', 'c2', 's1'].forEach((k) => { const id = ch.speciesSpells?.[k]; if (id && !granted.has(id)) granted.set(id, speciesFeat.name); }); }
   // Conjuros de la especie y del linaje (los de nivel 1+ se lanzan 1 vez gratis por Descanso Largo)
   // Alto elfo: su truco (Prestidigitación) se puede cambiar por otro truco de Mago
   const cambio = lin?.cantripSwap && ch.lineageCantrip && SPELLS.some((x) => x.id === ch.lineageCantrip && x.lvl === 0 && x.cls.includes(lin.cantripSwap)) ? ch.lineageCantrip : null;
   const linSpells = (lin?.spells || []).map(([id, nivel], i) => (i === 0 && cambio ? [cambio, nivel] : [id, nivel]));
   [...(spBase.spells || []), ...linSpells].forEach(([id, nivel]) => {
-    if (lvlTotal >= nivel && !granted.has(id)) granted.set(id, linSpells.some((x) => x[0] === id) ? `${spBase.name} · ${lin.name}` : spBase.name);
+    if (lvlTotal >= nivel && !granted.has(id)) { const via = linSpells.some((x) => x[0] === id) ? `${spBase.name} · ${lin.name}` : spBase.name; granted.set(id, via); innatas.add(via); }
   });
   // desdeEspacio: el conjuro llega cuando tienes espacios de ese nivel (por ejemplo, las dotes «Adept»)
   const conEspacio = (x) => !(Number(x.e.desdeEspacio) > maxSpellLevel);
-  deTipo(efectos, 'conjuro').filter((x) => x.e.modo === 'gratis' && conEspacio(x) && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell)) granted.set(x.e.spell, x.label); });
+  deTipo(efectos, 'conjuro').filter((x) => x.e.modo === 'gratis' && conEspacio(x) && SPELLS.some((s) => s.id === x.e.spell)).forEach((x) => { if (!granted.has(x.e.spell)) granted.set(x.e.spell, x.label); if (String(x.clave || '').startsWith('ep:')) innatas.add(x.label); });
   // Invocaciones (y opciones parecidas) que dan un conjuro: no cuentan como preparados.
   // «voluntad» y «sinEspacio» se lanzan sin gastar espacio cuantas veces quieras; «1DL», 1 vez gratis por Descanso Largo.
   // especiales: id -> { fuente, modo } con modo «voluntad» (sin espacio), «rasgo» (lo pagas con el recurso del rasgo:
@@ -674,7 +680,8 @@ export function derive(ch) {
   (ch.customSpells || []).forEach((c) => revisar(c.name, c.libro, 'conjuro'));
   // Conjuros que se suman a la lista de tu clase (por ejemplo, los de una marca de dragón)
   const listaExtra = new Set(deTipo(efectos, 'listaExtra').flatMap((x) => x.e.spells || []));
-  return { bonoConj, bonoSalv, conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  const innataAb = ['INT', 'SAB', 'CAR'].includes(ch.lineageAbility) ? ch.lineageAbility : null;
+  return { innatas, innataAb, bonoConj, bonoSalv, conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -737,7 +744,9 @@ const featureUses = (name, d) => {
   const u = FEATURE_USES[slug(name)];
   if (!u) return null;
   const n = Number(fill(String(u.n), d));
-  return n > 0 ? { n, rest: u.rest, ...(u.short ? { short: u.short } : {}) } : null;
+  const nivelClase = u.restDesde ? (typeof d.nv === 'function' ? d.nv(u.restDesde.clase) : d.lvl) : 0;
+  const rest = u.restDesde && nivelClase >= u.restDesde.nivel ? u.restDesde.rest : u.rest;
+  return n > 0 ? { n, rest, ...(u.short && rest !== 'DC' ? { short: u.short } : {}) } : null;
 };
 
 const ACCION_LARGA = { '1A': 'Acción', BA: 'Acción Adicional', '1R': 'Reacción' };
@@ -935,6 +944,15 @@ function analizarDano(id, textoHtml) {
 export { ELEMENTALES };
 
 // Vista de «d» para una clase concreta (multiclase): sus valores, su nivel y su magia
+// La misma ficha pero lanzando con otra característica (magia de especie o de dote con su propia elección)
+function dAb(d, ab) {
+  const castMod = d.m[ab];
+  const spellDC = 8 + d.prof + castMod + (d.bonoConj || 0); const spellAtk = d.prof + castMod + (d.bonoConj || 0);
+  return { ...d, castAbility: ab, castMod, spellDC, spellAtk, vals: { ...d.vals, spellDC, spellAtk: fmt(spellAtk), castMod: fmt(castMod).replace('+', '') } };
+}
+// ¿Este conjuro concedido se lanza con otra característica que la de tu clase?
+const abInnata = (d, via) => (via && d.innataAb && d.innatas?.has(via) && d.innataAb !== d.castAbility ? d.innataAb : '');
+const dCarta = (d, c) => (c?.innata ? dAb(d, c.innata) : dDe(d, c?.clase));
 function dDe(d, classId) {
   if (!classId || classId === d.clasesMc[0].classId) return d;
   const x = d.clasesMc.find((c) => c.classId === classId);
@@ -952,7 +970,8 @@ export function buildDeck(ch) {
 
   // 1. Carta de héroe
   const featNames = [d.bgInfo.feat?.name, ...d.feats.filter((x) => x.feat && !x.feat.asi).map((x) => x.feat.name)].filter(Boolean);
-  const statCells = Object.entries(d.m).map(([k, v]) => `<div class="hc-stat"><span>${k}</span><b>${fmt(v)}</b></div>`).join('');
+  // En el orden de siempre (FUE, DES, CON, INT, SAB, CAR), no en el del objeto
+  const statCells = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((k) => `<div class="hc-stat"><span>${k}</span><b>${fmt(d.m[k])}</b></div>`).join('');
   const expertiseOrSkills = [...d.profSkills];
   const skillTxt = expertiseOrSkills.length
     ? expertiseOrSkills.map((s) => `${s} ${fmt(d.skillBonus(s))}`).join(', ')
@@ -1110,11 +1129,11 @@ export function buildDeck(ch) {
     })
     .forEach((s) => cards.push({
       key: `spell_${s.id}`, kind: 'spell', theme: s.via ? 'granted' : s.lvl === 0 ? 'cantrip' : 'spell',
-      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ritual: !!s.ritual, conc: concDe(s.d), school: s.school, rango: s.r, ...(s.claseMagia ? { clase: s.claseMagia } : {}),
+      spellId: s.id, spellLevel: s.lvl, via: s.via || '', ...(abInnata(d, s.via) ? { innata: abInnata(d, s.via) } : {}), ritual: !!s.ritual, conc: concDe(s.d), school: s.school, rango: s.r, ...(s.claseMagia ? { clase: s.claseMagia } : {}),
       cost: mergeNotes[s.id] ? mergeNotes[s.id].cost : s.t, costSub: s.via ? (s.lvl === 0 ? 'Truco' : '1 gratis') : s.especial === 'voluntad' ? 'A voluntad' : s.especial === 'rasgo' ? 'Por rasgo' : s.especial === 'ritual' ? 'Solo ritual' : s.siempre && s.lvl > 0 ? 'Siempre' : s.ritual ? 'Ritual' : s.lvl === 0 ? 'Truco' : `Nivel ${s.lvl}`,
       ...(s.siempre ? { siempre: s.siempre } : {}),
       tag: `${s.lvl === 0 ? 'Truco' : 'Nivel ' + s.lvl} · ${s.sinPreparar ? 'solo ritual' : s.via || (s.siempre ? s.siempre.split(':')[0] : '') || s.school}${s.claseMagia ? ` · ${CLASSES[s.claseMagia].name}` : ''}`, name: s.name, en: s.en || '', sinPreparar: !!s.sinPreparar,
-      desc: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? s.desc.replace('<b>1d10 de fuerza</b>', `<b>1d10${fmt(d.m.CAR)} de fuerza</b> (Explosión Agónica)`) : s.desc, dDe(d, s.claseMagia)) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? `{beams}× 1d10${fmt(d.m.CAR)}` : s.right, dDe(d, s.claseMagia)),
+      desc: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? s.desc.replace('<b>1d10 de fuerza</b>', `<b>1d10${fmt(d.m.CAR)} de fuerza</b> (Explosión Agónica)`) : s.desc, abInnata(d, s.via) ? dAb(d, abInnata(d, s.via)) : dDe(d, s.claseMagia)) + (mergeNotes[s.id] ? `<br><b>${mergeNotes[s.id].name}:</b> ${fill(mergeNotes[s.id].desc, d).replace(/^Tu <i>[^<]+<\/i> /, 'la mano ')}` : ''), req: spellReq(s), uses: s.via && s.lvl > 0 ? { n: 1, rest: 'DL', label: 'gratis' } : null, left: `${s.r} · ${s.d}`, right: fill(s.id === 'estallido' && d.elegida('explosion-agonica') ? `{beams}× 1d10${fmt(d.m.CAR)}` : s.right, abInnata(d, s.via) ? dAb(d, abInnata(d, s.via)) : dDe(d, s.claseMagia)),
       ...(mergeNotes[s.id] ? { right: fill(mergeNotes[s.id].right, d), merged: mergeNotes[s.id].name } : {}),
       prompt: artPrompt(`${ch.name}, ${d.sp.art}, lanzando el conjuro "${s.name}" de la escuela de ${s.school}, efectos mágicos visibles`),
     }));
@@ -1205,7 +1224,7 @@ export function buildDeck(ch) {
   const desgloseDe = (dx) => [[NOMBRE_CAR[dx.castAbility] || dx.castAbility, dx.castMod], ['Competencia', dx.prof]];
   const desgloseConjuro = desgloseDe(d);
   cards.filter((c) => c.kind === 'spell' && !(ch.hidden || []).includes(c.key)).forEach((c) => {
-    const dS = dDe(d, c.clase);
+    const dS = dCarta(d, c);
     if (c.conjuroPropio) {
       // Conjuro propio: la tirada sale de lo que el jugador marcó (ataque, salvación o curación)
       const cp = c.conjuroPropio;
@@ -1235,7 +1254,7 @@ export function buildDeck(ch) {
       ? accionCorta
       : [c.via ? `gratis 1/DL o Nv ${c.spellLevel}` : `Nv ${c.spellLevel}+`, accionCorta].filter(Boolean).join(' · ');
     const hit = ataque ? fmt(dS.spellAtk) : salv ? `salv. ${salv[1].toUpperCase().slice(0, 3)} CD ${dS.spellDC}` : '';
-    const nota = c.via || '';
+    const nota = [c.via, c.innata ? `con ${c.innata}` : ''].filter(Boolean).join(' · ');
     // Sin dados de daño: conjuros de control o apoyo (Risa de Tasha, Perdición, Fuego Feérico, Bendición…)
     const esPenal = /^[−-]/.test(right);
     const an = analizarDano(c.spellId, texto);
@@ -1318,7 +1337,7 @@ export function buildDeck(ch) {
   // Ataques de conjuro: explicar el bonificador (característica de lanzamiento + competencia)
   if (d.caster) rolls.forEach((r) => {
     if (r.desglose || (r.grupo !== 'Trucos' && r.grupo !== 'Conjuros')) return;
-    const dx = dDe(d, cards.find((c) => c.key === r.key)?.clase);
+    const dx = dCarta(d, cards.find((c) => c.key === r.key));
     if (r.hit === fmt(dx.spellAtk)) r.desglose = desgloseDe(dx);
   });
   rolls.forEach((r) => { if (r.key && /impacto-certero/.test(r.key) && !r.desglose) r.desglose = desgloseConjuro; });

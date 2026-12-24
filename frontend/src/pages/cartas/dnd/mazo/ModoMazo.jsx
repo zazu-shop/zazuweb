@@ -22,7 +22,8 @@ import { emitir, escuchar, ultimo } from '../../mesa/busMesa';
 import { alcanceCarta, modoAtaque, costeDe as costeTurno, NOMBRE_COSTE, ataquesPorAccionPj, apoyoDe, esCuracionPorPuntos } from '../../mesa/reglasCombate';
 import { pedirTexto } from '../../mesa/dialogoMesa';
 import { areaDeCarta } from '../../mesa/areasMesa';
-import { alNivel, buffDeConjuro, tiradaExtraDe } from '../reglas/alLanzar';
+import { alNivel, buffDeConjuro, tiradaExtraDe, ALLANZAR_PHB } from '../reglas/alLanzar';
+import { tirarDados } from '../../mesa/reglasMesa';
 import '../../comun/estilos/11-mesa.css';
 import '../../comun/estilos/13-rpg.css';
 import '../../comun/estilos/12-retro.css';
@@ -133,7 +134,48 @@ function magiaDeIlusion(cards) {
   return r;
 }
 
-export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, baul = null, onBaul = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
+// Maestría de armas: tras un descanso largo cambias el arma de una de tus maestrías (una vez)
+function CambioMaestria({ m, usado, onCambio }) {
+  const [fuera, setFuera] = useState(m.elegidas[0]?.id || '');
+  const [entra, setEntra] = useState('');
+  const libres = m.opciones.filter((o) => !m.elegidas.some((x) => x.id === o.id));
+  return (
+    <div className="zm-truco-linaje">
+      <span className="eyebrow">Maestría de armas</span>
+      {usado ? <small className="zm-small">Ya cambiaste una maestría en este descanso.</small> : (
+        <>
+          <div className="zm-cambio-uno">
+            <select value={fuera} onChange={(e) => setFuera(e.target.value)} aria-label="Maestría que dejas">
+              {m.elegidas.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+            </select>
+            <span>por</span>
+            <select value={entra} onChange={(e) => setEntra(e.target.value)} aria-label="Maestría nueva">
+              <option value="">— Elige —</option>
+              {libres.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+            </select>
+            <button className="zd-btn zd-btn-ghost" disabled={!fuera || !entra} onClick={() => onCambio(fuera, entra)}><b>Cambiar</b></button>
+          </div>
+          <small className="zm-small">Tras cada descanso largo puedes cambiar el arma de una de tus maestrías.</small>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Truco del linaje que se cambia tras un descanso largo (Alto elfo: uno de Mago; elfo de Lorwyn: uno de Druida)
+function TrucoLinaje({ t, onCambio }) {
+  return (
+    <label className="zm-truco-linaje">
+      <span className="eyebrow">Truco del {t.nombre}</span>
+      <select value={t.actual} onChange={(e) => onCambio?.(e.target.value)}>
+        {t.opciones.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+      </select>
+      <small className="zm-small">Puedes cambiarlo cada vez que terminas un descanso largo.</small>
+    </label>
+  );
+}
+
+export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   // En la mesa las cartas van en su propio panel (a la izquierda) y aquí queda solo el personaje
   const partido = enMesa && cartasAparte;
@@ -253,7 +295,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     return () => { html.style.overflow = ''; };
   }, []);
 
-  const hpMax = stats?.hpMax || 0;
+  // Ayuda y similares suben los PG máximos mientras duran
+  const hpMax = (stats?.hpMax || 0) + (estado.buffs || []).reduce((t, b) => t + (Number(b.hpMax) || 0), 0);
   const hp = Math.min(hpMax, estado.hp == null ? hpMax : estado.hp);
   // Sonidos de 8 bits: golpe al perder vida, arpegio al curarse
   const hpPrevio = useRef(hp);
@@ -269,14 +312,20 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   // Bolster from Death y similares: terminan cuando te quedas sin PG temporales
   const buffs = (estado.buffs || []).filter((b) => (!b.conc || estado.conc?.key === b.key) && !(b.terminaSinTemp && !((estado.temp || 0) > 0)));
   // Estados activos (Furia, Esquivar, Arma Sagrada…): sus efectos se suman a la CA, salvaciones y tiradas
-  const datosEstado = { mods: stats?.mods || {}, rageDmg: stats?.rageDmg || 0, nivelDruida: stats?.nivelDruida || 0 };
+  const datosEstado = { mods: stats?.mods || {}, rageDmg: stats?.rageDmg || 0, nivelDruida: stats?.nivelDruida || 0, prof: stats?.prof || 2 };
   const disponibles = useMemo(() => estadosDisponibles(cards), [cards]);
   const activos = (estado.activos || []).filter((a) => disponibles.some((x) => x.id === a.id));
   const ef = efectosActivos(activos, datosEstado);
   // Conjuros del club sobre ti (alLanzar): ventaja en salvaciones, velocidad, resistencias y daño extra al impactar
-  buffs.forEach((b) => (b.ventSalv || []).forEach((ab) => { (ef.ventSalv[ab] = ef.ventSalv[ab] || []).push(b.name); }));
-  const velExtra = buffs.reduce((t, b) => t + (Number(b.vel) || 0), 0);
-  const resistBuffs = [...new Set(buffs.flatMap((b) => b.resist || []))];
+  buffs.forEach((b) => {
+    (b.ventSalv || []).forEach((ab) => { (ef.ventSalv[ab] = ef.ventSalv[ab] || []).push(b.name); });
+    (b.ventPrueba || []).forEach((ab) => { (ef.ventPrueba[ab] = ef.ventPrueba[ab] || []).push(b.name); });
+    if (b.atqArma) { ef.atqArma += b.atqArma; ef.fuentesAtq.push([b.name, b.atqArma]); }
+    if (b.danoArma) { ef.danoArma += b.danoArma; ef.fuentesDano.push([b.name, b.danoArma]); }
+    if (b.ventAtq) ef.ventAtq.push(b.name);
+  });
+  const velExtra = buffs.reduce((t, b) => t + (Number(b.vel) || 0), 0) + (ef.vel || 0);
+  const resistBuffs = [...new Set([...buffs.flatMap((b) => b.resist || []), ...(ef.resist || [])])];
   const todasTiradas = [...(stats?.rolls || []), ...buffs.map(tiradaExtraDe).filter(Boolean)];
   const acSinBuffs = (stats?.ac || 10) + (estado.acMod || 0) + ef.ca;
   const caDe = (b, previa) => (b.ca === 'mago' ? stats?.acMagoDelta || 0 : b.ca === 'corteza' ? Math.max(0, 17 - previa) : Number(b.ca) || 0);
@@ -360,7 +409,17 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   useEffect(() => {
     if (!enMesa) return undefined;
     const quitar = [
-      escuchar('turno', () => set((e) => ({ reaccion: false, buffs: (e.buffs || []).filter((b) => b.key !== 'mesa-escudo') }))),
+      // Al empezar tu turno: vuelve la reacción, termina Escudo y Heroísmo te renueva los PG temporales
+      escuchar('finConcDe', ({ deId, carta }) => set((e) => {
+        const l = e.dadosRec || [];
+        const quedan = l.filter((x) => !(x.conc && x.deId === deId && x.nombre && String(carta || '').toLowerCase().startsWith(String(x.nombre).toLowerCase())));
+        return quedan.length === l.length ? {} : { dadosRec: quedan };
+      })),
+      escuchar('turno', () => set((e) => {
+        const quedan = (e.buffs || []).filter((b) => b.key !== 'mesa-escudo' && !b.hastaTurno);
+        const her = quedan.filter((b) => b.tempTurno && (!b.conc || e.conc?.key === b.key)).sort((x, y) => y.tempTurno - x.tempTurno)[0];
+        return { reaccion: false, buffs: quedan, ...(her && her.tempTurno > (e.temp || 0) ? { temp: her.tempTurno, tempDe: her.name } : {}) };
+      })),
       escuchar('reaccion', (v) => set({ reaccion: !!v })),
     ];
     const quitarOrden = escuchar('orden', (o) => {
@@ -414,9 +473,9 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       if (o.augurio != null) { set({ augurioProx: Number(o.augurio) }); setAvisoEstado(`${o.de || 'Un adivino'} usa su Augurio: tu próxima tirada de d20 será un ${o.augurio}.`); return; }
       if (o.ataque || o.oportunidad || o.prueba) { setAvisoMesa(o); return; }
       // Descanso para todo el grupo, declarado por el DM
-      if (o.descanso === 'largo') { descansoLargo(); if (preparar) setHojaPreparar(true); emitir('reporte', 'terminó el descanso largo.'); return; }
+      if (o.descanso === 'largo') { descansoLargo(); if (preparar || trucoLinaje || maestrias) setHojaPreparar(true); emitir('reporte', 'terminó el descanso largo.'); return; }
       if (o.descanso === 'corto') {
-        descansoCorto(); emitir('reporte', 'terminó el descanso corto (puede gastar Dados de Golpe en «Vida y defensa»).');
+        descansoCorto(); if (preparar?.memorizar) setHojaPreparar('corto'); emitir('reporte', 'terminó el descanso corto (puede gastar Dados de Golpe en «Vida y defensa»).');
         // Cada jugador decide sus Dados de Golpe: se le abre «Vida y defensa»
         setPestMesa('vida'); emitir('panelMazo', true);
         setAvisoEstado('Descanso corto: puedes gastar tus Dados de Golpe en «Vida y defensa».');
@@ -549,10 +608,15 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const cambiarEspacio = (L, delta) => set((e) => ({ used: { ...e.used, [L]: (e.used?.[L] || 0) + delta } })); // negativo = espacio creado (dura hasta el Descanso Largo)
 
   // Los usos «por temporada» (Liga) no vuelven con el descanso largo
-  const descansoLargo = () => set((e) => ({ augurioListo: true, augurio: null, augurioProx: null, dadosRec: [], suerteUsada: 0, inspiracion: esIngenioso || !!e.inspiracion, cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1), resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
+  // Paladín y Explorador: la lista de antes del primer cambio queda fija hasta el próximo descanso largo
+  const prepararHoy = (ids) => { if (preparar?.soloUno && !estado.baseDL) set({ baseDL: [...preparar.preparados] }); onPreparar?.(ids); };
+  // Lo que el descanso largo deja cambiar una sola vez: un conjuro (Paladín, Explorador) y una maestría de arma
+  const descansoLargo = () => set((e) => ({ baseDL: preparar?.soloUno ? [...preparar.preparados] : null, maestriaDL: false, augurioListo: true, augurio: null, augurioProx: null, dadosRec: [], suerteUsada: 0, inspiracion: esIngenioso || !!e.inspiracion, cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1), resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
     uses: Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => cards.find((c) => c.key === k)?.uses?.rest === 'T')) }));
+  // Memorizar Conjuro (Mago 5): tras un descanso corto cambia UN preparado por otro del libro
   const descansoCorto = () => set((e) => {
     const uses = { ...e.uses };
+    const baseDC = preparar?.memorizar ? [...preparar.preparados] : null;
     // Un descanso corto dura 1 hora: termina los conjuros de concentración de hasta 1 h
     const conc = e.conc && e.conc.rondas - e.conc.ronda >= 600 ? { ...e.conc, ronda: e.conc.ronda + 600 } : null;
     cards.forEach((c) => {
@@ -561,7 +625,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     });
     // Los estados cortos (Furia, Esquivar…) no sobreviven a la hora de descanso
     const activos = (e.activos || []).filter((a) => !disponibles.find((x) => x.id === a.id)?.corto);
-    return { pactUsed: 0, uses, conc, concDano: conc ? e.concDano : null, activos };
+    return { pactUsed: 0, uses, conc, concDano: conc ? e.concDano : null, activos, baseDC };
   });
 
   // ---------- Lanzar conjuros
@@ -590,22 +654,30 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   // Abre los dados de una tirada de «Tus tiradas»: ataque si tiene golpe, si no daño o curación
   // Tiradas ajustadas por los estados activos: Furia suma al daño con Fuerza, Arma Sagrada al ataque con armas
   // y Ataque Temerario da Ventaja. La lista «Tus tiradas» y los dados usan los mismos números.
+  // Estados y conjuros sobre ti en tus tiradas: Furia, Arma Sagrada, Arma Mágica, Ataque Temerario, Hechicería
+  // Innata, Invisibilidad Mayor, Presciencia…
   const conEstados = (r) => {
     const fue = usaFuerza(r);
-    const masDano = fue ? ef.danoFUE : 0;
-    const masAtq = r.grupo === 'Armas' ? ef.atqArma : 0;
-    const vent = fue && ef.ventAtqFUE.length > 0;
-    if (!masDano && !masAtq && !vent) return r;
+    const esArma = r.grupo === 'Armas';
     const g = leerGolpe(r.hit);
+    const ataque = g != null && r.hit !== 'sin tirada' && !/^salv/i.test(r.hit || '') && r.grupo !== 'Curación' && r.grupo !== 'Extras al impactar';
+    const conjuro = ataque && !esArma && r.grupo !== 'Armas';
+    const masDano = (fue ? ef.danoFUE : 0) + (esArma ? ef.danoArma : 0);
+    const masAtq = esArma ? ef.atqArma : 0;
+    const fuentesV = [...(fue ? ef.ventAtqFUE : []), ...(ataque ? ef.ventAtq : []), ...(conjuro ? ef.ventConj : [])];
+    const cdMas = /^salv/i.test(r.hit || '') ? ef.cdConj : 0;
+    if (!masDano && !masAtq && !fuentesV.length && !cdMas) return r;
+    const fuentesA = esArma ? ef.fuentesAtq : [];
+    const nDano = [...(fue && ef.danoFUE ? [['Furia', ef.danoFUE]] : []), ...(esArma ? ef.fuentesDano : [])];
     return {
       ...r,
-      hit: masAtq && g != null ? fmt(g + masAtq) : r.hit,
-      desglose: masAtq ? [...(r.desglose || []), ['Arma Sagrada', masAtq]] : r.desglose,
+      hit: masAtq && g != null ? fmt(g + masAtq) : cdMas ? String(r.hit).replace(/CD\s*(\d+)/i, (_, n) => `CD ${Number(n) + cdMas}`) : r.hit,
+      desglose: masAtq ? [...(r.desglose || []), ...fuentesA] : r.desglose,
       dmg: masDano ? sumarADano(r.dmg, masDano) : r.dmg,
       opciones: masDano && r.opciones ? r.opciones.map((o) => ({ ...o, dmg: sumarADano(o.dmg, masDano) })) : r.opciones,
-      nota: [r.nota, masDano ? `Furia +${masDano}` : '', masAtq ? `Arma Sagrada +${masAtq}` : '', vent ? 'Ventaja (Temerario)' : ''].filter(Boolean).join(' · '),
-      ventaja: vent ? 'ventaja' : r.ventaja,
-      notasVentaja: [masDano ? `Furia: +${masDano} al daño (ya sumado)` : '', masAtq ? `Arma Sagrada: +${masAtq} al ataque (ya sumado)` : '', vent ? 'Ventaja por Ataque Temerario' : ''].filter(Boolean),
+      nota: [r.nota, ...nDano.map(([n, v]) => `${n} +${v}`), ...fuentesA.map(([n, v]) => `${n} +${v} ataque`), fuentesV.length ? `Ventaja (${fuentesV.join(', ')})` : '', cdMas ? `CD +${cdMas} (${ef.fuenteCd})` : ''].filter(Boolean).join(' · '),
+      ventaja: fuentesV.length ? 'ventaja' : r.ventaja,
+      notasVentaja: [...nDano.map(([n, v]) => `${n}: +${v} al daño (ya sumado)`), ...fuentesA.map(([n, v]) => `${n}: +${v} al ataque (ya sumado)`), ...fuentesV.map((n) => `Ventaja por ${n}`)],
       conEstado: true,
     };
   };
@@ -922,19 +994,29 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   };
   const [aQuien, setAQuien] = useState(null); // conjuro que puede ir sobre ti o sobre un aliado
   // Conjuros del club con efectos al lanzarlos: PG temporales y lo que queda sobre ti (escala con el espacio)
-  const aplicarAlLanzar = (c, nivel) => {
-    if (!c?.alLanzar) return;
+  const aplicarAlLanzar = (c, nivel, base = c?.alLanzar) => {
+    if (!c || !base) return;
     const n = Math.max(0, (Number(nivel) || c.spellLevel || 0) - (c.spellLevel || 0));
-    const v = alNivel(c.alLanzar, n);
-    const b = buffDeConjuro(c, c.alLanzar, n);
-    if (b) set((e) => ({ buffs: [...(e.buffs || []).filter((x) => x.key !== c.key), b] }));
+    // Lo que depende del personaje: Acelerar duplica tu velocidad, Heroísmo usa tu modificador de aptitud mágica
+    const castMod = Math.max(1, (Number(stats?.spellDC) || 10) - 8 - (Number(stats?.prof) || 2));
+    const al = { ...base, ...(base.velDoble ? { vel: (Number(base.vel) || 0) + (Number(stats?.speed) || 30) } : {}), ...(base.tempTurno === 'castMod' ? { tempTurno: castMod } : {}) };
+    const v = alNivel(al, n, (c.spellLevel || 0) + n);
+    const b = buffDeConjuro(c, al, n);
+    // Si ya hay un efecto de la misma carta (la CA de Escudo o Acelerar), se juntan
+    if (b) set((e) => {
+      const prev = (e.buffs || []).find((x) => x.key === c.key);
+      const junto = prev ? { ...prev, ...b, ...(prev.ca ? { ca: prev.ca } : {}), lineas: [...(prev.lineas || []), ...(b.lineas || [])] } : b;
+      return { buffs: [...(e.buffs || []).filter((x) => x.key !== c.key), junto], ...(b.hpMax && e.hp != null ? { hp: e.hp + b.hpMax } : {}) };
+    });
     if (v.temp) ponerTemp(v.temp, c.name);
+    if (v.tempTurno) ponerTemp(v.tempTurno, c.name);
+    if (v.tempDados) { const t = tirarDados(v.tempDados).total + (Number(v.tempNivel) || 0) * n; ponerTemp(t, c.name); setAvisoEstado(`${c.name}: ${t} PG temporales.`); }
   };
   const lanzar = (c, confirmado = false, objetivo = null) => {
     if (ef.sinConjuros && c?.kind === 'spell') { set({ concAviso: `En ${ef.sinConjuros} no puedes lanzar conjuros ni concentrarte. Termínala primero.` }); return; }
     if (c?.conc && estado.conc && !confirmado) { setCambioConc(c); return; }
     if (c?.spellLevel === 0) { if (c.conc) concentrar(c); aplicarAlLanzar(c, 0); return; } // truco con concentración: no gasta nada
-    if (PROPIOS[c?.spellId]?.aliado && !objetivo) { setAQuien(c); return; } // ¿sobre ti o sobre un aliado?
+    if ((PROPIOS[c?.spellId]?.aliado || ALLANZAR_PHB[c?.spellId]?.aliado) && !objetivo) { setAQuien(c); return; } // ¿sobre ti o sobre un aliado?
     const op = opcionLanzar(c);
     if (!op || op.tipo === 'nada') return;
     if (c.conc) concentrar(c);
@@ -958,6 +1040,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if (p?.ca && enMi) set((e) => ({ buffs: [...(e.buffs || []).filter((b) => b.key !== c.key), { key: c.key, name: c.name, ca: p.ca, dur: p.dur, conc: !!p.conc }] }));
     if (p?.temp && enMi) ponerTemp(p.temp(nivel), c.name);
     aplicarAlLanzar(c, nivel);
+    if (enMi && ALLANZAR_PHB[c.spellId]) aplicarAlLanzar(c, nivel, ALLANZAR_PHB[c.spellId]); // conjuros del Manual sobre ti
     // Si el conjuro tira dados (ataque, daño o curación), se abre su tirada. Las marcas (Maleficio, Marca del
     // Cazador) no: solo dejan al objetivo marcado y su dado se suma al impactarlo, desde «Sumar al daño»
     const r = (stats?.rolls || []).find((x) => x.key === c.key);
@@ -1630,6 +1713,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
               })}
               {preparar && (
                 <div className="zm-libro-preparar">
+                  {trucoLinaje && <TrucoLinaje t={trucoLinaje} onCambio={onTrucoLinaje} />}
                   <button className="zm-preparar-toggle" onClick={() => setVerPreparar((v) => !v)} aria-expanded={verPreparar}>
                     <span className="eyebrow">Conjuros preparados</span>
                     <b>{preparar.preparados.length} / {preparar.max}</b>
@@ -1637,8 +1721,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                   </button>
                   {verPreparar && (
                     <>
-                      <p className="zm-small">Tras un Descanso Largo eliges qué conjuros {preparar.esMago ? 'de tu libro ' : ''}llevas preparados. Solo esos aparecen en tus cartas.</p>
-                      <PrepararConjuros compacto pool={preparar.pool} preparados={preparar.preparados} max={preparar.max} esMago={preparar.esMago} onCambio={onPreparar} />
+                      <p className="zm-small">{preparar.soloUno ? 'Tras cada Descanso Largo puedes cambiar UN conjuro por otro de tu lista que puedas lanzar.' : <>Tras un Descanso Largo eliges qué conjuros {preparar.esMago ? 'de tu libro ' : ''}llevas preparados. Solo esos aparecen en tus cartas.</>}</p>
+                      <PrepararConjuros compacto pool={preparar.pool} preparados={preparar.preparados} max={preparar.max} esMago={preparar.esMago} onCambio={prepararHoy} base={preparar.soloUno ? (estado.baseDL || preparar.preparados) : null} />
                     </>
                   )}
                 </div>
@@ -1721,11 +1805,11 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
 
       <SeccionMesa activo={enMesa} id="descansos" titulo="Descansos">
       <section className="zm-rests-big">
-        <button onClick={descansoCorto}>
+        <button onClick={() => { descansoCorto(); if (preparar?.memorizar) setHojaPreparar('corto'); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-1 3 2 4 2 7a2 2 0 1 1-4 0c0-1 .5-2 1-2.5C8 9 6 11.5 6 14a6 6 0 0 0 12 0c0-4.5-3-8-6-11z" /></svg>
           <b>Descanso corto</b><small>Usos de desc. corto{pact ? ' y espacios de pacto' : ''}</small>
         </button>
-        <button onClick={() => { descansoLargo(); if (preparar) setHojaPreparar(true); }}>
+        <button onClick={() => { descansoLargo(); if (preparar || trucoLinaje || maestrias) setHojaPreparar(true); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z" /></svg>
           <b>Descanso largo</b><small>PG, espacios y todos los usos{preparar ? '; puedes cambiar tus conjuros' : ''}</small>
         </button>
@@ -1733,6 +1817,9 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       </SeccionMesa>
 
       <SeccionMesa activo={enMesa} id="preparar" titulo="Preparar conjuros">
+      {!enMesa && trucoLinaje && (
+        <section className="zm-panel zm-preparar"><TrucoLinaje t={trucoLinaje} onCambio={onTrucoLinaje} /></section>
+      )}
       {!enMesa && preparar && (
         <section className="zm-panel zm-preparar">
           <button className="zm-preparar-toggle" onClick={() => setVerPreparar((v) => !v)} aria-expanded={verPreparar}>
@@ -1742,8 +1829,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           </button>
           {verPreparar && (
             <>
-              <p className="zm-small">Tras un Descanso Largo eliges qué conjuros {preparar.esMago ? 'de tu libro ' : ''}llevas preparados. Solo esos aparecen en tus cartas.</p>
-              <PrepararConjuros compacto pool={preparar.pool} preparados={preparar.preparados} max={preparar.max} esMago={preparar.esMago} onCambio={onPreparar} />
+              <p className="zm-small">{preparar.soloUno ? 'Tras cada Descanso Largo puedes cambiar UN conjuro por otro de tu lista que puedas lanzar.' : <>Tras un Descanso Largo eliges qué conjuros {preparar.esMago ? 'de tu libro ' : ''}llevas preparados. Solo esos aparecen en tus cartas.</>}</p>
+              <PrepararConjuros compacto pool={preparar.pool} preparados={preparar.preparados} max={preparar.max} esMago={preparar.esMago} onCambio={prepararHoy} base={preparar.soloUno ? (estado.baseDL || preparar.preparados) : null} />
             </>
           )}
         </section>
@@ -2582,15 +2669,19 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           </div>
         );
       })()}
-      {hojaPreparar && preparar && (
+      {hojaPreparar && (preparar || trucoLinaje || maestrias) && (hojaPreparar !== 'corto' || preparar) && (
         <div className="zm-sheet-back" onClick={(e) => e.target === e.currentTarget && setHojaPreparar(false)}>
           <section className="zm-sheet" role="dialog" aria-label="Preparar conjuros">
-            <p className="eyebrow">Descanso largo completado</p>
-            <h2>¿Cambias tus conjuros preparados?</h2>
-            <p className="zm-small">PG, espacios y usos ya se recuperaron. Marca los conjuros {preparar.esMago ? 'de tu libro ' : ''}que llevarás hoy: solo esos aparecen en tus cartas.</p>
-            <div className="zm-sheet-list">
-              <PrepararConjuros compacto pool={preparar.pool} preparados={preparar.preparados} max={preparar.max} esMago={preparar.esMago} onCambio={onPreparar} />
-            </div>
+            <p className="eyebrow">{hojaPreparar === 'corto' ? 'Descanso corto completado' : 'Descanso largo completado'}</p>
+            <h2>{hojaPreparar === 'corto' ? 'Memorizar Conjuro: ¿cambias uno?' : preparar ? (preparar.soloUno ? '¿Cambias un conjuro?' : '¿Cambias tus conjuros preparados?') : trucoLinaje ? '¿Cambias tu truco?' : '¿Cambias una maestría?'}</h2>
+            <p className="zm-small">PG, espacios y usos ya se recuperaron.{preparar ? (preparar.soloUno ? ' Puedes cambiar uno de tus conjuros por otro de tu lista.' : <> Marca los conjuros {preparar.esMago ? 'de tu libro ' : ''}que llevarás hoy: solo esos aparecen en tus cartas.</>) : ''}</p>
+            {trucoLinaje && hojaPreparar !== 'corto' && <TrucoLinaje t={trucoLinaje} onCambio={onTrucoLinaje} />}
+            {maestrias && hojaPreparar !== 'corto' && <CambioMaestria m={maestrias} usado={!!estado.maestriaDL} onCambio={(a, b) => { onMaestria?.(a, b); set({ maestriaDL: true }); }} />}
+            {preparar && (
+              <div className="zm-sheet-list">
+                <PrepararConjuros compacto pool={preparar.pool} preparados={preparar.preparados} max={preparar.max} esMago={preparar.esMago} onCambio={prepararHoy} base={hojaPreparar === 'corto' ? (estado.baseDC || preparar.preparados) : preparar.soloUno ? (estado.baseDL || preparar.preparados) : null} />
+              </div>
+            )}
             <button className="zm-cast" onClick={() => setHojaPreparar(false)}>Listo</button>
           </section>
         </div>

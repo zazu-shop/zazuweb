@@ -56,11 +56,14 @@ export function sumarDados(base, extra, n) {
 }
 
 /** Valores a un nivel de espacio: n = niveles por encima del nivel del conjuro. */
-export function alNivel(a, n = 0) {
+export function alNivel(a, n = 0, nivelAbs = 0) {
   if (!a) return null;
   n = Math.max(0, Math.trunc(n) || 0);
+  // porNivel: valores fijos desde un nivel de espacio (Arma Mágica: +2 con espacio de nivel 4, +3 con el de 6)
+  const fijo = Object.entries(a.porNivel || {}).filter(([k]) => nivelAbs >= Number(k)).sort((x, y) => Number(x[0]) - Number(y[0])).pop()?.[1] || {};
   return {
-    ...a,
+    ...a, ...fijo,
+    ...(a.hpMax ? { hpMax: a.hpMax + (a.hpMaxNivel || 0) * n } : {}),
     ...(a.temp ? { temp: a.temp + (a.tempNivel || 0) * n } : {}),
     ...(a.extra ? { extra: { ...a.extra, dmg: sumarDados(a.extra.dmg, a.extra.nivel, n) } } : {}),
     ...(a.invoca?.dano ? { invoca: { ...a.invoca, dano: sumarDados(a.invoca.dano, a.invoca.nivel, n) } } : {}),
@@ -76,6 +79,13 @@ export function textoAlLanzar(a) {
   if (!a) return [];
   const l = [];
   if (a.temp) l.push(`<b>${a.temp} PG temporales</b>${a.terminaSinTemp ? ' (termina si los pierdes)' : ''}`);
+  if (a.tempTurno) l.push(`<b>${a.tempTurno} PG temporales</b> al inicio de cada uno de tus turnos`);
+  if (a.hpMax) l.push(`<b>+${a.hpMax} PG máximos</b> (y actuales)`);
+  if (a.atqArma || a.danoArma) l.push(`<b>+${a.atqArma || 0}</b> al ataque${a.danoArma ? ` y <b>+${a.danoArma}</b> al daño` : ''} con armas (ya sumado)`);
+  if (a.ventAtq) l.push('<b>Ventaja</b> en tus tiradas de ataque');
+  if (a.ventPrueba?.length) l.push(`<b>Ventaja</b> en pruebas de ${y(a.ventPrueba.map((x) => NOM[x] || x))}`);
+  if (a.inmune?.length) l.push(`<b>Inmune</b> a ${y(a.inmune)}`);
+  (a.notas || []).forEach((t) => l.push(t));
   if (a.vel) l.push(`<b>+${a.vel} pies</b> de velocidad`);
   if (a.ventSalv?.length) l.push(`<b>Ventaja</b> en salvaciones de ${y(a.ventSalv.map((x) => NOM[x] || x))}`);
   if (a.resist?.length) l.push(`<b>Resistencia</b> a ${y(a.resist)}`);
@@ -91,17 +101,57 @@ export function textoAlLanzar(a) {
 
 /** Efecto que queda sobre ti al lanzarlo (va a «buffs» del modo mazo). null si no deja nada encima. */
 export function buffDeConjuro(c, a, n = 0) {
-  const v = alNivel(a, n);
+  const v = alNivel(a, n, (c.spellLevel || 0) + n);
   if (!v) return null;
-  const sobreTi = v.vel || v.ventSalv?.length || v.resist?.length || v.extra || v.terminaSinTemp || v.zona || v.invoca;
+  const sobreTi = v.vel || v.ventSalv?.length || v.resist?.length || v.extra || v.terminaSinTemp || v.zona || v.invoca
+    || v.atqArma || v.danoArma || v.ventAtq || v.ventPrueba?.length || v.hpMax || v.tempTurno || v.notas?.length || v.inmune?.length || v.hastaTurno;
   if (!sobreTi) return null;
   return {
     key: c.key, name: c.name, conc: !!c.conc, dur: String(c.left || '').split(' · ').slice(-1)[0] || '',
     ...(v.vel ? { vel: v.vel } : {}), ...(v.ventSalv?.length ? { ventSalv: v.ventSalv } : {}), ...(v.resist?.length ? { resist: v.resist } : {}),
     ...(v.extra ? { extra: v.extra } : {}), ...(v.terminaSinTemp ? { terminaSinTemp: true } : {}),
-    lineas: textoAlLanzar(v).filter((t) => !/PG temporales/.test(t)),
+    ...(v.atqArma ? { atqArma: v.atqArma } : {}), ...(v.danoArma ? { danoArma: v.danoArma } : {}), ...(v.ventAtq ? { ventAtq: true } : {}),
+    ...(v.ventPrueba?.length ? { ventPrueba: v.ventPrueba } : {}), ...(v.hpMax ? { hpMax: v.hpMax } : {}), ...(v.tempTurno ? { tempTurno: v.tempTurno } : {}),
+    ...(v.hastaTurno ? { hastaTurno: true } : {}),
+    lineas: textoAlLanzar(v).filter((t) => !/PG temporales<\/b>(?! al inicio)/.test(t)),
   };
 }
 
 /** Tirada de «Extras al impactar» de un efecto activo (Bolster from Death: +2d6 necrótico 1 vez por ronda). */
 export const tiradaExtraDe = (b) => (b?.extra ? { key: `buff-${b.key}`, grupo: 'Extras al impactar', name: b.name, hit: b.extra.cuando, dmg: `+${b.extra.dmg}`, tipo: b.extra.tipo || '', nota: 'mientras dure el conjuro' } : null);
+
+// ---------- Conjuros del Manual del Jugador que dejan un efecto sobre quien los recibe.
+// Mismo formato que alLanzar (el modo mazo los aplica igual). aliado: se pregunta si va sobre ti o sobre otro.
+// tempDados: PG temporales que se tiran al lanzarlo · tempTurno: 'castMod' = tu modificador de aptitud mágica
+// hastaTurno: termina al empezar tu próximo turno · notas: lo que no se calcula solo (se ve en Efectos)
+const BPS = ['contundente', 'cortante', 'perforante'];
+const TODAS = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
+export const ALLANZAR_PHB = {
+  escudo: { hastaTurno: true },
+  acelerar: { ventSalv: ['DES'], velDoble: true, notas: ['Una acción extra cada turno (solo Atacar con un ataque, Correr, Destrabarse, Esconderse o Usar un objeto)', 'Al terminar: Incapacitado hasta el final de tu próximo turno'] },
+  'favor-divino': { extra: { dmg: '1d4', tipo: 'radiante', cuando: 'cada impacto con arma' } },
+  heroismo: { aliado: true, tempTurno: 'castMod', inmune: ['Asustado'] },
+  ayuda: { aliado: true, hpMax: 5, hpMaxNivel: 5 },
+  'falsa-vida': { tempDados: '2d4+4', tempNivel: 5 },
+  'zancada-prodigiosa': { aliado: true, vel: 10 },
+  'retirada-expeditiva': { notas: ['Puedes <b>Correr</b> como Acción Adicional mientras dure'] },
+  saltar: { aliado: true, notas: ['Una vez en cada turno, saltas hasta <b>30 pies</b> gastando 10 de movimiento'] },
+  desplazamiento: { notas: ['Los ataques contra ti tienen <b>Desventaja</b> (salvo de quien no depende de la vista)'] },
+  'piel-piedra': { aliado: true, resist: BPS },
+  'arma-magica': { aliado: true, atqArma: 1, danoArma: 1, porNivel: { 4: { atqArma: 2, danoArma: 2 }, 6: { atqArma: 3, danoArma: 3 } } },
+  'arma-elemental': { aliado: true, atqArma: 1, extra: { dmg: '1d4', tipo: 'elemental (elige)', cuando: 'cada impacto con el arma' }, porNivel: { 5: { atqArma: 2, extra: { dmg: '2d4', tipo: 'elemental (elige)', cuando: 'cada impacto con el arma' } }, 7: { atqArma: 3, extra: { dmg: '3d4', tipo: 'elemental (elige)', cuando: 'cada impacto con el arma' } } } },
+  'agrandar-reducir': { aliado: true, ventSalv: ['FUE'], ventPrueba: ['FUE'], extra: { dmg: '1d4', tipo: '', cuando: 'cada impacto con arma (agrandado)' }, notas: ['Si es Reducir: Desventaja en FUE y −1d4 al daño con armas'] },
+  'manto-cruzado': { extra: { dmg: '1d4', tipo: 'radiante', cuando: 'cada impacto con arma (tú y aliados a 30 pies)' } },
+  'mortaja-espiritual': { extra: { dmg: '1d8', tipo: 'radiante, necrótico o frío', cuando: 'cada impacto a 10 pies' }, porNivel: { 5: { extra: { dmg: '2d8', tipo: 'radiante, necrótico o frío', cuando: 'cada impacto a 10 pies' } }, 7: { extra: { dmg: '3d8', tipo: 'radiante, necrótico o frío', cuando: 'cada impacto a 10 pies' } }, 9: { extra: { dmg: '4d8', tipo: 'radiante, necrótico o frío', cuando: 'cada impacto a 10 pies' } } }, notas: ['Quien recibe ese daño no recupera PG hasta tu próximo turno'] },
+  volar: { aliado: true, notas: ['Velocidad de <b>vuelo 60 pies</b>'] },
+  'proteccion-bien-mal': { aliado: true, notas: ['Aberraciones, celestiales, elementales, feéricos, infernales y muertos vivientes te atacan con <b>Desventaja</b>', 'No te pueden hechizar, asustar ni poseer esos tipos'] },
+  'custodia-muerte': { aliado: true, notas: ['La primera vez que fueras a caer a 0 PG, quedas en <b>1 PG</b> y el conjuro termina'] },
+  'libertad-movimiento': { aliado: true, notas: ['El terreno difícil no te frena, la magia no te paraliza ni te apresa', 'Escapar de un agarre o de esposas te cuesta 5 pies de movimiento'] },
+  'escudo-fuego': { notas: ['Escudo cálido: <b>Resistencia al frío</b> · escudo frío: <b>Resistencia al fuego</b>', 'Quien te pega cuerpo a cuerpo recibe <b>2d8</b> de fuego o de frío'] },
+  'invisibilidad-mayor': { aliado: true, ventAtq: true, notas: ['Los ataques contra ti tienen <b>Desventaja</b> si no te ven'] },
+  'faro-esperanza': { aliado: true, ventSalv: ['SAB'], notas: ['Ventaja en salvaciones contra muerte', 'Las curaciones que recibes dan el <b>máximo</b> de sus dados'] },
+  'aura-sagrada': { aliado: true, ventSalv: TODAS, notas: ['Los ataques contra ti tienen <b>Desventaja</b>', 'Si un infernal o muerto viviente te acierta cuerpo a cuerpo, salvación de CON o queda Cegado'] },
+  presciencia: { aliado: true, ventAtq: true, ventSalv: TODAS, ventPrueba: TODAS, notas: ['Los ataques contra ti tienen <b>Desventaja</b>'] },
+  'pasar-sin-rastro': { notas: ['Tú y los aliados a 30 pies tienen <b>+10 a Sigilo</b> y no dejan rastro'] },
+  santuario: { aliado: true, notas: ['Quien quiera atacarte o afectarte con un conjuro debe superar una salvación de SAB o elegir otro objetivo', 'Termina si atacas, lanzas un conjuro que afecta a un enemigo o haces daño'] },
+};

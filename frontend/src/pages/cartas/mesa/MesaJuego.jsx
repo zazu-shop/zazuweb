@@ -1839,6 +1839,14 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       } else setLegPend(null);
     })();
   }, [claveTurno(estado), esDm, combate]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Bendición y otros dados que duran: si quien te los dio pierde la Concentración, se van de tu mazo
+  const concAntes = useRef({});
+  const firmaConc = participantes.map((p) => `${p.id}:${p.datos?.conc || ''}`).join('|');
+  useEffect(() => {
+    const antes = concAntes.current;
+    concAntes.current = Object.fromEntries(participantes.map((p) => [p.id, p.datos?.conc || '']));
+    participantes.forEach((p) => { if (antes[p.id] && antes[p.id] !== (p.datos?.conc || '')) emitir('finConcDe', { deId: p.id, carta: antes[p.id] }); });
+  }, [firmaConc]); // eslint-disable-line react-hooks/exhaustive-deps
   // ---------- Invocaciones del club (Conjure Vermin): muerden a los enemigos que entran en su espacio o empiezan su
   // turno a 5 pies. Lo resuelve el cliente del DM (una vez por turno a cada uno): salvación, daño y condición.
   const yaMordidos = useRef(new Set());
@@ -1930,7 +1938,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
           const id = id0 === 'yo' ? mio?.id : id0;
           const t = ref.current.participantes.find((p) => p.id === id);
           if (!t) continue;
-          if (t.tipo === 'pj' && !t.datos?.prueba) await api.evento(mesaId, { tipo: 'orden', texto: `${nombre} le da ${dado.nombre} a ${t.datos?.nombre}.`, datos: { objetivo: t.id, dadoApoyo: { ...dado, de: nombre } } });
+          if (t.tipo === 'pj' && !t.datos?.prueba) await api.evento(mesaId, { tipo: 'orden', texto: `${nombre} le da ${dado.nombre} a ${t.datos?.nombre}.`, datos: { objetivo: t.id, dadoApoyo: { ...dado, de: nombre, deId: mio?.id || null, conc: !!dado.persistente } } });
           else await api.evento(mesaId, { tipo: 'nota', texto: `${nombre} le da ${dado.nombre} (+1d${dado.caras} a ${dado.cuando}) a ${t.datos?.nombre}: el DM lo suma.` });
         }
       });
