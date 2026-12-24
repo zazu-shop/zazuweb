@@ -6,7 +6,7 @@ import { cartasLiga, libroDe, libroEn, librosActivos } from '../datos/ligaT3';
 import { SIEMPRE_PREPARADOS, CONJUROS_DE_RASGO } from '../datos/dndSiempre';
 import { registrarDe, subclasePropia } from './clasePropia';
 import { registrarEspecieDe } from './especiePropia';
-import { efectosActivos, deTipo, numEfecto, esHabilidad, usosDe, textoEfecto } from './dndEfectos';
+import { efectosActivos, deTipo, numEfecto, esHabilidad, usosDe, textoEfecto, escalaPorNivel } from './dndEfectos';
 import { NOMBRE_CAR } from '../datos/caracteristicas';
 import { objetosActivos } from './baul';
 
@@ -683,6 +683,7 @@ export function fill(text, d) {
     .replace(/\s*\+\s*\{castMod\}/g, () => fmt(d.castMod))
     .replace(/\{cantrip:(d\d+)\}/g, (_, die) => `${d.cantripDice}${die}`)
     .replace(/\{castMod0\}/g, () => Math.max(0, d.castMod))
+    .replace(/\{escala:([^}]+)\}/g, (_, t) => escalaPorNivel(t, d.vals?.level ?? d.lvl)) // {escala:3=d8;10=d10;15=d12}
     .replace(/\{(\w+)\}/g, (all, k) => (d.vals[k] !== undefined ? d.vals[k] : all))
     // Pulido de números ya rellenados, para que la carta se lea limpia:
     .replace(/(\d+d\d+)\s*\+\s*0(?![\d.,])/g, '$1') // «1d8 + 0» → «1d8»
@@ -1138,6 +1139,7 @@ export function buildDeck(ch) {
       left: [s.r, s.conc && !/^Conc/i.test(dur) ? `Conc. ${dur || '1 min'}` : dur].filter(Boolean).join(' · '),
       right: auto ? fill(s.right || '', d) : dmg ? `${dmg}${s.tipoDano ? ` ${s.tipoDano}` : ''}` : s.tipo === 'salvacion' ? `CD ${d.spellDC}` : fill(s.right || '', d),
       ...(auto ? {} : { conjuroPropio: { tipo: s.tipo, salva: s.salva || 'DES', dmg, tipoDano: s.tipoDano || '' } }),
+      ...(s.alLanzar ? { alLanzar: s.alLanzar } : {}),
       prompt: artPrompt(`${ch.name}, ${d.sp.art}, lanzando el conjuro "${s.name}", efectos mágicos visibles`),
     });
   });

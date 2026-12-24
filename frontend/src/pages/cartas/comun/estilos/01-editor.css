@@ -287,3 +287,9 @@ a.zc-btn { text-decoration: none; display: inline-flex; align-items: center; }
 .zc-help summary { cursor: pointer; color: var(--gold-2); font-size: 14px; }
 .zc-help ul { margin: 6px 0 0; padding-left: 18px; columns: 2; font-size: 13px; }
 .zc-help code { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--gold-2); }
+
+/* Conjuro propio: «Al lanzarlo» (efectos automáticos) */
+.zc-draft-sub { border: 1px dashed rgba(201, 162, 39, .35); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
+.zc-draft-sub > summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.zc-draft-sub > summary small { font-size: 11px; }
+.zc-draft-sub .zc-row { flex-wrap: wrap; align-items: flex-end; }

@@ -251,7 +251,7 @@ export default function MapaTactico({
   tactico, esDm, participantes, sel, turnoIds, yoId, onElegir, onMoverFicha, planear, combate, onCambiar,
   plantillas = [], onGuardarPlantilla, onBorrarPlantilla, editando = false, onEditar, slotEditor, onDesplazar,
   onLimpiarNivel, onSacarTodos, onPostura, onRevisar, onAmbiente, onSubirFondo, onQuitarFondo, onEscena, onCampana, onBorrarMapa, campanasExtra = [], onNuevaCampana, onTraerGrupo, onPuerta, onRomper, onPista, onPedir, secretos = {}, sinNiebla = false, hora = '', declaraciones = [],
-  apuntando = false, onApuntar, onFijarArea, areasMapa = [], claveMemoria = '', pixel = true,
+  apuntando = false, onApuntar, onFijarArea, areasMapa = [], invocaciones = [], claveMemoria = '', pixel = true,
   senales = [], onSenal, magiaIlusion = [], onIlusion, onQuitarIlusion, onInvestigarIlusion, destino = null,
 }) {
   // Borrador local para editar sin esperar a la red; se publica con una pequeña espera
@@ -1339,6 +1339,20 @@ export default function MapaTactico({
               <g key={`area-${a.id}`} className={`zmt-area${a.fija ? ' is-fija' : ''}${a.fuera ? ' is-fuera' : ''}`} pointerEvents="none">
                 {a.celdas.map((k) => { const [x, y] = k.split(',').map(Number); return <rect key={k} x={x * C} y={y * C} width={C} height={C} fill={a.fuera ? 'rgba(100,116,139,.35)' : a.color} stroke={a.fuera ? '#94a3b8' : a.borde} strokeWidth="1" />; })}
                 {a.celdas[0] && (() => { const xy = a.celdas.map((k) => k.split(',').map(Number)); const y0 = Math.min(...xy.map((q) => q[1])); const xs = xy.filter((q) => q[1] === y0).map((q) => q[0]); return <text x={((Math.min(...xs) + Math.max(...xs) + 1) / 2) * C} y={y0 * C - 6} textAnchor="middle" className="zmt-area-txt">{a.etiqueta}{a.fuera ? ' · no llega' : ''}</text>; })()}
+              </g>
+            ))}
+            {/* Invocaciones de los jugadores (enjambres): una mancha de bichos en pixel que se mueve un poco */}
+            {invocaciones.filter((i) => i.tn === nv.id).map((i) => (
+              <g key={`inv-${i.id}`} className="zmt-invoca" pointerEvents="none">
+                <rect x={i.x * C + 2} y={i.y * C + 2} width={i.s * C - 4} height={i.s * C - 4} rx={C * 0.3} className="zmt-invoca-caja" />
+                <g className="zmt-invoca-bichos">
+                  {Array.from({ length: i.s * i.s * 14 }, (_, k) => {
+                    const h = Math.abs(Math.sin((k + 1) * 12.9898 + i.x * 78.233 + i.y * 37.719) * 43758.5453);
+                    const fx = h % 1; const fy = (h * 7.13) % 1;
+                    return <rect key={k} x={i.x * C + 4 + fx * (i.s * C - 10)} y={i.y * C + 4 + fy * (i.s * C - 10)} width={k % 3 ? 3 : 4} height={k % 3 ? 2 : 3} className={k % 4 ? 'is-a' : 'is-b'} />;
+                  })}
+                </g>
+                <text x={(i.x + i.s / 2) * C} y={i.y * C - 6} textAnchor="middle" className="zmt-area-txt">{i.nombre}{i.de ? ` · ${i.de}` : ''}</text>
               </g>
             ))}
             {/* Lo declarado en este turno: flecha del atacante a su objetivo */}

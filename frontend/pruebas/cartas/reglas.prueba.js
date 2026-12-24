@@ -98,6 +98,11 @@ export default function probar() {
   ok(/Sobre Grave Domain/.test(detalleDe({ key: 'sc_path-to-the-grave', kind: 'subclass', name: 'Path to the Grave', tag: 'Grave Domain · Nv 3', libro: 'rhw' })?.texto || ''), 'rasgo de subclase del club con detalle');
   ok(/Dote general/.test(detalleDe({ key: 'feat_club-cold-caster', name: 'Cold Caster', libro: 'phb' })?.texto || ''), 'dote del club marcada como PHB: se encuentra igual');
   ok(/Nivel 1 · Evocación/.test(detalleDe({ key: 'spell_x', kind: 'spell', custom: true, spellId: 'x', name: 'Frost Nova', libro: 'wow' })?.texto || ''), 'conjuro del club con detalle');
+  ok(/Sobre Sorrow Knight/.test(detalleDe({ key: 'sc_despairing-strikes', kind: 'subclass', name: 'Despairing Strikes', tag: 'Sorrow Knight · Nv 3', libro: 'ddbd' })?.texto || ''), 'Sorrow Knight (Drops): rasgo con detalle');
+  ok(/Sobre Circle of Vermin/.test(detalleDe({ key: 'sc_vermin-companions', kind: 'subclass', name: 'Vermin Companions', tag: 'Circle of Vermin · Nv 3', libro: 'ddbd' })?.texto || ''), 'Circle of Vermin (Drops): rasgo con detalle');
+  ok(/Nivel 4 · Conjuración/.test(detalleDe({ key: 'spell_cv', kind: 'spell', custom: true, spellId: 'cv', name: 'Conjure Vermin', libro: 'ddbd' })?.texto || ''), 'Conjure Vermin (Drops) con detalle');
+  ok(/Nivel 3 · Conjuración/.test(detalleDe({ key: 'spell_cf', kind: 'spell', custom: true, spellId: 'cf', name: 'Chilling Fog', libro: 'ddbd' })?.texto || ''), 'Chilling Fog (Drops) con detalle');
+  ok(/Nivel 3 · Nigromancia/.test(detalleDe({ key: 'spell_bd', kind: 'spell', custom: true, spellId: 'bd', name: 'Bolster from Death', libro: 'ddbd' })?.texto || ''), 'Bolster from Death (Drops) con detalle');
   const bg = detalleDe({ key: 'bg_alert', kind: 'background', name: 'Alerta', featId: 'alerta', trasfondo: { name: 'Ice Fisher', abilities: [], skills: [] }, libro: 'hof' });
   ok(/Diez Ciudades/.test(bg?.texto || ''), 'trasfondo del club: dote del PHB + trasfondo del libro');
   ok(/Shadowmoor/.test(detalleDe({ key: 'bg_shadowmoor-hexer', kind: 'background', name: 'Shadowmoor Hexer', trasfondo: { name: 'Shadowmoor Expert', abilities: [], skills: [] }, libro: 'lfl', desc: '' })?.texto || ''), 'trasfondo y dote del club');

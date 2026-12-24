@@ -141,14 +141,23 @@ function textoBase(e) {
   }
 }
 
-// Usos de una carta: un número, tu competencia ('prof') o el modificador de una característica (mín. 1)
+// Valor que cambia con el nivel de la clase: «3=d8;10=d10;15=d12» → el del mayor nivel alcanzado (o el primero)
+export const esEscala = (t) => /^\s*\d+\s*=/.test(String(t || ''));
+export function escalaPorNivel(t, nivel) {
+  const pares = String(t).split(/[;,]/).map((x) => x.split('=').map((y) => y.trim())).filter(([a, b]) => Number(a) > 0 && b !== undefined).sort((a, b) => Number(a[0]) - Number(b[0]));
+  if (!pares.length) return '';
+  const n = Number(nivel) || 1;
+  return (pares.filter(([a]) => Number(a) <= n).pop() || pares[0])[1];
+}
+// Usos de una carta: un número, tu competencia ('prof'), el modificador de una característica (mín. 1)
+// o una escala por nivel de clase («3=3;10=4;15=5»: 3 usos, 4 desde el nivel 10, 5 desde el 15)
 export function usosDe(u, d) {
   if (!u) return null;
-  const n = u.n === 'prof' ? d.prof : ABS.includes(u.n) ? Math.max(1, d.m[u.n]) : Number(u.n);
+  const n = u.n === 'prof' ? d.prof : ABS.includes(u.n) ? Math.max(1, d.m[u.n]) : esEscala(u.n) ? Number(escalaPorNivel(u.n, d.vals?.level ?? d.lvl)) : Number(u.n);
   if (!(n > 0)) return null;
   return { ...u, n, ...(u.n === 'prof' || ABS.includes(u.n) ? { segun: u.n } : {}) };
 }
-export const textoUsos = (u) => (!u?.n ? 'sin límite' : `${u.n === 'prof' ? 'competencia' : ABS.includes(u.n) ? `mod. ${u.n}` : u.n}/${u.rest || 'DL'}`);
+export const textoUsos = (u) => (!u?.n ? 'sin límite' : `${u.n === 'prof' ? 'competencia' : ABS.includes(u.n) ? `mod. ${u.n}` : esEscala(u.n) ? String(u.n).replace(/\s*(\d+)\s*=\s*([^;,]+)[;,]?/g, '$2 (nv $1) ').trim() : u.n}/${u.rest || 'DL'}`);
 
 // Efectos que valen ahora. Devuelve:
 //  activos: [{ e, label, nivel }] (nivel = cuánto vale «por nivel» para ese efecto) · solo los ya resueltos

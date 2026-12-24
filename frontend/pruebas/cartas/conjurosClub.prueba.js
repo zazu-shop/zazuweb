@@ -1,0 +1,82 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\pruebas\cartas\conjurosClub.prueba.js
+// Conjuros del club con efectos automáticos (alLanzar): Bolster from Death (PG temporales, velocidad, ventajas y
+// daño extra), Chilling Fog (zona con desventaja a distancia y resistencia al fuego) y Conjure Vermin (enjambre
+// que sigue, cubre y muerde). Escalado por nivel de espacio, limpieza al importar y reglas de la mesa.
+import { limpiarAlLanzar, alNivel, sumarDados, textoAlLanzar, buffDeConjuro, tiradaExtraDe } from '../../src/pages/cartas/dnd/reglas/alLanzar';
+import { TIPO_CONJURO } from '../../src/pages/cartas/dnd/reglas/bibliotecaTipos';
+import { alcanceDe } from '../../src/pages/cartas/dnd/datos/dndAlcance';
+import { zonasSobre, nieblaContra, resisteA, seguirA, junto, dentroDeInvoca, coberturaInvoca, mordiscos, mejorCobertura } from '../../src/pages/cartas/mesa/invocaciones';
+import { modoAtaque } from '../../src/pages/cartas/mesa/reglasCombate';
+
+const BOLSTER = { temp: 15, tempNivel: 5, terminaSinTemp: true, vel: 15, ventSalv: ['FUE', 'DES', 'CON'], extra: { dmg: '2d6', nivel: '1d6', tipo: 'necrótico', cuando: '1 vez por ronda' } };
+const NIEBLA = { zona: { desvDistancia: true, resist: ['fuego'], nivelPies: 10 } };
+const VERMIN = { invoca: { nombre: 'Enjambre de alimañas', casillas: 2, sigue: 15, cobertura: 2, dano: '3d10', nivel: '1d10', tipo: 'perforante', salva: 'DES', cond: 'envenenado', mitad: true } };
+
+export default function probar() {
+  let total = 0; const problemas = [];
+  const igual = (nombre, real, esperado) => { total++; if (JSON.stringify(real) !== JSON.stringify(esperado)) problemas.push(`${nombre}: da ${JSON.stringify(real)}, se esperaba ${JSON.stringify(esperado)}`); };
+  const ok = (nombre, v) => { total++; if (!v) problemas.push(nombre); };
+
+  // ---------- Datos: se conservan al importar y escalan con el espacio
+  igual('Bolster se conserva', limpiarAlLanzar(BOLSTER), BOLSTER);
+  igual('Niebla se conserva', limpiarAlLanzar(NIEBLA), NIEBLA);
+  igual('Vermin se conserva', limpiarAlLanzar(VERMIN), VERMIN);
+  igual('Basura fuera', limpiarAlLanzar({ temp: 'x', extra: { dmg: 'mucho' }, ventSalv: ['XYZ'] }), null);
+  const imp = TIPO_CONJURO.importar({ id: 'b1', version: 1, datos: { name: 'Bolster from Death', lvl: 3, tipo: 'utilidad', alLanzar: BOLSTER } });
+  igual('La biblioteca trae alLanzar', imp.alLanzar, BOLSTER);
+  igual('Dados del mismo tipo', sumarDados('2d6', '1d6', 2), '4d6');
+  igual('Dados distintos', sumarDados('2d6', '1d8', 1), '2d6+1d8');
+  const b5 = alNivel(BOLSTER, 2);
+  igual('Bolster a nivel 5: PG temporales', b5.temp, 25);
+  igual('Bolster a nivel 5: daño extra', b5.extra.dmg, '4d6');
+  igual('Vermin a nivel 6: mordisco', alNivel(VERMIN, 2).invoca.dano, '5d10');
+  igual('Niebla a nivel 5: crece 20 pies', alNivel(NIEBLA, 2).zona.masPies, 20);
+  ok('Texto de Bolster', textoAlLanzar(BOLSTER).some((t) => /Ventaja/.test(t)) && textoAlLanzar(BOLSTER).some((t) => /2d6 necrótico/.test(t)));
+  const buff = buffDeConjuro({ key: 'spell_b', name: 'Bolster from Death', conc: null, left: 'Toque · 10 min' }, BOLSTER, 1);
+  igual('Buff: velocidad, ventajas y fin sin PG', [buff.vel, buff.ventSalv, buff.terminaSinTemp], [15, ['FUE', 'DES', 'CON'], true]);
+  igual('Buff: extra a nivel 4', tiradaExtraDe(buff).dmg, '+3d6');
+  igual('Buff: el extra va en Extras al impactar', tiradaExtraDe(buff).grupo, 'Extras al impactar');
+  igual('Emanación en el alcance = aura', alcanceDe({ kind: 'spell', name: 'Chilling Fog', rango: 'Emanación 10 pies', desc: '' })?.area?.forma, 'aura');
+
+  // ---------- Mesa: un mapa abierto de 20×20
+  const nv = { id: 'n1', w: 20, h: 20, filas: Array.from({ length: 20 }, () => '.'.repeat(20)), obj: [] };
+  const nivelDe = () => nv;
+  const pj = (id, x, y, datos = {}) => ({ id, tipo: 'pj', lado: 'grupo', datos: { nombre: id, ...datos }, pos: { tn: 'n1', tx: x, ty: y } });
+  const npd = (id, x, y) => ({ id, tipo: 'npd', lado: 'enemigo', datos: { nombre: id }, pos: { tn: 'n1', tx: x, ty: y } });
+  const druida = pj('Druida', 5, 5, { apunta: { carta: 'Chilling Fog', area: { forma: 'aura', pies: 10, casillas: 2 }, zona: { desvDistancia: true, resist: ['fuego'] }, lanzada: true, fija: true, persistente: true, px: 5, py: 5, tn: 'n1' } });
+  const aliado = pj('Aliado', 6, 6);
+  const goblin = npd('Goblin', 15, 5);
+  const lejos = pj('Lejos', 12, 12);
+  const todos = [druida, aliado, goblin, lejos];
+  igual('La niebla cubre al druida', zonasSobre(druida, todos, nivelDe).length, 1);
+  igual('La niebla cubre al aliado a 5 pies', zonasSobre(aliado, todos, nivelDe).length, 1);
+  igual('Lejos no está en la niebla', zonasSobre(lejos, todos, nivelDe).length, 0);
+  igual('El goblin dispara al aliado con desventaja', nieblaContra(goblin, aliado, todos, nivelDe), 'Chilling Fog');
+  igual('Un aliado no tiene desventaja', nieblaContra(lejos, aliado, todos, nivelDe), '');
+  igual('Resistencia al fuego dentro', resisteA(aliado, 'fuego', todos, nivelDe), 'Chilling Fog');
+  igual('Sin resistencia fuera', resisteA(lejos, 'fuego', todos, nivelDe), '');
+  igual('Resistencia propia publicada', resisteA(pj('X', 0, 0, { resist: ['necrótico'] }), 'Necrótico', todos, nivelDe), 'su resistencia');
+  const m = modoAtaque({ pies: 50, conds: [], niebla: 'Chilling Fog' }, { pies: 80, largo: 320, distancia: true });
+  igual('Disparo a alguien en la niebla: desventaja', m.modo, 'desventaja');
+  igual('Cuerpo a cuerpo no cambia', modoAtaque({ pies: 5, conds: [], niebla: 'Chilling Fog' }, { pies: 5, distancia: false }).modo, 'normal');
+
+  // ---------- Enjambre: sigue, cubre y muerde
+  const inv = { carta: 'Conjure Vermin', nombre: 'Enjambre de alimañas', tn: 'n1', x: 6, y: 5, s: 2, sigue: 15, cobertura: 2, dano: '3d10', tipo: 'perforante', salva: 'DES', cd: 15, cond: 'envenenado', mitad: true };
+  const duena = pj('Duena', 5, 5, { invoca: inv });
+  ok('Junto a su dueña', junto(inv, duena));
+  igual('Le da media cobertura', coberturaInvoca(duena)?.ca, 2);
+  igual('Gana la mayor cobertura', mejorCobertura({ ca: 5, nivel: 'tres cuartos' }, coberturaInvoca(duena)).ca, 5);
+  const movida = { ...duena, pos: { tn: 'n1', tx: 9, ty: 5 } };
+  const n = seguirA(nv, inv, movida);
+  ok('La sigue y queda a su lado', n && junto({ ...inv, ...n }, movida) && !dentroDeInvoca({ ...inv, ...n }, movida));
+  const muyLejos = { ...duena, pos: { tn: 'n1', tx: 18, ty: 18 } };
+  const n2 = seguirA(nv, inv, muyLejos);
+  ok('Lejos: avanza solo 15 pies', n2 && Math.max(Math.abs(n2.x - inv.x), Math.abs(n2.y - inv.y)) <= 3);
+  const dentro = npd('Rata', 7, 6); const alLado = npd('Orco', 8, 5); const fuera = npd('Lobo', 12, 12);
+  const ps = [duena, dentro, alLado, fuera];
+  igual('Muerde al que empieza su turno al lado', mordiscos({ participantes: ps, empiezan: ['Orco', 'Lobo'] }).map((x) => x.victima.id), ['Orco']);
+  igual('Muerde al que entra', mordiscos({ participantes: ps, entran: ['Rata', 'Orco'] }).map((x) => x.victima.id), ['Rata']);
+  igual('No muerde a los aliados', mordiscos({ participantes: [...ps, pj('Amigo', 7, 5)], empiezan: ['Amigo'] }).length, 0);
+
+  return { nombre: 'Conjuros del club automáticos', total, problemas };
+}

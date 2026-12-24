@@ -2269,7 +2269,7 @@ export default function CartasDnd() {
                 portrait: ch.art?.hero || null,
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
                 especie: d.sp.name, clase: d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : d.cl.name, subclase: d.multi ? d.clasesMc.map((x) => x.sub?.name).filter(Boolean).join(' · ') : d.sub?.name || '',
-                init: d.initiative, speed: d.speed, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
+                init: d.initiative, speed: d.speed, resist: d.resist, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
                 caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls, initDesglose: d.initDesglose,
                 reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),
                 // Salvaciones, habilidades y pruebas de característica para tirar d20 desde el modo mazo

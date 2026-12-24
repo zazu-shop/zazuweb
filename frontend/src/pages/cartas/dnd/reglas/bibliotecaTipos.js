@@ -1,6 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\reglas\bibliotecaTipos.js
 // Cómo se guarda, se compara y se resume cada tipo de la biblioteca del club:
 // clase, subclase (de una clase cargada), especie, trasfondo, dote (carta personalizada) y conjuro.
+import { limpiarAlLanzar, textoAlLanzar } from './alLanzar';
 import { CLASSES, SPELLS, ORIGIN_FEATS } from '../datos/dndData';
 import { CLASE_PROPIA_VACIA } from './clasePropia';
 import { ESPECIE_PROPIA_VACIA } from './especiePropia';
@@ -130,6 +131,8 @@ const limpiarConjuro = (d) => ({
   ...(d?.c ? { c: txt(d.c, 12) } : {}), ...(d?.m ? { m: txt(d.m, 120) } : {}), ...(d?.right ? { right: txt(d.right, 60) } : {}),
   // Clases que tienen el conjuro en su lista (ids del generador: 'mago', 'clerigo'…; 'artificer' para la del club)
   ...(Array.isArray(d?.clases) && d.clases.length ? { clases: d.clases.map((c) => txt(c, 30)).filter(Boolean).slice(0, 15) } : {}),
+  // Lo que hace solo al lanzarlo (PG temporales, velocidad, ventajas, zona o invocación en la mesa)
+  ...(limpiarAlLanzar(d?.alLanzar) ? { alLanzar: limpiarAlLanzar(d.alLanzar) } : {}),
 });
 const NOM_TIPO = { ataque: 'ataque de conjuro', salvacion: 'salvación', curacion: 'curación', utilidad: 'utilidad', auto: 'leída del texto' };
 export const TIPO_CONJURO = armar({
@@ -142,6 +145,7 @@ export const TIPO_CONJURO = armar({
     { k: 'tipo', label: 'Cómo funciona', fmt: (v) => NOM_TIPO[v] || v }, { k: 'salva', label: 'Salvación' },
     { k: 'dmg', label: 'Daño o curación' }, { k: 'tipoDano', label: 'Tipo de daño' }, { k: 'desc', label: 'Texto', tipo: 'texto' },
     { k: 'clases', label: 'Clases', tipo: 'lista' },
+    { k: 'alLanzar', label: 'Al lanzarlo', fmt: (v) => (v ? textoAlLanzar(v).map((t) => t.replace(/<[^>]+>/g, '')).join(' · ') : 'nada automático') },
   ]),
   resumen: (d) => { const x = limpiarConjuro(d); return [x.lvl ? `Nivel ${x.lvl}` : 'Truco', x.t, x.r, NOM_TIPO[x.tipo], x.dmg ? `${x.dmg} ${x.tipoDano}` : '', x.conc ? 'conc.' : ''].filter(Boolean).join(' · '); },
 });

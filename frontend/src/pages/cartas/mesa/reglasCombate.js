@@ -4,6 +4,7 @@
 // un enemigo pegado, alcance largo) y la economía del turno (acción, acción adicional, reacción, ataques).
 import { hostiles, rangoPies } from './reglasMesa';
 import { distanciaT, tienePosT, coberturaT, casillasVisiblesT, luzDe, radioLuz, ocupa, claveTurno } from './reglasTablero';
+import { nieblaContra, coberturaInvoca, mejorCobertura } from './invocaciones';
 
 const NOMBRE_COND = { cegado: 'Cegado', paralizado: 'Paralizado', aturdido: 'Aturdido', inconsciente: 'Inconsciente', apresado: 'Apresado', petrificado: 'Petrificado', derribado: 'Derribado', invisible: 'Invisible' };
 export const fueraDeJuego = (p) => !!p?.datos?.caido || (p?.datos?.condiciones || []).some((c) => ['inconsciente', 'incapacitado', 'paralizado', 'aturdido', 'petrificado'].includes(c));
@@ -26,7 +27,9 @@ export function objetivosDe({ yo, participantes, estado, nivelDe, flanqueados = 
       return {
         id: p.id, nombre: p.datos?.nombre || '?', lado: p.lado, hostil: hostiles(yo.lado, p.lado), caido: !!p.datos?.caido,
         pies: distanciaT(yo, p)?.pies ?? 0,
-        cob: estado.sinCobertura ? null : coberturaT(nv, yo, p, participantes),
+        cob: estado.sinCobertura ? null : mejorCobertura(coberturaT(nv, yo, p, participantes), coberturaInvoca(p)),
+        // Dentro de una zona del club (Chilling Fog): desventaja si le disparas desde fuera de su bando
+        niebla: nieblaContra(yo, p, participantes, nivelDe),
         flanqueado: !!estado.flanqueo && flanqueados.has(p.id),
         espalda: !!estado.espalda && !!foco && !p.datos?.caido, focoNombre: foco?.datos?.nombre || '',
         conds, pegado,
@@ -51,6 +54,7 @@ export function modoAtaque(obj, alc) {
   if (alc.ataque === false) return { modo: 'normal', pro, contra, llega };
   if (alc.distancia && obj.pegado && !alc.sinDesvPegado) contra.push('disparas con un enemigo a 5 pies');
   if (llega === 'largo') contra.push(`alcance largo (más de ${alc.pies} pies)`);
+  if (alc.distancia && obj.niebla) contra.push(`está dentro de ${obj.niebla}`);
   if (!alc.distancia && obj.flanqueado) pro.push('flanqueado');
   if (obj.espalda) pro.push(`está pendiente de ${obj.focoNombre}`);
   obj.conds.forEach((c) => {

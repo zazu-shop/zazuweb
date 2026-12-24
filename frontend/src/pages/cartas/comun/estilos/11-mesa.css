@@ -1833,3 +1833,12 @@ html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-
 /* ---------- Recompensa sugerida al final de la aventura */
 .zmesa-recompensa-por { margin: 4px 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.35; }
 .zmesa-recompensa .zmesa-lbl input { width: 110px; }
+
+/* Invocaciones del club (enjambres) en el mapa */
+.zmt-invoca-caja { fill: rgba(74, 52, 30, .32); stroke: #c79a5a; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.zmt-invoca-bichos rect.is-a { fill: #2b1d12; }
+.zmt-invoca-bichos rect.is-b { fill: #8a6a3e; }
+.zmt-invoca-bichos { animation: zmt-bichos 0.9s steps(2) infinite; }
+@keyframes zmt-bichos { 0% { transform: translate(0, 0); } 50% { transform: translate(1px, -1px); } 100% { transform: translate(0, 0); } }
+@media (prefers-reduced-motion: reduce) { .zmt-invoca-bichos { animation: none; } }
+.zmesa-quitar-area.is-invoca { border-color: #c79a5a; }

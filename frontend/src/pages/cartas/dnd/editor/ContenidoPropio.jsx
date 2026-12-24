@@ -6,6 +6,8 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import { libroDe, libroEn, opcionesLibro, prohibidoLiga } from '../datos/ligaT3';
 import { TIPO_CONJURO } from '../reglas/bibliotecaTipos';
 import { ESCUELAS } from '../reglas/dndEfectos';
+import EditorAlLanzar from './EditorAlLanzar';
+import { limpiarAlLanzar } from '../reglas/alLanzar';
 import { claveNombre } from '../reglas/bibliotecaDiff';
 import { BuscarEnClub, ClubDeItem, LibrosCtx } from '../biblioteca/BibliotecaDnd';
 import { listarBibliotecaConDatos } from '../../../../lib/cartasService';
@@ -82,9 +84,12 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
   const set = (patch) => setDraft((x) => ({ ...x, ...patch }));
   const guardar = () => {
     if (!draft?.name?.trim()) return;
+    const al = limpiarAlLanzar(draft.alLanzar);
+    const listo = { ...draft, alLanzar: al || undefined };
+    if (!al) delete listo.alLanzar;
     update((c) => {
       const l = c.customSpells || [];
-      return { customSpells: l.some((x) => x.id === draft.id) ? l.map((x) => (x.id === draft.id ? draft : x)) : [...l, draft] };
+      return { customSpells: l.some((x) => x.id === listo.id) ? l.map((x) => (x.id === listo.id ? listo : x)) : [...l, listo] };
     });
     setDraft(null);
   };
@@ -216,6 +221,7 @@ export function ConjurosPropios({ ch, d, update, ligaOn, userId, setMsg }) {
             </div>
           )}
           <label className="zc-field"><span>Texto de la carta (admite &lt;b&gt;negrita&lt;/b&gt;)</span><textarea rows="4" value={draft.desc} onChange={(e) => set({ desc: e.target.value })} /></label>
+          <EditorAlLanzar valor={draft.alLanzar} onCambiar={(v) => set({ alLanzar: v })} />
           <label className="zc-field"><span>Libro</span>
             <select value={draft.libro || ''} onChange={(e) => set({ libro: e.target.value })}>
               <option value="">—</option>

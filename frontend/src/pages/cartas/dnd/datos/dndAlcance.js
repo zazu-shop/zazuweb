@@ -62,7 +62,7 @@ export function alcanceDe(card) {
   if ((m = r.match(/^Cono\s+(\d+)/i) || texto.match(/cono de (\d+) pies/i))) area = { forma: 'cono', pies: +m[1] };
   else if ((m = r.match(/^L[ií]nea\s+(\d+)/i) || texto.match(/l[ií]nea de (\d+) pies/i))) area = { forma: 'linea', pies: +m[1], ancho: /relámpago|relampago/i.test(card.name) ? 5 : 5 };
   else if ((m = r.match(/^Cubo\s+(\d+)/i) || texto.match(/cubo de (\d+) pies/i))) area = { forma: 'cubo', pies: +m[1] };
-  else if ((m = r.match(/^Aura\s+(\d+)/i) || texto.match(/aura de (\d+) pies/i))) area = { forma: 'aura', pies: +m[1] };
+  else if ((m = r.match(/^(?:Aura|Emanaci[oó]n)\s+(\d+)/i) || texto.match(/(?:aura|emanaci[oó]n) de (\d+) pies/i))) area = { forma: 'aura', pies: +m[1] };
   else if ((m = buscar(/esferas? de (\d+) pies/i))) area = { forma: 'esfera', pies: +m[1] };
   else if ((m = buscar(/cilindro de (\d+) pies/i))) area = { forma: 'cilindro', pies: +m[1] };
   else if ((m = buscar(/radio de (\d+) pies/i))) area = { forma: 'esfera', pies: +m[1] };

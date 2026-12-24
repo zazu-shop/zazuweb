@@ -6,6 +6,7 @@ import { rutasT, distanciaT, tienePosT, coberturaT, tieneLineaVision, tamanoCasi
 import { hostiles, fuera, pctSalud } from './reglasMesa';
 import { leerSalvacion } from './grupal';
 import { esGuarida } from './guarida';
+import { nieblaContra } from './invocaciones';
 
 // ---------- Azar con semilla (para que las pruebas den siempre lo mismo)
 export function azar(semilla = Date.now()) {
@@ -110,7 +111,7 @@ export function planTurno({ yo, participantes, nv, ataques, nAtaques = 1, veloci
   if (prefiereLejos) {
     const corto = Number(distancia[5]) || 30; const largo = Number(distancia[6]) || corto;
     const ve = cobertura?.nivel !== 'total' && tieneLineaVision(nv, yo.pos.tx, yo.pos.ty, objetivo.pos.tx, objetivo.pos.ty);
-    if (ve && dObj <= largo) return { accion: 'atacar', objetivo, mover: null, golpes: Array.from({ length: n }, () => ({ arma: distancia, objetivoId: objetivo.id, desventaja: dObj > corto || pegado })), texto: `dispara a ${objetivo.datos?.nombre}` };
+    if (ve && dObj <= largo) return { accion: 'atacar', objetivo, mover: null, golpes: Array.from({ length: n }, () => ({ arma: distancia, objetivoId: objetivo.id, desventaja: dObj > corto || pegado || !!nieblaContra(yo, objetivo, participantes, () => nv) })), texto: `dispara a ${objetivo.datos?.nombre}` };
     // Acercarse hasta tenerlo a tiro (o verlo)
     const r = rutaReal(nv, yo, objetivo.pos.tx, objetivo.pos.ty, participantes) || null;
     const camino = r?.camino || [];

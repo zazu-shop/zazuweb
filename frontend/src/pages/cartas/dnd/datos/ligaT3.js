@@ -159,6 +159,7 @@ export const LIBROS = [
   { id: 'au', name: 'Arcana Unleashed', abrev: 'AU' },
   { id: 'wow', name: 'Dungeons & Dragons: World of Warcraft', abrev: 'WoW' },
   { id: 'nf', name: "Netheril's Fall", abrev: 'NF' }, // la guía de la T3 lo cuenta entre los libros para crear personajes
+  { id: 'ddbd', name: 'D&D Beyond Drops', abrev: 'DDB' }, // contenido digital mensual de D&D Beyond (Sorrow Knight…); el club lo permite en la Liga
   // Solo en D&D 2024 libre: la Liga no los permite (con la Liga activa no se ofrecen y lo que los use queda marcado)
   { id: '2014', name: 'Libros de 2014', abrev: '2014', soloGeneral: true },
   { id: 'otro', name: 'Otro / casero', abrev: '' },
