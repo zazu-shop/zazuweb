@@ -1,48 +1,180 @@
-// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\reglas\baul.js
-// Datos y cuentas del baúl del personaje: experiencia (tabla del PHB 2024), monedas y objetos.
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\mazo\Baul.jsx
+// Baúl del personaje (modo mazo): experiencia, monedas y objetos que quiere conservar.
+// Se guarda dentro del personaje (ch.baul), así que viaja con él a la cuenta, a la ficha y al resumen.
+import { useState } from 'react';
+import { MONEDAS, XP_NIVEL, ORO_CLASE, ORO_TRASFONDO, MAX_SINTONIA, baulVacio, nivelPorXp, sintonizados, totalEnOro } from '../reglas/baul';
 
-// XP total necesaria para cada nivel (índice 0 = nivel 1)
-export const XP_NIVEL = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+const IconoBaul = () => (
+  <svg className="zm-baul-ico" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 10a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v1H3z" />
+    <path d="M3 11h18v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+    <path d="M7 5.5V20M17 5.5V20" />
+    <rect x="10" y="9.5" width="4" height="4" rx=".6" />
+  </svg>
+);
 
-// Monedas de mayor a menor valor; «po» = valor en piezas de oro
-export const MONEDAS = [
-  { id: 'pp', abrev: 'pp', nombre: 'Piezas de platino', po: 10 },
-  { id: 'po', abrev: 'po', nombre: 'Piezas de oro', po: 1 },
-  { id: 'pe', abrev: 'pe', nombre: 'Piezas de electro', po: 0.5 },
-  { id: 'pa', abrev: 'pa', nombre: 'Piezas de plata', po: 0.1 },
-  { id: 'pc', abrev: 'pc', nombre: 'Piezas de cobre', po: 0.01 },
-];
+const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+const miles = (n) => Number(n || 0).toLocaleString('es');
 
-// Oro inicial si se elige «solo oro» (opción B) en el equipo de clase (PHB 2024); el trasfondo da 50 po en su opción B
-export const ORO_CLASE = { barbaro: 75, bardo: 90, clerigo: 110, druida: 50, guerrero: 155, monje: 50, paladin: 150, explorador: 150, picaro: 100, hechicero: 50, brujo: 100, mago: 55 };
-export const ORO_TRASFONDO = 50;
+export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = true, onCambio, onSubirNivel, onAMochila = null }) {
+  const baul = { ...baulVacio(), ...(crudo || {}), monedas: { ...baulVacio().monedas, ...(crudo?.monedas || {}) } };
+  const [abierto, setAbierto] = useState(false);
+  const [xpMas, setXpMas] = useState('');
+  const [moneda, setMoneda] = useState('po');
+  const [cant, setCant] = useState('');
+  const [nuevo, setNuevo] = useState({ nombre: '', cant: 1 });
+  const [aviso, setAviso] = useState('');
+  const [avisoObj, setAvisoObj] = useState('');
 
-export const baulVacio = () => ({ xp: 0, monedas: { pp: 0, po: 0, pe: 0, pa: 0, pc: 0 }, objetos: [] });
+  const cambiar = (patch) => onCambio({ ...baul, ...patch });
 
-export function nivelPorXp(xp) {
-  let n = 1;
-  XP_NIVEL.forEach((min, i) => { if ((Number(xp) || 0) >= min) n = i + 1; });
-  return n;
-}
+  // ---- Experiencia
+  // Nunca menos que el mínimo de tu nivel: un nivel 3 empieza con 900 XP aunque no haya anotado nada
+  const xp = Math.max(num(baul.xp), XP_NIVEL[Math.max(0, nivel - 1)]);
+  const nivelXp = nivelPorXp(xp);
+  const sig = nivel < 20 ? XP_NIVEL[nivel] : null; // XP para el nivel siguiente al actual
+  const desde = XP_NIVEL[Math.max(0, nivel - 1)];
+  const pct = sig == null ? 100 : Math.max(0, Math.min(100, ((xp - desde) / (sig - desde)) * 100));
+  const sumarXp = (signo) => {
+    const n = num(xpMas);
+    if (!n) return;
+    cambiar({ xp: Math.max(0, xp + signo * n) });
+    setXpMas('');
+  };
 
-export const totalEnOro = (monedas = {}) => MONEDAS.reduce((t, m) => t + (Number(monedas[m.id]) || 0) * m.po, 0);
+  // ---- Monedas
+  const moverMonedas = (signo) => {
+    const n = num(cant);
+    if (!n) return;
+    const actual = num(baul.monedas[moneda]);
+    if (signo < 0 && n > actual) { setAviso(`Solo tienes ${miles(actual)} ${MONEDAS.find((m) => m.id === moneda).abrev}.`); return; }
+    setAviso('');
+    cambiar({ monedas: { ...baul.monedas, [moneda]: actual + signo * n } });
+    setCant('');
+  };
 
-// «1.250 XP · 37 po, 5 pa · Poción de curación ×2, Cuerda (15 m)» para la ficha y el resumen
-export function baulTexto(baul) {
-  if (!baul) return null;
-  const xp = Number(baul.xp) || 0;
-  const monedas = MONEDAS.filter((m) => Number(baul.monedas?.[m.id]) > 0).map((m) => `${Number(baul.monedas[m.id]).toLocaleString('es')} ${m.abrev}`);
-  const objetos = (baul.objetos || []).filter((o) => o.nombre).map((o) => `${o.nombre}${o.cant > 1 ? ` ×${o.cant}` : ''}${o.nota ? ` (${o.nota})` : ''}`);
-  if (!xp && !monedas.length && !objetos.length) return null;
-  return { xp, monedas, objetos };
-}
+  // ---- Objetos
+  const objetos = baul.objetos || [];
+  const agregar = () => {
+    const nombre = nuevo.nombre.trim();
+    if (!nombre) return;
+    cambiar({ objetos: [...objetos, { id: `o${Date.now()}`, nombre, cant: Math.max(1, num(nuevo.cant)), nota: '' }] });
+    setNuevo({ nombre: '', cant: 1 });
+  };
+  const editarObj = (id, patch) => cambiar({ objetos: objetos.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
+  const quitarObj = (id) => cambiar({ objetos: objetos.filter((o) => o.id !== id) });
 
-// ---------- Objetos mágicos
-// Un objeto del baúl puede ser mágico: { magico: true, sintonia: bool, sintonizado: bool, bonos: { ca, salv, conj } }
-// Sus bonos valen si no pide sintonía o si está sintonizado (máximo 3 sintonizados a la vez).
-export const MAX_SINTONIA = 3;
-export const sintonizados = (baul) => (baul?.objetos || []).filter((o) => o.magico && o.sintonia && o.sintonizado).length;
-export function objetosActivos(baul) {
-  return (baul?.objetos || []).filter((o) => o.magico && (!o.sintonia || o.sintonizado))
-    .map((o) => ({ nombre: o.nombre || 'Objeto mágico', ca: Number(o.bonos?.ca) || 0, salv: Number(o.bonos?.salv) || 0, conj: Number(o.bonos?.conj) || 0 }));
+  const oro = totalEnOro(baul.monedas);
+  return (
+    <details className="zm-panel zm-baul" open={abierto} onToggle={(e) => setAbierto(e.currentTarget.open)}>
+      <summary className="zm-ef-sum">
+        <IconoBaul />
+        <span className="eyebrow">Baúl</span>
+        <small>{miles(xp)} XP · {miles(Math.floor(oro))} po{objetos.length ? ` · ${objetos.length} objeto${objetos.length > 1 ? 's' : ''}` : ''}</small>
+        {nivelXp > nivel && <b className="zm-ef-n" title="Tienes XP para subir de nivel"><svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: 13, height: 13, fill: 'none', stroke: 'currentColor', strokeWidth: 3 }}><path d="M12 19V5M5 12l7-7 7 7" /></svg></b>}
+        <svg className="zm-ef-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+
+      {/* Experiencia */}
+      <section className="zm-baul-sec">
+        <h4>Experiencia</h4>
+        <div className="zm-baul-xp">
+          <b>{miles(xp)}</b><span>XP</span>
+          <small>{sig == null ? 'Nivel máximo' : xp >= sig ? `Alcanzas el nivel ${nivelXp}` : `faltan ${miles(sig - xp)} para nivel ${nivel + 1}`}</small>
+        </div>
+        <div className="zm-baul-barra" role="progressbar" aria-valuemin={desde} aria-valuemax={sig ?? xp} aria-valuenow={xp} aria-label="Experiencia hacia el siguiente nivel"><i style={{ width: `${pct}%` }} /></div>
+        <div className="zm-baul-fila">
+          <input type="number" inputMode="numeric" min="0" placeholder="XP" value={xpMas} onChange={(e) => setXpMas(e.target.value)} aria-label="Experiencia ganada o a quitar" />
+          <button className="zm-baul-btn" onClick={() => sumarXp(1)}>Ganar</button>
+          <button className="zm-baul-btn is-tenue" onClick={() => sumarXp(-1)}>Quitar</button>
+        </div>
+        {nivelXp > nivel && (
+          <div className="zm-baul-subir">
+            <p>Tu experiencia alcanza el <b>nivel {nivelXp}</b>.{puedeSubir ? ' Al subir se abre el editor para que elijas lo que da el nivel nuevo.' : ' Sube de nivel desde el editor (multiclase: eliges en qué clase).'}</p>
+            {onSubirNivel && <button className="zm-baul-btn" onClick={() => onSubirNivel(puedeSubir ? nivel + 1 : null)}>{puedeSubir ? `Subir a nivel ${nivel + 1}` : 'Ir al editor'}</button>}
+          </div>
+        )}
+      </section>
+
+      {/* Monedas */}
+      <section className="zm-baul-sec">
+        <h4>Monedas <small>≈ {miles(Math.floor(oro * 100) / 100)} po en total</small></h4>
+        <div className="zm-baul-monedas" role="radiogroup" aria-label="Moneda">
+          {MONEDAS.map((m) => (
+            <button key={m.id} role="radio" aria-checked={moneda === m.id} className={`zm-moneda is-${m.id}${moneda === m.id ? ' is-on' : ''}`} onClick={() => setMoneda(m.id)} title={m.nombre}>
+              <i aria-hidden="true" />
+              <b>{miles(num(baul.monedas[m.id]))}</b>
+              <small>{m.abrev}</small>
+            </button>
+          ))}
+        </div>
+        <div className="zm-baul-fila">
+          <input type="number" inputMode="numeric" min="0" placeholder={MONEDAS.find((m) => m.id === moneda).abrev} value={cant} onChange={(e) => setCant(e.target.value)} aria-label={`Cantidad de ${MONEDAS.find((m) => m.id === moneda).nombre}`} />
+          <button className="zm-baul-btn" onClick={() => moverMonedas(1)}>Ganar</button>
+          <button className="zm-baul-btn is-tenue" onClick={() => moverMonedas(-1)}>Gastar</button>
+        </div>
+        {aviso && <p className="zm-small zm-baul-aviso" role="status">{aviso}</p>}
+        {totalEnOro(baul.monedas) === 0 && !(baul.objetos || []).length && (
+          <div className="zm-baul-subir">
+            <p>¿Recién creado? Si elegiste <b>solo oro</b> como equipo inicial: {ORO_CLASE[claseId] ? <><b>{ORO_CLASE[claseId]} po</b> de la clase y </> : ''}<b>{ORO_TRASFONDO} po</b> del trasfondo (opción B del PHB 2024).</p>
+            <button className="zm-baul-btn" onClick={() => cambiar({ monedas: { ...baul.monedas, po: (ORO_CLASE[claseId] || 0) + ORO_TRASFONDO } })}>Sumar oro inicial</button>
+          </div>
+        )}
+      </section>
+
+      {/* Objetos */}
+      <section className="zm-baul-sec">
+        <h4>Objetos <small>lo que quieres conservar{sintonizados(baul) ? ` · ${sintonizados(baul)}/${MAX_SINTONIA} sintonizados` : ''}</small></h4>
+        {!objetos.length && <p className="zm-small">Vacío (y no muerde).</p>}
+        <ul className="zm-baul-objs">
+          {objetos.map((o) => (
+            <li key={o.id}>
+              <div className="zm-baul-obj">
+                <input className="zm-baul-nombre" value={o.nombre} onChange={(e) => editarObj(o.id, { nombre: e.target.value })} aria-label="Nombre del objeto" />
+                <div className="zm-baul-cant">
+                  <button onClick={() => (o.cant > 1 ? editarObj(o.id, { cant: o.cant - 1 }) : quitarObj(o.id))} aria-label={o.cant > 1 ? `Uno menos de ${o.nombre}` : `Quitar ${o.nombre}`}>−</button>
+                  <b>{o.cant}</b>
+                  <button onClick={() => editarObj(o.id, { cant: o.cant + 1 })} aria-label={`Uno más de ${o.nombre}`}>+</button>
+                </div>
+                {onAMochila && !o.magico && (
+                  <button className="zmo-al-baul" title="Llevarlo encima (cuenta su peso)" onClick={() => { const err = onAMochila(o); setAvisoObj(err || ''); }}>A la mochila</button>
+                )}
+                <button className="zm-baul-x" onClick={() => quitarObj(o.id)} aria-label={`Sacar ${o.nombre} del baúl`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </div>
+              <input className="zm-baul-nota" value={o.nota || ''} placeholder="Nota (cargas, de dónde salió…)" onChange={(e) => editarObj(o.id, { nota: e.target.value })} aria-label={`Nota de ${o.nombre}`} />
+              <div className="zm-baul-magia">
+                <label><input type="checkbox" checked={!!o.magico} onChange={(e) => editarObj(o.id, { magico: e.target.checked })} /> Mágico</label>
+                {o.magico && (
+                  <>
+                    <label><input type="checkbox" checked={!!o.sintonia} onChange={(e) => editarObj(o.id, { sintonia: e.target.checked, sintonizado: e.target.checked ? o.sintonizado : false })} /> Pide sintonía</label>
+                    {o.sintonia && (
+                      <button className={`zm-sinto${o.sintonizado ? ' is-on' : ''}`} disabled={!o.sintonizado && sintonizados(baul) >= MAX_SINTONIA}
+                        onClick={() => editarObj(o.id, { sintonizado: !o.sintonizado })} title={!o.sintonizado && sintonizados(baul) >= MAX_SINTONIA ? `Ya tienes ${MAX_SINTONIA} objetos sintonizados` : 'La sintonía se hace en un Descanso Corto'}>
+                        {o.sintonizado ? 'Sintonizado' : 'Sintonizar'}
+                      </button>
+                    )}
+                    <div className="zm-baul-bonos" title="Bonos que suma mientras funciona (sin sintonía o sintonizado)">
+                      {[['ca', 'CA'], ['salv', 'Salvaciones'], ['conj', 'CD y ataque de conjuros']].map(([k, l]) => (
+                        <label key={k}><span>{l}</span>
+                          <input type="number" min="0" max="5" value={o.bonos?.[k] || ''} placeholder="+0" onChange={(e) => editarObj(o.id, { bonos: { ...(o.bonos || {}), [k]: Math.max(0, Math.min(5, Number(e.target.value) || 0)) } })} aria-label={`Bono a ${l} de ${o.nombre}`} />
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {avisoObj && <p className="zm-small zm-baul-aviso" role="status">{avisoObj}</p>}
+        <div className="zm-baul-fila zm-baul-nuevo">
+          <input placeholder="Nuevo objeto" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && agregar()} aria-label="Nombre del objeto nuevo" />
+          <input type="number" inputMode="numeric" min="1" value={nuevo.cant} onChange={(e) => setNuevo({ ...nuevo, cant: e.target.value })} aria-label="Cantidad" />
+          <button className="zm-baul-btn" onClick={agregar}>Guardar</button>
+        </div>
+      </section>
+    </details>
+  );
 }

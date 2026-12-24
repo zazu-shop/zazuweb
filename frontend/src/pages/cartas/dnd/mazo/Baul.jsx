@@ -16,14 +16,15 @@ const IconoBaul = () => (
 const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
 const miles = (n) => Number(n || 0).toLocaleString('es');
 
-export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = true, onCambio, onSubirNivel }) {
+export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = true, onCambio, onSubirNivel, onAMochila = null, abiertoInicial = false }) {
   const baul = { ...baulVacio(), ...(crudo || {}), monedas: { ...baulVacio().monedas, ...(crudo?.monedas || {}) } };
-  const [abierto, setAbierto] = useState(false);
+  const [abierto, setAbierto] = useState(abiertoInicial);
   const [xpMas, setXpMas] = useState('');
   const [moneda, setMoneda] = useState('po');
   const [cant, setCant] = useState('');
   const [nuevo, setNuevo] = useState({ nombre: '', cant: 1 });
   const [aviso, setAviso] = useState('');
+  const [avisoObj, setAvisoObj] = useState('');
 
   const cambiar = (patch) => onCambio({ ...baul, ...patch });
 
@@ -135,6 +136,9 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                   <b>{o.cant}</b>
                   <button onClick={() => editarObj(o.id, { cant: o.cant + 1 })} aria-label={`Uno más de ${o.nombre}`}>+</button>
                 </div>
+                {onAMochila && !o.magico && (
+                  <button className="zmo-al-baul" title="Llevarlo encima (cuenta su peso)" onClick={() => { const err = onAMochila(o); setAvisoObj(err || ''); }}>A la mochila</button>
+                )}
                 <button className="zm-baul-x" onClick={() => quitarObj(o.id)} aria-label={`Sacar ${o.nombre} del baúl`}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
@@ -164,6 +168,7 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
             </li>
           ))}
         </ul>
+        {avisoObj && <p className="zm-small zm-baul-aviso" role="status">{avisoObj}</p>}
         <div className="zm-baul-fila zm-baul-nuevo">
           <input placeholder="Nuevo objeto" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && agregar()} aria-label="Nombre del objeto nuevo" />
           <input type="number" inputMode="numeric" min="1" value={nuevo.cant} onChange={(e) => setNuevo({ ...nuevo, cant: e.target.value })} aria-label="Cantidad" />

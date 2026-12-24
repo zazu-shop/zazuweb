@@ -13,6 +13,7 @@ import EditorEfectos, { EleccionesEfectos } from './editor/EditorEfectos';
 import { SelectorUsos } from './editor/EditorRasgos';
 import PanelLibros from './editor/PanelLibros';
 import Mochila from './mazo/Mochila';
+import { cargaDe, noCabe, itemDelBaul } from './reglas/mochila';
 import Biblioteca, { LibrosCtx, useListaClub } from './biblioteca/BibliotecaDnd';
 import { TIPO_CLASE, TIPO_ESPECIE, tipoSubclase } from './reglas/bibliotecaTipos';
 import { CLASE_PROPIA_VACIA } from './reglas/clasePropia';
@@ -60,6 +61,7 @@ const EditorArte = lazy(importarSeguro(() => import('../comun/componentes/Editor
 const MesaJuego = lazy(importarSeguro(() => import('../mesa/MesaJuego')));
 const EntrarMesa = lazy(importarSeguro(() => import('../mesa/EntrarMesa')));
 const SubirNivel = lazy(importarSeguro(() => import('./editor/SubirNivel')));
+const MazoDefinitivo = lazy(importarSeguro(() => import('./admin/MazoDefinitivo')));
 import { NOMBRE_CAR } from './datos/caracteristicas';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
@@ -133,6 +135,7 @@ export default function CartasDnd() {
   const closeMazo = () => { if (window.history.length > 1) window.history.back(); else setParams((p) => { p.delete('mazo'); return p; }, { replace: true }); };
   const { session, cargando: cargandoAuth, esAdmin } = useAuth();
   const [pregenAbierta, setPregenAbierta] = useState(false); // personajes pregenerados
+  const [definitivo, setDefinitivo] = useState(false); // deck definitivo (administradores)
   const [subida, setSubida] = useState(null); // nivel al que acaba de subir (asistente)
   // «Mis personajes»: inicio para quien tiene cuenta y al menos un personaje guardado (se muestra al entrar)
   // Al entrar siempre se ve «Mis personajes» (los de la cuenta y los de este navegador); la configuración solo
@@ -758,6 +761,11 @@ export default function CartasDnd() {
             {(
               <button className="zc-btn zc-btn-ghost zc-btn-icon zc-btn-pregen" onClick={() => { setInicio(true); setForzarEditor(false); window.scrollTo({ top: 0 }); }} title="Mis personajes" aria-label="Mis personajes">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="1.2" /><rect x="13.5" y="3" width="7.5" height="9" rx="1.2" /><rect x="3" y="14" width="7.5" height="7" rx="1.2" /><rect x="13.5" y="14" width="7.5" height="7" rx="1.2" /></svg>
+              </button>
+            )}
+            {esAdmin && (
+              <button className="zc-btn zc-btn-ghost zc-btn-icon" onClick={() => setDefinitivo(true)} title="Deck definitivo: todas las cartas para revisarlas (solo administradores)" aria-label="Deck definitivo">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="10" height="14" rx="1.5" /><rect x="8" y="7" width="10" height="14" rx="1.5" /><path d="M11 12h4M11 15h4" /></svg>
               </button>
             )}
             <button className="zc-btn zc-btn-ghost zc-btn-icon zc-btn-pregen" onClick={() => setPregenAbierta(true)} title="Pregenerados: personajes listos para jugar" aria-label="Personajes pregenerados">
@@ -2164,7 +2172,7 @@ export default function CartasDnd() {
           {esCelular && <button className="zc-link no-print zc-deck-ocultar" onClick={() => setVerMazoCel(false)}>Ocultar cartas</button>}
           <div className="zc-deck-head no-print">
             <h2>{ch.name}</h2>
-            <span>{d.sp.name} · {d.cl.name} {d.lvl} · {cards.length - hiddenCount} cartas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}{d.scoresDefault ? <b className="zc-warn"> · características por defecto: cópialas en el paso 3</b> : null}</span>
+            <span>{faltaEsp ? 'Especie por elegir' : d.sp.name} · {faltaClase ? 'clase por elegir' : `${d.cl.name} ${d.lvl}`} · {faltaEsp || faltaClase ? 0 : cards.length - hiddenCount} cartas{hiddenCount ? ` · ${hiddenCount} ocultas` : ''}{d.scoresDefault ? <b className="zc-warn"> · características por defecto: cópialas en el paso 3</b> : null}</span>
             {hiddenCount > 0 && (
               <button className="zc-link" onClick={() => setShowHidden((v) => !v)}>{showHidden ? 'Esconder ocultas' : 'Ver ocultas'}</button>
             )}
@@ -2346,11 +2354,20 @@ export default function CartasDnd() {
               baul={ch.baul || null}
               onBaul={baulEnMesa}
               mochila={<Mochila ch={ch} d={d} onCambio={equipoEnMesa} />}
+              aMochila={(o) => {
+                // Del baúl a la mochila: con el peso anotado al guardarlo, o el del objeto del catálogo con ese nombre
+                const it = itemDelBaul(o);
+                const err = noCabe(cargaDe(ch, d), it.peso * it.cant);
+                if (err) return err;
+                const baul = ch.baul || {};
+                equipoEnMesa({ baul: { ...baul, objetos: (baul.objetos || []).filter((x) => x.id !== o.id) }, mochila: { ...(ch.mochila || {}), items: [...(ch.mochila?.items || []), it] } });
+                return '';
+              }}
               onSubirNivel={subirNivelEnMesa}
               nube={userId && ch.cloudId && !ch.isExample ? { leer: () => leerPartida(ch.cloudId), guardar: (estado) => guardarPartida(ch.cloudId, estado) } : null}
               stats={{
                 senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
-                nivel: d.lvlTotal, puedeSubir: !d.multi, claseId: ch.classId,
+                nivel: d.lvlTotal, puedeSubir: !d.multi, claseId: ch.classId, nivelesClase: d.multi ? Object.fromEntries(d.clasesMc.map((x) => [x.classId, x.level])) : { [ch.classId]: d.lvl },
                 hpMax: d.hp, ac: d.ac, acMagoDelta: d.acMagoDelta, slots: d.slots, pact: d.pact,
                 // Para los estados del modo mazo (Furia, Arma Sagrada, Forma Salvaje…)
                 // Dados de golpe por tamaño (multiclase: se juntan los del mismo dado)
@@ -2392,6 +2409,7 @@ export default function CartasDnd() {
           <MesaJuego key={mesaId} mesaId={mesaId} publico={publicoMesa} arteLocal={arteReal(ch)} onSalir={salirMesa} onSlot={setSlotMesa} onSlotCartas={setSlotCartas} onSlotGrande={setSlotGrande} />
         </Suspense>
       )}
+      {definitivo && <Suspense fallback={null}><MazoDefinitivo onCerrar={() => setDefinitivo(false)} /></Suspense>}
       {subida && !mazoOpen && (
         <Suspense fallback={null}><SubirNivel ch={ch} hasta={subida} update={update} onCerrar={() => setSubida(null)}
           onIr={(paso) => { setSubida(null); setInicio(false); setStep(paso); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); }} /></Suspense>

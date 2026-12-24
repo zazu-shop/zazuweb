@@ -35,13 +35,13 @@
 .zc-sello-clase { position: absolute; top: 34px; right: 10px; z-index: 3; padding: 1px 6px; border-radius: 3px; font: 700 10px/1.4 'JetBrains Mono', monospace; letter-spacing: .06em;
   color: #fff; background: var(--sc); border: 1px solid rgba(255, 255, 255, .55); box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
 
-.zmc { margin-top: 14px; }
-.zmc.is-on { border-color: rgba(232, 196, 104, .55); }
-.zmc-fila { display: grid; grid-template-columns: 1.3fr auto 1.3fr auto; gap: 10px; align-items: end; padding: 10px; border: 1px solid rgba(232, 196, 104, .2); border-radius: 4px; background: rgba(11, 7, 16, .35); }
-.zmc-gana { grid-column: 1 / -1; }
-.zmc-quitar { height: 40px; }
+.zmcl { margin-top: 14px; }
+.zmcl.is-on { border-color: rgba(232, 196, 104, .55); }
+.zmcl-fila { display: grid; grid-template-columns: 1.3fr auto 1.3fr auto; gap: 10px; align-items: end; padding: 10px; border: 1px solid rgba(232, 196, 104, .2); border-radius: 4px; background: rgba(11, 7, 16, .35); }
+.zmcl-gana { grid-column: 1 / -1; }
+.zmcl-quitar { height: 40px; }
 .zc-nivel-total { font-size: 11px; opacity: .8; text-transform: none; letter-spacing: 0; }
-@media (max-width: 640px) { .zmc-fila { grid-template-columns: 1fr 1fr; } .zmc-fila .zc-field:last-of-type { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .zmcl-fila { grid-template-columns: 1fr 1fr; } .zmcl-fila .zc-field:last-of-type { grid-column: 1 / -1; } }
 
 /* ---------- Ajustes de editor (escritorio más ancho, celular más liviano) */
 @media (min-width: 1200px) { .zc-layout { grid-template-columns: minmax(460px, 620px) 1fr; } }

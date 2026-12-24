@@ -6,6 +6,7 @@ import { libroDe, librosUsadosTexto } from '../datos/ligaT3';
 import { buildDeck, fmt, masteredIds, masteryCount } from '../reglas/dndCalc';
 import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
 import { baulTexto } from '../reglas/baul';
+import { mochilaTexto } from '../reglas/mochila';
 
 // Resumen en texto plano de todo lo calculado (para comparar con la hoja de Shard, D&D Beyond, etc.)
 export function resumenTexto(ch) {
@@ -115,6 +116,12 @@ export function resumenTexto(ch) {
     if (pies) L.push(`    (${pies})`);
   });
 
+  const mochila = mochilaTexto(ch, d);
+  if (mochila) {
+    titulo('Mochila');
+    L.push(`Carga: ${mochila.carga}`);
+    mochila.objetos.forEach((o) => L.push(`- ${o}`));
+  }
   const baul = baulTexto(ch.baul);
   if (baul) {
     titulo('Baúl');

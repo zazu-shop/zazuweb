@@ -35,7 +35,7 @@ export default function PanelMulticlase({ ch, d, update, subPropiaClub = [], usa
   }
 
   return (
-    <div className={`zc-box zmc ${on ? 'is-on' : ''}`}>
+    <div className={`zc-box zmcl ${on ? 'is-on' : ''}`}>
       <label className="zl-interruptor">
         <input type="checkbox" checked={on} onChange={(e) => update({ multiclaseOn: e.target.checked, multiclase: e.target.checked && !lista.length ? [{ classId: libres[0], level: 1, subclassId: '' }] : lista })} />
         <span>
@@ -51,7 +51,7 @@ export default function PanelMulticlase({ ch, d, update, subPropiaClub = [], usa
             if (!c) return null;
             const L = Number(x.level) || 1;
             return (
-              <div key={i} className="zmc-fila">
+              <div key={i} className="zmcl-fila">
                 <label className="zc-field"><span>Clase</span>
                   <select value={x.classId} onChange={(e) => cambiar(i, { classId: e.target.value, subclassId: '' })}>
                     <option value={x.classId}>{c.name}</option>
@@ -79,8 +79,8 @@ export default function PanelMulticlase({ ch, d, update, subPropiaClub = [], usa
                     </select>
                   ) : <small className="zc-muted">desde {c.name} 3</small>}
                 </label>
-                <button className="zc-btn zc-btn-ghost zmc-quitar" onClick={() => { const l = lista.filter((_, j) => j !== i); update({ multiclase: l, multiclaseOn: l.length > 0 }); }} aria-label={`Quitar ${c.name}`}>Quitar</button>
-                <small className="zc-muted zmc-gana">Al entrar ganas: {GANA[x.classId] || 'lo que diga su libro (anótalo como carta personalizada)'}. Dado de golpe d{c.hitDie}{c.caster ? ` · conjuros con ${c.castAbility}` : ''}.</small>
+                <button className="zc-btn zc-btn-ghost zmcl-quitar" onClick={() => { const l = lista.filter((_, j) => j !== i); update({ multiclase: l, multiclaseOn: l.length > 0 }); }} aria-label={`Quitar ${c.name}`}>Quitar</button>
+                <small className="zc-muted zmcl-gana">Al entrar ganas: {GANA[x.classId] || 'lo que diga su libro (anótalo como carta personalizada)'}. Dado de golpe d{c.hitDie}{c.caster ? ` · conjuros con ${c.castAbility}` : ''}.</small>
               </div>
             );
           })}

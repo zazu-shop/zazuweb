@@ -7,6 +7,16 @@ import { OBJETOS, PAQUETES, ELEGIBLES, EQUIPO_CLASE, EQUIPO_TRASFONDO, ORO_TRASF
 import { WEAPONS, ARMORS, BACKGROUNDS } from '../datos/dndData';
 
 export const mochilaVacia = () => ({ items: [], inicial: null });
+// Para la ficha impresa y el resumen: «Mochila 82 de 225 lb» y la lista de lo que lleva
+export function mochilaTexto(ch, d) {
+  const items = ch?.mochila?.items || [];
+  const c = cargaDe(ch, d);
+  if (!items.length && !c.puesto.length) return null;
+  return {
+    carga: `${fmtLb(c.total)} de ${fmtLb(c.lb)}${c.excedido ? ' (sobrecargado)' : ''}`,
+    objetos: items.map((x) => `${x.nombre}${x.cant > 1 ? ` ×${x.cant}` : ''}${x.nota ? ` (${x.nota})` : ''}`),
+  };
+}
 const n_ = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const redondear = (x) => Math.round((Number(x) || 0) * 100) / 100;
 export const fmtLb = (x) => `${redondear(x).toLocaleString('es', { maximumFractionDigits: 2 })} lb`;
@@ -90,6 +100,14 @@ export function juntar(items) {
 }
 // Cambia lo elegido en una línea «elige cuál» (instrumento, herramientas, símbolo)
 export const elegirEn = (it, ref) => ({ ...itemDe(ref, it.cant, it.nota), id: it.id, elegir: it.elegir });
+
+// Un objeto del baúl vuelto línea de la mochila (peso guardado al dejarlo, o el del catálogo por nombre)
+export function itemDelBaul(o) {
+  const m = o?.mochila;
+  const delCat = !m ? catalogo().find((x) => n_(x.nombre) === n_(o?.nombre) && x.cat !== 'paquete') : null;
+  const nota = String(o?.nota || '').replace(/\s*·?\s*[\d.,]+ lb c\/u$/, '');
+  return { id: nuevoId(), ref: m?.ref || delCat?.ref || '', nombre: o?.nombre || 'Objeto', cant: Math.max(1, Number(o?.cant) || 1), peso: Number(m?.peso ?? delCat?.peso ?? 0) || 0, cat: m?.cat || delCat?.cat || 'propio', nota, ...(m || delCat ? {} : { propio: true }) };
+}
 
 // Catálogo para buscar: objetos, paquetes, armas y armaduras
 export function catalogo() {

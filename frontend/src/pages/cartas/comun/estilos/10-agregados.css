@@ -687,3 +687,45 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zm-baul-fila input.zmo-cant { flex: 0 0 64px; }
 .zm-baul-nuevo + .zm-baul-nuevo { margin-top: 6px; }
 @media (max-width: 520px) { .zmo-al-baul { padding: 3px 5px; } .zmo-peso { display: none; } }
+
+/* ---------- Compañeros e invocaciones (modo mazo) ---------- */
+.zcom .zm-ef-sum small { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zcom-cp h4 small { display: inline; }
+.zcom-stats { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.zcom-ca { display: grid; justify-items: center; width: 52px; padding: 8px 0 6px; border: 1px solid var(--gold); clip-path: polygon(50% 0, 100% 14%, 100% 62%, 50% 100%, 0 62%, 0 14%); background: rgba(232, 196, 104, .08); }
+.zcom-ca b { font: 700 20px/1 'Cinzel', serif; color: var(--gold-2); }
+.zcom-ca small { font: 600 9px 'JetBrains Mono', monospace; letter-spacing: .12em; color: var(--gold); }
+.zcom-pg .zm-baul-xp b { font-size: 22px; }
+.zcom-ataques { margin-top: 8px; display: grid; }
+.zcom-ataques .zm-roll { width: 100%; background: transparent; border: 0; color: var(--parch); text-align: left; cursor: pointer; padding: 8px 4px; }
+.zcom-ataques .zm-roll-hit { font: 700 14px 'JetBrains Mono', monospace; color: var(--gold-2); }
+.zcom-ataques .zm-roll-dmg { font: 600 13px 'JetBrains Mono', monospace; color: #cfc4ae; }
+.zcom-rasgos { margin: 8px 0; padding-left: 18px; font-size: 14px; color: #e9dfc6; display: grid; gap: 3px; }
+.zcom-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.zcom-chip { padding: 6px 12px; border: 1px solid var(--line); background: rgba(0, 0, 0, .25); color: var(--parch); font: 600 14px 'Cormorant Garamond', serif; cursor: pointer; }
+.zcom-chip.is-on { border-color: var(--gold); background: rgba(232, 196, 104, .12); color: var(--gold-2); }
+.zcom-chip:disabled { opacity: .5; cursor: wait; }
+.zcom-manual { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.zcom-manual > p { grid-column: 1 / -1; margin: 0; }
+.zcom-manual label { display: grid; gap: 3px; font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.zcom-manual input { height: 34px; padding: 0 8px; border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: var(--parch); font: 500 15px 'Cormorant Garamond', serif; text-transform: none; letter-spacing: 0; }
+.zcom-acc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+
+/* ---------- Deck definitivo (administradores) ---------- */
+.zm-overlay.zmd { display: block; overflow-y: auto; padding: 18px clamp(12px, 3vw, 32px) 40px; }
+.zmd-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.zmd-cab h2 { margin: 2px 0 0; font: 700 24px 'Cinzel', serif; color: var(--gold-2); }
+.zmd-cab h2 small { margin-left: 8px; font: italic 500 15px 'Cormorant Garamond', serif; color: #b9ae95; }
+.zmd-filtros { position: sticky; top: -18px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; background: var(--void); border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.zmd-filtros input, .zmd-filtros select { height: 36px; padding: 0 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .35); color: var(--parch); font: 500 15px 'Cormorant Garamond', serif; }
+.zmd-q { flex: 1 1 220px; min-width: 0; }
+.zmd-cut { display: grid; gap: 4px; }
+.zmd-pie { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: 240px; }
+.zmd-pie small { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: #9d927c; }
+.zmd-prob { padding: 1px 6px; border: 1px solid #c2553f; color: #e8a08a; font: 600 10px 'JetBrains Mono', monospace; }
+.zmd-pags { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 18px 0; color: var(--parch); }
+.zmd .zm-sheet-back { position: fixed; }
+
+/* Barra de abajo del modo mazo: Personaje · Cartas · Equipo (tantas columnas como botones) */
+.zm-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.zm-equipo { display: grid; gap: 12px; align-content: start; }

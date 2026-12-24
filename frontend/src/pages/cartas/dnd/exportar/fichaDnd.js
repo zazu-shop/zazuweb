@@ -6,6 +6,7 @@ import { buildDeck, fmt, masteryCount, masteredIds } from '../reglas/dndCalc';
 import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
 import { dotesDelPersonaje, conjurosSinPreparar } from './resumen';
 import { baulTexto } from '../reglas/baul';
+import { mochilaTexto } from '../reglas/mochila';
 import { LIGA, faccionLiga, libroDe, librosUsadosTexto } from '../datos/ligaT3';
 
 
@@ -49,6 +50,7 @@ export function fichaHtml(ch, opciones = {}) {
     : [];
   const dotes = dotesDelPersonaje(ch, d);
   const baul = baulTexto(ch.baul);
+  const mochila = mochilaTexto(ch, d);
   const liga = ch.liga?.activa ? ch.liga : null;
   const faccion = liga ? faccionLiga(liga.faccion) : null;
   const fecha = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -205,9 +207,12 @@ export function fichaHtml(ch, opciones = {}) {
       ${baul ? `<div class="baul">
         ${baul.xp ? `<p><b>Experiencia</b> ${esc(baul.xp.toLocaleString('es'))} XP</p>` : ''}
         ${baul.monedas.length ? `<p><b>Monedas</b> ${esc(baul.monedas.join(' · '))}</p>` : ''}
-        ${baul.objetos.length ? `<p><b>Objetos</b> ${esc(baul.objetos.join(' · '))}</p>` : ''}
+        ${baul.objetos.length ? `<p><b>En el baúl</b> ${esc(baul.objetos.join(' · '))}</p>` : ''}
       </div>` : ''}
-      <div class="renglones">${'<i></i>'.repeat(baul ? 5 : 8)}</div>
+      ${mochila ? `<div class="baul">
+        <p><b>Mochila</b> ${esc(mochila.carga)}${mochila.objetos.length ? ` · ${esc(mochila.objetos.join(' · '))}` : ''}</p>
+      </div>` : ''}
+      <div class="renglones">${'<i></i>'.repeat(baul || mochila ? (baul && mochila ? 3 : 5) : 8)}</div>
     </section>`;
 
   return `<!DOCTYPE html>

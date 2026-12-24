@@ -2,6 +2,7 @@
 // Efectos que suman a los cálculos: los traen los rasgos de la clase, subclase o especie propia (al llegar a su nivel)
 // y las cartas personalizadas (dotes). Cada efecto es un objeto pequeño { t: tipo, ...datos } elegido de un menú fijo.
 // Un efecto puede ser «a elegir» (e.elegir): el libro da opciones y cada jugador escoge la suya en su personaje.
+import { efectosQueFaltan } from '../datos/efectosLibros';
 import { SKILLS, SPELLS } from '../datos/dndData';
 
 export const ABS = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
@@ -168,6 +169,8 @@ export function efectosActivos(ch, nvPropia, lvlTotal, lvl = lvlTotal, inactivas
   const rasgosDe = (pref, lista, nivelActual, nombre) => (lista || []).forEach((r) => {
     if (nivelActual < (Number(r.level) || 1)) return;
     (r.efectos || []).forEach((e, i) => crudos.push({ e, clave: `${pref}:${r.id}:${i}`, label: `${r.name} (${nombre}${Number(r.level) > 1 ? ` ${r.level}` : ''})`, nivel: nivelActual }));
+    // Lo que el libro da y la entrada del club no trae cargado (habilidades a elegir de subclases y especies)
+    efectosQueFaltan(nombre, r).forEach((e, i) => crudos.push({ e, clave: `${pref}:${r.id}:lib${i}`, label: `${r.name} (${nombre}${Number(r.level) > 1 ? ` ${r.level}` : ''})`, nivel: nivelActual }));
   });
   if (ch.speciesId === 'propia' && ch.especiePropia) rasgosDe('ep', ch.especiePropia.rasgos, lvlTotal, ch.especiePropia.name || 'Especie propia');
   if (ch.useCustomSubclass && lvl >= 3 && ch.customSubclass) rasgosDe('sc', ch.customSubclass.rasgos, lvl, ch.customSubclass.name || 'Subclase');

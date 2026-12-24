@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\mazo\ModoMazo.jsx
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Carta, { Brillo, SELLO_CLASE } from '../../comun/componentes/Carta';
 import { alcanceDe } from '../datos/dndAlcance';
@@ -24,6 +24,8 @@ import { pedirTexto } from '../../mesa/dialogoMesa';
 import { areaDeCarta } from '../../mesa/areasMesa';
 import { alNivel, buffDeConjuro, tiradaExtraDe, ALLANZAR_PHB } from '../reglas/alLanzar';
 import { tirarDados } from '../../mesa/reglasMesa';
+import { companeroDe } from '../reglas/companeros';
+import { PanelCompaneros, ElegirCompanero } from './Companeros';
 import '../../comun/estilos/11-mesa.css';
 import '../../comun/estilos/13-rpg.css';
 import '../../comun/estilos/12-retro.css';
@@ -49,6 +51,7 @@ function RetratoPixel({ src }) {
 const PESTANAS_MESA = [
   { k: 'vida', t: 'Vida y defensa', ids: ['vida', 'defensa'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
   { k: 'efectos', t: 'Efectos y estados', ids: ['recibidos', 'efectos'], d: 'M12 3l2.2 5.6L20 9l-4.5 3.8L17 19l-5-3.2L7 19l1.5-6.2L4 9l5.8-.4z' },
+  { k: 'companeros', t: 'Compañeros', ids: ['companeros'], d: 'M7 14c-2 0-3-1.5-3-3s1-3 3-3 3 1.5 3 3M17 14c2 0 3-1.5 3-3s-1-3-3-3-3 1.5-3 3M8 20c0-2.5 1.8-5 4-5s4 2.5 4 5M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5' },
   { k: 'reacciones', t: 'Reacciones', ids: ['reacciones'], d: 'M13 3L5 14h6l-1 7 8-11h-6z' },
   { k: 'pruebas', t: 'Salvaciones y descansos', ids: ['pruebas', 'descansos'], d: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4' },
   { k: 'siempre', t: 'Siempre activo', ids: ['siempre'], d: 'M7 12a3 3 0 1 1 5-2.2L12 12l0 2.2A3 3 0 1 1 7 12zM17 12a3 3 0 1 0-5-2.2M17 12a3 3 0 1 1-5 2.2' },
@@ -63,7 +66,7 @@ const PESTANAS_MESA = [
 // arriba del panel quedan sus pestañas para saltar entre ellas.
 const GRUPOS_MESA = [
   { k: 'heroe', t: 'Héroe', pest: ['vida', 'pruebas', 'efectos'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
-  { k: 'combate', t: 'Combate', pest: ['tiradas', 'reacciones', 'siempre'], d: 'M5 19l9-9M14 4l6 0 0 6-9 9-3 0 0-3zM4 15l5 5M3 21l3-3' },
+  { k: 'combate', t: 'Combate', pest: ['tiradas', 'companeros', 'reacciones', 'siempre'], d: 'M5 19l9-9M14 4l6 0 0 6-9 9-3 0 0-3zM4 15l5 5M3 21l3-3' },
   { k: 'magia', t: 'Magia', pest: ['libro', 'conjuros'], d: 'M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0zM12 5.5V19' },
   { k: 'equipo', t: 'Equipo', pest: ['baul', 'utilidades'], d: 'M4 9h16v10H4zM4 9l2-4h12l2 4M10 13h4' },
 ];
@@ -175,7 +178,7 @@ function TrucoLinaje({ t, onCambio }) {
   );
 }
 
-export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, mochila = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
+export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, mochila = null, aMochila = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   // En la mesa las cartas van en su propio panel (a la izquierda) y aquí queda solo el personaje
   const partido = enMesa && cartasAparte;
@@ -326,6 +329,21 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   });
   const velExtra = buffs.reduce((t, b) => t + (Number(b.vel) || 0), 0) + (ef.vel || 0);
   const resistBuffs = [...new Set([...buffs.flatMap((b) => b.resist || []), ...(ef.resist || [])])];
+  // Compañeros e invocaciones: los de concentración se van cuando la sueltas
+  const [invocando, setInvocando] = useState(null);
+  const companeros = (estado.companeros || []).filter((c) => !c.conc || estado.conc?.key === c.key);
+  const ctxCompanero = { prof: stats?.prof || 2, spellAtk: Number(stats?.spellAtk) || 0, spellDC: stats?.spellDC || 10, mods: stats?.mods || {}, niveles: stats?.nivelesClase || {}, nivel: stats?.nivel || 1 };
+  const pactoCadena = cards.some((c) => /pacto de la cadena|pact of the chain/i.test(c.name || ''));
+  const ponerCompanero = (cp) => {
+    // Un familiar, un corcel o un compañero a la vez: el nuevo reemplaza al anterior del mismo tipo
+    set({ companeros: [...companeros.filter((x) => x.defId === 'manual' || x.defId !== cp.defId), cp] });
+    setInvocando(null);
+    if (enMesa) emitir('reporte', `invoca a ${cp.nombre} (CA ${cp.ca}, ${cp.pgMax} PG).`);
+  };
+  const tirarCompanero = (r) => {
+    const golpe = leerGolpe(r.hit);
+    setTirada({ titulo: r.name, tipo: golpe != null ? 'golpe' : 'dano', golpe, dano: leerTirada(r.dmg) ? r.dmg : null, tipoDano: r.tipo });
+  };
   // Shillelagh activo: el garrote y el bastón tiran con tu aptitud mágica y su dado mejorado
   const shlActivo = buffs.some((b) => b.shillelagh);
   const conShl = (r) => (shlActivo && r?.shl ? { ...r, ...r.shl, shl: undefined } : r);
@@ -1031,6 +1049,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if (op.tipo === 'gratis') sumarUso(c, 1);
     if (op.tipo === 'pacto') set((e) => ({ pactUsed: (e.pactUsed || 0) + 1 }));
     if (op.tipo === 'espacio') set((e) => ({ used: { ...e.used, [op.nivel]: (e.used?.[op.nivel] || 0) + 1 } }));
+    // Familiar, corcel, espíritus de «Invocar…»: se elige la forma y aparece en Compañeros
+    if (companeroDe(c)) setInvocando({ def: companeroDe(c), card: c, nivel: op.tipo === 'espacio' ? op.nivel : op.tipo === 'pacto' ? pact?.lvl : c.spellLevel });
     // Adivinación Experta: al lanzar una Adivinación de nivel 2+ con un espacio, recuperas uno de nivel menor
     if (op.tipo === 'espacio') {
       const adiv = adivinacionExperta(cards, c, op.nivel);
@@ -1167,6 +1187,16 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     .filter(Boolean).join(' · ');
 
   // ======================================================================
+  // Mochila y baúl: en la mesa van en su pestaña; fuera de ella, en la sección «Equipo» de abajo
+  const seccionesEquipo = (
+    <>
+      {mochila && <SeccionMesa activo={enMesa} id="mochila" titulo="Mochila">{mochila && cloneElement(mochila, { abiertoInicial: !partido })}</SeccionMesa>}
+
+      <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
+      {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} onAMochila={aMochila} abiertoInicial={!partido} />}
+      </SeccionMesa>
+    </>
+  );
   const vistaPersonaje = (
     <div className={`zm-home${caido ? ` is-caido${finMuerte ? ` is-${finMuerte}` : ''}` : ''}`}>
       <SeccionMesa activo={enMesa} id="vida" titulo="Vida y concentración">
@@ -1346,6 +1376,10 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       )}
       </SeccionMesa>
 
+      <SeccionMesa activo={enMesa} id="companeros" titulo="Compañeros">
+      <PanelCompaneros lista={companeros} onCambio={(l) => set({ companeros: l })} tirar={tirarCompanero} onOtra={() => setInvocando({ def: null, card: null, nivel: 0 })} />
+      </SeccionMesa>
+
       <SeccionMesa activo={enMesa} id="efectos" titulo="Efectos y estados">
       <details className={`zm-panel zm-efectos${nEfectos ? ' has-algo' : ''}`} id="zm-efectos" open={efAbierto} onToggle={(e) => setEfAbierto(e.currentTarget.open)}>
         <summary className="zm-ef-sum">
@@ -1497,11 +1531,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       })()}
       </SeccionMesa>
 
-      {mochila && <SeccionMesa activo={enMesa} id="mochila" titulo="Mochila">{mochila}</SeccionMesa>}
-
-      <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
-      {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} />}
-      </SeccionMesa>
+      {partido && seccionesEquipo}
 
       <SeccionMesa activo={enMesa} id="saber" titulo="Saber arcano">
       {cards.some((c) => !c.hidden && daSaber(c)) && (
@@ -1857,6 +1887,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const conEfectoTruco = !!(actual?.alLanzar || ALLANZAR_PHB[actual?.spellId]);
   const buffTruco = actual?.kind === 'spell' && actual.spellLevel === 0 && !actual.conc && !usableMesa && (conEfectoTruco || !rollDe(actual));
   const trucoActivo = buffTruco && conEfectoTruco && buffs.some((b) => b.key === actual.key);
+  // Rasgos que traen un compañero (Compañero Primigenio, Vestige Companion): se invocan desde la carta
+  const rasgoCompanero = actual && actual.kind !== 'spell' ? companeroDe(actual) : null;
   const recCarta = actual ? recuperacionDe(actual, { cards, pact }) : null;
   const costeCarta = actual ? costeDe(actual, reservas) : null; // Golpe Aturdidor → 1 punto, Arma Sagrada → Canalizar…
   const recargaCarta = actual ? recargaDe(actual, reservas) : null; // Metabolismo Asombroso, Restauración Hechicera
@@ -1921,7 +1953,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             <button className="zm-arrow zm-next" onClick={() => irA(index + 1)} disabled={index >= visibles.length - 1} aria-label="Carta siguiente">›</button>
           </>
         )}
-        {(op || u || concTruco || buffTruco || estadoCarta || costeCarta || convCarta || usableMesa) && (
+        {(op || u || concTruco || buffTruco || rasgoCompanero || estadoCarta || costeCarta || convCarta || usableMesa) && (
           <div className="zm-action">
             {usableMesa && (() => { const bloq = bloqueoTurno(actual); const c = costeTurno(actual); return (
               <button className={`zm-fab zm-fab-mesa${bloq ? ' is-off' : ''}`} onClick={() => { if (bloq) { setAvisoEstado(bloq); return; } if (vaAlMapa(actual)) apuntarArea(actual); else setDeclarando(actual); }} title={bloq || 'Elige el objetivo: todos verán lo que declaras'}>
@@ -1954,6 +1986,15 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                 )}
               </div>
             )}
+            {rasgoCompanero && (() => {
+              const ya = companeros.find((x) => x.defId === rasgoCompanero.id);
+              return (
+                <button className={`zm-fab ${ya ? 'is-free' : ''}`} onClick={() => setInvocando({ def: rasgoCompanero, card: actual, nivel: 0 })}>
+                  <span className="zm-fab-ico" aria-hidden="true">✧</span>
+                  <span className="zm-fab-txt"><small>{ya ? `${ya.pg}/${ya.pgMax} PG · tocar para cambiar su forma` : 'aparece en Compañeros'}</small><b>{ya ? 'Invocado' : 'Invocar'}</b></span>
+                </button>
+              );
+            })()}
             {buffTruco && (
               <button className={`zm-fab ${trucoActivo ? 'is-free' : ''}`} onClick={() => {
                 lanzar(actual);
@@ -2285,7 +2326,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             </nav>
           );
         })()}
-        <CtxSecciones.Provider value={ctxSec}>{partido || view === 'home' ? vistaPersonaje : vistaCartas}</CtxSecciones.Provider>
+        <CtxSecciones.Provider value={ctxSec}>{partido || view === 'home' ? vistaPersonaje : view === 'equipo' ? <div className="zm-home zm-equipo">{seccionesEquipo}</div> : vistaCartas}</CtxSecciones.Provider>
       </main>
       {partido && railMazo && createPortal(
         GRUPOS_MESA.map((g) => {
@@ -2378,6 +2419,12 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 5l-3 4 3 4 3-4z" /></svg>
           Cartas
         </button>
+        {(mochila || onBaul) && (
+          <button className={view === 'equipo' ? 'is-on' : ''} onClick={() => setView('equipo')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6V5a4 4 0 0 1 8 0v1h1a3 3 0 0 1 3 3v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a3 3 0 0 1 3-3zm2 0h4V5a2 2 0 0 0-4 0zm-2 7v4h8v-4z" /></svg>
+            Equipo
+          </button>
+        )}
       </nav>}
 
       {!partido && view === 'cards' && panelFiltros}
@@ -2690,6 +2737,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           </div>
         );
       })()}
+      {invocando && <ElegirCompanero pedido={invocando} ctx={ctxCompanero} cadena={pactoCadena} onListo={ponerCompanero} onCerrar={() => setInvocando(null)} />}
       {hojaPreparar && (preparar || trucoLinaje || maestrias) && (hojaPreparar !== 'corto' || preparar) && (
         <div className="zm-sheet-back" onClick={(e) => e.target === e.currentTarget && setHojaPreparar(false)}>
           <section className="zm-sheet" role="dialog" aria-label="Preparar conjuros">
