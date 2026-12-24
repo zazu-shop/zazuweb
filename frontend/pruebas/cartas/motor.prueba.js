@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\pruebas\cartas\motor.prueba.js
 // DM automático: decisiones del motor (objetivo, movimiento, ataques, guarida, inicio y fin del combate,
 // disparadores del guion) y batallas simuladas en los mapas de «La Corona del Eclipse».
-import { planTurno, armasDe, elegirObjetivo, elegirAccionGuarida, enemigosALaVista, emboscadosCerca, finDeCombate, disparadoresActivos, charlasCerca, salidaAlcanzada, frase, TIPOS_FRASE, azar, hastaDonde, rivalesDe } from '../../src/pages/cartas/mesa/motorDm';
+import { planTurno, armasDe, elegirObjetivo, elegirAccionGuarida, enemigosALaVista, emboscadosCerca, finDeCombate, disparadoresActivos, charlasCerca, salidaAlcanzada, enTregua, elegirCura, frase, TIPOS_FRASE, azar, hastaDonde, rivalesDe } from '../../src/pages/cartas/mesa/motorDm';
 import { CAMPANAS } from '../../src/pages/cartas/mesa/escenasCampana';
 import { TODOS_NPD, filasNpd } from '../../src/pages/cartas/mesa/npdGenericos';
 import { numerosDe } from '../../src/pages/cartas/mesa/FocoDM';
@@ -9,6 +9,12 @@ import { ataquesPorAccionNpd } from '../../src/pages/cartas/mesa/reglasCombate';
 import { transitable, distanciaT, tienePosT, OBJETOS, ocupa, rutasT } from '../../src/pages/cartas/mesa/reglasTablero';
 import { tirarDados, salud, fuera } from '../../src/pages/cartas/mesa/reglasMesa';
 import { leerSalvacion } from '../../src/pages/cartas/mesa/grupal';
+import { ataquesDeCartas, trucosDeAtaque, curasDe } from '../../src/pages/cartas/mesa/ModoPrueba';
+import { publicoDePj } from '../../src/pages/cartas/mesa/reglasMesa';
+import { resumenGrupo, papelesDeMiembro } from '../../src/pages/cartas/mesa/composicion';
+import { proponerRecompensa, nivelFinalDe } from '../../src/pages/cartas/mesa/recompensa';
+import { buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCalc';
+import { PREGENERADOS, crearDesdePregenerado } from '../../src/pages/cartas/dnd/datos/pregenerados';
 
 export default function probar() {
   let total = 0; const problemas = [];
@@ -109,6 +115,62 @@ export default function probar() {
   igual('Victoria', finDeCombate([{ ...gob, datos: { ...gob.datos, caido: true } }, a]), 'victoria');
   igual('Derrota', finDeCombate([gob, { ...a, datos: { ...a.datos, caido: true } }]), 'derrota');
   igual('Sin combate, sin final', finDeCombate([{ ...gob, iniciativa: null }, { ...a, iniciativa: null }]), null);
+  const aliado = { ...gob, id: 'al1', tipo: 'npd', lado: 'grupo', datos: { ...gob.datos, nombre: 'Aliado de prueba', prueba: true }, pos: { ...a.pos, tx: a.pos.tx + 1 } };
+  igual('Caes tú pero tu aliado de prueba sigue en pie: la pelea sigue', finDeCombate([gob, { ...a, datos: { ...a.datos, caido: true } }, aliado]), null);
+  igual('Caen tú y tu aliado: derrota', finDeCombate([gob, { ...a, datos: { ...a.datos, caido: true } }, { ...aliado, datos: { ...aliado.datos, caido: true } }]), 'derrota');
+  // Tras una derrota: tregua mientras el grupo siga en la entrada
+  const tg = { tn: a.pos.tn, x: a.pos.tx, y: a.pos.ty };
+  igual('Tregua: el grupo sigue en la entrada', enTregua(tg, [gob, a]), true);
+  igual('Tregua: un paso corto no la rompe', enTregua(tg, [gob, { ...a, pos: { ...a.pos, tx: a.pos.tx + 2 } }]), true);
+  igual('Tregua: avanzar la termina', enTregua(tg, [gob, { ...a, pos: { ...a.pos, tx: a.pos.tx + 5 } }]), false);
+  igual('Sin tregua guardada no hay tregua', enTregua(null, [gob, a]), false);
+  // Aliados que curan: levantan al caído que les llega, la de acción adicional primero, con tope por combate
+  const curas = [{ nombre: 'Curar Heridas', dados: '2d8+3', alcance: 5, adicional: false }, { nombre: 'Palabra Sanadora', dados: '2d4+3', alcance: 60, adicional: true }];
+  const clerigo = { ...gob, id: 'cl', tipo: 'npd', lado: 'grupo', datos: { nombre: 'Clériga', prueba: true }, pos: { ...a.pos, tx: a.pos.tx + 6 } };
+  const aCaido = { ...a, datos: { ...a.datos, caido: true } };
+  igual('Cura al caído a 30 pies con Palabra Sanadora', elegirCura(clerigo, [gob, aCaido, clerigo], curas)?.cura.nombre, 'Palabra Sanadora');
+  igual('Nadie caído: no cura', elegirCura(clerigo, [gob, a, clerigo], curas), null);
+  igual('Tope de curas por combate', elegirCura(clerigo, [gob, aCaido, clerigo], curas, 2), null);
+  igual('Un enemigo caído no se cura', elegirCura(clerigo, [{ ...gob, datos: { ...gob.datos, caido: true } }, a, clerigo], curas), null);
+  igual('Lejos y solo con toque: no llega', elegirCura({ ...clerigo, pos: { ...clerigo.pos, tx: a.pos.tx + 3 } }, [gob, aCaido], [curas[0]]), null);
+  // Los pregenerados: armas con su alcance, trucos de ataque y curas bien formados
+  const bienArma = (x) => Array.isArray(x) && x[0] && Number.isFinite(x[1]) && /^\d+d\d+/.test(x[2]) && x[4] >= 5;
+  let conTruco = 0; let conCura = 0;
+  PREGENERADOS.forEach((pg) => {
+    const ch = crearDesdePregenerado(pg, { nivel: 3 });
+    const { d, cards, rolls } = buildDeck(ch);
+    const al = publicoDePj(ch, d, cards).alcances || [];
+    const armas = ataquesDeCartas(cards, al); const trucos = trucosDeAtaque(cards, rolls, al); const cu = curasDe(cards, rolls, al);
+    ok(`${pg.id}: armas y trucos bien formados`, [...armas, ...trucos].every(bienArma));
+    ok(`${pg.id}: curas bien formadas`, cu.every((c) => c.nombre && /^\d+d\d+/.test(c.dados) && c.alcance >= 5));
+    if (trucos.length) conTruco += 1; if (cu.length) conCura += 1;
+    const ballesta = armas.find((x) => /ballesta/i.test(x[0]));
+    if (ballesta) ok(`${pg.id}: ${ballesta[0]} es a distancia`, ballesta[5] > 10);
+  });
+  ok('Algún pregenerado lanza trucos de ataque', conTruco > 0);
+  ok('Algún pregenerado sabe curar a otros', conCura > 0);
+  // Composición del grupo
+  const pubDe = (id) => { const pg = PREGENERADOS.find((x) => x.id === id); const ch = crearDesdePregenerado(pg, { nivel: 3 }); const { d, cards } = buildDeck(ch); return publicoDePj(ch, d, cards); };
+  const comoMiembro = (id, k) => ({ id: k || id, tipo: 'pj', lado: 'grupo', datos: pubDe(id) });
+  PREGENERADOS.forEach((pg) => { const pa = pubDe(pg.id).papeles; ok(`${pg.id}: papeles de 0 a 3`, pa && ['t', 'd', 's', 'c', 'e', 'so'].every((k) => Number.isInteger(pa[k]) && pa[k] >= 0 && pa[k] <= 3)); });
+  igual('Mirela (clériga) cubre soporte', pubDe('pg-mirela').papeles.s >= 2, true);
+  igual('Nyx (hechicera) cubre daño', pubDe('pg-nyx').papeles.d >= 2, true);
+  igual('Tadeo cubre tanque', pubDe('pg-tadeo').papeles.t >= 2, true);
+  const equilibrado = resumenGrupo(['pg-tadeo', 'pg-mirela', 'pg-nyx', 'pg-zazu'].map((id) => comoMiembro(id)));
+  igual('Grupo equilibrado: nada falta', equilibrado.roles.filter((x) => x.estado === 'falta').map((x) => x.k), []);
+  const magos = resumenGrupo([1, 2, 3, 4].map((i) => comoMiembro('pg-elowen', `m${i}`)));
+  ok('Cuatro magos: se permite y solo avisa', magos.avisos.some((a) => /Todos son/.test(a)) && magos.roles.find((x) => x.k === 't').estado === 'falta' && magos.roles.find((x) => x.k === 't').sugerencia);
+  igual('Ficha vieja sin papeles: se lee por la clase', papelesDeMiembro({ datos: { sub: 'Guerrero 3' } }).t, 2);
+  ok('Jugar solo avisa', resumenGrupo([comoMiembro('pg-nyx')]).avisos.some((a) => /solo/.test(a)));
+  // Recompensa final sugerida: de dónde sale, cuánto a cada uno, hasta qué nivel llegan y el consejo de hito
+  igual('Nivel final de la campaña épica', nivelFinalDe(camp), 6);
+  const pjsR = [{ id: 'a', tipo: 'pj', datos: { nombre: 'Nyx', nivel: 3 } }, { id: 'b', tipo: 'pj', datos: { nombre: 'Zazu', nivel: 3 } }];
+  const rec = proponerRecompensa({ pozo: { px: 4000, po: 41, detalle: [{ de: 'Vadoscuro', px: 300, po: 40, que: '4 × Goblin' }] }, pjs: pjsR, camp });
+  igual('Reparto por cabeza', [rec.cada, rec.cadaPo], [2000, 20]);
+  igual('Nivel al que llegan', rec.niveles.map((x) => x.a), [4, 4]);
+  ok('Explica de dónde sale', rec.motivos.some((m) => /Vadoscuro: 300 PX y 40 po/.test(m)));
+  ok('Sugiere subir por hito si quedan cortos', /hito/.test(rec.consejo));
+  igual('El DM cambia el total', proponerRecompensa({ pozo: { px: 3000 }, pjs: pjsR, camp, elegido: { px: 100, po: 0 } }).cada, 50);
 
   // ---------- Guion
   const g = escVado.guion;

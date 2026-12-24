@@ -163,7 +163,11 @@
 .zmesa-foco-txt b { font: 700 17px 'Cinzel', serif; }
 .zmesa-foco-txt p { margin: 0; color: var(--t-suave); }
 .zmesa-llega { display: flex; flex-wrap: wrap; gap: 5px; }
-.zmesa-llega span { padding: 2px 9px; border-radius: 999px; font-weight: 600; font-size: 13px; border: 1px solid; }
+.zmesa-llega :is(span, button) { padding: 2px 9px; border-radius: 999px; font-weight: 600; font-size: 13px; border: 1px solid; }
+.zmesa-llega button { cursor: pointer; font-family: inherit; min-height: 30px; }
+.zmesa-llega button:hover:not(:disabled) { filter: brightness(1.25); }
+.zmesa-llega button:disabled { cursor: not-allowed; opacity: .55; }
+.zmesa-llega button::after { content: ' ›'; }
 .zmesa-llega .is-si { border-color: #65a30d; background: rgba(77, 124, 15, .3); color: #ecfccb; }
 .zmesa-llega .is-largo { border-color: #d97706; background: rgba(180, 83, 9, .3); color: #ffedd5; }
 .zmesa-llega .is-no { border-color: var(--t-borde); color: var(--t-tenue); }
@@ -1803,3 +1807,29 @@ svg.zpx { stroke: none !important; opacity: 1 !important; }
 .zmesa-musica-vol input { width: 100%; accent-color: var(--t-acento, #e8c468); }
 .zmesa-musica-dm select { min-height: 36px; font-size: 15px; }
 @media (max-width: 760px) { .zmesa-musica-pop { left: 12px; right: 12px; width: auto; bottom: 118px; } }
+
+/* ---------- Quién juega ahora, en su ficha del mapa */
+.zmt-turno-anillo { fill: none; stroke: #facc15; stroke-width: 3; animation: zmtTurnoLate 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.zmt-turno-flecha { fill: #facc15; stroke: #3b2a05; stroke-width: 1.5; animation: zmtTurnoFlecha 0.9s ease-in-out infinite; }
+@keyframes zmtTurnoLate { 0%, 100% { opacity: .95; } 50% { opacity: .35; } }
+@keyframes zmtTurnoFlecha { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+/* ---------- Hacia dónde seguir: bandera y cartel */
+.zmt-destino-casilla { fill: rgba(74, 222, 128, .22); stroke: #4ade80; stroke-width: 2; }
+.zmt-destino-onda { fill: none; stroke: #4ade80; stroke-width: 2; opacity: 0; animation: zmtDestino 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.zmt-destino-bandera { fill: #4ade80; stroke: #14532d; stroke-width: 2; stroke-linejoin: round; }
+.zmt-destino-fondo { fill: rgba(10, 30, 18, .92); stroke: #4ade80; stroke-width: 1.5; }
+.zmt-destino-txt { fill: #dcfce7; font: 600 13px 'Cormorant Garamond', Georgia, serif; }
+@keyframes zmtDestino { 0% { opacity: .9; transform: scale(.5); } 100% { opacity: 0; transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .zmt-turno-anillo, .zmt-turno-flecha, .zmt-destino-onda { animation: none; } }
+
+/* ---------- Tus tiradas en la mesa: el nombre del arma o conjuro es un título, no otro botón como los dados */
+:is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll { padding: 10px 0 8px; }
+html body :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll > button.zm-roll-name.zm-roll-name, html body :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll > button.zm-roll-name.zm-roll-name:is(:hover, :focus-visible, :disabled) { background: none !important; background-color: transparent !important; border-image: none !important; border: 0 !important; border-left: 3px solid currentColor !important; border-radius: 0 !important; box-shadow: none !important; min-height: 0 !important; padding: 1px 0 1px 9px !important; text-transform: none !important; letter-spacing: 0 !important; }
+:is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name:hover { background: none !important; text-decoration: underline; text-underline-offset: 3px; }
+html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name { color: #f3d98b; }
+html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name b { font: 700 17px/1.2 'Cormorant Garamond', Georgia, serif !important; color: #f3d98b; }
+html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name small { font: italic 500 13px/1.25 'Cormorant Garamond', Georgia, serif !important; color: #c9bfa6; }
+
+/* ---------- Recompensa sugerida al final de la aventura */
+.zmesa-recompensa-por { margin: 4px 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.35; }
+.zmesa-recompensa .zmesa-lbl input { width: 110px; }

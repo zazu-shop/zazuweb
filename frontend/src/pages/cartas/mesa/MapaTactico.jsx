@@ -252,7 +252,7 @@ export default function MapaTactico({
   plantillas = [], onGuardarPlantilla, onBorrarPlantilla, editando = false, onEditar, slotEditor, onDesplazar,
   onLimpiarNivel, onSacarTodos, onPostura, onRevisar, onAmbiente, onSubirFondo, onQuitarFondo, onEscena, onCampana, onBorrarMapa, campanasExtra = [], onNuevaCampana, onTraerGrupo, onPuerta, onRomper, onPista, onPedir, secretos = {}, sinNiebla = false, hora = '', declaraciones = [],
   apuntando = false, onApuntar, onFijarArea, areasMapa = [], claveMemoria = '', pixel = true,
-  senales = [], onSenal, magiaIlusion = [], onIlusion, onQuitarIlusion, onInvestigarIlusion,
+  senales = [], onSenal, magiaIlusion = [], onIlusion, onQuitarIlusion, onInvestigarIlusion, destino = null,
 }) {
   // Borrador local para editar sin esperar a la red; se publica con una pequeña espera
   const [borrador, setBorrador] = useState(tactico);
@@ -1385,6 +1385,12 @@ export default function MapaTactico({
                   {pixel && haySprite(spriteDeFicha(p.datos))
                     ? <><ellipse cy={r * 0.74} rx={r * 0.66} ry={r * 0.22} fill="rgba(0,0,0,.34)" pointerEvents="none" /><circle r={r} fill="transparent" stroke={borde} strokeOpacity={sel === p.id ? 0.95 : 0.3} strokeWidth={sel === p.id ? 2.5 : 1.4} strokeDasharray={sel === p.id ? undefined : '3 4'} /></>
                     : <circle r={r} fill="#15101c" stroke={borde} strokeWidth={sel === p.id ? 4 : 2.5} />}
+                  {turnoIds.has(p.id) && !p.datos?.caido && !editor && ( // quién juega ahora: anillo dorado que late y una flecha encima
+                    <g className="zmt-turno-marca" pointerEvents="none">
+                      <circle r={r + 6} className="zmt-turno-anillo" />
+                      <path d={`M ${-10} ${-r - 26} L 10 ${-r - 26} L 0 ${-r - 12} Z`} className="zmt-turno-flecha" />
+                    </g>
+                  )}
                   {(() => { // anillo de vida: el DM y el grupo ven números; de los enemigos, el grupo ve cómo están
                     const v = vidaDe(p, secretos[p.id], esDm);
                     if (v.pct >= 100 || p.datos?.caido) return null;
@@ -1453,6 +1459,22 @@ export default function MapaTactico({
                 </g>
               );
             })}
+            {/* Hacia dónde seguir (lo marca el DM automático al terminar una escena): una bandera que late con su cartel */}
+            {destino && destino.tn === nv.id && !editor && (() => {
+              const cx = (destino.x + 0.5) * C; const cy = (destino.y + 0.5) * C;
+              const txt = destino.texto || 'Por aquí'; const ancho = Math.max(80, txt.length * 7 + 26);
+              return (
+                <g className="zmt-destino" pointerEvents="none">
+                  <rect x={destino.x * C} y={destino.y * C} width={C} height={C} className="zmt-destino-casilla" />
+                  <rect x={cx - C} y={cy - C} width={C * 2} height={C * 2} className="zmt-destino-onda" />
+                  <path d={`M ${cx - C * 0.18} ${cy + C * 0.35} V ${cy - C * 0.4} M ${cx - C * 0.18} ${cy - C * 0.4} L ${cx + C * 0.3} ${cy - C * 0.24} L ${cx - C * 0.18} ${cy - C * 0.08}`} className="zmt-destino-bandera" />
+                  <g transform={`translate(${Math.min(Math.max(cx - ancho / 2, 2), nv.w * C - ancho - 2)} ${destino.y * C - 30 < 2 ? (destino.y + 1) * C + 6 : destino.y * C - 30})`}>
+                    <rect width={ancho} height={24} className="zmt-destino-fondo" />
+                    <text x={ancho / 2} y={17} textAnchor="middle" className="zmt-destino-txt">{txt}</text>
+                  </g>
+                </g>
+              );
+            })()}
             {/* Señales de la mesa: encima de todo (también de la niebla), unos segundos */}
             {senales.filter((sn) => sn.tn === nv.id).map((sn) => {
               const d = SENALES[sn.k]; const cx = (sn.x + 0.5) * C; const cy = (sn.y + 0.5) * C;

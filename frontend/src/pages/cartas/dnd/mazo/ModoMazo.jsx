@@ -329,6 +329,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     setTirada({ titulo: `Dado de golpe · d${caras}`, tipo: 'dano', dano: `1d${caras}${conMod ? fmt(conMod) : ''}`, tipoDano: 'PG recuperados' });
   };
   const [avisoEstado, setAvisoEstado] = useState('');
+  useEffect(() => { if (!avisoEstado) return undefined; const t = setTimeout(() => setAvisoEstado(''), 12000); return () => clearTimeout(t); }, [avisoEstado]);
   // Panel «Efectos activos»: plegable; se abre solo cuando se suma un efecto nuevo
   const condiciones = estado.condiciones || [];
   // Avisos en los íconos: cuántos efectos y estados tienes encima, si estás salvando muerte, si gastaste la reacción
@@ -337,7 +338,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     vida: hp === 0 && hpMax > 0 ? 1 : 0,
   };
   const cansancio = Math.max(0, Math.min(6, Number(estado.cansancio) || 0));
-  const nEfectos = activos.length + buffs.length + condiciones.length + (cansancio ? 1 : 0); // la Concentración tiene su propio panel
+  const nEfectos = activos.length + buffs.length + condiciones.length + (cansancio ? 1 : 0) + (estado.conc ? 1 : 0);
   const alternarCond = (id) => set((e) => {
     const l = e.condiciones || [];
     const on = !l.includes(id);
@@ -619,6 +620,9 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   }, [enMesa]);
   const mesaObj = useRef(null); // lo declarado, para la próxima tirada
   const [declarando, setDeclarando] = useState(null); // carta
+  const hilosConEspacio = useRef(new Set()); // ataques de conjuros con nivel: ya gastaron el espacio al declararlos
+  const hilosTirados = useRef(new Set()); // ataques en los que ya se tiró algo (golpe o daño)
+  const moverMarca = useRef(false); // la próxima declaración de la marca (Maleficio, Marca del Cazador) solo la cambia de objetivo
   const porAccion = ataquesPorAccionPj(cards);
   const rollDe = (c) => (stats?.rolls || []).find((x) => x.key === c?.key);
   // Alcance para la mesa, con lo que cambia la desventaja de tener un enemigo pegado: solo cuenta en tiradas de
@@ -648,6 +652,16 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     // Un conjuro con nivel necesita espacio (o uso gratis): si no hay, no se declara
     const opc = c.kind === 'spell' && c.spellLevel ? opcionLanzar(c) : null;
     if (opc?.tipo === 'nada') { setDeclarando(null); set({ concAviso: `${c.name}: ${opc.label}.` }); return; }
+    // Mover la marca (su objetivo cayó): con tu acción adicional pasa a otra criatura, sin gastar otro espacio
+    const mover = moverMarca.current && esMarca(c) && estado.conc?.key === c.key; moverMarca.current = false;
+    if (mover) {
+      if (!obj) { setDeclarando(null); return; }
+      setDeclarando(null); if (partido) cerrarGrande();
+      set({ marcado: { key: c.key, id: obj.id, nombre: obj.nombre } });
+      emitir('declarar', { hilo: nuevoHilo(), carta: `${c.name} (cambia de objetivo)`, coste: 'b', ataque: false, porAccion, objetivoId: obj.id, objetivoNombre: obj.nombre, modo: 'normal', motivos: [] });
+      setAvisoEstado(`${c.name} ahora marca a ${obj.nombre}.`);
+      return;
+    }
     const alc = alcanceMesa(c);
     const m = obj ? modoAtaque(obj, alc) : null;
     const coste = extra.coste || costeTurno(c);
@@ -658,6 +672,9 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if (partido) cerrarGrande();
     emitir('declarar', { hilo, carta: c.name, coste, ataque: c.kind === 'weapon', porAccion, objetivoId: obj?.id || null, objetivoNombre: obj?.nombre || '', modo: m?.modo || 'normal', motivos: [...(m?.pro || []), ...(m?.contra || [])] });
     if (coste === 'r') set({ reaccion: true });
+    // La marca recuerda a quién marcaste: sus dados se suman solos al dañarlo
+    if (esMarca(c) && obj) set({ marcado: { key: c.key, id: obj.id, nombre: obj.nombre } });
+    if (c.kind === 'spell' && c.spellLevel) hilosConEspacio.current.add(hilo);
     // Conjuro con nivel: gasta el espacio y abre su tirada. Truco: se tira directo (y se concentra si hace falta)
     if (c.kind === 'spell' && c.spellLevel) { lanzar(c); return; }
     if (c.kind === 'spell' && c.conc) lanzar(c);
@@ -694,9 +711,10 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   refApoyo.current = { cards, objetivosMesa, declarar, curarPorPuntos };
   useEffect(() => {
     if (!enMesa) return undefined;
-    const a = escuchar('declararEn', ({ key, objetivoId }) => {
+    const a = escuchar('declararEn', ({ key, nombre, objetivoId }) => {
       const { cards: cs, objetivosMesa: os, declarar: dec, curarPorPuntos: cpp } = refApoyo.current;
-      const c = cs.find((x) => x.key === key); const o = os.find((x) => x.id === objetivoId);
+      // Por su clave o, en fichas publicadas antes, por su nombre
+      const c = cs.find((x) => key && x.key === key) || cs.find((x) => !x.hidden && nombre && x.name === nombre); const o = os.find((x) => x.id === objetivoId);
       if (!c || !o) return;
       if (apoyoDe(c)) { setElegidosApoyo([o.id]); setDeclarando(c); } else if (esCuracionPorPuntos(c)) cpp(c, o); else dec(c, o);
     });
@@ -1206,8 +1224,33 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           {nEfectos > 0 ? <b className="zm-ef-n">{nEfectos}</b> : <small>ninguno</small>}
           <svg className="zm-ef-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </summary>
-        {!activos.length && !buffs.length && !condiciones.length && !cansancio && <p className="zm-small">Nada activo. Activa un estado aquí o desde su carta.</p>}
+        {!activos.length && !buffs.length && !condiciones.length && !cansancio && !estado.conc && <p className="zm-small">Nada activo. Activa un estado aquí o desde su carta.</p>}
         <ul className="zm-ef-lista">
+          {estado.conc && (() => {
+            // La Concentración también aquí (el panel grande está en «Vida y defensa»): qué es, a quién marca y cómo terminarla
+            const marcaC = esMarca(cards.find((c) => c.key === estado.conc.key));
+            const mk = estado.marcado?.key === estado.conc.key ? estado.marcado : null;
+            const objVivo = mk && objetivosMesa.some((o) => o.id === mk.id && !o.caido);
+            return (
+              <li className="zm-ef" style={tinteEstado('#60a5fa')}>
+                <div className="zm-ef-cab">
+                  <IconoEstado id="conjuro" />
+                  <b>Concentración · {estado.conc.name}</b>
+                  <small>{estado.conc.dur || ''}</small>
+                  <button className="zm-ef-x" onClick={() => set((e) => ({ conc: null, concDano: null, concAviso: '', marcado: null }))} aria-label={`Terminar ${estado.conc.name}`}>Terminar</button>
+                </div>
+                <ul className="zm-ef-txt">
+                  {marcaC && <li>{mk ? <>Marca a <b>{mk.nombre}</b>{marcaActiva ? <>: sus {marcaActiva.dmg.replace(/^\+?/, '')} {marcaActiva.tipo || ''} se suman solos al dañarlo.</> : '.'}</> : 'Todavía no marca a nadie: lánzalo contra un objetivo.'}</li>}
+                  <li>Si recibes daño, tiras CON para mantenerla. Otro conjuro de concentración la termina.</li>
+                </ul>
+                {marcaC && mk && !objVivo && enMesa && (
+                  <button className="zm-ef-link" onClick={() => { const c = cards.find((x) => x.key === estado.conc.key); if (c) { moverMarca.current = true; setDeclarando(c); } }}>
+                    {mk.nombre} cayó: mover la marca a otro objetivo (acción adicional) ›
+                  </button>
+                )}
+              </li>
+            );
+          })()}
           {activos.map((a) => {
             const def = disponibles.find((x) => x.id === a.id);
             // Rasgos que se suman mientras dura (Frenesí, Furia Divina, Furia de lo Salvaje…)
@@ -1243,7 +1286,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             );
           })}
         </ul>
-        {avisoEstado && <p className="zm-ef-aviso">{avisoEstado}</p>}
+        {avisoEstado && <p className="zm-ef-aviso">{avisoEstado} <button className="zm-mini" onClick={() => setAvisoEstado('')} aria-label="Quitar el aviso">×</button></p>}
         {disponibles.some((x) => !activos.some((a) => a.id === x.id)) && (
           <div className="zm-ef-activar">
             <span>Activar:</span>
@@ -2145,7 +2188,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                       title={c.name} aria-label={`Ver ${c.name}`}>
                       <span className="zm-mano-lift">
                         <span className="zm-mano-escala" style={{ width: CARD_W * escMano, height: CARD_H * escMano }}>
-                          <span style={{ display: 'block', transform: `scale(${escMano})`, transformOrigin: 'top left', width: CARD_W, height: CARD_H }}>
+                          <span style={{ display: 'block', zoom: escMano, width: CARD_W, height: CARD_H }}>{/* zoom y no scale: el navegador vuelve a dibujar la carta a su tamaño y no queda borrosa */}
                             {pintarCarta({ card: c, art: artFor(c), completa: completaFor(c) })}
                           </span>
                         </span>
@@ -2205,14 +2248,19 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           fuentes={saber === 'Buscar' ? cards.filter((c) => !c.hidden && daSaber(c)) : cards.filter((c) => c.name === saber)}
           extras={cards.filter((c) => c.kind === 'spell' && c.custom).map((c) => ({ id: c.spellId, name: c.name, en: c.en || '', lvl: c.spellLevel || 0, school: c.school || '', d: c.conc ? `Conc., ${c.conc.dur}` : '', desc: c.desc || '', right: c.right || '', r: c.rango || '' }))} />
       )}
-      {tirada && enCentro(<Dados key={JSON.stringify(tirada)} tirada={{ ...conApoyos(ajustarTirada(tirada, condiciones, cansancio)), mediano: esMediano }} onCerrar={() => setTirada(null)}
+      {tirada && enCentro(<Dados key={JSON.stringify(tirada)} tirada={{ ...conApoyos(ajustarTirada(tirada, condiciones, cansancio)), mediano: esMediano }} onCerrar={() => {
+          // Cerrar sin tirar no gasta la acción (salvo un conjuro con nivel, que ya gastó su espacio al lanzarse)
+          const h = tirada?.mesaAtaque?.hilo;
+          if (enMesa && h && !hilosTirados.current.has(h) && !hilosConEspacio.current.has(h)) emitir('anularDeclarar', { hilo: h, carta: tirada.titulo || '' });
+          setTirada(null);
+        }}
         esperaDm={esperaVeredicto(tirada)}
-        suerte={suerteQueda} onSuerte={() => set((e) => ({ suerteUsada: (Number(e.suerteUsada) || 0) + 1 }))} inspiracion={!!estado.inspiracion} onInspiracion={() => set({ inspiracion: false })} onResultado={(t, r) => { trasTirada(r); if (r?.tipo === 'golpe' && esperaVeredicto(tirada)) { esperaGolpe.current = r.nat1 ? null : { hilo: tirada.mesaAtaque.hilo, tirada }; emitir('esperaDm', r.nat1 ? null : { carta: tirada.titulo, contra: tirada.mesaAtaque.objetivoNombre }); } if (tirada.mesaIniciativa && r?.total != null) setTimeout(() => setTirada((x) => (x?.mesaIniciativa ? null : x)), 1800); if (tirada.mesaAtaque && r?.tipo === 'dano' && !r.repite) setTimeout(() => setTirada((x) => (x?.mesaAtaque?.hilo === tirada.mesaAtaque.hilo ? null : x)), 2200); if (enMesa) emitir('tirada', { texto: tirada.mesaAtaque ? `${t} · contra ${tirada.mesaAtaque.objetivoNombre}` : t, oculta: !!tirada.mesaOculta,
+        suerte={suerteQueda} onSuerte={() => set((e) => ({ suerteUsada: (Number(e.suerteUsada) || 0) + 1 }))} inspiracion={!!estado.inspiracion} onInspiracion={() => set({ inspiracion: false })} onResultado={(t, r) => { if (tirada?.mesaAtaque?.hilo) hilosTirados.current.add(tirada.mesaAtaque.hilo); trasTirada(r); if (r?.tipo === 'golpe' && esperaVeredicto(tirada)) { esperaGolpe.current = r.nat1 ? null : { hilo: tirada.mesaAtaque.hilo, tirada }; emitir('esperaDm', r.nat1 ? null : { carta: tirada.titulo, contra: tirada.mesaAtaque.objetivoNombre }); } if (tirada.mesaIniciativa && r?.total != null) setTimeout(() => setTirada((x) => (x?.mesaIniciativa ? null : x)), 1800); if (tirada.mesaAtaque && r?.tipo === 'dano' && !r.repite) setTimeout(() => setTirada((x) => (x?.mesaAtaque?.hilo === tirada.mesaAtaque.hilo ? null : x)), 2200); if (enMesa) emitir('tirada', { texto: tirada.mesaAtaque ? `${t} · contra ${tirada.mesaAtaque.objetivoNombre}` : t, oculta: !!tirada.mesaOculta,
         iniciativa: tirada.mesaIniciativa && r?.total != null ? r.total : null,
         res: r?.total != null ? { total: r.total, tipo: r.tipo, caras: r.tipo === 'golpe' ? 20 : (r.partes?.[0]?.caras || r.caras || 6), nat20: !!r.nat20, nat1: !!r.nat1, critico: !!r.critico, titulo: tirada.titulo || '' } : null,
         ataque: tirada.mesaAtaque && (r?.tipo === 'golpe' || r?.tipo === 'dano') ? { ...tirada.mesaAtaque, repite: !!r.repite, fase: r.tipo, total: r.total, ...(r.tipo === 'golpe' && r.golpes?.length > 1 ? { golpes: r.golpes.map((g) => ({ total: g.total, nat20: !!g.nat20, nat1: !!g.nat1 })) } : {}), nat20: !!r.nat20, nat1: !!r.nat1, critico: !!r.critico, cura: /^PG/i.test(tirada.tipoDano || ''), tipoDano: r.partes?.[0]?.tipo || tirada.tipoDano || '' } : null }); }}
         onAplicar={(n, tipo) => { if (tirada.mesaAtaque) { setAvisoEstado(`La curación le llega a ${tirada.mesaAtaque.objetivoNombre}.`); return; } if (tipo === 'PG temporales') ponerTemp(n, tirada.titulo); else set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) })); }} extras={(stats?.rolls || []).filter((r) => r.grupo === 'Extras al impactar' && (!esMarca(cards.find((c) => c.key === r.key)) || marcaActiva?.key === r.key))
-            .map((r) => ({ id: r.name, name: marcaActiva?.key === r.key ? `${r.name} · solo al marcado` : r.name, dmg: r.dmg, tipo: r.tipo, tipos: r.tipos }))} />)}
+            .map((r) => ({ id: r.name, name: marcaActiva?.key === r.key ? `${r.name} · solo al marcado` : r.name, dmg: r.dmg, tipo: r.tipo, tipos: r.tipos, auto: marcaActiva?.key === r.key && !!estado.marcado && estado.marcado.key === r.key && estado.marcado.id === tirada.mesaAtaque?.objetivoId }))} />)}
 
       {avisoMesa && enCentro((() => {
         if (avisoMesa.prueba) {

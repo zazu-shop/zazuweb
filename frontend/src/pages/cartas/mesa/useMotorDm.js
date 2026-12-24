@@ -47,6 +47,14 @@ export default function useMotorDm(ctx) {
   };
   const hechos = () => mem().hechos || [];
   const marcar = (...ids) => recordar({ hechos: [...new Set([...hechos(), ...ids])].slice(-400) });
+  // La salida de la escena, marcada en el mapa con hacia dónde lleva
+  const marcarSalida = async (esc, guion) => {
+    const sal = guion?.salida; if (!sal) return;
+    const e0 = r.current.ref.current.mesa?.estado || {};
+    const sig = sal.a ? r.current.campanaDe(e0)?.escenas?.find((x) => x.id === sal.a) : null;
+    await r.current.acc.ponerDestino({ tn: sal.nivel, x: sal.x, y: sal.y, texto: sig ? `Hacia: ${sig.nombre}` : sal.fin ? 'Final de la aventura' : 'Salida' });
+    await nota(sig ? `El camino sigue hacia ${sig.nombre}: la salida está marcada en el mapa con una bandera verde.` : 'La salida está marcada en el mapa con una bandera verde.');
+  };
   const escenaActual = () => {
     const e0 = r.current.ref.current.mesa?.estado || {};
     const camp = r.current.campanaDe(e0);
@@ -67,6 +75,13 @@ export default function useMotorDm(ctx) {
     trampas.forEach((t) => encolar(`tr:${t.id}`, async () => { if (!r.current.ref.current.mesa?.estado?.grupal) await r.current.dispararTrampaAuto(t); }, PAUSA.resolver));
   }, [activo, claveTr, !!estado.grupal]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Una prueba pedida que nadie termina de tirar no frena la partida: a los 45 s el DM tira por los que faltan
+  const claveGr = estado.grupal ? `${estado.grupal.desde}:${estado.grupal.texto}` : '';
+  useEffect(() => {
+    if (!activo || !claveGr) return undefined;
+    const t = setTimeout(() => encolar(`grf:${claveGr}`, async () => r.current.acc.tirarGrupalFaltantes()), PAUSA.iniFaltante);
+    return () => clearTimeout(t);
+  }, [activo, claveGr]); // eslint-disable-line react-hooks/exhaustive-deps
   // ---------- 3. Tiradas pedidas (grupales o de uno): cuando están todas, se anuncian y se aplica su desenlace
   const g = estado.grupal;
   const listoGrupal = g ? r.current.resultadosGrupal(g).listo : false;
@@ -85,7 +100,8 @@ export default function useMotorDm(ctx) {
   // ---------- 5. Experiencia del combate: se reparte sola
   useEffect(() => {
     if (!activo || !reparto) return;
-    encolar('px', async () => r.current.repartirPx(), PAUSA.resolver);
+    // En una campaña con guion la experiencia se guarda y se reparte al final de la aventura; si no, al momento
+    encolar('px', async () => { const esc = escenaActual(); return esc?.guion ? r.current.guardarPxEnPozo(undefined, esc.nombre) : r.current.repartirPx(); }, PAUSA.resolver);
   }, [activo, !!reparto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- 6. Turnos en combate: los del DM (enemigos, aliados y la guarida)
@@ -229,13 +245,17 @@ export default function useMotorDm(ctx) {
       if (esc && !quedan && !hechos().includes(`limpia:${esc.id}`)) {
         await marcar(`limpia:${esc.id}`);
         if (guion.victoria) await nota(guion.victoria);
+        // Lo que es de la historia (objetos, pistas) se entrega ya; el oro va al cofre del grupo y se reparte al final
         if (guion.botin) {
           const pjs = ps.filter((p) => p.tipo === 'pj' && !p.datos?.prueba).map((p) => p.id);
-          const por = repartirBotin(guion.botin, pjs);
+          const por = repartirBotin({ objetos: guion.botin.objetos || [] }, pjs);
           if (Object.keys(por).length) await r.current.acc.darBotin(por);
+          const po = Number(guion.botin.monedas?.po) || 0;
+          if (po) await r.current.sumarPozo({ po }, `${po} po van al cofre del grupo`, esc.nombre, 'botín');
         }
         if (guion.paso != null) await r.current.pasoMision(guion.paso);
-        if (guion.salida?.texto) await nota(guion.salida.aviso || 'El camino sigue: busquen la salida para continuar.');
+        await marcarSalida(esc, guion);
+        await nota('Antes de seguir pueden tomar un descanso corto (1 hora): cada uno gasta Dados de Golpe para curarse desde su mazo, en «Salvaciones y descansos».');
       }
     }, PAUSA.combate);
   }, [activo, combate, claveCaidos]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -260,6 +280,10 @@ export default function useMotorDm(ctx) {
       }
       if (esc.guion?.titulo) await nota(`— ${esc.guion.titulo} —`);
       await nota(esc.guion?.intro || esc.resumen || `El grupo llega a ${esc.nombre}.`);
+      // Una escena sin enemigos (de paso): la salida se marca desde el principio
+      const nvIds = new Set((esc.niveles || []).map((l) => l.id));
+      const hayEnemigos = r.current.participantes.some((p) => p.lado === 'enemigo' && !fuera(p) && nvIds.has(p.pos?.tn)) || (esc.npcs || []).some((n) => (n.lado || 'enemigo') === 'enemigo' && !n.noCombatiente);
+      if (!hayEnemigos && esc.guion?.salida) await marcarSalida(esc, esc.guion);
     }, PAUSA.disparador);
   }, [activo, escId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -328,8 +352,8 @@ export default function useMotorDm(ctx) {
       if (s && !hechos().includes(`salida:${esc.id}`)) {
         await marcar(`salida:${esc.id}`);
         if (guion.salida.texto) await nota(guion.salida.texto);
-        if (guion.salida.fin) { await nota(guion.salida.fin); await recordar({ terminada: true }); return; }
-        if (guion.salida.a) { await dormir(PAUSA.combate); await acc.irAEscena(guion.salida.a); }
+        if (guion.salida.fin) { await nota(guion.salida.fin); await r.current.acc.ponerDestino(null); await r.current.pedirRecompensa(true); await nota('Fin de la aventura. El DM tiene la recompensa sugerida (oro y experiencia del cofre) y decide cómo repartirla.'); await recordar({ terminada: true }); return; }
+        if (guion.salida.a) { await dormir(PAUSA.combate); await r.current.acc.ponerDestino(null); await acc.irAEscena(guion.salida.a); }
       }
     }, PAUSA.disparador);
   }, [activo, combate, clavePos, claveVis, escId, !!estado.grupal, otraVuelta]); // eslint-disable-line react-hooks/exhaustive-deps

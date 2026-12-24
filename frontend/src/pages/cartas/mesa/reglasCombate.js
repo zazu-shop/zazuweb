@@ -17,6 +17,8 @@ export function objetivosDe({ yo, participantes, estado, nivelDe, flanqueados = 
   const pegado = participantes.some((o) => o.id !== yo.id && hostiles(yo.lado, o.lado) && !o.oculto && !fueraDeJuego(o) && !(o.datos?.condiciones || []).includes('cegado') && tienePosT(o) && o.pos.tn === yo.pos.tn && (distanciaT(yo, o)?.pies ?? 99) <= 5); // pegado: te ve y puede actuar
   return participantes
     .filter((p) => p.id !== yo.id && !p.oculto && tienePosT(p) && p.pos.tn === yo.pos.tn)
+    // Un enemigo caído ya no es objetivo (un aliado caído sí: se le puede curar)
+    .filter((p) => !(hostiles(yo.lado, p.lado) && p.datos?.caido))
     .filter((p) => !vistas || ocupa(p).some(([x, y]) => vistas.has(`${x},${y}`)))
     .map((p) => {
       const conds = p.datos?.condiciones || [];
@@ -48,7 +50,7 @@ export function modoAtaque(obj, alc) {
   // Sin tirada de ataque (conjuro de salvación) no hay ventaja ni desventaja del que lanza
   if (alc.ataque === false) return { modo: 'normal', pro, contra, llega };
   if (alc.distancia && obj.pegado && !alc.sinDesvPegado) contra.push('disparas con un enemigo a 5 pies');
-  if (llega === 'largo') contra.push('alcance largo');
+  if (llega === 'largo') contra.push(`alcance largo (más de ${alc.pies} pies)`);
   if (!alc.distancia && obj.flanqueado) pro.push('flanqueado');
   if (obj.espalda) pro.push(`está pendiente de ${obj.focoNombre}`);
   obj.conds.forEach((c) => {

@@ -5,7 +5,7 @@
 // de Chrome. Los colores de la interfaz siguen al ambiente del lugar donde se juega.
 // Para la latencia: cada cambio avisa qué partes tocó (mesa, participantes, eventos, secretos) y, al mover una
 // ficha, el cambio mismo; los demás lo pintan al instante y leen solo esas partes (los eventos, solo los nuevos).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import '../comun/estilos/11-mesa.css';
 import '../comun/estilos/13-rpg.css';
@@ -45,9 +45,10 @@ import { reponerAlEmpezar, legendariasPendientes } from './legendarias';
 import { salvarConcentracion } from './conjurosNpd';
 import { esGuarida, fichaGuarida, INICIATIVA_GUARIDA } from './guarida';
 import { armarReparto, porCabeza } from './reparto';
-import { textoBotin } from './botin';
+import { textoBotin, repartirBotin } from './botin';
 import useMotorDm from './useMotorDm';
 import PanelComposicion from './PanelComposicion';
+import { proponerRecompensa } from './recompensa';
 import BotonMusica from './BotonMusica';
 import { ponerMusica, golpeMusica, pararMusica } from '../comun/retro/musica8bit';
 import { temaMusica, golpesDeEventos, finalDeCombate, tieneTrono } from './musicaMesa';
@@ -478,6 +479,69 @@ function TopeJugadores({ estado, acc, participantes }) {
   );
 }
 
+// La crónica completa: baja sola al último mensaje (si estabas leyendo más arriba, no te mueve)
+function ListaCronica({ eventos }) {
+  const lista = useRef(null);
+  const abajo = useRef(true);
+  const caja = () => { let el = lista.current?.parentElement; while (el && el !== document.body) { const st = getComputedStyle(el); if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight) return el; el = el.parentElement; } return null; };
+  useEffect(() => {
+    const c = caja(); if (!c) return undefined;
+    const mirar = () => { abajo.current = c.scrollHeight - c.scrollTop - c.clientHeight < 60; };
+    c.addEventListener('scroll', mirar, { passive: true });
+    return () => c.removeEventListener('scroll', mirar);
+  });
+  const ultimo = eventos.at(-1)?.id || 0;
+  useLayoutEffect(() => { const c = caja(); if (c && abajo.current) c.scrollTop = c.scrollHeight; }, [ultimo]);
+  return (
+    <ol className="zmesa-cronica-lista" ref={lista}>
+      {eventos.slice(-120).map((e) => <li key={e.id} className={claseCronica(e)}>{e.visibilidad === 'dm' && <i>solo DM</i>}{e.texto}</li>)}
+      {!eventos.length && <li className="zmesa-ayuda">Todavía no pasó nada.</li>}
+    </ol>
+  );
+}
+
+// Recompensa final sugerida: de dónde sale, cuánto toca a cada uno y hasta qué nivel llegan. El DM la ajusta o la deja.
+function TarjetaRecompensa({ estado, participantes, onRepartir, onCerrar }) {
+  const pjs = participantes.filter((p) => p.tipo === 'pj' && !p.datos?.prueba);
+  const pozo = estado.pozo || { px: 0, po: 0 };
+  const [px, setPx] = useState(String(pozo.px || 0));
+  const [po, setPo] = useState(String(pozo.po || 0));
+  const [fuera, setFuera] = useState([]);
+  const reciben = pjs.filter((p) => !fuera.includes(p.id));
+  const r = proponerRecompensa({ pozo, pjs: reciben, camp: campanaDe(estado), elegido: { px: Math.max(0, Number(px) || 0), po: Math.max(0, Number(po) || 0) } });
+  return (
+    <section className="zmesa-peticion zmesa-legendaria is-px zmesa-recompensa" aria-label="Recompensa de la aventura">
+      <p><small>Cofre del grupo</small><b>Recompensa sugerida</b></p>
+      <ul className="zmesa-recompensa-por">{r.motivos.map((m) => <li key={m}>{m}</li>)}</ul>
+      {r.niveles.length > 0 && <p className="zmesa-ayuda">{r.niveles.map((x) => `${x.nombre}: nivel ${x.de}${x.a > x.de ? ` → ${x.a}` : ' (no sube)'}`).join(' · ')}</p>}
+      {r.consejo && <p className="zmesa-ayuda"><b>Sugerencia:</b> {r.consejo}</p>}
+      <div className="zmesa-fila">
+        <label className="zmesa-lbl">PX en total<input type="number" min="0" value={px} onChange={(e) => setPx(e.target.value)} /></label>
+        <label className="zmesa-lbl">Oro (po) en total<input type="number" min="0" value={po} onChange={(e) => setPo(e.target.value)} /></label>
+      </div>
+      <div className="zmesa-fila zmesa-px-pjs">
+        {pjs.map((p) => { const f = fuera.includes(p.id); return <button key={p.id} className={`zmesa-chip${f ? '' : ' is-on'}`} aria-pressed={!f} onClick={() => setFuera(f ? fuera.filter((x) => x !== p.id) : [...fuera, p.id])}>{p.datos?.nombre}</button>; })}
+      </div>
+      <div className="zmesa-fila">
+        <button className="zmesa-btn is-oro" disabled={!reciben.length || (!r.cada && !r.cadaPo)} onClick={() => onRepartir({ px: r.px, po: r.po, ids: reciben.map((p) => p.id) })}>Dar {r.cada} PX{r.cadaPo ? ` y ${r.cadaPo} po` : ''} a cada uno</button>
+        <button className="zmesa-btn is-tenue" onClick={onCerrar}>Más tarde (queda en el cofre)</button>
+      </div>
+    </section>
+  );
+}
+
+// En la primera pestaña del DM: lo que hay en el cofre y el botón para ver la recompensa sugerida
+function CofreGrupo({ estado, onVer }) {
+  const pozo = estado.pozo;
+  if (!pozo || (!pozo.px && !pozo.po)) return null;
+  return (
+    <div className="zmesa-tope-caja">
+      <span><b>Cofre del grupo: {pozo.po || 0} po · {pozo.px || 0} PX</b><small>Se junta en la aventura; tú decides cuándo y cómo repartirlo.</small></span>
+      <button className="zmesa-btn" onClick={onVer}>Ver sugerencia</button>
+    </div>
+  );
+}
+
 function InterruptorAutoDm({ estado, acc }) {
   if (!campanaDe(estado)) return null;
   return (
@@ -580,7 +644,16 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     const marca = (parte, fn) => async (...a) => { anotar((c) => c.partes.add(parte)); return fn.apply(apiBase, a); };
     return {
       ...apiBase,
-      cambiarMesa: marca('m', apiBase.cambiarMesa),
+      // El estado nuevo de la mesa se ve al momento aquí (ref y pantalla), sin esperar a releerlo: así la escritura
+      // que venga detrás en la misma acción no pisa este cambio con una copia vieja (p. ej. «fin del combate»)
+      cambiarMesa: async (id, estado, ...resto) => {
+        if (estado && ref.current?.mesa?.id === id) {
+          ref.current = { ...ref.current, mesa: { ...ref.current.mesa, estado } };
+          setDatos((prev) => (prev.mesa?.id === id ? { ...prev, mesa: { ...prev.mesa, estado } } : prev));
+        }
+        anotar((c) => c.partes.add('m'));
+        return apiBase.cambiarMesa(id, estado, ...resto);
+      },
       cerrarMesa: marca('m', apiBase.cerrarMesa),
       cambiarParticipante: async (id, patch) => { anotar((c) => { c.partes.add('p'); c.escrP += 1; if (patch.pos || patch.datos || patch.iniciativa !== undefined || patch.oculto !== undefined) c.parches.push({ id, ...patch }); }); return apiBase.cambiarParticipante(id, patch); },
       // Al poner NPD: los repetidos se numeran («Esqueleto 1», «Esqueleto 2»), también el que ya estaba
@@ -1104,6 +1177,8 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     // Tope de jugadores (2 a 8): lo revisa Supabase al entrar a la mesa; los que ya están no salen
     // Música para toda la mesa: '' automática, 'off' sin música o un tema fijo (fuera de combate)
     cambiarMusica: (v) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, musica: v || null })),
+    // Marca en el mapa hacia dónde seguir ({ tn, x, y, texto }) o null para quitarla
+    ponerDestino: (d) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, destino: d || null })),
     cambiarTope: (n) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, tope: Math.max(2, Math.min(8, Number(n) || 6)) })),
     modoAutoDm: (on) => hacer(async () => {
       await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, autoDm: !!on, ...(on && !ref.current.mesa.estado.motor ? { motor: { hechos: [] } } : {}) });
@@ -1397,6 +1472,17 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       }
       if (jugadores.length) await acc.pedirPrueba(prueba, jugadores);
       await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: { texto: textoPrueba(prueba.que), cd: Number(prueba.cd) || 10, ids: lista.map((p) => p.id), desde, oculta: !!prueba.oculta, npd, grupo: extra.grupo !== false, titulo: extra.titulo || '', efecto: extra.efecto || null, desenlace: extra.desenlace || null } });
+    }),
+    // Los que no tiraron una prueba pedida (se fueron, no la vieron): el DM tira por ellos un d20 sin bonificador
+    tirarGrupalFaltantes: () => hacer(async () => {
+      const g = ref.current.mesa?.estado?.grupal; if (!g) return;
+      const r = resultadosGrupal(g, ref.current.eventos, ref.current.participantes);
+      const faltan = (r?.filas || []).filter((f) => f.total == null);
+      if (!faltan.length) return;
+      const npd = { ...(g.npd || {}) };
+      faltan.forEach((f) => { const t = tirarD20(); npd[f.id] = { total: t.usado, detalle: `${t.usado} (tirada del DM)` }; });
+      await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, grupal: { ...g, npd } });
+      await api.evento(mesaId, { tipo: 'nota', texto: `Nadie más tiraba ${g.texto}: el DM tira por ${faltan.map((f) => `${f.nombre} (${npd[f.id].total})`).join(', ')}.` });
     }),
     expulsar: (lista) => hacer(async () => { await Promise.all((lista).map((p) => api.expulsar(p.id))); setMarc([]); setSel(null); }),
     elegirGrupo: (p) => setMarc(participantes.filter((x) => x.grupo === p.grupo).map((x) => x.id)),
@@ -1818,6 +1904,21 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     actualizarParticipanteLocal(p.id, { datos });
     return hacer(() => api.cambiarParticipante(p.id, { datos }));
   };
+  // Lo que costaba cada declaración, por si el jugador la cierra sin tirar: entonces no gasta la acción
+  const econAntes = useRef({});
+  useEffect(() => escuchar('anularDeclarar', ({ hilo }) => {
+    const mio = ref.current.participantes.find((p) => p.tipo === 'pj' && p.user_id === uid);
+    const antes = econAntes.current[hilo]; delete econAntes.current[hilo];
+    if (!mio || !antes) return;
+    const est = { ...ESTADO_INICIAL, ...(ref.current.mesa?.estado || {}) };
+    if (est.modo !== 'combate' || claveTurno(est) !== antes.k) return; // ya pasó el turno: queda como estaba
+    const datos = { ...mio.datos, econ: antes.econ, declara: null };
+    actualizarParticipanteLocal(mio.id, { datos });
+    hacer(async () => {
+      await api.cambiarParticipante(mio.id, { datos });
+      await api.evento(mesaId, { tipo: 'nota', texto: `${mio.datos?.nombre} no usa ${antes.carta}: no gasta la acción.` });
+    });
+  }), [uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => escuchar('declarar', (d) => {
     const mio = ref.current.participantes.find((p) => p.tipo === 'pj' && p.user_id === uid);
     if (!mio) return;
@@ -1826,6 +1927,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     const e = econDe(mio, est);
     const patch = !enCombate ? {} : d.coste === 'b' ? { b: 1 } : d.coste === 'a' ? (d.ataque ? { a: 1, at: (e.at || 0) + 1 } : { a: 1 }) : {};
     const motivos = d.motivos?.length ? ` (${d.modo !== 'normal' ? `${d.modo}: ` : ''}${d.motivos.join(', ')})` : '';
+    if (d.hilo) econAntes.current[d.hilo] = { econ: e, k: claveTurno(est), carta: d.carta };
     const datos = { ...mio.datos, econ: { ...e, ...patch }, declara: { carta: d.carta, obj: d.objetivoId, k: claveTurno(est), at: Date.now() }, ...(d.objetivoId ? {} : {}) };
     actualizarParticipanteLocal(mio.id, { datos });
     hacer(async () => {
@@ -2315,6 +2417,42 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     }
     setReparto(null);
   });
+  // Cofre del grupo (campañas con guion): el oro y la experiencia se juntan; al final la app sugiere el reparto
+  // al DM (con el porqué) y él decide si lo da así, lo cambia o lo deja para después
+  const sumarPozo = (suma, texto = '', de = '', que = '') => hacer(async () => {
+    const e0 = ref.current.mesa.estado; const p0 = e0.pozo || { px: 0, po: 0, detalle: [] };
+    const detalle = [...(p0.detalle || [])];
+    if (de) {
+      const k = detalle.findIndex((d) => d.de === de);
+      const nuevo = { de, px: (k >= 0 ? detalle[k].px : 0) + (Number(suma.px) || 0), po: (k >= 0 ? detalle[k].po : 0) + (Number(suma.po) || 0), que: [k >= 0 ? detalle[k].que : '', que].filter(Boolean).join('; ') };
+      if (k >= 0) detalle[k] = nuevo; else detalle.push(nuevo);
+    }
+    const pozo = { px: (p0.px || 0) + (Number(suma.px) || 0), po: (p0.po || 0) + (Number(suma.po) || 0), detalle: detalle.slice(-30) };
+    await api.cambiarMesa(mesaId, { ...e0, pozo });
+    if (texto) await api.evento(mesaId, { tipo: 'nota', texto: `${texto} (en el cofre: ${pozo.po} po y ${pozo.px} PX). Al final de la aventura el DM decide cómo se reparte.` });
+  });
+  const guardarPxEnPozo = async (rp = reparto, de = '') => {
+    if (!rp) return;
+    const total = rp.extra !== '' ? Math.max(0, Number(rp.extra) || 0) : rp.total;
+    setReparto(null);
+    const cuenta = {}; rp.enemigos.forEach((e) => { const b = String(e.nombre || '').replace(/\s+\d+$/, ''); cuenta[b] = (cuenta[b] || 0) + 1; });
+    const que = Object.entries(cuenta).map(([b, n]) => (n > 1 ? `${n} × ${b}` : b)).join(', ');
+    if (total > 0) await sumarPozo({ px: total }, `La experiencia del combate (${total} PX) se guarda`, de || 'Combates', que);
+  };
+  // El DM ve la recompensa sugerida (tarjeta) cuando la pide el motor al final o cuando él la abre
+  const pedirRecompensa = (on = true) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, recompensaPendiente: !!on }));
+  const repartirPozo = ({ px, po, ids } = {}) => hacer(async () => {
+    const pozo = ref.current.mesa?.estado?.pozo || {};
+    const pjs = ref.current.participantes.filter((p) => p.tipo === 'pj' && !p.datos?.prueba && (!ids || ids.includes(p.id)));
+    const tpx = px ?? (pozo.px || 0); const tpo = po ?? (pozo.po || 0);
+    if (!pjs.length) return;
+    const cada = porCabeza(tpx, pjs.length);
+    if (cada > 0) await Promise.all(pjs.map((p) => api.evento(mesaId, { tipo: 'orden', texto: `${p.datos?.nombre} recibe ${cada} PX.`, datos: { objetivo: p.id, xp: cada } })));
+    const por = tpo ? repartirBotin({ monedas: { po: tpo } }, pjs.map((p) => p.id)) : {};
+    if (Object.keys(por).length) await acc.darBotin(por);
+    await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, pozo: null, recompensaPendiente: false });
+    await api.evento(mesaId, { tipo: 'nota', texto: `Recompensa de la aventura: ${tpx} PX (${cada} para cada uno) y ${tpo} po repartidas entre ${pjs.map((p) => p.datos?.nombre).join(', ')}.` });
+  });
   // Un paso de la misión principal queda hecho (índice del paso en la primera misión abierta)
   const pasoMision = async (i) => {
     const lista = ref.current.mesa?.estado?.misiones || [];
@@ -2344,7 +2482,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   useMotorDm({
     activo: esDm && !!estado.autoDm && cargado, estado, participantes, secretos, porResolver, trampas, peticiones, reparto, turnoIds,
     nivelDe, acc, api, mesaId, ref, hacer, actualizarLocal: actualizarParticipanteLocal, campanaDe,
-    resultadosGrupal: (g) => resultadosGrupal(g, eventos, participantes), resolverGrupal, resolverAtaqueAuto, dispararTrampaAuto, resolverPeticionAuto, repartirPx, salvacionGuarida, pasoMision, dispararGuion,
+    resultadosGrupal: (g) => resultadosGrupal(g, eventos, participantes), resolverGrupal, resolverAtaqueAuto, dispararTrampaAuto, resolverPeticionAuto, repartirPx, salvacionGuarida, pasoMision, dispararGuion, sumarPozo, guardarPxEnPozo, pedirRecompensa,
   });
 
   // ---------- Pantallas de espera
@@ -2446,7 +2584,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               {pestIzqIds.includes('combate') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'combate'}><PanelDM parte="combate" estado={estado} participantes={sinGuarida} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} /><PanelMundo parte="combate" estado={estado} participantes={participantes} acc={acc} /></div>}
               {pestIzqIds.includes('recompensas') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'recompensas'}><PanelDM parte="recompensas" estado={estado} participantes={sinGuarida} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} /></div>}
               {pestIzqIds.includes('rol') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'rol'}><PanelMundo parte="grupo" estado={estado} participantes={participantes} acc={acc} /><PanelDM parte="rol" estado={estado} participantes={participantes} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} /></div>}
-              {pestIzqIds.includes('dm') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'dm'}><InterruptorAutoDm estado={estado} acc={acc} /><TopeJugadores estado={estado} acc={acc} participantes={participantes} /><PanelComposicion participantes={participantes} plegado />{<PanelDM estado={estado} participantes={sinGuarida} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} />}</div>}
+              {pestIzqIds.includes('dm') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'dm'}><InterruptorAutoDm estado={estado} acc={acc} /><TopeJugadores estado={estado} acc={acc} participantes={participantes} /><CofreGrupo estado={estado} onVer={() => pedirRecompensa(true)} /><PanelComposicion participantes={participantes} plegado />{<PanelDM estado={estado} participantes={sinGuarida} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} />}</div>}
               {pestIzqIds.includes('grupo') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'grupo'}>{<PanelGrupo estado={estado} sinNiebla={!!estado.sinNiebla} hora={estado.hora || ''} participantes={participantes} yo={yo} sel={sel} onElegir={onElegir} niveles={estado.tactico?.niveles || []} />}<PanelComposicion participantes={participantes} /></div>}
               {pestIzqIds.includes('escena') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'escena'}>{(
                 <PanelGrupo parte="escena" participantes={participantes} yo={yo} sel={sel} onElegir={onElegir} niveles={estado.tactico?.niveles || []} escena={estado.escena}
@@ -2463,10 +2601,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               )}{esDm && <PanelCampana estado={estado} acc={acc} participantes={participantes} codigo={mesa?.codigo || ''} />}</div>}
               {pestIzqIds.includes('cronica') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'cronica'}>{(
                 <SeccionMesa activo plano id="mesa-cronica" titulo="Crónica">
-                  <ol className="zmesa-cronica-lista">
-                    {eventos.slice(-120).map((e) => <li key={e.id} className={claseCronica(e)}>{e.visibilidad === 'dm' && <i>solo DM</i>}{e.texto}</li>)}
-                    {!eventos.length && <li className="zmesa-ayuda">Todavía no pasó nada.</li>}
-                  </ol>
+                  <ListaCronica eventos={eventos} />
                 </SeccionMesa>
               )}</div>}
               {pestIzqIds.includes('dados') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'dados'}>{esDm && <><PanelMundo parte="tiradas" estado={estado} participantes={participantes} acc={acc} /><PanelDM parte="tiradas" estado={estado} participantes={participantes} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} /></>}{<SeccionMesa activo plano id="mesa-dados" titulo="Dados"><PanelDados esDm={esDm} eventos={eventos} onTirar={tirarLibre} /></SeccionMesa>}</div>}
@@ -2517,6 +2652,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               </section>
             );
           })())}
+          {esDm && estado.recompensaPendiente && estado.pozo && enPila(<TarjetaRecompensa key={`${estado.pozo.px}:${estado.pozo.po}`} estado={estado} participantes={participantes} onRepartir={repartirPozo} onCerrar={() => pedirRecompensa(false)} />)}
           {esDm && reparto && enPila((() => {
             // Repartir la experiencia: el DM puede ajustar el total o sacar a alguien
             const reciben = reparto.pjs.filter((p) => !reparto.fuera.includes(p.id));
@@ -2602,7 +2738,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
             <MapaTactico tactico={estado.tactico} esDm={esDm} participantes={sinGuarida} sel={sel} turnoIds={turnoIds} yoId={yo?.id} onElegir={onElegir}
               onAmbiente={setAmbiente} secretos={secretos} pixel sinNiebla={!!estado.sinNiebla} hora={estado.hora || ''}
               apuntando={!!apuntando && !apuntando.fija} areasMapa={areasMapa} claveMemoria={mesaId}
-              senales={senales} onSenal={enviarSenal} magiaIlusion={magiaIlu} onIlusion={(x, y, tn) => setCreandoIlu({ x, y, tn })} onQuitarIlusion={quitarIlusionDe} onInvestigarIlusion={investigarIlusion}
+              senales={senales} onSenal={enviarSenal} destino={estado.destino || null} magiaIlusion={magiaIlu} onIlusion={(x, y, tn) => setCreandoIlu({ x, y, tn })} onQuitarIlusion={quitarIlusionDe} onInvestigarIlusion={investigarIlusion}
               onApuntar={(x, y, tn) => { if (lanzador && (tn === lanzador.pos?.tn || esGuarida(lanzador))) publicarArea({ carta: apuntando.carta, area: apuntando.area, cura: apuntando.cura, persistente: apuntando.persistente, conc: apuntando.conc, px: x, py: y, tn, fija: false, lanzada: false }); }}
               onFijarArea={(x, y, tn) => { if (lanzador && (tn === lanzador.pos?.tn || esGuarida(lanzador))) { publicarArea({ carta: apuntando.carta, area: apuntando.area, cura: apuntando.cura, persistente: apuntando.persistente, conc: apuntando.conc, px: x, py: y, tn, fija: true, lanzada: false }); setApuntando((a) => ({ ...a, fija: true })); } }}
               declaraciones={combate ? participantes.filter((p) => p.datos?.declara?.obj && p.datos.declara.k === claveTurno(estado)).map((p) => ({ de: p.id, a: p.datos.declara.obj, carta: p.datos.declara.carta })) : []}
@@ -2732,7 +2868,10 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
                     </p>
                     {llegan.length > 0 && (
                       <div className="zmesa-llega">
-                        {llegan.filter((a) => a.llega !== 'no').slice(0, 8).map((a) => <span key={a.nombre} className={`is-${a.llega}`}>{a.nombre}{a.llega === 'largo' ? ' · con desventaja' : ' · llega'}</span>)}
+                        {/* Lo que te llega se lanza desde aquí: abre su tirada contra este objetivo (lo mismo que declararla en el mazo) */}
+                        {llegan.filter((a) => a.llega !== 'no').slice(0, 8).map((a) => (!esDm && yo && elegido.id !== yo.id
+                          ? <button key={a.nombre} type="button" className={`is-${a.llega}`} disabled={combate && !miTurnoAhora} onClick={() => emitir('declararEn', { key: a.key, nombre: a.nombre, objetivoId: elegido.id })} title={combate && !miTurnoAhora ? 'Espera tu turno para usarlo' : `Usar ${a.nombre} contra ${elegido.datos?.nombre}`}>{a.nombre}{a.llega === 'largo' ? ' · con desventaja' : ' · llega'}</button>
+                          : <span key={a.nombre} className={`is-${a.llega}`}>{a.nombre}{a.llega === 'largo' ? ' · con desventaja' : ' · llega'}</span>))}
                         {llegan.filter((a) => a.llega === 'no').slice(0, 3).map((a) => <span key={a.nombre} className="is-no">{a.nombre} · faltan {a.falta} pies</span>)}
                       </div>
                     )}

@@ -105,7 +105,8 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null,
   const armasGrandes = opcion ? !!opcion.gwf : !!tirada.gwf; // Combate con Armas Grandes: 1 y 2 cuentan como 3
   const [ventaja, setVentaja] = useState(['ventaja', 'desventaja'].includes(tirada.ventaja) ? tirada.ventaja : 'normal'); // un rasgo puede darla de entrada
   // Extras que se suman al daño: los de "al impactar" (Ataque Furtivo, Maleficio, Furia…) y dados libres
-  const [sumar, setSumar] = useState([]); // [{ id, name, dmg, tipo }]
+  // Las marcadas «auto» (Maleficio o Marca del Cazador contra su objetivo marcado) empiezan ya elegidas
+  const [sumar, setSumar] = useState(() => extras.filter((x) => x.auto)); // [{ id, name, dmg, tipo }]
   const alternar = (x) => setSumar((l) => (l.some((y) => y.id === x.id) ? l.filter((y) => y.id !== x.id) : [...l, x]));
   const sumarDado = (caras) => setSumar((l) => [...l, { id: `libre-${Date.now()}-${caras}`, name: `+1d${caras}`, dmg: `1d${caras}`, tipo: '' }]);
   const [res, setRes] = useState(null);
