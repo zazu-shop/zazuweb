@@ -10,6 +10,12 @@ export const LIGA = {
   temporada: 'Temporada 3', // lo que se imprime junto al logo (el logo ya dice «Liga de Aventureros»)
   sede: 'El Café de Javier',
   mundo: 'Meánbhith',
+  // Preguntas frecuentes de la temporada (resumido con nuestras palabras)
+  premisa: {
+    inspiracion: 'Está inspirada, de lejos, en «El acercamiento a Almotásim», un cuento de Jorge Luis Borges.',
+    mision: 'La misión principal es la búsqueda sin descanso de un alma, siguiendo las huellas que dejó en otras personas.',
+    ambientacion: 'No copia ninguna época histórica concreta, aunque cada facción toma algo de una.',
+  },
   // Identidad visual de la Liga (archivos en frontend/public/liga)
   tema: { logo: '/liga/logo-liga.webp', emblema: '/liga/emblema-liga.webp', fondo: '/liga/fondo-liga.webp' },
   // Nivel de inicio por mesa
@@ -19,12 +25,15 @@ export const LIGA = {
   facciones: [
     { id: 'pravia', name: 'El Dominio de Pravia', lema: 'Por la Luz y la Corona', gobierno: 'Teocracia absolutista gobernada por una Zarina Ilustrada.',
       geografia: 'Accidentada; cruento invierno más allá de la Torre Resonante.', religion: 'Iglesia Ortodoxa de la Revelación Divina mediante la Luz Celestial.',
+      inspiracion: 'Nombres y títulos del Imperio Ruso y del Imperio Otomano.', nombres: 'de sonido ruso u otomano (como Zarina, Archimandrita o Svetgrad)',
       especies: ['humano', 'goliat', 'enano', 'orco'], escudo: '/liga/escudo-pravia.webp', color: '#5b2a86', color2: '#d4af37' },
     { id: 'edin', name: 'La Liga de Edín', lema: 'Mérito, Ley y Concordia', gobierno: 'Federación de naciones gobernada por una Asamblea de Representantes.',
       geografia: 'Planicies, valles al norte y desiertos secos hacia el sur.', religion: 'Libertad de culto; varía por región.',
+      inspiracion: 'Nombres de la Península Ibérica; su forma de gobierno no imita a ninguna nación real.', nombres: 'y apellidos de sonido ibérico',
       especies: ['elfo', 'gnomo', 'humano', 'tiflin'], escudo: '/liga/escudo-edin.webp', color: '#2f6b3a', color2: '#c3c9cc' },
     { id: 'inundadas', name: 'Las Ciudades Inundadas', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval, gobernadas por familias reales o un Consejo de Notables.',
       geografia: 'Islas con ciudades bajo el nivel del mar, cruzadas por canales.', religion: 'Mayoritariamente agnóstica; templos a la Luna y las Mareas.',
+      inspiracion: 'Muy inspiradas en las ciudades italianas del Renacimiento: casas mercantiles, intrigas y poder naval.', nombres: 'de sonido italiano renacentista',
       especies: ['draconido', 'mediano', 'enano'], escudo: '/liga/escudo-inundadas.webp', color: '#1f5f78', color2: '#d29a50' },
   ],
   alineamientos: ['Legal bueno', 'Neutral bueno', 'Caótico bueno', 'Legal neutral', 'Neutral', 'Caótico neutral'],

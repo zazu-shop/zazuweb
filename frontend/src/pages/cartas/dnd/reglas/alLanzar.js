@@ -104,7 +104,7 @@ export function buffDeConjuro(c, a, n = 0) {
   const v = alNivel(a, n, (c.spellLevel || 0) + n);
   if (!v) return null;
   const sobreTi = v.vel || v.ventSalv?.length || v.resist?.length || v.extra || v.terminaSinTemp || v.zona || v.invoca
-    || v.atqArma || v.danoArma || v.ventAtq || v.ventPrueba?.length || v.hpMax || v.tempTurno || v.notas?.length || v.inmune?.length || v.hastaTurno;
+    || v.atqArma || v.danoArma || v.ventAtq || v.ventPrueba?.length || v.hpMax || v.tempTurno || v.notas?.length || v.inmune?.length || v.hastaTurno || v.shillelagh;
   if (!sobreTi) return null;
   return {
     key: c.key, name: c.name, conc: !!c.conc, dur: String(c.left || '').split(' · ').slice(-1)[0] || '',
@@ -112,7 +112,7 @@ export function buffDeConjuro(c, a, n = 0) {
     ...(v.extra ? { extra: v.extra } : {}), ...(v.terminaSinTemp ? { terminaSinTemp: true } : {}),
     ...(v.atqArma ? { atqArma: v.atqArma } : {}), ...(v.danoArma ? { danoArma: v.danoArma } : {}), ...(v.ventAtq ? { ventAtq: true } : {}),
     ...(v.ventPrueba?.length ? { ventPrueba: v.ventPrueba } : {}), ...(v.hpMax ? { hpMax: v.hpMax } : {}), ...(v.tempTurno ? { tempTurno: v.tempTurno } : {}),
-    ...(v.hastaTurno ? { hastaTurno: true } : {}),
+    ...(v.hastaTurno ? { hastaTurno: true } : {}), ...(v.shillelagh ? { shillelagh: true } : {}),
     lineas: textoAlLanzar(v).filter((t) => !/PG temporales<\/b>(?! al inicio)/.test(t)),
   };
 }
@@ -128,6 +128,7 @@ const BPS = ['contundente', 'cortante', 'perforante'];
 const TODAS = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
 export const ALLANZAR_PHB = {
   escudo: { hastaTurno: true },
+  shillelagh: { shillelagh: true, notas: ['Garrote o bastón: ataque y daño con tu aptitud mágica; dado d8 (d10 en nv 5, d12 en 11, 2d6 en 17)', 'Termina si sueltas el arma o lo vuelves a lanzar'] },
   acelerar: { ventSalv: ['DES'], velDoble: true, notas: ['Una acción extra cada turno (solo Atacar con un ataque, Correr, Destrabarse, Esconderse o Usar un objeto)', 'Al terminar: Incapacitado hasta el final de tu próximo turno'] },
   'favor-divino': { extra: { dmg: '1d4', tipo: 'radiante', cuando: 'cada impacto con arma' } },
   heroismo: { aliado: true, tempTurno: 'castMod', inmune: ['Asustado'] },

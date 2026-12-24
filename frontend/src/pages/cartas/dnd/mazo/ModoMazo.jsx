@@ -326,7 +326,10 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   });
   const velExtra = buffs.reduce((t, b) => t + (Number(b.vel) || 0), 0) + (ef.vel || 0);
   const resistBuffs = [...new Set([...buffs.flatMap((b) => b.resist || []), ...(ef.resist || [])])];
-  const todasTiradas = [...(stats?.rolls || []), ...buffs.map(tiradaExtraDe).filter(Boolean)];
+  // Shillelagh activo: el garrote y el bastón tiran con tu aptitud mágica y su dado mejorado
+  const shlActivo = buffs.some((b) => b.shillelagh);
+  const conShl = (r) => (shlActivo && r?.shl ? { ...r, ...r.shl, shl: undefined } : r);
+  const todasTiradas = [...(stats?.rolls || []).map(conShl), ...buffs.map(tiradaExtraDe).filter(Boolean)];
   const acSinBuffs = (stats?.ac || 10) + (estado.acMod || 0) + ef.ca;
   const caDe = (b, previa) => (b.ca === 'mago' ? stats?.acMagoDelta || 0 : b.ca === 'corteza' ? Math.max(0, 17 - previa) : Number(b.ca) || 0);
   const buffsCA = buffs.filter((b) => b.ca).reduce((l, b) => { const previa = acSinBuffs + l.reduce((t, x) => t + x.n, 0); return [...l, { ...b, n: caDe(b, previa) }]; }, []);
@@ -705,7 +708,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const hilosTirados = useRef(new Set()); // ataques en los que ya se tiró algo (golpe o daño)
   const moverMarca = useRef(false); // la próxima declaración de la marca (Maleficio, Marca del Cazador) solo la cambia de objetivo
   const porAccion = ataquesPorAccionPj(cards);
-  const rollDe = (c) => (stats?.rolls || []).find((x) => x.key === c?.key);
+  const rollDe = (c) => conShl((stats?.rolls || []).find((x) => x.key === c?.key));
   // Alcance para la mesa, con lo que cambia la desventaja de tener un enemigo pegado: solo cuenta en tiradas de
   // ataque (no en conjuros de salvación) y no la sufren Experto en Ballestas (ballestas) ni Francotirador de Conjuros
   const tieneDote = (id) => cards.some((x) => x.key === `feat_${id}`);
@@ -1005,7 +1008,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     // Si ya hay un efecto de la misma carta (la CA de Escudo o Acelerar), se juntan
     if (b) set((e) => {
       const prev = (e.buffs || []).find((x) => x.key === c.key);
-      const junto = prev ? { ...prev, ...b, ...(prev.ca ? { ca: prev.ca } : {}), lineas: [...(prev.lineas || []), ...(b.lineas || [])] } : b;
+      const junto = prev ? { ...prev, ...b, ...(prev.ca ? { ca: prev.ca } : {}), lineas: [...new Set([...(prev.lineas || []), ...(b.lineas || [])])] } : b;
       return { buffs: [...(e.buffs || []).filter((x) => x.key !== c.key), junto], ...(b.hpMax && e.hp != null ? { hp: e.hp + b.hpMax } : {}) };
     });
     if (v.temp) ponerTemp(v.temp, c.name);
@@ -1015,7 +1018,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const lanzar = (c, confirmado = false, objetivo = null) => {
     if (ef.sinConjuros && c?.kind === 'spell') { set({ concAviso: `En ${ef.sinConjuros} no puedes lanzar conjuros ni concentrarte. Termínala primero.` }); return; }
     if (c?.conc && estado.conc && !confirmado) { setCambioConc(c); return; }
-    if (c?.spellLevel === 0) { if (c.conc) concentrar(c); aplicarAlLanzar(c, 0); return; } // truco con concentración: no gasta nada
+    if (c?.spellLevel === 0) { if (c.conc) concentrar(c); aplicarAlLanzar(c, 0, c.alLanzar || ALLANZAR_PHB[c.spellId]); return; } // truco con concentración: no gasta nada
     if ((PROPIOS[c?.spellId]?.aliado || ALLANZAR_PHB[c?.spellId]?.aliado) && !objetivo) { setAQuien(c); return; } // ¿sobre ti o sobre un aliado?
     const op = opcionLanzar(c);
     if (!op || op.tipo === 'nada') return;
@@ -1847,6 +1850,9 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const usableMesa = enMesa && actual && (costeTurno(actual) || esApoyo(actual)) && (apunta(actual) || esApoyo(actual) || (!!areaMesaDe(actual) && actual.kind === 'spell'));
   const u = actual?.uses && !actual.via ? actual.uses : null;
   const concTruco = actual?.kind === 'spell' && actual.spellLevel === 0 && actual.conc;
+  // Truco que deja un efecto sobre ti sin concentración (Shillelagh): se lanza desde la carta
+  const buffTruco = actual?.kind === 'spell' && actual.spellLevel === 0 && !actual.conc && !usableMesa && !!(actual.alLanzar || ALLANZAR_PHB[actual.spellId]);
+  const trucoActivo = buffTruco && buffs.some((b) => b.key === actual.key);
   const recCarta = actual ? recuperacionDe(actual, { cards, pact }) : null;
   const costeCarta = actual ? costeDe(actual, reservas) : null; // Golpe Aturdidor → 1 punto, Arma Sagrada → Canalizar…
   const recargaCarta = actual ? recargaDe(actual, reservas) : null; // Metabolismo Asombroso, Restauración Hechicera
@@ -1911,7 +1917,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             <button className="zm-arrow zm-next" onClick={() => irA(index + 1)} disabled={index >= visibles.length - 1} aria-label="Carta siguiente">›</button>
           </>
         )}
-        {(op || u || concTruco || estadoCarta || costeCarta || convCarta || usableMesa) && (
+        {(op || u || concTruco || buffTruco || estadoCarta || costeCarta || convCarta || usableMesa) && (
           <div className="zm-action">
             {usableMesa && (() => { const bloq = bloqueoTurno(actual); const c = costeTurno(actual); return (
               <button className={`zm-fab zm-fab-mesa${bloq ? ' is-off' : ''}`} onClick={() => { if (bloq) { setAvisoEstado(bloq); return; } if (vaAlMapa(actual)) apuntarArea(actual); else setDeclarando(actual); }} title={bloq || 'Elige el objetivo: todos verán lo que declaras'}>
@@ -1943,6 +1949,12 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                   </span>
                 )}
               </div>
+            )}
+            {buffTruco && (
+              <button className={`zm-fab ${trucoActivo ? 'is-free' : ''}`} onClick={() => { lanzar(actual); if (enMesa) emitir('reporte', `lanza ${actual.name}.`); setAvisoEstado(`${actual.name}: activo (lo ves en Efectos).`); }}>
+                <span className="zm-fab-ico" aria-hidden="true">✦</span>
+                <span className="zm-fab-txt"><small>{trucoActivo ? 'activo · tocar para relanzarlo' : `truco · ${String(actual.left || '').split(' · ').slice(-1)[0] || 'sin gasto'}`}</small><b>{trucoActivo ? 'Activo' : 'Lanzar'}</b></span>
+              </button>
             )}
             {concTruco && (
               <button className={`zm-fab ${estado.conc?.key === actual.key ? 'is-free' : ''}`} onClick={() => estado.conc?.key !== actual.key && lanzar(actual)}>

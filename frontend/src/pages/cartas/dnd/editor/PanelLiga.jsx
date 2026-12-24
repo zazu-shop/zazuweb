@@ -24,6 +24,17 @@ export default function PanelLiga({ ch, d, metodo, update }) {
       </div>
       {(
         <div className="zl-cuerpo">
+          {LIGA.premisa && (
+            <details className="zl-mas">
+              <summary>De qué trata la {LIGA.temporada}</summary>
+              <div className="zl-premisa">
+                <p>{LIGA.premisa.inspiracion}</p>
+                <p><b>{LIGA.premisa.mision}</b></p>
+                <p className="zc-muted">{LIGA.premisa.ambientacion}</p>
+                <ul>{LIGA.facciones.filter((x) => x.inspiracion).map((x) => <li key={x.id}><b>{x.name}:</b> {x.inspiracion}</li>)}</ul>
+              </div>
+            </details>
+          )}
           <div className="zl-fila">
             <label className="zc-field"><span>Mesa</span>
               <select value={liga.mesa} onChange={(e) => set({ mesa: e.target.value })}>
@@ -57,7 +68,7 @@ export default function PanelLiga({ ch, d, metodo, update }) {
               </button>
             ))}
           </div>
-          {f && <p className="zc-muted zl-info">{f.gobierno} {f.geografia} <b>Religión:</b> {f.religion}</p>}
+          {f && <p className="zc-muted zl-info">{f.gobierno} {f.geografia} <b>Religión:</b> {f.religion}{f.inspiracion ? <> <b>Inspiración:</b> {f.inspiracion}</> : null}{f.nombres ? <> Para tu nombre, piensa en nombres {f.nombres}.</> : null}</p>}
 
           {(LIGA.religiones || []).length > 0 && (() => {
             const rel = religionLiga(liga.religion);

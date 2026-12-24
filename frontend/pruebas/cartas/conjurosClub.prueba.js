@@ -9,7 +9,7 @@ import { zonasSobre, nieblaContra, resisteA, seguirA, junto, dentroDeInvoca, cob
 import { modoAtaque, apoyoDe } from '../../src/pages/cartas/mesa/reglasCombate';
 import { ALLANZAR_PHB } from '../../src/pages/cartas/dnd/reglas/alLanzar';
 import { efectosActivos } from '../../src/pages/cartas/dnd/reglas/estadosMazo';
-import { derive, newCharacter } from '../../src/pages/cartas/dnd/reglas/dndCalc';
+import { derive, newCharacter, buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCalc';
 
 const BOLSTER = { temp: 15, tempNivel: 5, terminaSinTemp: true, vel: 15, ventSalv: ['FUE', 'DES', 'CON'], extra: { dmg: '2d6', nivel: '1d6', tipo: 'necrótico', cuando: '1 vez por ronda' } };
 const NIEBLA = { zona: { desvDistancia: true, resist: ['fuego'], nivelPies: 10 } };
@@ -97,6 +97,20 @@ export default function probar() {
   igual('Resistencia ya no es un dado de salvación', apoyoDe({ name: 'Resistencia' }), null);
   const pal = derive({ ...newCharacter(), classId: 'paladin', subclassId: 'venganza', level: 6, scoreMethod: 'compra', scoresAre: 'base', scores: { FUE: 15, DES: 8, CON: 15, INT: 8, SAB: 8, CAR: 15 } });
   ok('Aura de Protección suma CAR a las salvaciones del paladín', pal.bonoSalv.fuentes.some(([n, v]) => n === 'Aura de Protección' && v === pal.m.CAR));
+
+  // ---------- Shillelagh: garrote o bastón con la aptitud mágica (ataque y daño) y dado por nivel
+  const shlPj = (level, extra = {}) => buildDeck({ ...newCharacter(), classId: 'druida', level, spells: ['shillelagh'], weapons: ['baston', 'daga'], scoreMethod: 'compra', scoresAre: 'base', scores: { FUE: 8, DES: 14, CON: 14, INT: 8, SAB: 15, CAR: 10 }, ...extra });
+  const shl5 = shlPj(5);
+  const baston = shl5.rolls.find((r) => r.key === 'wpn_baston');
+  ok('Bastón: sin Shillelagh tira con FUE', /FUE|Fuerza/.test(JSON.stringify(baston.desglose)));
+  igual('Shillelagh nv 5: ataque con SAB', baston.shl?.hit, `+${shl5.d.m.SAB + shl5.d.prof}`);
+  igual('Shillelagh nv 5: 1d10 + SAB al daño', baston.shl?.dmg, `1d10+${shl5.d.m.SAB}`);
+  ok('La daga no cambia', !shl5.rolls.find((r) => r.key === 'wpn_daga').shl);
+  igual('Shillelagh nv 1: 1d8', shlPj(1).rolls.find((r) => r.key === 'wpn_baston').shl?.dmg, `1d8+${shl5.d.m.SAB}`);
+  igual('Shillelagh nv 17: 2d6', shlPj(17).rolls.find((r) => r.key === 'wpn_baston').shl?.dmg.split('+')[0], '2d6');
+  ok('Sin el truco no hay versión Shillelagh', !shlPj(5, { spells: [] }).rolls.find((r) => r.key === 'wpn_baston').shl);
+  const bShl = buffDeConjuro({ key: 'spell_shillelagh', name: 'Shillelagh', spellLevel: 0, left: 'Personal · 1 min' }, ALLANZAR_PHB.shillelagh, 0);
+  ok('Lanzar Shillelagh deja el efecto activo', bShl?.shillelagh === true);
 
   return { nombre: 'Conjuros del club automáticos', total, problemas };
 }

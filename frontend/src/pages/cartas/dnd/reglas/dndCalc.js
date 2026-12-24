@@ -818,11 +818,14 @@ const subjectBase = (ch, d) => `${d.sp.art}, ${d.cl.art}`;
 const artPrompt = (subject) => `${subject}. Estilo: ${ART_STYLE}.`;
 
 // Ataque y daño de un arma según la clase, las características, el estilo y la maestría
+// Dado de Shillelagh según el nivel de personaje (5: d10, 11: d12, 17: 2d6)
+export const shillelaghDado = (lvl) => (lvl >= 17 ? '2d6' : lvl >= 11 ? '1d12' : lvl >= 5 ? '1d10' : '1d8');
+
 export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
   // Armas propias antiguas: si dice "arrojadiza" (sin munición) se lanza con FUE, como la jabalina
   const w = w0.custom && !w0.thrown && /arrojadiza/i.test(w0.props || '') && !/munici/i.test(w0.props || '') ? { ...w0, thrown: true } : w0;
   const monkWeapon = d.nv('monje') > 0 && !w.ranged && (w.cat === 'simple' || w.light) && !w.heavy && !w.two;
-  const ab = w.ranged && !w.thrown ? 'DES' : (w.finesse || monkWeapon) ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE';
+  const ab = w.shillelagh || (w.ranged && !w.thrown ? 'DES' : (w.finesse || monkWeapon) ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE');
   const prof = weaponProficient(ch.classId, w) || (d.armasMarciales && w.cat === 'marcial') || (d.multi && w.cat === 'marcial' && d.clasesMc.some((x) => !x.principal && MC_MARCIALES.includes(x.classId)));
   const magic = Number(w.bonus) || 0;
   const archery = d.fightingStyle === 'arqueria' && w.ranged && !w.thrown ? 2 : 0;
@@ -830,7 +833,7 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
   const desglose = [[NOMBRE_CAR[ab], d.m[ab]], ...(prof ? [['Competencia', d.prof]] : []), ...(magic ? [[`Arma +${magic}`, magic]] : []), ...(archery ? [['Arquería', 2]] : [])];
   // Artes Marciales: el monje usa el dado mayor entre el arma y su dado marcial
   let die = w.dmg;
-  if (monkWeapon) {
+  if (monkWeapon && !w.shillelagh) {
     const caras = (x) => Number(String(x).split('d')[1]) || 0;
     const md = `1${d.vals.martialDie}`;
     if (caras(md) > caras(die) && /^1d/.test(die)) die = md;
@@ -1172,11 +1175,18 @@ export function buildDeck(ch) {
     ...(ch.customWeapons || []).map((w) => ({ ...w, custom: true })),
   ];
   const ataques = weapons.map((w) => weaponAttack(ch, d, w, mastered));
+  // Shillelagh: con el garrote o el bastón usas tu aptitud mágica (ataque y daño) y el dado sube con el nivel
+  const shlCard = cards.find((c) => c.spellId === 'shillelagh');
+  const shlAb = shlCard ? dCarta(d, shlCard).castAbility || 'SAB' : '';
+  ataques.forEach((a) => {
+    if (!shlCard || !['garrote', 'baston'].includes(a.w.id)) return;
+    a.shl = weaponAttack(ch, d, { ...a.w, dmg: shillelaghDado(d.lvl), vers: '', finesse: false, shillelagh: shlAb }, mastered);
+  });
   ataques.forEach((a) => {
     const { w } = a;
     const mastery = a.mastery ? `<br><b>Maestría ${w.mastery}:</b> ${a.masteryText}.` : '';
     const notas = a.notas.length ? `<br>${a.notas.join('<br>')}` : '';
-    const extra = w.notes ? `<br>${w.notes}` : '';
+    const extra = (w.notes ? `<br>${w.notes}` : '') + (a.shl ? `<br><b>Con Shillelagh:</b> ataque <b>${a.shl.hit}</b> (${a.shl.ab}) · daño <b>${a.shl.dmg}</b> ${w.type || 'contundente'} o de fuerza.` : '');
     cards.push({
       key: `wpn_${w.id}`, kind: 'weapon', theme: 'weapon', en: w.en || '', rango: `${w.props || ''}${/alcance/i.test(w.props || '') ? '' : ''}`, aDistancia: !!(w.ranged && !w.thrown),
       cost: '1A', costSub: 'Ataque', tag: `Arma${a.magic ? ` +${a.magic}` : ''}${w.cat ? ` ${w.cat}` : w.custom ? ' propia' : ''}${w.type ? ` · ${w.type}` : ''}`, name: w.name,
@@ -1208,7 +1218,9 @@ export function buildDeck(ch) {
       nota: [a.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.cd})` : ''}` : '',
         a.vers ? (escudo ? 'solo a una mano (llevas escudo)' : 'una mano / dos manos') : '',
         escudo && a.w.two ? 'a dos manos: quítate el escudo para usarla' : '',
-        a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · ') });
+        a.prof ? '' : 'sin competencia'].filter(Boolean).join(' · '),
+      ...(a.shl ? { shl: { hit: a.shl.hit, desglose: a.shl.desglose, dmg: a.shl.dmg, opciones: undefined, gwf: undefined, tiposExtra: 'fuerza',
+        nota: [`Shillelagh (${a.shl.ab})`, a.shl.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.shl.cd})` : ''}` : '', 'daño contundente o de fuerza'].filter(Boolean).join(' · ') } } : {}) });
   });
   if (d.nv('monje')) {
     const ab = d.m.DES >= d.m.FUE ? 'DES' : 'FUE';
