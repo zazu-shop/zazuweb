@@ -86,11 +86,13 @@ export default function probar() {
   igual('Texto escrito a mano: se respeta', agruparConjuros('Mi texto', ef, 3), 'Mi texto');
 
   // ---------- Modos que se activan desde su carta
-  [['Forma Estelar', 'forma-estelar'], ['Defensa Superior', 'defensa-superior'], ['Atleta Sin Par', 'atleta-sin-par'], ['Voto de Enemistad', 'voto-enemistad'], ['Alas de Dragón', 'alas-dragon'], ['Furia de los Dioses', 'furia-dioses']]
+  [['Forma Estelar', 'forma-estelar'], ['Defensa Superior', 'defensa-superior'], ['Atleta Sin Par', 'atleta-sin-par'], ['Voto de Enemistad', 'voto-enemistad'], ['Alas de Dragón', 'alas-dragon'], ['Furia de los Dioses', 'furia-dioses'], ['Shape-Shifter', 'cambiaformas'], ['Cambiaformas', 'cambiaformas']]
     .forEach(([n, id]) => igual(`«${n}» se activa`, ESTADOS.find((e) => e.carta.test(n))?.id, id));
   const efD = efectosActivos([{ id: 'defensa-superior' }, { id: 'atleta-sin-par' }], { mods: {} });
   ok('Defensa Superior: resiste todo menos fuerza', efD.resist.includes('cortante') && !efD.resist.includes('fuerza'));
   ok('Atleta Sin Par: Ventaja en Atletismo', efD.ventHab.Atletismo?.length === 1);
+  const efCam = efectosActivos([{ id: 'cambiaformas' }], { mods: {} });
+  ok('Shape-Shifter: Ventaja en pruebas de CAR', JSON.stringify(efCam.ventPrueba || {}).includes('CAR'));
 
   return { nombre: 'Compañeros y deck definitivo', total, problemas };
 }

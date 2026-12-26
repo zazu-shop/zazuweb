@@ -52,12 +52,16 @@ const MODOS = [
   modo('duelista-defensivo', /^(duelista defensivo|defensive duelist)$/i, 'Duelista Defensivo', '#c9d4e8', 'hasta tu próximo turno', (s) => [`<b>+${s.prof || 2}</b> a la CA contra el ataque que te impactó y los demás cuerpo a cuerpo hasta tu próximo turno (ya sumado)`, 'Necesitas un arma Sutil en la mano'],
     (s) => ({ ca: s.prof || 2 })),
   modo('presencia-fervorosa', /^(presencia fervorosa|zealous presence)$/i, 'Presencia Fervorosa', '#f0a05a', 'hasta tu próximo turno', () => ['Tú y hasta 10 criaturas elegidas a 60 pies tienen <b>Ventaja</b> en ataques y salvaciones hasta el inicio de tu próximo turno']),
+  // Changeling (EFA): mientras dura el cambio de aspecto, Ventaja en todas las pruebas de Carisma y sus habilidades
+  modo('cambiaformas', /^(shape-?shifter|cambia ?formas|cambiar de forma)$/i, 'Otro aspecto', '#9b8fd9', 'hasta que vuelvas', () => ['<b>Ventaja</b> en pruebas de Carisma: Engaño, Intimidación, Interpretación y Persuasión (ya marcada)', 'Tu cara, cuerpo y voz son otros; tus estadísticas y tu ropa no cambian', 'Vuelves a tu aspecto con otra acción'],
+    () => ({ ventPrueba: ['CAR'] })),
   modo('telepatia', /^(habla telep[aá]tica|mente despierta|telepathic speech|awakened mind)$/i, 'Telepatía', '#c79be8', 'según la carta', () => ['Conectado mente a mente con una criatura (a 1 milla o menos)', 'Pueden hablarse sin palabras en un idioma que conozcan']),
 ];
 
+// finIncap: termina si quedas Incapacitado (o Inconsciente, Aturdido…) · finVel0: también si tu velocidad baja a 0
 export const ESTADOS = [
   {
-    id: 'furia', carta: /^(furia|rage)$/i, nombre: 'Furia', aviso: 'En Furia', color: '#e0472f', dur: 'hasta 10 min',
+    id: 'furia', finIncap: true, carta: /^(furia|rage)$/i, nombre: 'Furia', aviso: 'En Furia', color: '#e0472f', dur: 'hasta 10 min',
     gastaUso: true, sinConjuros: true, corto: true,
     efectos: (s) => ({ danoFUE: s.rageDmg || 2, ventSalv: ['FUE'], ventPrueba: ['FUE'], resist: ['contundente', 'cortante', 'perforante'] }),
     texto: (s) => [`<b>+${s.rageDmg || 2}</b> al daño de tus ataques con Fuerza (ya sumado en tus tiradas)`, '<b>Ventaja</b> en pruebas y salvaciones de Fuerza', '<b>Resistencia</b> a daño contundente, cortante y perforante', 'No puedes lanzar conjuros ni concentrarte'],
@@ -74,7 +78,7 @@ export const ESTADOS = [
     texto: (s) => [`<b>+${Math.max(1, s.mods?.CAR || 0)}</b> a tus ataques con armas (ya sumado en tus tiradas)`, 'Tu arma da luz brillante a 20 pies y puede hacer daño radiante'],
   },
   {
-    id: 'cancion-espada', carta: /^(bladesong|canci[oó]n de la (espada|hoja))$/i, nombre: 'Canción de la Espada', aviso: 'Canción de la Espada', color: '#5ec8e8', dur: '1 min',
+    id: 'cancion-espada', finIncap: true, carta: /^(bladesong|canci[oó]n de la (espada|hoja))$/i, nombre: 'Canción de la Espada', aviso: 'Canción de la Espada', color: '#5ec8e8', dur: '1 min',
     gastaUso: true, corto: true,
     efectos: (s) => ({ ca: Math.max(1, s.mods?.INT || 0), vel: 10, armaCon: 'INT', concBono: Math.max(1, s.mods?.INT || 0), ventHab: ['Acrobacias'] }),
     texto: (s) => [`<b>+${Math.max(1, s.mods?.INT || 0)}</b> a la CA (ya sumado)`, '+10 pies de velocidad y <b>Ventaja</b> en Acrobacias (ya marcada en la tirada)', 'Atacas y dañas con tus armas usando <b>INT</b> (ya cambiado en tus tiradas)', `Sumas <b>+${Math.max(1, s.mods?.INT || 0)}</b> a las salvaciones de CON para mantener la Concentración (solo en esas; no se suma solo: la tirada te lo recuerda)`, 'Recuperación Arcana te devuelve un uso'],
@@ -107,13 +111,13 @@ export const ESTADOS = [
     texto: (s) => [`Una vez en cada turno, <b>+${s.prof || 2}</b> de daño a un objetivo (radiante o necrótico según tu forma)`, 'Alas celestiales: vuelas a tu velocidad · Alma radiante o Manto necrótico: mira tu carta'],
   },
   {
-    id: 'forma-salvaje', carta: /^(forma salvaje|wild shape)$/i, nombre: 'Forma Salvaje', aviso: 'Forma Salvaje', color: '#6fcf6b', dur: 'según tu nivel',
+    id: 'forma-salvaje', finIncap: true, carta: /^(forma salvaje|wild shape)$/i, nombre: 'Forma Salvaje', aviso: 'Forma Salvaje', color: '#6fcf6b', dur: 'según tu nivel',
     gastaUso: true,
     efectos: (s) => ({ temp: s.nivelDruida || 0 }),
     texto: (s) => [`Ganas <b>${s.nivelDruida || 0} PG temporales</b> (ya aplicados)`, 'Usas las estadísticas de la bestia; conservas tu mente, tus PG y tus rasgos', 'No puedes lanzar conjuros (salvo con Conjuros Bestiales)'],
   },
   {
-    id: 'esquivar', carta: /^(concentraci[oó]n del monje|monk'?s focus|defensa paciente|patient defense)$/i, nombre: 'Defensa Paciente', aviso: 'Esquivando', gastaUso: true, color: '#8fa8ff', dur: 'hasta tu próximo turno', corto: true,
+    id: 'esquivar', siempre: { nombre: 'Esquivar', gastaUso: false, recordar: 'Acción Esquivar: dura hasta el inicio de tu próximo turno. Se pierde si quedas Incapacitado o tu velocidad baja a 0.' }, finIncap: true, finVel0: true, carta: /^(concentraci[oó]n del monje|monk'?s focus|defensa paciente|patient defense)$/i, nombre: 'Defensa Paciente', aviso: 'Esquivando', gastaUso: true, color: '#8fa8ff', dur: 'hasta tu próximo turno', corto: true,
     efectos: () => ({ ventSalv: ['DES'] }),
     texto: () => ['Los ataques contra ti tienen <b>Desventaja</b> (si ves al atacante)', '<b>Ventaja</b> en salvaciones de Destreza'],
     recordar: 'Defensa Paciente: Destrabarte y Esquivar como Acción Adicional por 1 punto de Concentración. Se pierde si quedas Incapacitado o tu velocidad baja a 0.',
@@ -123,8 +127,11 @@ export const ESTADOS = [
 
 /** Estados que este mazo puede activar: solo los que da alguna de sus cartas (Furia, Defensa Paciente…). */
 export function estadosDisponibles(cards) {
-  return ESTADOS.map((e) => ({ ...e, card: e.carta ? (cards || []).find((c) => !c.hidden && e.carta.test(String(c.name || '').trim())) : null }))
-    .filter((e) => !e.carta || e.card);
+  // siempre: lo puede activar cualquiera aunque no tenga la carta (la acción Esquivar); con la carta (Defensa Paciente) va con ella
+  return ESTADOS.map((e) => {
+    const card = e.carta ? (cards || []).find((c) => !c.hidden && e.carta.test(String(c.name || '').trim())) : null;
+    return e.siempre && !card ? { ...e, ...e.siempre, card: null } : { ...e, card };
+  }).filter((e) => !e.carta || e.card || e.siempre);
 }
 
 /** Suma los efectos de los estados activos. */
