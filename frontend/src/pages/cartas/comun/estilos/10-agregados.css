@@ -242,6 +242,30 @@
   .zm-hero-especial .zm-hp-pie > div > div:has(.zm-dg-btn + .zm-dg-btn) { flex-wrap: wrap; justify-content: flex-end; }
 }
 
+/* Tablet y escritorio con el personaje en una columna angosta: la misma versión compacta, según el ancho
+   que tiene la carta + vida (no el de la pantalla). No cambia la altura del panel. */
+.zm-hero-especial { container-type: inline-size; container-name: heroe; }
+@container heroe (max-width: 560px) {
+  .zm-hero-especial .zm-hp { min-width: 0; padding: 12px 10px; gap: 0; }
+  .zm-hero-especial .zm-hp .zm-hp-bar { margin: 8px 4px; }
+  .zm-hero-especial .zm-hp .zm-hp-ctrl { grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); gap: 4px; margin-top: 8px; }
+  .zm-hero-especial .zm-hp .zm-hp-ctrl input { grid-column: auto; grid-row: auto; width: 46px; height: 46px; font-size: 17px; box-shadow: inset 0 0 0 2px var(--void, #0B0710), inset 0 0 0 3px var(--line); }
+  .zm-hero-especial .zm-hp .zm-hp-ctrl .zm-btn { --corte: 7px; min-height: 38px; padding: 0 2px; gap: 3px; font-size: 12px; letter-spacing: .02em; }
+  .zm-hero-especial .zm-hp .zm-hp-ctrl .zm-btn svg { width: 12px; height: 12px; }
+  .zm-hero-especial .zm-hp-pie { grid-template-columns: minmax(0, 1fr); margin-top: 10px; padding-top: 4px; }
+  .zm-hero-especial .zm-hp-pie > div { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; gap: 6px; padding: 6px 0 0; min-width: 0; }
+  .zm-hero-especial .zm-hp-pie > div + div { border-left: 0; border-top: 1px solid var(--line); margin-top: 6px; }
+  .zm-hero-especial .zm-hp-pie > div > span { flex: 0 1 auto; min-width: 0; font-size: 9px; letter-spacing: .08em; line-height: 1.2; text-align: left; }
+  .zm-hero-especial .zm-hp-pie > div > div { flex: none; gap: 4px; flex-wrap: nowrap; }
+  .zm-hero-especial .zm-hp .zm-temp span { flex-basis: auto; text-align: left; }
+  .zm-hero-especial .zm-hp .zm-temp b { font-size: 16px; min-width: 14px; }
+  .zm-hero-especial .zm-hp .zm-temp button:not(.zm-link) { width: 26px; height: 26px; font-size: 14px; }
+  .zm-hero-especial .zm-dg-btn { --corte: 5px; padding: 3px 8px; gap: 4px; }
+  .zm-hero-especial .zm-dg-btn b { font-size: 12px; }
+  .zm-hero-especial .zm-dg-btn small { font-size: 10.5px; }
+  .zm-hero-especial .zm-hp-pie > div > div:has(.zm-dg-btn + .zm-dg-btn) { flex-wrap: wrap; justify-content: flex-end; }
+}
+
 /* Encabezado: chips de juego a la izquierda y logos de la Liga a la derecha, en una sola fila */
 .zc-cab-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .zc-cab-top .zt-juegos { align-self: center; flex: none; }
