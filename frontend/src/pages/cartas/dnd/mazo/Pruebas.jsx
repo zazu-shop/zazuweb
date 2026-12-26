@@ -17,9 +17,11 @@ export default function Pruebas({ pruebas: base, onTirar, estadoVent = { salv: {
   const ventPrueba = (ab) => estadoVent.prueba[ab] || [];
   const tirar = (titulo, mod, prueba, desglose, ventaja = 'normal', notas = []) => onTirar({ titulo, tipo: 'golpe', golpe: mod, prueba, desglose, ventaja, notasVentaja: notas });
   // Ventaja en una habilidad: por su característica (Furia: FUE → Atletismo) o por la habilidad (Canción de la Espada: Acrobacias)
-  const ventHab = (h) => [...new Set([...ventPrueba(h.ab), ...(estadoVent.hab?.[h.name] || [])])];
+  const ventHab = (h) => [...new Set([...ventPrueba(h.ab), ...(estadoVent.hab?.[h.name] || []), ...(h.ventaja || [])])];
+  // Ventaja o bono que depende de algo (Ojos de águila: Percepción basada en la vista): se recuerda en la tirada
+  const siHab = (h) => h.ventajaSi || [];
   // Arriba, las tuyas y las que ahora tienen Ventaja por un efecto activo (aunque no seas competente)
-  const suyas = pruebas.habilidades.filter((h) => h.nivel || (estadoVent.hab?.[h.name] || []).length);
+  const suyas = pruebas.habilidades.filter((h) => h.nivel || (estadoVent.hab?.[h.name] || []).length || (h.ventaja || []).length || (h.ventajaSi || []).length);
   const resto = pruebas.habilidades.filter((h) => !suyas.includes(h));
   const marcaV = (fuentes) => (fuentes.length ? <em className="zm-vent" aria-label="con ventaja" title={`Ventaja: ${fuentes.join(', ')}`}>V</em> : null);
   // Desventaja fija (armadura en Sigilo): con Ventaja a la vez se anulan
@@ -27,8 +29,8 @@ export default function Pruebas({ pruebas: base, onTirar, estadoVent = { salv: {
   const modoHab = (h) => { const v = ventHab(h).length > 0; const dv = (h.desventaja || []).length > 0; return v && dv ? 'normal' : v ? 'ventaja' : dv ? 'desventaja' : 'normal'; };
   const chipHab = (h) => (
     <button key={h.name} className={`zm-prueba is-${h.nivel || 'nada'}${ventHab(h).length ? ' has-vent' : ''}`} title={ventHab(h).length ? `Ventaja: ${ventHab(h).join(', ')}` : undefined}
-      onClick={() => tirar(h.name, h.mod, `Prueba de habilidad · ${NOMBRE_CAR[h.ab]}`, h.desglose, modoHab(h), [...ventHab(h).map((f) => `Ventaja por ${f}`), ...(h.desventaja || []).map((f) => `Desventaja por ${f}`)])}>
-      <span className="zm-prueba-nom"><span className="zm-prueba-linea">{h.name}{marcaV(ventHab(h))}{marcaD(h.desventaja)}</span><small>{h.ab}{h.nivel === 'pericia' ? ' · pericia' : h.nivel === 'comp' ? ' · competente' : ''}</small></span>
+      onClick={() => tirar(h.name, h.mod, `Prueba de habilidad · ${NOMBRE_CAR[h.ab]}`, h.desglose, modoHab(h), [...ventHab(h).map((f) => `Ventaja por ${f}`), ...(h.desventaja || []).map((f) => `Desventaja por ${f}`), ...siHab(h).map((v) => `${/^\+/.test(v.cuando) ? v.cuando : `Ventaja ${v.cuando}`} (${v.fuente})`)])}>
+      <span className="zm-prueba-nom"><span className="zm-prueba-linea">{h.name}{marcaV(ventHab(h))}{!ventHab(h).length && siHab(h).length > 0 && <em className="zm-vent is-si" aria-label="ventaja o bono en algunos casos" title={siHab(h).map((v) => `${v.cuando}: ${v.fuente}`).join(' · ')}>V*</em>}{marcaD(h.desventaja)}</span><small>{h.ab}{h.nivel === 'pericia' ? ' · pericia' : h.nivel === 'comp' ? ' · competente' : ''}</small></span>
       <b>{masMenos(h.mod)}</b>
     </button>
   );
@@ -42,7 +44,7 @@ export default function Pruebas({ pruebas: base, onTirar, estadoVent = { salv: {
           <button key={x.ab} className={`zm-prueba is-${x.comp ? 'comp' : 'nada'}${x.ventaja?.length ? ' has-vent' : x.ventajaSi?.length ? ' has-vent-si' : ''}`}
             onClick={() => tirar(`Salvación de ${NOMBRE_CAR[x.ab]}`, x.mod, 'Tirada de salvación', x.desglose, x.ventaja?.length ? 'ventaja' : 'normal', [...(x.ventaja || []).map((f) => `Ventaja por ${f}`), ...(x.ventajaSi || []).map((v) => `Ventaja ${v.cuando} (${v.fuente})`)])}
             title={[x.comp ? 'Competente' : '', ...(x.ventaja || []).map((f) => `Ventaja: ${f}`), ...(x.ventajaSi || []).map((v) => `Ventaja ${v.cuando}: ${v.fuente}`)].filter(Boolean).join(' · ')}>
-            <span className="zm-prueba-nom">{x.ab}{x.comp && <i aria-label="competente">●</i>}{x.ventaja?.length ? <em className="zm-vent" aria-label="con ventaja">V</em> : x.ventajaSi?.length ? <em className="zm-vent is-si" aria-label="ventaja en algunos casos">V*</em> : null}</span>
+            <span className="zm-prueba-nom">{x.ab}{x.comp && <i aria-label="competente">●</i>}{marcaD(x.desventaja)}{x.ventaja?.length ? <em className="zm-vent" aria-label="con ventaja">V</em> : x.ventajaSi?.length ? <em className="zm-vent is-si" aria-label="ventaja en algunos casos">V*</em> : null}</span>
             <b>{masMenos(x.mod)}</b>
           </button>
         ))}
@@ -73,7 +75,7 @@ export default function Pruebas({ pruebas: base, onTirar, estadoVent = { salv: {
           <div className="zm-pruebas-salv">
             {pruebas.caracteristicas.map((x) => (
               <button key={x.ab} className={`zm-prueba is-nada${ventPrueba(x.ab).length ? ' has-vent' : ''}`} onClick={() => tirar(`Prueba de ${NOMBRE_CAR[x.ab]}`, x.mod, 'Prueba de característica', x.desglose, ventPrueba(x.ab).length ? 'ventaja' : 'normal', ventPrueba(x.ab).map((f) => `Ventaja por ${f}`))}>
-                <span className="zm-prueba-nom">{x.ab}{marcaV(ventPrueba(x.ab))}</span><b>{masMenos(x.mod)}</b>
+                <span className="zm-prueba-nom">{x.ab}{marcaV(ventPrueba(x.ab))}{marcaD(pruebas.salvaciones.find((y) => y.ab === x.ab)?.desventaja)}</span><b>{masMenos(x.mod)}</b>
               </button>
             ))}
           </div>

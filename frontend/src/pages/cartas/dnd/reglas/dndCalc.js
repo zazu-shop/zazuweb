@@ -8,7 +8,8 @@ import { registrarDe, subclasePropia } from './clasePropia';
 import { registrarEspecieDe } from './especiePropia';
 import { efectosActivos, deTipo, numEfecto, esHabilidad, usosDe, textoEfecto, escalaPorNivel } from './dndEfectos';
 import { NOMBRE_CAR } from '../datos/caracteristicas';
-import { objetosActivos, cartasObjetos } from './baul';
+import { objetosActivos, cartasObjetos, juntarEfectos } from './baul';
+import { objetoCatalogo } from '../datos/objetosMagicos';
 
 // Carta personalizada sin texto: sus efectos en palabras (con lo que eligió el jugador)
 function textoEfectosCarta(c, d) {
@@ -52,6 +53,8 @@ export const MC_REQUISITO = { barbaro: ['FUE'], bardo: ['CAR'], clerigo: ['SAB']
 
 export const mod = (score) => Math.floor((Number(score || 10) - 10) / 2);
 export const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
+// Pergamino de conjuro por nivel (truco = 0): CD y bonificador de ataque (Guía del DM 2024)
+export const PERGAMINO = [[13, 5], [13, 5], [13, 5], [15, 7], [15, 7], [17, 9], [17, 9], [18, 10], [18, 10], [19, 11]];
 // Clave estable para cada carta (no cambia al subir de nivel)
 export const slug = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -167,7 +170,9 @@ export function derive(ch) {
   // Subclases de otros libros que empiezan antes del nivel 3 (World of Warcraft: Hoja de Ébano, Cazador de Demonios)
   const nivelSubDe = (cs) => Math.min(3, ...((cs?.rasgos || []).map((r) => Number(r.level) || 3)));
   const subDeExtra = (x) => (x.level >= (x.subPropia ? nivelSubDe(x.subPropia) : 3) ? (x.subPropia ? subclasePropia(x.subPropia) : null) || (CLASSES[x.classId].subclasses || []).find((y) => y.id === x.subclassId) || (CLASSES[x.classId].subclasses || [])[0] || null : null);
-  const prof = 2 + Math.floor((lvlTotal - 1) / 4);
+  // Efectos de los objetos mágicos activos del baúl (Piedra Ioun de maestría: +1 a la competencia; resto más abajo)
+  const efObj = juntarEfectos(objetosActivos(ch.baul), { shield: !!ch.shield });
+  const prof = 2 + Math.floor((lvlTotal - 1) / 4) + efObj.prof.reduce((t, x) => t + x[1], 0);
 
   // Dotes y mejoras de característica de los niveles alcanzados
   const asiLevels = (ASI_LEVELS[ch.classId] || ASI_LEVELS.default).filter((l) => l <= lvl);
@@ -306,9 +311,12 @@ export function derive(ch) {
   let castMod = castAbility ? m[castAbility] : 0;
   // Objetos mágicos del baúl (Vara del Pacto, Amuleto…): +CD y +ataque de conjuro, y + a todas las salvaciones
   const objMagicos = objetosActivos(ch.baul);
-  const bonoConj = objMagicos.reduce((t, o) => t + o.conj, 0);
+  // La Vara del guardián del pacto solo suma a los conjuros de Brujo (soloLista): en un multiclase, solo a esa clase
+  const bonoConjDe = (lista) => objMagicos.reduce((t, o) => t + (o.soloLista && o.soloLista !== lista ? 0 : o.conj), 0);
+  const bonoConj = bonoConjDe(cl?.list || sub?.spellList || null);
   // Varita del Mago de Guerra, Bastón de los Magos…: solo a las tiradas de ataque de conjuro (no a la CD)
-  const bonoAtq = bonoConj + objMagicos.reduce((t, o) => t + o.atq, 0);
+  const bonoAtqExtra = objMagicos.reduce((t, o) => t + o.atq, 0);
+  const bonoAtq = bonoConj + bonoAtqExtra;
   const bonoSalv = { n: objMagicos.reduce((t, o) => t + o.salv, 0), fuentes: objMagicos.filter((o) => o.salv).map((o) => [o.nombre, o.salv]) };
   // Aura de Protección (Paladín 6): tú también sumas tu CAR (mín. +1) a todas las salvaciones
   if (nv('paladin') >= 6) { const aura = Math.max(1, m.CAR); bonoSalv.n += aura; bonoSalv.fuentes.push(['Aura de Protección', aura]); }
@@ -382,6 +390,8 @@ export function derive(ch) {
     if (sinArmadura === 'barbaro') ac = Math.max(ac, 10 + m.DES + m.CON);
     if (sinArmadura === 'monje' && !ch.shield) ac = Math.max(ac, 10 + m.DES + m.SAB);
     if (sinArmadura === 'hechicero') ac = Math.max(ac, 10 + m.DES + m.CAR);
+    // Túnica del archimago: sin armadura, tu CA base es 15 + DES (no se suma a otras CA base: vale la mayor)
+    efObj.caBase.forEach(([, base]) => { ac = Math.max(ac, base + m.DES); });
   }
   // Armadura de Mago (13 + DES) solo mejora si no llevas armadura: cuánto subiría la CA (para el modo mazo)
   const acMagoDelta = ch.armorId === 'ninguna' ? Math.max(0, 13 + m.DES - ac) : 0;
@@ -412,6 +422,8 @@ export function derive(ch) {
   const jack = nv('bardo') >= 2 ? Math.floor(prof / 2) : 0;
   const alertFeat = bgInfo.feat?.initProf || speciesFeat?.initProf || feats.some((x) => x.feat?.initProf);
   deTipo(efectos, 'init').forEach((x) => { const n = numEfecto(x.e.n) + (x.e.prof && !alertFeat ? prof : 0); if (n) efDesglose.init.push([x.label, n]); });
+  // La Iniciativa es una prueba de Destreza: la Piedra de la suerte suma
+  efObj.prueba.forEach(([n, v]) => efDesglose.init.push([n, v]));
   const initiative = m.DES + (alertFeat ? prof : jack) + (Number(bonos.init) || 0) + efDesglose.init.reduce((t, x) => t + x[1], 0);
   // De dónde sale el bonificador de Iniciativa (para explicarlo en la tirada)
   const initDesglose = [['Destreza', m.DES], ...(alertFeat ? [['Alerta (competencia)', prof]] : jack ? [['Aprendiz de Todo', jack]] : []), ...(Number(bonos.init) ? [[bonos.fuente || 'Otra fuente', Number(bonos.init)]] : []), ...efDesglose.init];
@@ -465,8 +477,10 @@ export function derive(ch) {
   // Movimiento sin Armadura (Monje 2): sin armadura ni escudo · Movimiento Rápido (Bárbaro 5): sin armadura pesada
   // Armadura con Fuerza mínima (cota de mallas 13, bandas y placas 15): sin ella, −10 pies (PHB 2024)
   const armaduraLenta = !!(armor.fuerza && Number(scores.FUE) < armor.fuerza);
-  const speed = sp.speed + (nv('monje') >= 2 && ch.armorId === 'ninguna' && !ch.shield ? 10 : 0) + (nv('barbaro') >= 5 && armor.type !== 'Pesada' ? 10 : 0)
+  const speedBase = sp.speed + (nv('monje') >= 2 && ch.armorId === 'ninguna' && !ch.shield ? 10 : 0) + (nv('barbaro') >= 5 && armor.type !== 'Pesada' ? 10 : 0)
     + dotesFlag('speedBonus') + (Number(bonos.vel) || 0) + efDesglose.vel.reduce((t, x) => t + x[1], 0) - (armaduraLenta ? 10 : 0);
+  // Botas de zancadas y saltos: tu Velocidad es 30 si era menor (y el peso no la reduce)
+  const speed = Math.max(efObj.velMin || 0, speedBase);
   // Desventaja en Sigilo por la armadura
   const desvHab = armor.sigilo ? { Sigilo: [armor.name] } : {};
   // Trepar, volar, nadar, excavar: si dos efectos dan la misma, vale la mayor
@@ -475,6 +489,8 @@ export function derive(ch) {
     const pies = x.e.igualVelocidad ? speed : numEfecto(x.e.n);
     if (x.e.modo && pies > (velocidades[x.e.modo] || 0)) velocidades[x.e.modo] = pies;
   });
+  // Objetos (Capa de la mantarraya, Zapatillas de trepar…): «igual» = tu Velocidad
+  Object.entries(efObj.vel).forEach(([modo, n]) => { const pies = n === 'igual' ? speed : Number(n) || 0; if (pies > (velocidades[modo] || 0)) velocidades[modo] = pies; });
 
   // Habilidades: competencia (las marcadas + las del trasfondo) y Pericia (solo si ya eres competente)
   const profSkills = new Set([...(ch.skills || []), ...bgInfo.skills]);
@@ -487,11 +503,13 @@ export function derive(ch) {
   const exploradorMc = extrasMc.find((x) => x.classId === 'explorador');
   const glamur = ch.classId === 'explorador' ? ch.subclassId === 'trotamundos-feerico' && lvl >= 3 && !ch.useCustomSubclass : !!exploradorMc && subDeExtra(exploradorMc)?.id === 'trotamundos-feerico';
   const bonoGlamur = (ab) => (glamur && ab === 'CAR' ? Math.max(1, m.SAB) : 0);
+  // Objetos: Guantes del ladrón (+5 Juego de Manos) y Piedra de la suerte (+1 a toda prueba de característica)
+  const bonoObjHab = (name) => (efObj.hab[name] || []).reduce((t, x) => t + x[1], 0) + efObj.prueba.reduce((t, x) => t + x[1], 0);
   const skillBonus = (name) => {
     const ab = SKILLS.find((s) => s[0] === name)?.[1];
     if (!ab) return 0;
     const p = expertSkills.has(name) ? prof * 2 : profSkills.has(name) || dotesFlag('allSkills') ? prof : jack;
-    return m[ab] + p + (bonoOrden.includes(name) ? Math.max(1, m.SAB) : 0) + bonoGlamur(ab);
+    return m[ab] + p + (bonoOrden.includes(name) ? Math.max(1, m.SAB) : 0) + bonoGlamur(ab) + bonoObjHab(name);
   };
   // El mismo bonificador, explicado por partes: [['Destreza', 3], ['Pericia (competencia ×2)', 4]]
   const skillDesglose = (name) => {
@@ -503,6 +521,7 @@ export function derive(ch) {
     else if (jack) out.push(['Aprendiz de Todo', jack]);
     if (bonoOrden.includes(name)) out.push(['Orden (Sabiduría)', Math.max(1, m.SAB)]);
     if (bonoGlamur(ab)) out.push(['Glamur de Otro Mundo (Sabiduría)', bonoGlamur(ab)]);
+    [...(efObj.hab[name] || []), ...efObj.prueba].forEach((x) => out.push(x));
     return out;
   };
   // Cuántas habilidades y pericias le tocan (para guiar al jugador)
@@ -535,13 +554,23 @@ export function derive(ch) {
     else if (pies > numEfecto(senses[i].slice(nombre.length).replace(/[^\d]/g, ''))) senses[i] = `${nombre} ${pies} p`;
   });
   deTipo(efectos, 'resist').forEach((x) => { const t = String(x.e.texto || '').trim(); if (t && !resist.includes(t)) resist.push(t); });
+  // Objetos: Visión en la oscuridad (los Anteojos nocturnos suman 60 si ya tenías), otros sentidos y resistencias
+  efObj.vision.forEach(({ n, suma }) => {
+    const i = senses.findIndex((x) => x.startsWith('Visión en la oscuridad'));
+    const ya = i >= 0 ? numEfecto(senses[i].replace(/[^\d]/g, '')) : 0;
+    const pies = ya && suma ? ya + suma : Math.max(ya, n);
+    if (i >= 0) senses[i] = `Visión en la oscuridad ${pies} p`; else senses.push(`Visión en la oscuridad ${pies} p`);
+  });
+  efObj.sentidos.forEach(({ nombre, n }) => { if (!senses.some((x) => x.startsWith(nombre))) senses.push(`${nombre} ${n} p`); });
+  efObj.res.forEach((t) => { if (!resist.includes(t)) resist.push(t); });
+  const inmunidades = [...efObj.inm, ...efObj.inmCond];
   // Herramientas: las de la clase (y de las otras clases, si es multiclase), las de las dotes de origen y las de efectos
   const herramientasExtra = [...new Set([
     cl.tools, ...extrasMc.map((x) => CLASSES[x.classId].toolsMc),
     bgInfo.feat?.tools, speciesFeat?.tools, ...feats.map((x) => x.feat?.tools),
     ...deTipo(efectos, 'herr').map((x) => String(x.e.texto || '').trim()),
   ].filter(Boolean))];
-  const idiomasExtra = [...new Set(deTipo(efectos, 'idioma').map((x) => String(x.e.texto || '').trim()).filter(Boolean))];
+  const idiomasExtra = [...new Set([...deTipo(efectos, 'idioma').map((x) => String(x.e.texto || '').trim()), ...efObj.idiomas].filter(Boolean))];
   // Idiomas (PHB 2024): Común + 2 a elegir; el Pícaro suma Jerga de Ladrones y 1 más; el Druida, Druídico;
   // el Explorador (Explorador Hábil, nivel 2) suma 2 más
   const idiomasCuantos = 2 + (nv('picaro') >= 1 ? 1 : 0) + (nv('explorador') >= 2 ? 2 : 0);
@@ -736,7 +765,7 @@ export function derive(ch) {
   // Conjuros que se suman a la lista de tu clase (por ejemplo, los de una marca de dragón)
   const listaExtra = new Set(deTipo(efectos, 'listaExtra').flatMap((x) => x.e.spells || []));
   const innataAb = ['INT', 'SAB', 'CAR'].includes(ch.lineageAbility) ? ch.lineageAbility : null;
-  return { objetosSinComp, bonoAtq, idiomaBase, nivelSub, conjurosDormidos: dormidos.map((x) => x.name), armaduraLenta, armaduraSinComp, desvHab, idiomas, idiomasCuantos, idiomasElegidos, innatas, innataAb, bonoConj, bonoSalv, conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, estilos, rasgoEstilo, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  return { bonoConjDe, bonoAtqExtra, efObj, inmunidades, objetosSinComp, bonoAtq, idiomaBase, nivelSub, conjurosDormidos: dormidos.map((x) => x.name), armaduraLenta, armaduraSinComp, desvHab, idiomas, idiomasCuantos, idiomasElegidos, innatas, innataAb, bonoConj, bonoSalv, conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, estilos, rasgoEstilo, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -896,12 +925,20 @@ export const shillelaghDado = (lvl) => (lvl >= 17 ? '2d6' : lvl >= 11 ? '1d12' :
 // Explosión Agónica: el truco de Brujo que eligió el jugador (por defecto, Estallido Sobrenatural)
 export const agonicaId = (ch) => ch?.choices?.agonicaTruco || 'estallido';
 
+// «1d6+3» + 2 → «1d6+5» · «4» + 2 → «6» · «1d8» + 1 → «1d8+1»
+export function sumarFijo(dmg, n) {
+  const t = String(dmg).trim();
+  if (/^-?\d+$/.test(t)) return String(Number(t) + n);
+  const m = t.match(/^(.*?)([+-]\d+)$/);
+  if (m) { const v = Number(m[2]) + n; return `${m[1]}${v ? fmt(v) : ''}`; }
+  return `${t}${fmt(n)}`;
+}
 export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
   // Armas propias antiguas: si dice "arrojadiza" (sin munición) se lanza con FUE, como la jabalina
   const w = w0.custom && !w0.thrown && /arrojadiza/i.test(w0.props || '') && !/munici/i.test(w0.props || '') ? { ...w0, thrown: true } : w0;
   const monkWeapon = d.nv('monje') > 0 && !w.ranged && (w.cat === 'simple' || w.light) && !w.heavy && !w.two;
   const ab = w.shillelagh || w.forzarAb || (w.ranged && !w.thrown ? 'DES' : (w.finesse || monkWeapon) ? (d.m.DES >= d.m.FUE ? 'DES' : 'FUE') : 'FUE');
-  const prof = weaponProficient(ch.classId, w) || (d.armasMarciales && w.cat === 'marcial') || (d.multi && w.cat === 'marcial' && d.clasesMc.some((x) => !x.principal && MC_MARCIALES.includes(x.classId)));
+  const prof = !!w.profExtra || weaponProficient(ch.classId, w) || (d.armasMarciales && w.cat === 'marcial') || (d.multi && w.cat === 'marcial' && d.clasesMc.some((x) => !x.principal && MC_MARCIALES.includes(x.classId)));
   const magic = Number(w.bonus) || 0;
   const archery = d.estilos?.has('arqueria') && w.ranged && !w.thrown ? 2 : 0;
   const hit = fmt(d.m[ab] + (prof ? d.prof : 0) + magic + archery);
@@ -913,7 +950,7 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
     const md = `1${d.vals.martialDie}`;
     if (caras(md) > caras(die) && /^1d/.test(die)) die = md;
   }
-  const dm = d.m[ab] + magic;
+  const dm = d.m[ab] + magic + (Number(w.danoFijo) || 0);
   const dmg = `${die}${dm ? fmt(dm) : ''}`;
   const vers = w.vers ? `${w.vers}${dm ? fmt(dm) : ''}` : '';
   const notas = [];
@@ -924,6 +961,7 @@ export function weaponAttack(ch, d, w0, mastered = masteredIds(ch, d.lvl)) {
   if (d.nv('barbaro') && ab === 'FUE') notas.push(`<b>En Furia:</b> +${d.valsDe(d.nv('barbaro'), 'barbaro').rageDmg} al daño.`);
   if (monkWeapon) notas.push('<b>Artes Marciales:</b> arma de monje; tras atacar, golpe sin armas como BA.');
   if (!prof) notas.push('No eres competente: no sumas tu bonificador de competencia.');
+  if (w.danoFijo && w.deObjetos?.length) notas.push(`<b>${w.deObjetos.join(', ')}:</b> +${w.danoFijo} al daño (ya incluido).`);
   const hasMastery = mastered.includes(w.id) && w.mastery && MASTERY_TEXT[w.mastery];
   // Texto de la maestría con los números de este personaje
   const cd = 8 + d.m[ab] + d.prof;
@@ -952,11 +990,6 @@ function tipoDano(etiqueta, texto) {
 }
 
 // Formas de usar un arma que cambian el dado o el daño fijo: el jugador elige al preparar el daño
-const sumarFijo = (dmg, n) => {
-  const m = String(dmg).match(/^(.*?)([+-]\d+)?$/);
-  const total = (Number(m[2]) || 0) + n;
-  return `${m[1]}${total ? fmt(total) : ''}`;
-};
 function opcionesArma(a, d, escudo = false) {
   const w = a.w;
   const cuerpo = !w.ranged || w.thrown;
@@ -1025,7 +1058,9 @@ export { ELEMENTALES };
 // La misma ficha pero lanzando con otra característica (magia de especie o de dote con su propia elección)
 function dAb(d, ab) {
   const castMod = d.m[ab];
-  const spellDC = 8 + d.prof + castMod + (d.bonoConj || 0); const spellAtk = d.prof + castMod + (d.bonoAtq ?? d.bonoConj ?? 0);
+  // Magia de especie o de dote: no es de ninguna clase, así que la Vara del pacto no suma
+  const bc = d.bonoConjDe ? d.bonoConjDe(null) : (d.bonoConj || 0);
+  const spellDC = 8 + d.prof + castMod + bc; const spellAtk = d.prof + castMod + bc + (d.bonoAtqExtra ?? 0);
   return { ...d, castAbility: ab, castMod, spellDC, spellAtk, vals: { ...d.vals, spellDC, spellAtk: fmt(spellAtk), castMod: fmt(castMod).replace('+', '') } };
 }
 // ¿Este conjuro concedido se lanza con otra característica que la de tu clase?
@@ -1037,7 +1072,8 @@ function dDe(d, classId) {
   const mg = d.magiaDe(classId);
   const ab = mg?.ab || d.castAbility;
   const castMod = ab ? d.m[ab] : 0;
-  return { ...d, lvl: x.level, cl: x.cl, sub: x.sub, castAbility: ab, castMod, spellDC: 8 + d.prof + castMod + (d.bonoConj || 0), spellAtk: d.prof + castMod + (d.bonoAtq ?? d.bonoConj ?? 0), vals: d.valsDe(x.level, classId, ab) };
+  const bc = d.bonoConjDe ? d.bonoConjDe(x.cl?.list || x.sub?.spellList || null) : (d.bonoConj || 0);
+  return { ...d, lvl: x.level, cl: x.cl, sub: x.sub, castAbility: ab, castMod, spellDC: 8 + d.prof + castMod + bc, spellAtk: d.prof + castMod + bc + (d.bonoAtqExtra ?? 0), vals: d.valsDe(x.level, classId, ab) };
 }
 
 export function buildDeck(ch) {
@@ -1064,7 +1100,7 @@ export function buildDeck(ch) {
   // Multiclase con brujo y otra clase lanzadora: espacios normales y de pacto, por separado
   const slotTxtMc = d.multi && d.pact && d.slots.length ? `${d.slots.map((n, i) => `<b>Nv${i + 1}:</b> ${'○ '.repeat(n).trim()}`).join(' · ')} · <b>Pacto:</b> ${d.pactSlots}` : slotTxt;
   const magiaMc = d.multi && d.lanzadores.length > 1
-    ? d.lanzadores.map((x) => `${CLASSES[x.classId].name}: CD <b>${8 + d.prof + d.m[x.ab]}</b> · Atq. <b>${fmt(d.prof + d.m[x.ab])}</b>`).join(' · ')
+    ? d.lanzadores.map((x) => { const bc = d.bonoConjDe ? d.bonoConjDe(x.list) : 0; return `${CLASSES[x.classId].name}: CD <b>${8 + d.prof + d.m[x.ab] + bc}</b> · Atq. <b>${fmt(d.prof + d.m[x.ab] + bc + (d.bonoAtqExtra || 0))}</b>`; }).join(' · ')
     : '';
   const magic = d.caster
     ? `<div class="hc-sec"><b>Magia${magiaMc ? '' : ` (${d.castAbility})`}:</b> ${magiaMc || `CD <b>${d.spellDC}</b> · Atq. <b>${fmt(d.spellAtk)}</b>`}${sneak ? ` · Furtivo <b>${sneak}</b>` : ''}<br>${slotTxtMc}</div>`
@@ -1257,7 +1293,27 @@ export function buildDeck(ch) {
     ...ch.weapons.map((id) => WEAPONS.find((w) => w.id === id)).filter(Boolean),
     ...(ch.customWeapons || []).map((w) => ({ ...w, custom: true })),
   ];
-  const ataques = weapons.map((w) => weaponAttack(ch, d, w, mastered));
+  // Armas mágicas del baúl (Arma +1, Lengua de fuego…): el jugador dice qué arma de su lista es y su +N pasa al ataque
+  // y al daño (si el arma ya tenía bono, vale el mayor). En la Liga, sin competencia con el arma no usas su magia.
+  const magicasBaul = objetosActivos(ch.baul).filter((o) => o.armaDe);
+  // Brazales de arquería (y similares): competencia y daño fijo extra con ciertas armas
+  const conArmasObj = objetosActivos(ch.baul).filter((o) => o.ef?.armas);
+  const conMagia = weapons.map((w0) => {
+    const br = conArmasObj.filter((o) => o.ef.armas.ids.includes(w0.id));
+    const w = br.length ? { ...w0, profExtra: br.some((o) => o.ef.armas.prof), danoFijo: (Number(w0.danoFijo) || 0) + br.reduce((t, o) => t + (o.ef.armas.dano || 0), 0), deObjetos: br.map((o) => o.nombre) } : w0;
+    const o = magicasBaul.find((x) => x.armaDe === w.id);
+    return o ? { ...w, bonus: Math.max(Number(w.bonus) || 0, o.arma), magicoDe: o.nombre, magicoDesc: o.desc, danoExtra: o.ef?.dano || null } : w;
+  });
+  const ataques = conMagia.map((w) => {
+    const a = weaponAttack(ch, d, w, mastered);
+    if (w.magicoDe && ch.liga?.activa && !a.prof) {
+      const sinMagia = weaponAttack(ch, d, { ...w, bonus: weapons.find((x) => x.id === w.id)?.bonus || 0, danoExtra: null }, mastered);
+      sinMagia.notas.push(`<b>Liga:</b> sin competencia con esta arma no usas la magia de ${w.magicoDe}.`);
+      return sinMagia;
+    }
+    if (w.magicoDe) a.notas.push(`<b>${w.magicoDe}:</b> ${w.magicoDesc}`);
+    return a;
+  });
   // Shillelagh: con el garrote o el bastón usas tu aptitud mágica (ataque y daño) y el dado sube con el nivel
   const shlCard = cards.find((c) => c.spellId === 'shillelagh');
   const shlAb = shlCard ? dCarta(d, shlCard).castAbility || 'SAB' : '';
@@ -1289,7 +1345,25 @@ export function buildDeck(ch) {
   // 6b. Liga de Aventureros (si el personaje juega con esas reglas): origen, poción y beneficios por rango
   cartasLiga(ch).forEach((c) => cards.push(c));
   // 6c. Objetos mágicos del baúl que funcionan ahora (los que piden sintonía, solo sintonizados)
-  cartasObjetos(ch.baul).forEach((c) => cards.push(c));
+  cartasObjetos(ch.baul).forEach((c) => {
+    // Pergamino de conjuro: qué conjuro guarda, si está en tu lista y si su nivel te obliga a tirar Arcanos
+    if (c.objeto?.cat === 'spell-scroll') {
+      const o = (ch.baul?.objetos || []).find((x) => x.id === c.objeto.id);
+      const sp = SPELLS.find((x) => x.id === o?.conjuro);
+      if (sp) {
+        const nivel = Math.max(sp.lvl, Number(o.nivelPerg) || 0);
+        const [cd, atq] = PERGAMINO[nivel];
+        const lista = d.lanzadores.filter((x) => x.list && (sp.cls || []).includes(x.list));
+        const maxNv = lista.reduce((mx, x) => Math.max(mx, x.tipo === 'pact' ? PACT[x.L - 1][1] : (SLOTS[x.tipo]?.[x.L - 1] || []).length), 0);
+        const prueba = !!lista.length && nivel > 0 && nivel > maxNv ? 10 + nivel : 0;
+        c.name = `Pergamino: ${sp.name}`;
+        c.desc = `<b>${sp.name}</b>${nivel ? ` de nivel ${nivel}` : ' (truco)'} · CD <b>${cd}</b> · ataque <b>+${atq}</b>.<br>${lista.length ? (prueba ? `Es de un nivel que aún no lanzas: al leerlo haces Inteligencia (Arcanos) <b>CD ${prueba}</b>; si fallas, el pergamino se deshace sin efecto.` : 'Está en tu lista: lo lanzas sin componentes y el pergamino se deshace.') : '<b>No está en tu lista de conjuros:</b> no puedes leerlo.'}<br>${sp.desc ? fill(sp.desc, d) : ''}`;
+        c.objeto = { ...c.objeto, pergamino: { spellId: sp.id, nivel, cd, atq, enLista: !!lista.length, prueba } };
+        c.right = `CD ${cd} · +${atq}`;
+      } else c.desc = `${c.desc}<br><i>Elige en el Baúl qué conjuro guarda.</i>`;
+    }
+    cards.push(c);
+  });
 
   // 7. Cartas personalizadas
   // (las dotes del club asignadas a una mejora que aún no alcanzas no salen) · sin texto: muestra sus efectos en palabras
@@ -1303,8 +1377,14 @@ export function buildDeck(ch) {
   const rolls = [];
   ataques.forEach((a) => {
     const escudo = !!ch.shield;
-    const op = opcionesArma(a, d, escudo);
-    rolls.push({ key: `wpn_${a.w.id}`, grupo: 'Armas', name: a.w.name, hit: a.hit, desglose: a.desglose, dmg: a.dmg + (a.vers && !escudo ? ` / ${a.vers}` : ''), tipo: a.w.type || '',
+    let op = opcionesArma(a, d, escudo);
+    // Daño extra del arma mágica (Lengua de fuego +2d6 fuego): siempre se suma; si depende de algo, va como opción
+    const [exD, exT, exCuando] = a.w.danoExtra || [];
+    const mas = (x) => (exD && !exCuando ? (/^\d+$/.test(exD) ? sumarFijo(x, Number(exD)) : `${x}+${exD}`) : x);
+    const tipoArma = `${a.w.type || ''}${exD && !exCuando && exT && exT !== a.w.type ? ` + ${exD} ${exT}` : ''}`;
+    if (exD) op = (op.length ? op : [{ label: 'Ataque', dmg: a.dmg }]).map((o) => ({ ...o, dmg: mas(o.dmg) }));
+    if (exD && exCuando) op = [...op, ...op.filter((o) => !/Ligera/.test(o.label)).map((o) => ({ ...o, label: `${o.label === 'Ataque' || o.label === 'Normal' ? '' : `${o.label} · `}${exCuando}`, dmg: /^\d+$/.test(exD) ? sumarFijo(o.dmg, Number(exD)) : `${o.dmg}+${exD}`, nota: `${exD}${exT ? ` ${exT}` : ''} de ${a.w.magicoDe}` }))];
+    rolls.push({ key: `wpn_${a.w.id}`, grupo: 'Armas', name: a.w.name, hit: a.hit, desglose: a.desglose, dmg: mas(a.dmg) + (a.vers && !escudo ? ` / ${mas(a.vers)}` : ''), tipo: tipoArma,
       opciones: op.length > 1 ? op : undefined, gwf: op.length === 1 && op[0].gwf ? true : undefined,
       nota: [a.mastery ? `Maestría ${a.w.mastery}${a.w.mastery === 'Topple' ? ` (salv. CON CD ${a.cd})` : ''}` : '',
         a.vers ? (escudo ? 'solo a una mano (llevas escudo)' : 'una mano / dos manos') : '',
@@ -1330,6 +1410,14 @@ export function buildDeck(ch) {
       opciones: [{ label: 'Algo en las manos', dmg: `1d6${fmt(d.m.FUE)}` }, { label: 'Manos libres', dmg: `1d8${fmt(d.m.FUE)}` }] });
     else rolls.push({ grupo: 'Armas', name: 'Golpe sin armas', hit: fmt(d.m.FUE + d.prof), dmg: `${Math.max(0, 1 + d.m.FUE)}`, tipo: 'contundente', nota: `puñetazo o patada (1 ${fmt(d.m.FUE)} FUE)` });
   }
+  // Vendas de poder sin armas: +N al ataque y al daño de los golpes sin armas (daño de fuerza o el normal)
+  const vendas = (d.efObj?.sinArmas || []).reduce((mx, x) => (x[1] > mx[1] ? x : mx), ['', 0]);
+  if (vendas[1]) rolls.filter((r) => r.name === 'Golpe sin armas').forEach((r) => {
+    r.hit = fmt((Number(String(r.hit).replace('+', '')) || 0) + vendas[1]);
+    r.dmg = String(r.dmg).split(' / ').map((x) => sumarFijo(x, vendas[1])).join(' / ');
+    if (r.opciones) r.opciones = r.opciones.map((op) => ({ ...op, dmg: sumarFijo(op.dmg, vendas[1]) }));
+    r.nota = `${r.nota ? `${r.nota} · ` : ''}${vendas[0]}: fuerza o el normal`;
+  });
   if (d.nv('barbaro')) rolls.push({ key: ch.classId === 'barbaro' ? 'cl_furia' : 'cl_barbaro_furia', grupo: 'Extras al impactar', name: 'Furia', hit: 'en Furia', dmg: `+${d.valsDe(d.nv('barbaro'), 'barbaro').rageDmg}`, tipo: '', nota: 'ataques con Fuerza (armas cuerpo a cuerpo, arrojadas o sin armas)' });
   if (d.bonoGlamur('CAR')) rolls.push({ key: ch.classId === 'explorador' ? 'sc_golpes-temibles' : 'sc_explorador_golpes-temibles', grupo: 'Extras al impactar', name: 'Golpes Temibles', hit: '1 vez por turno', dmg: `+${d.valsDe(d.nv('explorador'), 'explorador').feyDie}`, tipo: 'psíquico', nota: 'con un arma; 1 vez por turno a cada criatura' });
   if (d.nv('picaro')) rolls.push({ key: ch.classId === 'picaro' ? 'cl_ataque-furtivo' : 'cl_picaro_ataque-furtivo', grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.valsDe(d.nv('picaro'), 'picaro').sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
@@ -1465,6 +1553,16 @@ export function buildDeck(ch) {
     if (r.hit === fmt(dx.spellAtk)) r.desglose = desgloseDe(dx);
   });
   rolls.forEach((r) => { if (r.key && /impacto-certero/.test(r.key) && !r.desglose) r.desglose = desgloseConjuro; });
+  // Tiradas de los objetos mágicos (Varita de Bolas de Fuego, Bastón de Fuego…): en su carta, con sus cargas como opciones
+  const castModObj = Math.max(0, ...d.lanzadores.map((x) => d.m[x.ab] ?? 0));
+  const ponerVals = (t) => String(t).replace('{cd}', d.spellDC || 8 + d.prof + castModObj).replace('{atq}', fmt(d.spellAtk || d.prof + castModObj)).replace('{mod}', castModObj).replace('{profSab}', d.prof + d.m.SAB).replace(/\+-/g, '-').replace(/^\+\+/, '+');
+  cards.filter((c) => c.kind === 'item' && c.objeto?.cat).forEach((c) => {
+    const t = objetoCatalogo(c.objeto.cat)?.tir;
+    if (!t || rolls.some((r) => r.key === c.key)) return;
+    const op = (t.op || []).map(([label, dmg]) => ({ label, dmg: ponerVals(dmg) }));
+    rolls.push({ key: c.key, grupo: t.cura ? 'Curación' : 'Objetos', name: `${c.name}: ${t.n}`, hit: ponerVals(t.hit), dmg: op[0]?.dmg || ponerVals(t.dmg), tipo: t.cura ? 'PG recuperados' : t.tipo,
+      ...(op.length > 1 ? { opciones: op } : {}), ...(t.veces ? { veces: t.veces, nombreVez: 'rayo' } : {}), nota: c.uses ? 'marca en la carta las cargas que gastes' : '' });
+  });
   return { d, cards, rolls };
 }
 

@@ -43,7 +43,7 @@ import { sonar } from '../../comun/retro/sonidos8bit';
 import { usePixelArte } from '../../comun/retro/pixelArte';
 import IconoPixel from '../../comun/componentes/IconoPixel';
 
-import { baulVacio, nivelPorXp, XP_NIVEL } from '../reglas/baul';
+import { baulVacio, nivelPorXp, XP_NIVEL, completarSintonias } from '../reglas/baul';
 import { sumarAlBaul, textoBotin } from '../../mesa/botin';
 
 // En la mesa, cada bloque del personaje tiene su ícono en la barra derecha (como el panel lateral de Chrome)
@@ -445,12 +445,29 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const usarObjeto = (c) => {
     const id = c?.objeto?.id; const b = baulRef.current;
     if (!id || !b) return;
+    const perg = c.objeto.pergamino;
+    if (c.objeto.cat === 'spell-scroll' && !perg) { setAvisoEstado('Elige en el Baúl qué conjuro guarda el pergamino.'); return; }
+    if (perg && !perg.enLista) { setAvisoEstado(`${c.name}: el conjuro no está en tu lista de conjuros, así que no puedes leerlo.`); return; }
     const objetos = (b.objetos || []).map((o) => (o.id === id ? { ...o, cant: (Number(o.cant) || 1) - 1 } : o)).filter((o) => (Number(o.cant) || 0) > 0);
     onBaulRef.current?.({ ...b, objetos });
-    if (c.cura) {
+    if (perg?.prueba) {
+      const arc = stats?.pruebas?.habilidades?.find((h) => h.name === 'Arcanos')?.mod || 0;
+      const d20 = 1 + Math.floor(Math.random() * 20); const total = d20 + arc;
+      setAvisoEstado(`${c.name}: Arcanos ${d20}${arc >= 0 ? '+' : ''}${arc} = ${total} contra CD ${perg.prueba}. ${total >= perg.prueba ? `Lo lanzas (CD ${perg.cd}, ataque +${perg.atq}) y el pergamino se deshace.` : 'Fallas: el pergamino se deshace sin efecto.'}`);
+    } else if (perg) setAvisoEstado(`${c.name}: lo lanzas sin componentes (CD ${perg.cd}, ataque +${perg.atq}) y el pergamino se deshace.`);
+    else if (c.cura) {
       const t = tirarDados(c.cura).total;
       curarN(t);
       setAvisoEstado(`${c.name}: recuperas ${t} PG (${c.cura}).${liga ? ' En la Liga: beberla tú es Acción adicional; dársela a otro, Acción.' : ''}`);
+    } else if (c.bebe) {
+      // Poción con efecto que dura: queda en «Efectos activos» con lo que cambia (CA, velocidad, Ventajas, resistencias…)
+      const b0 = c.bebe;
+      const buff = { key: `pocion_${c.objeto.id}_${Date.now().toString(36)}`, name: c.name, dur: b0.dur || '', lineas: [...(b0.lineas || []), ...(b0.resElige && !b0.resist ? ['Elige en el Baúl el tipo de daño de la resistencia'] : []), ...(b0.resist && b0.resElige ? [`Resistencia a ${b0.resist.join(', ')} (ya sumada)`] : [])],
+        ...(b0.ca ? { ca: b0.ca } : {}), ...(b0.velDoble ? { vel: Number(stats?.speed) || 30 } : {}), ...(b0.ventSalv ? { ventSalv: b0.ventSalv } : {}), ...(b0.ventPrueba?.length ? { ventPrueba: b0.ventPrueba } : {}),
+        ...(b0.resist ? { resist: b0.resist } : {}), ...(b0.hpMax ? { hpMax: b0.hpMax } : {}) };
+      set((e) => ({ buffs: [...(e.buffs || []), buff], ...(b0.hpMax && e.hp != null ? { hp: e.hp + b0.hpMax } : {}), ...(b0.sinCansancio ? { cansancio: 0 } : {}) }));
+      if (b0.temp) ponerTemp(b0.temp, c.name);
+      setAvisoEstado(`${c.name}: ${b0.temp ? `${b0.temp} PG temporales. ` : ''}Lo tienes en «Efectos activos»${b0.dur ? ` (${b0.dur})` : ''}.${liga ? ' En la Liga: beberla tú es Acción adicional; dársela a otro, Acción.' : ''}`);
     } else setAvisoEstado(`Usaste ${c.name}.`);
     if (enMesa) emitir('reporte', `usa ${c.name}.`);
   };
@@ -715,10 +732,31 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if ((estado.muerte?.mal || 0) >= 3) { setAvisoEstado('Estás muerto: descansar no te devuelve la vida.'); return; }
     descansoLargoYa();
   };
-  const descansoLargoYa = () => set((e) => ({ contadores: [], baseDL: preparar?.soloUno ? [...preparar.preparados] : null, maestriaDL: false, augurioListo: true, augurio: null, augurioProx: null, dadosRec: [], suerteUsada: 0, inspiracion: esIngenioso || !!e.inspiracion, cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1), resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
-    uses: Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => ['T', 'X', 'C'].includes(cards.find((c) => c.key === k)?.uses?.rest))) }));
+  const descansoLargoYa = () => {
+    // Objetos con cargas que vuelven en parte al amanecer (1d3, 1d6 + 1…): se tiran aquí, fuera del cambio de estado
+    const parciales = {}; const avisos = [];
+    cards.filter((c) => c.uses?.rec && (estado.uses?.[c.key] || 0) > 0).forEach((c) => {
+      const usadas = Math.min(c.uses.n, estado.uses[c.key]);
+      const t = /^\d+$/.test(c.uses.rec) ? Number(c.uses.rec) : tirarDados(c.uses.rec).total;
+      parciales[c.key] = Math.max(0, usadas - t);
+      avisos.push(`${c.name}: +${Math.min(t, usadas)} (${c.uses.rec})`);
+    });
+    descansoLargoBase(parciales);
+    terminarSintonias();
+    if (avisos.length) setTimeout(() => setAvisoEstado(`Cargas que vuelven al amanecer: ${avisos.join(' · ')}.`), 50);
+  };
+  const descansoLargoBase = (parciales = {}) => set((e) => ({ contadores: [], baseDL: preparar?.soloUno ? [...preparar.preparados] : null, maestriaDL: false, augurioListo: true, augurio: null, augurioProx: null, dadosRec: [], suerteUsada: 0, inspiracion: esIngenioso || !!e.inspiracion, cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1), resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
+    uses: { ...Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => ['T', 'X', 'C'].includes(cards.find((c) => c.key === k)?.uses?.rest))), ...Object.fromEntries(Object.entries(parciales).filter(([, v]) => v > 0)) } }));
+  // Sintonía (Guía del DM 2024): sintonizarse o dejar un objeto lleva un descanso corto dedicado a él
+  const terminarSintonias = () => {
+    const r = completarSintonias(baulRef.current);
+    if (!r) return;
+    onBaulRef.current?.(r.baul);
+    setTimeout(() => setAvisoEstado((prev) => `${prev ? `${prev} ` : ''}${r.texto}.`), 80);
+  };
   // Memorizar Conjuro (Mago 5): tras un descanso corto cambia UN preparado por otro del libro
-  const descansoCorto = () => set((e) => {
+  const descansoCorto = () => { terminarSintonias(); descansoCortoBase(); };
+  const descansoCortoBase = () => set((e) => {
     const uses = { ...e.uses };
     const baseDC = preparar?.memorizar ? [...preparar.preparados] : null;
     // Un descanso corto dura 1 hora: termina los conjuros de concentración de hasta 1 h
@@ -933,9 +971,11 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
 
   // ---------- Augurio (Adivinación): d20 tirados de antemano que reemplazan cualquier tirada de d20
   // Suerte: Afortunado (puntos por descanso largo), Suerte del mediano (repite los 1) e Inspiración Heroica
-  const tieneAfortunado = cards.some((c) => !c.hidden && /^afortunado$/i.test(String(c.name || '').trim()));
-  const suerteMax = tieneAfortunado ? (Number(stats?.prof) || 2) : 0;
-  const suerteQueda = Math.max(0, suerteMax - (Number(estado.suerteUsada) || 0));
+  // Los puntos de Afortunado son los usos de su carta: la fila de Suerte, la carta y la tirada gastan lo mismo
+  const cartaAfortunado = cards.find((c) => !c.hidden && /^(afortunado|lucky)$/i.test(String(c.name || '').trim()));
+  const suerteMax = cartaAfortunado ? (cartaAfortunado.uses?.n || Number(stats?.prof) || 2) : 0;
+  const suerteQueda = !cartaAfortunado ? 0 : cartaAfortunado.uses ? quedan(cartaAfortunado) : Math.max(0, suerteMax - (Number(estado.suerteUsada) || 0));
+  const gastarSuerte = (n) => { if (!cartaAfortunado) return; if (cartaAfortunado.uses) sumarUso(cartaAfortunado, n); else set((e) => ({ suerteUsada: Math.max(0, (Number(e.suerteUsada) || 0) + n) })); };
   const esMediano = cards.some((c) => !c.hidden && /^suerte$/i.test(String(c.name || '').trim()) && /1 natural/i.test(c.desc || ''));
   const esIngenioso = cards.some((c) => !c.hidden && /^ingenioso$/i.test(String(c.name || '').trim()));
   const cartaAugurio = cards.find((c) => !c.hidden && /^(augurio|portent)$/i.test(String(c.name || '').trim()));
@@ -1065,7 +1105,9 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       const r = reservas[reserva]; const q = quedanRes(reserva); const objetivo = Math.min(minimo, r.card.uses.n);
       if (q < objetivo) { sumarUso(r.card, -(objetivo - q)); notas.push(`${rasgo}: vuelves a ${objetivo} ${r.def.varios}`); }
     });
-    setTirada({ titulo: 'Iniciativa', tipo: 'golpe', golpe: stats.init, prueba: 'Prueba de iniciativa', desglose: stats.initDesglose, notasVentaja: notas, mesaIniciativa: enMesa });
+    // Yelmo de alerta, Escudo centinela…: Ventaja en Iniciativa
+    const vIni = stats?.ventajaIni || [];
+    setTirada({ titulo: 'Iniciativa', tipo: 'golpe', golpe: stats.init, prueba: 'Prueba de iniciativa', desglose: stats.initDesglose, notasVentaja: [...notas, ...vIni.map((f) => `Ventaja por ${f}`)], ...(vIni.length ? { ventaja: 'ventaja' } : {}), mesaIniciativa: enMesa });
   };
   tirarIniciativaRef.current = stats?.init != null ? tirarIniciativa : null;
   const [cambioConc, setCambioConc] = useState(null); // carta que se quiere lanzar
@@ -1291,7 +1333,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if (n !== index) setIndex(n);
   };
 
-  const conUsos = cards.filter((c) => c.uses && !c.hidden);
+  const conUsos = cards.filter((c) => c.uses && !c.hidden && c.key !== cartaAfortunado?.key);
   // Trucos y conjuros agrupados por nivel (en la mesa van junto a los espacios y los usos)
   const listaConjuros = useMemo(() => {
     const m = new Map();
@@ -1319,7 +1361,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
 
       {(partido || !mochila || equipoVer === 'baul') && <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
       {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} onAMochila={aMochila} abiertoInicial={!partido}
-        liga={!!liga} maxSint={maxSint} quien={{ clases: Object.keys(stats?.nivelesClase || {}), lanzador: !!stats?.caster, especie: stats?.especie || '', sinComp: stats?.objetosSinComp || [] }} />}
+        liga={!!liga} maxSint={maxSint} armas={cards.filter((c) => c.kind === 'weapon').map((c) => ({ id: c.key.replace(/^wpn_/, ''), name: c.name }))} quien={{ clases: Object.keys(stats?.nivelesClase || {}), lanzador: !!stats?.caster, especie: stats?.especie || '', sinComp: stats?.objetosSinComp || [] }} />}
       </SeccionMesa>}
     </>
   );
@@ -1742,7 +1784,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             <div className="zm-suerte-fila">
               <span className="zm-suerte-pips" aria-label={`${suerteQueda} de ${suerteMax} puntos de suerte`}>{Array.from({ length: suerteMax }, (_, i) => <i key={i} className={i < suerteQueda ? 'is-on' : ''} />)}</span>
               <span><b>Afortunado</b><small>{suerteQueda} de {suerteMax} puntos: Ventaja antes de tirar, u otro d20 después. Vuelven con el descanso largo.</small></span>
-              {suerteQueda < suerteMax && <button className="zm-mini" onClick={() => set((e) => ({ suerteUsada: Math.max(0, (Number(e.suerteUsada) || 0) - 1) }))}>+1</button>}
+              {suerteQueda > 0 && <button className="zm-mini" onClick={() => gastarSuerte(1)} aria-label="Gastar un punto de suerte">−1</button>}
+              {suerteQueda < suerteMax && <button className="zm-mini" onClick={() => gastarSuerte(-1)} aria-label="Recuperar un punto de suerte">+1</button>}
             </div>
           )}
           {esMediano && <p className="zm-small"><b>Suerte del mediano:</b> los 1 naturales del d20 se repiten solos.</p>}
@@ -1787,6 +1830,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             ['Trucos', 'de combate · a voluntad, no gastan espacios'],
             ['Conjuros', 'gastan un espacio de conjuro (o su uso gratis)'],
             ['Curación', ''],
+            ['Objetos', 'varitas, bastones y anillos: marca en su carta las cargas que gastes'],
             ['Extras al impactar', ''],
           ].map(([g, sub]) => {
             const lista = todasTiradas.filter((r) => r.grupo === g).map(conEstados)
@@ -2153,7 +2197,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             {actual?.objeto?.porCantidad && onBaul && (
               <button className="zm-fab" onClick={() => usarObjeto(actual)}>
                 <span className="zm-fab-ico" aria-hidden="true">✦</span>
-                <span className="zm-fab-txt"><small>quedan {actual.objeto.cant}{actual.cura ? ` · cura ${actual.cura}` : ''}</small><b>{actual.cura ? 'Beber' : 'Usar uno'}</b></span>
+                <span className="zm-fab-txt"><small>quedan {actual.objeto.cant}{actual.cura ? ` · cura ${actual.cura}` : ''}</small><b>{actual.cura || actual.bebe ? 'Beber' : actual.objeto.cat === 'spell-scroll' ? 'Leer' : 'Usar uno'}</b></span>
               </button>
             )}
             {usableMesa && (() => { const bloq = bloqueoTurno(actual); const c = costeTurno(actual); return (
@@ -2701,7 +2745,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           setTirada(null);
         }}
         esperaDm={esperaVeredicto(tirada)}
-        suerte={suerteQueda} onSuerte={() => set((e) => ({ suerteUsada: (Number(e.suerteUsada) || 0) + 1 }))} inspiracion={!!estado.inspiracion} onInspiracion={() => set({ inspiracion: false })} onResultado={(t, r) => { if (tirada?.mesaAtaque?.hilo) hilosTirados.current.add(tirada.mesaAtaque.hilo); trasTirada(r); if (r?.tipo === 'golpe' && esperaVeredicto(tirada)) { esperaGolpe.current = r.nat1 ? null : { hilo: tirada.mesaAtaque.hilo, tirada }; emitir('esperaDm', r.nat1 ? null : { carta: tirada.titulo, contra: tirada.mesaAtaque.objetivoNombre }); } if (tirada.mesaIniciativa && r?.total != null) setTimeout(() => setTirada((x) => (x?.mesaIniciativa ? null : x)), 1800); if (tirada.mesaAtaque && r?.tipo === 'dano' && !r.repite) setTimeout(() => setTirada((x) => (x?.mesaAtaque?.hilo === tirada.mesaAtaque.hilo ? null : x)), 2200); if (enMesa) emitir('tirada', { texto: tirada.mesaAtaque ? `${t} · contra ${tirada.mesaAtaque.objetivoNombre}` : t, oculta: !!tirada.mesaOculta,
+        suerte={suerteQueda} onSuerte={() => gastarSuerte(1)} inspiracion={!!estado.inspiracion} onInspiracion={() => set({ inspiracion: false })} onResultado={(t, r) => { if (tirada?.mesaAtaque?.hilo) hilosTirados.current.add(tirada.mesaAtaque.hilo); trasTirada(r); if (r?.tipo === 'golpe' && esperaVeredicto(tirada)) { esperaGolpe.current = r.nat1 ? null : { hilo: tirada.mesaAtaque.hilo, tirada }; emitir('esperaDm', r.nat1 ? null : { carta: tirada.titulo, contra: tirada.mesaAtaque.objetivoNombre }); } if (tirada.mesaIniciativa && r?.total != null) setTimeout(() => setTirada((x) => (x?.mesaIniciativa ? null : x)), 1800); if (tirada.mesaAtaque && r?.tipo === 'dano' && !r.repite) setTimeout(() => setTirada((x) => (x?.mesaAtaque?.hilo === tirada.mesaAtaque.hilo ? null : x)), 2200); if (enMesa) emitir('tirada', { texto: tirada.mesaAtaque ? `${t} · contra ${tirada.mesaAtaque.objetivoNombre}` : t, oculta: !!tirada.mesaOculta,
         iniciativa: tirada.mesaIniciativa && r?.total != null ? r.total : null,
         res: r?.total != null ? { total: r.total, tipo: r.tipo, caras: r.tipo === 'golpe' ? 20 : (r.partes?.[0]?.caras || r.caras || 6), nat20: !!r.nat20, nat1: !!r.nat1, critico: !!r.critico, titulo: tirada.titulo || '' } : null,
         ataque: tirada.mesaAtaque && (r?.tipo === 'golpe' || r?.tipo === 'dano') ? { ...tirada.mesaAtaque, repite: !!r.repite, fase: r.tipo, total: r.total, ...(r.tipo === 'golpe' && r.golpes?.length > 1 ? { golpes: r.golpes.map((g) => ({ total: g.total, nat20: !!g.nat20, nat1: !!g.nat1 })) } : {}), nat20: !!r.nat20, nat1: !!r.nat1, critico: !!r.critico, cura: /^PG/i.test(tirada.tipoDano || ''), tipoDano: r.partes?.[0]?.tipo || tirada.tipoDano || '' } : null }); }}

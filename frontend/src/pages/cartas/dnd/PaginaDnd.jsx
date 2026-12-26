@@ -2644,7 +2644,8 @@ export default function CartasDnd() {
               onSubirNivel={subirNivelEnMesa}
               nube={userId && ch.cloudId && !ch.isExample ? { leer: () => leerPartida(ch.cloudId), guardar: (estado) => guardarPartida(ch.cloudId, estado) } : null}
               stats={{
-                senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : [])],
+                senses: [...d.senses, ...Object.entries(d.velocidades || {}).map(([m, p]) => `${m[0].toUpperCase()}${m.slice(1)} ${p} pies`), ...(d.resist.length ? [`Resistencia: ${d.resist.join(', ')}`] : []), ...(d.inmunidades?.length ? [`Inmunidad: ${d.inmunidades.join(', ')}`] : [])],
+                ventajaIni: d.efObj?.ventIni || [],
                 nivel: d.lvlTotal, puedeSubir: !d.multi, claseId: ch.classId, nivelesClase: d.multi ? Object.fromEntries(d.clasesMc.map((x) => [x.classId, x.level])) : { [ch.classId]: d.lvl },
                 hpMax: d.hp, ac: d.ac, acMagoDelta: d.acMagoDelta, slots: d.slots, pact: d.pact,
                 // Para los estados del modo mazo (Furia, Arma Sagrada, Forma Salvaje…)
@@ -2665,8 +2666,10 @@ export default function CartasDnd() {
                     ventaja: ventajas.porCar[a].auto, ventajaSi: ventajas.porCar[a].cond, desventaja: ['FUE', 'DES'].includes(a) && d.armaduraSinComp?.length ? [`${d.armaduraSinComp.join(' y ')} sin entrenamiento`] : [],
                     desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.saves.has(a) ? [['Competencia', d.prof]] : []), ...d.bonoSalv.fuentes] })),
                   // Aprendiz de Todo (bardo) también suma a las pruebas de característica pura
-                  caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + d.jack + d.bonoGlamur(a), desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.jack ? [['Aprendiz de Todo', d.jack]] : []), ...(d.bonoGlamur(a) ? [['Glamur de Otro Mundo (Sabiduría)', d.bonoGlamur(a)]] : [])] })),
-                  habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), desglose: d.skillDesglose(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '', desventaja: [...(d.desvHab?.[n] || []), ...(['FUE', 'DES'].includes(ab) && d.armaduraSinComp?.length ? [`${d.armaduraSinComp.join(' y ')} sin entrenamiento`] : [])] }))
+                  caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + d.jack + d.bonoGlamur(a) + (d.efObj?.prueba || []).reduce((t, x) => t + x[1], 0), desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.jack ? [['Aprendiz de Todo', d.jack]] : []), ...(d.efObj?.prueba || []), ...(d.bonoGlamur(a) ? [['Glamur de Otro Mundo (Sabiduría)', d.bonoGlamur(a)]] : [])] })),
+                  habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), desglose: d.skillDesglose(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '',
+                    // Objetos mágicos: Ventaja (Botas élficas: Sigilo), Ventaja con condición y bonos con condición (Guantes de nadar y trepar)
+                    ventaja: d.efObj?.vent?.[n] || [], ventajaSi: [...(d.efObj?.ventSi?.[n] || []), ...(d.efObj?.habSi?.[n] || []).map((x) => ({ fuente: x.fuente, cuando: `+${x.n} ${x.cuando}` }))], desventaja: [...(d.desvHab?.[n] || []), ...(['FUE', 'DES'].includes(ab) && d.armaduraSinComp?.length ? [`${d.armaduraSinComp.join(' y ')} sin entrenamiento`] : [])] }))
                     .sort((x, y) => x.name.localeCompare(y.name, 'es')),
                 },
               }}

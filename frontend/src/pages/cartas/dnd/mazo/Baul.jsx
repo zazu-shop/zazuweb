@@ -5,7 +5,8 @@ import { VenderObjeto } from './Mochila';
 import { sumarMonedas, textoMonedas } from '../reglas/mochila';
 import { useState } from 'react';
 import { MONEDAS, XP_NIVEL, ORO_CLASE, ORO_TRASFONDO, MAX_SINTONIA, baulVacio, nivelPorXp, sintonizados, totalEnOro, objetoDesdeCatalogo } from '../reglas/baul';
-import { buscarObjetos, objetoCatalogo, RAREZAS, TIPOS_OBJ, LIBROS_OBJ, textoSintonia, motivoSinSintonia, ligaObjeto } from '../datos/objetosMagicos';
+import { SPELLS } from '../datos/dndData';
+import { TIPOS_DANO, buscarObjetos, objetoCatalogo, RAREZAS, TIPOS_OBJ, LIBROS_OBJ, textoSintonia, motivoSinSintonia, ligaObjeto } from '../datos/objetosMagicos';
 
 const IconoBaul = () => (
   <svg className="zm-baul-ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -19,7 +20,7 @@ const IconoBaul = () => (
 const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
 const miles = (n) => Number(n || 0).toLocaleString('es');
 
-export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = true, onCambio, onSubirNivel, onAMochila = null, abiertoInicial = false, liga = false, quien = null, maxSint = MAX_SINTONIA }) {
+export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = true, onCambio, onSubirNivel, onAMochila = null, abiertoInicial = false, liga = false, quien = null, maxSint = MAX_SINTONIA, armas = [] }) {
   const baul = { ...baulVacio(), ...(crudo || {}), monedas: { ...baulVacio().monedas, ...(crudo?.monedas || {}) } };
   const [abierto, setAbierto] = useState(abiertoInicial);
   const [xpMas, setXpMas] = useState('');
@@ -194,6 +195,35 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                         <small>{verInfo === o.id ? 'ocultar' : 'qué hace'}</small>
                       </button>
                     )}
+                    {cat && (cat.tipo === 'W' || cat.arma > 0) && (armas.length > 0 ? (
+                      <label className="zm-baul-elige"><span>¿Qué arma es?</span>
+                        <select value={o.armaDe || ''} onChange={(e) => editarObj(o.id, { armaDe: e.target.value })} aria-label={`Arma de ${o.nombre}`}>
+                          <option value="">ninguna de las mías</option>
+                          {armas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                        </select>
+                      </label>
+                    ) : <small className="zm-baul-ayuda">Añade el arma en el editor (Equipo) para que su bono pase al ataque.</small>)}
+                    {cat?.ef?.resElige && (
+                      <label className="zm-baul-elige"><span>Resistencia a</span>
+                        <select value={o.resTipo || ''} onChange={(e) => editarObj(o.id, { resTipo: e.target.value })} aria-label={`Tipo de daño de ${o.nombre}`}>
+                          <option value="">elige (lo dice el DM)</option>
+                          {(cat.ef.resElige === 'todos' ? TIPOS_DANO : cat.ef.resElige).map((t) => <option key={t} value={t}>{t}</option>)}
+                        </select>
+                      </label>
+                    )}
+                    {cat?.id === 'spell-scroll' && (
+                      <div className="zm-baul-elige">
+                        <span>Conjuro</span>
+                        <input list={`perg-${o.id}`} defaultValue={SPELLS.find((x) => x.id === o.conjuro)?.name || ''} placeholder="Escribe el conjuro"
+                          onChange={(e) => { const sp = SPELLS.find((x) => x.name.toLowerCase() === e.target.value.trim().toLowerCase()); if (sp) editarObj(o.id, { conjuro: sp.id, nivelPerg: sp.lvl, nombre: `Pergamino: ${sp.name}` }); }} aria-label="Conjuro del pergamino" />
+                        <datalist id={`perg-${o.id}`}>{SPELLS.map((x) => <option key={x.id} value={x.name} />)}</datalist>
+                        {o.conjuro && (
+                          <select value={o.nivelPerg ?? 0} onChange={(e) => editarObj(o.id, { nivelPerg: Number(e.target.value) })} aria-label="Nivel del pergamino">
+                            {Array.from({ length: 10 }, (_, n) => n).filter((n) => n >= (SPELLS.find((x) => x.id === o.conjuro)?.lvl || 0)).map((n) => <option key={n} value={n}>{n === 0 ? 'truco' : `nivel ${n}`}</option>)}
+                          </select>
+                        )}
+                      </div>
+                    )}
                     {cat && verInfo === o.id && <p className="zm-baul-desc">{cat.desc}<br /><i>{LIBROS_OBJ[cat.libro]} · {cat.en}</i></p>}
                     {sinSint && <p className="zm-small zm-baul-aviso is-mal">{sinSint} No puedes sintonizarlo.</p>}
                     {quien?.sinComp?.includes(o.id) && <p className="zm-small zm-baul-aviso is-mal">Liga: sin competencia con {cat?.comp === 'escudo' ? 'escudos' : 'esta armadura'} no usas su magia (no suma a la CA).</p>}
@@ -217,10 +247,17 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                   <>
                     <label><input type="checkbox" checked={!!o.sintonia} onChange={(e) => editarObj(o.id, { sintonia: e.target.checked, sintonizado: e.target.checked ? o.sintonizado : false })} /> Pide sintonía</label>
                     {o.sintonia && (
-                      <button className={`zm-sinto${o.sintonizado ? ' is-on' : ''}`} disabled={!o.sintonizado && (sintonizados(baul) >= maxSint || !!(quien && motivoSinSintonia(objetoCatalogo(o.cat)?.sint, quien)))}
-                        onClick={() => editarObj(o.id, { sintonizado: !o.sintonizado })} title={!o.sintonizado && sintonizados(baul) >= maxSint ? `Ya tienes ${maxSint} espacios de sintonía ocupados` : 'La sintonía se hace en un Descanso Corto'}>
-                        {o.sintonizado ? 'Sintonizado' : 'Sintonizar'}
-                      </button>
+                      // Sintonizarse o dejar un objeto lleva un descanso corto: queda pendiente y se completa al descansar
+                      o.sintonizando || o.desintonizando ? (
+                        <button className="zm-sinto is-espera" onClick={() => editarObj(o.id, { sintonizando: false, desintonizando: false })} title="Se completa al terminar un descanso corto o largo. Tócalo para cancelar.">
+                          {o.sintonizando ? 'Se sintoniza al descansar' : 'Lo sueltas al descansar'}
+                        </button>
+                      ) : (
+                        <button className={`zm-sinto${o.sintonizado ? ' is-on' : ''}`} disabled={!o.sintonizado && (sintonizados(baul) >= maxSint || !!(quien && motivoSinSintonia(objetoCatalogo(o.cat)?.sint, quien)))}
+                          onClick={() => editarObj(o.id, o.sintonizado ? { desintonizando: true } : { sintonizando: true })} title={!o.sintonizado && sintonizados(baul) >= maxSint ? `Ya tienes ${maxSint} espacios de sintonía ocupados` : 'Sintonizarse (o dejar de estarlo) lleva un descanso corto dedicado al objeto'}>
+                          {o.sintonizado ? 'Sintonizado' : 'Sintonizar'}
+                        </button>
+                      )
                     )}
                     <div className="zm-baul-car" title="Característica que cambia mientras funciona (sin sintonía o sintonizado)">
                       <span>Característica</span>

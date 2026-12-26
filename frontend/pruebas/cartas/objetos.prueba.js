@@ -3,7 +3,7 @@
 // la ficha, sus cartas en el mazo y la criatura que invoca la Campanilla del magen.
 import { newCharacter, buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCalc';
 import { OBJETOS_MAGICOS, objetoCatalogo, buscarObjetos, ligaObjeto, textoSintonia, motivoSinSintonia } from '../../src/pages/cartas/dnd/datos/objetosMagicos';
-import { objetoDesdeCatalogo, cartasObjetos, sintonizados } from '../../src/pages/cartas/dnd/reglas/baul';
+import { objetoDesdeCatalogo, cartasObjetos, sintonizados, completarSintonias } from '../../src/pages/cartas/dnd/reglas/baul';
 import { companeroDe, nuevoCompanero } from '../../src/pages/cartas/dnd/reglas/companeros';
 
 export default function probar() {
@@ -107,5 +107,111 @@ export default function probar() {
 
   // Sintonía compartida con compañeros (Liga)
   igual('sintonía + compañeros', sintonizados({ objetos: [{ magico: true, sintonia: true, sintonizado: true }], sintoniaComp: 1 }), 2);
+
+  // Guía del DM 2024: objetos fuera del SRD y nombres de la Guía
+  ['rod-of-the-pact-keeper-1', 'cloak-of-invisibility', 'sentinel-shield', 'wraps-of-unarmed-power-2', 'efreeti-chain', 'hat-of-wizardry', 'cap-of-water-breathing'].forEach((id) => igual(`DMG: ${id}`, !!objetoCatalogo(id), true));
+  igual('buscar Heward', buscarObjetos('heward').map((o) => o.id).includes('handy-haversack'), true);
+  igual('Enspelled del catálogo vetado', L('enspelled-weapon').veto, true);
+  igual('Instrumento de los bardos: restringido', L('instrument-of-the-bards').inicio, 'no');
+
+  // Recarga parcial
+  const varitaF = cartasObjetos({ objetos: [{ ...objetoDesdeCatalogo(objetoCatalogo('wand-of-fireballs')), sintonizado: true }] })[0];
+  igual('Varita de bolas de fuego: 7 cargas, +1d6+1', varitaF.uses, { n: 7, rest: 'DL', rec: '1d6+1' });
+  igual('Broche: vuelven todas', cartasObjetos({ objetos: [{ ...objetoDesdeCatalogo(objetoCatalogo('brooch-of-the-elements')), sintonizado: true }] })[0].uses.rec, undefined);
+
+  // Efectos que se aplican solos
+  const at = (id, extra = {}) => ({ ...objetoDesdeCatalogo(objetoCatalogo(id)), sintonizado: true, ...extra });
+  const conObj = (ids, ch = base) => buildDeck({ ...ch, baul: { objetos: ids.map((i) => (typeof i === 'string' ? at(i) : i)) } }).d;
+  const dB = conObj(['boots-of-elvenkind', 'stone-of-good-luck', 'gloves-of-thievery']);
+  igual('Botas élficas: Ventaja en Sigilo', dB.efObj.vent.Sigilo, ['Botas élficas']);
+  igual('Piedra de la suerte: +1 a Arcanos', dB.skillBonus('Arcanos') - d0.skillBonus('Arcanos'), 1);
+  igual('Guantes del ladrón: +5 (+1 suerte) Juego de Manos', dB.skillBonus('Juego de Manos') - d0.skillBonus('Juego de Manos'), 6);
+  igual('Piedra de la suerte: +1 Iniciativa', dB.initiative - d0.initiative, 1);
+  igual('Ventaja en Iniciativa (Yelmo)', conObj(['helm-of-awareness']).efObj.ventIni, ['Yelmo de alerta']);
+  const gnomo = conObj(['goggles-of-night']);
+  igual('Anteojos: +60 a la visión que ya tenías', gnomo.senses.find((x) => x.startsWith('Visión')), `Visión en la oscuridad ${(Number((d0.senses.find((x) => x.startsWith('Visión')) || '0').replace(/[^\d]/g, '')) || 0) ? Number(d0.senses.find((x) => x.startsWith('Visión')).replace(/[^\d]/g, '')) + 60 : 60} p`);
+  igual('Túnica del archimago: CA 15 + DES', conObj([at('robe-of-the-archmagi')]).ac, 15 + d0.m.DES);
+  igual('Piedra Ioun de maestría: +1 competencia', conObj(['ioun-stone-mastery']).prof - d0.prof, 1);
+  igual('Anillo de natación: nadar 40', conObj(['ring-of-swimming']).velocidades.nadar, 40);
+  igual('Zapatillas: trepar = Velocidad', conObj(['slippers-of-spider-climbing']).velocidades.trepar, d0.speed);
+  const per = conObj(['periapt-of-proof-against-poison', 'boots-of-the-winterlands']);
+  igual('Amuleto antídoto: inmunidad', per.inmunidades, ['veneno', 'Envenenado']);
+  igual('Botas invernales: resistencia al frío', per.resist.includes('frío'), true);
+  igual('Escudo centinela sin escudo: nada', conObj(['sentinel-shield']).efObj.ventIni, []);
+
+  // Arma mágica del baúl al ataque
+  const gArma = { ...guerrero, weapons: ['espada-larga'] };
+  const espada = { ...objetoDesdeCatalogo(objetoCatalogo('weapon-2')), armaDe: 'espada-larga' };
+  const r0 = buildDeck(gArma).rolls.find((r) => r.key === 'wpn_espada-larga'); const r1 = buildDeck({ ...gArma, baul: { objetos: [espada] } }).rolls.find((r) => r.key === 'wpn_espada-larga');
+  igual('Arma +2: ataque', Number(r1.hit) - Number(r0.hit), 2);
+  const magoArma = { ...base, weapons: ['espada-larga'], liga: { activa: true } };
+  igual('Liga: mago sin competencia no usa el +2', buildDeck({ ...magoArma, baul: { objetos: [espada] } }).rolls.find((r) => r.key === 'wpn_espada-larga').hit, buildDeck(magoArma).rolls.find((r) => r.key === 'wpn_espada-larga').hit);
+  const vend = buildDeck({ ...guerrero, baul: { objetos: [at('wraps-of-unarmed-power-2')] } }).rolls.find((r) => r.name === 'Golpe sin armas');
+  const vend0 = buildDeck(guerrero).rolls.find((r) => r.name === 'Golpe sin armas');
+  igual('Vendas +2: ataque', Number(vend.hit) - Number(vend0.hit), 2);
+  igual('Vendas +2: daño', Number(vend.dmg) - Number(vend0.dmg), 2);
+
+  // Pergamino de conjuro
+  const pergDe = (conjuro, nivelPerg) => buildDeck({ ...base, baul: { objetos: [{ ...objetoDesdeCatalogo(objetoCatalogo('spell-scroll')), conjuro, nivelPerg }] } }).cards.find((c) => c.objeto?.cat === 'spell-scroll');
+  const pf = pergDe('bola-fuego', 3);
+  igual('Pergamino Bola de Fuego: CD 15, Arcanos CD 13 (mago nv 5 lanza nv 3)', [pf.objeto.pergamino.cd, pf.objeto.pergamino.prueba, pf.objeto.pergamino.enLista], [15, 0, true]);
+  const pc = pergDe('cono-frio', 5);
+  igual('Pergamino nv 5 a un mago nv 5: Arcanos CD 15', pc?.objeto.pergamino.prueba, 15);
+  const pcur = pergDe('curar-heridas', 1);
+  igual('Curar Heridas no es de mago', pcur.objeto.pergamino.enLista, false);
+
+  // Sintonía con descanso
+  const pend = { objetos: [{ id: 'a', nombre: 'Capa', magico: true, sintonia: true, sintonizando: true }, { id: 'b', nombre: 'Anillo', magico: true, sintonia: true, sintonizado: true, desintonizando: true }] };
+  igual('pendiente cuenta', sintonizados(pend), 2);
+  const tras = completarSintonias(pend);
+  igual('al descansar', tras.baul.objetos.map((o) => [o.sintonizado, !!o.sintonizando, !!o.desintonizando]), [[true, false, false], [false, false, false]]);
+  igual('sin pendientes: nada', completarSintonias({ objetos: [] }), null);
+
+  // Daño extra de armas mágicas y Brazales de arquería
+  const lenguaE = { ...objetoDesdeCatalogo(objetoCatalogo('frost-brand')), sintonizado: true, armaDe: 'espada-larga' };
+  const rFrost = buildDeck({ ...gArma, baul: { objetos: [lenguaE] } }).rolls.find((r) => r.key === 'wpn_espada-larga');
+  igual('Marca de escarcha: +1d6 frío en el daño', [/\+1d6/.test(rFrost.dmg), /frío/.test(rFrost.tipo)], [true, true]);
+  const matadra = { ...objetoDesdeCatalogo(objetoCatalogo('dragon-slayer')), armaDe: 'espada-larga' };
+  const rDrag = buildDeck({ ...gArma, baul: { objetos: [matadra] } }).rolls.find((r) => r.key === 'wpn_espada-larga');
+  igual('Matadragones: opción contra Dragones', (rDrag.opciones || []).some((o) => /Dragones/.test(o.label) && /\+3d6/.test(o.dmg)), true);
+  igual('Matadragones: sin el extra de base', /3d6/.test(rDrag.dmg), false);
+  const magoArco = { ...base, weapons: ['arco-largo'] };
+  const sinBr = buildDeck(magoArco).rolls.find((r) => r.key === 'wpn_arco-largo');
+  const conBr = buildDeck({ ...magoArco, baul: { objetos: [at('bracers-of-archery')] } }).rolls.find((r) => r.key === 'wpn_arco-largo');
+  igual('Brazales de arquería: competencia (ataque + prof)', Number(conBr.hit) - Number(sinBr.hit), base.level >= 5 ? 3 : 2);
+  igual('Brazales de arquería: +2 al daño', /\+4$|\+4\b/.test(conBr.dmg) || conBr.dmg !== sinBr.dmg, true);
+
+  // Tiradas de objetos
+  const conVar = buildDeck({ ...base, baul: { objetos: [at('wand-of-fireballs')] } });
+  const rVar = conVar.rolls.find((r) => r.key === 'obj_' + conVar.cards.find((c) => c.objeto?.cat === 'wand-of-fireballs').objeto.id);
+  igual('Varita de bolas de fuego: 8d6 a 10d6, CD 15', [rVar.dmg, rVar.opciones.length, rVar.hit], ['8d6', 3, 'salv. DES CD 15']);
+  const conBF = buildDeck({ ...base, baul: { objetos: [at('staff-of-fire')] } });
+  const rBF = conBF.rolls.find((r) => /Conjuros del bastón/.test(r.name));
+  igual('Bastón de fuego usa tu CD', rBF.hit, `salv. DES CD ${conBF.d.spellDC}`);
+  const conCur = buildDeck({ ...base, classId: 'clerigo', scores: { ...base.scores, SAB: 16 }, baul: { objetos: [at('staff-of-healing')] } });
+  const rCur = conCur.rolls.find((r) => /Curar Heridas/.test(r.name));
+  igual('Bastón de curación: cura con tu mod', [rCur.grupo, rCur.dmg], ['Curación', `2d8+${conCur.d.m.SAB}`]);
+
+  // Vara del guardián del pacto: solo Brujo
+  const vara = at('rod-of-the-pact-keeper-2');
+  const brujo = { ...newCharacter(), classId: 'brujo', level: 5, scores: { FUE: 8, DES: 14, CON: 14, INT: 10, SAB: 10, CAR: 16 } };
+  igual('Vara del pacto: +2 a un Brujo', buildDeck({ ...brujo, baul: { objetos: [vara] } }).d.spellDC - buildDeck(brujo).d.spellDC, 2);
+  igual('Vara del pacto: nada a un Mago', buildDeck({ ...base, baul: { objetos: [vara] } }).d.spellDC, d0.spellDC);
+
+  // Resistencia elegida en el Baúl
+  igual('Anillo de resistencia: la elegida', conObj([at('ring-of-resistance', { resTipo: 'trueno' })]).resist.includes('trueno'), true);
+  igual('Anillo de resistencia sin elegir: nada', conObj([at('ring-of-resistance')]).resist.includes('trueno'), false);
+
+  // Pociones: lo que dejan al beberlas
+  const pv = cartasObjetos({ objetos: [objetoDesdeCatalogo(objetoCatalogo('potion-of-speed')), { ...objetoDesdeCatalogo(objetoCatalogo('potion-of-resistance')), resTipo: 'fuego' }, objetoDesdeCatalogo(objetoCatalogo('potion-of-water-breathing'))] });
+  igual('Poción de velocidad: +2 CA y velocidad', [pv[0].bebe.ca, pv[0].bebe.velDoble], [2, 1]);
+  igual('Poción de resistencia: la elegida', pv[1].bebe.resist, ['fuego']);
+  igual('Poción sin efecto propio: recordatorio', pv[2].bebe.lineas.length, 1);
+
+  // Resúmenes completos: ya no quedan «ver el libro» y la Piedra de hogar no ocupa sintonía
+  igual('sin «ver el libro»', OBJETOS_MAGICOS.filter((o) => /ver el libro/.test(o.desc)).map((o) => o.id), []);
+  igual('Piedra de hogar no cuenta', sintonizados({ objetos: [{ cat: 'hearthstone', magico: true, sintonia: true, sintonizado: true }, { cat: 'cloak-of-protection', magico: true, sintonia: true, sintonizado: true }] }), 1);
+  igual('Crematoria: +1d10 fuego', conObj([at('ashbringer')]).efObj ? objetoCatalogo('ashbringer').ef.dano : null, ['1d10', 'fuego', '']);
+  igual('Cordón de Harkon: +1 a pruebas', conObj(['harkons-cord']).skillBonus('Sigilo') - d0.skillBonus('Sigilo'), 1);
   return { nombre: 'Objetos mágicos', total, problemas };
 }

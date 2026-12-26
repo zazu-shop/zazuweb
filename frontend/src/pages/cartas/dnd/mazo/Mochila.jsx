@@ -65,6 +65,14 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
 
   // ---- Agregar del catálogo (los paquetes se abren en su contenido) o algo propio
   const hallado = buscar.trim() ? cat.find((x) => n_(x.nombre) === n_(buscar) || n_(x.en) === n_(buscar)) : null;
+  // Sugerencias mientras escribes (en español o inglés; «kit» también encuentra los «Útiles de…»)
+  const claves = (x) => n_(`${x.nombre} ${x.en || ''} ${/^(útiles|herramientas) de/i.test(x.nombre) ? `kit ${x.nombre.replace(/^(útiles|herramientas) de /i, '')}` : ''}`);
+  const sugerencias = useMemo(() => {
+    const t = n_(buscar);
+    if (t.length < 2 || hallado) return [];
+    const palabras = t.split(/\s+/).filter(Boolean).map((w) => (w.length > 4 ? w.replace(/(es|s)$/, '') : w));
+    return cat.filter((x) => palabras.every((w) => claves(x).includes(w))).slice(0, 8);
+  }, [buscar, hallado, cat]); // eslint-disable-line react-hooks/exhaustive-deps
   const agregar = () => {
     if (!hallado) { setAviso('Elige un objeto de la lista (o agrégalo como propio, abajo).'); return; }
     const n = Math.max(1, num(cant));
@@ -216,13 +224,17 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
           );
         })}
         <div className="zm-baul-fila zm-baul-nuevo">
-          <input list="zmo-catalogo" placeholder="Buscar objeto, paquete, arma…" value={buscar} onChange={(e) => { setBuscar(e.target.value); setAviso(''); }} onKeyDown={(e) => e.key === 'Enter' && agregar()} aria-label="Objeto para la mochila" />
+          <input placeholder="Buscar objeto, paquete, arma…" value={buscar} onChange={(e) => { setBuscar(e.target.value); setAviso(''); }} onKeyDown={(e) => e.key === 'Enter' && agregar()} aria-label="Objeto para la mochila" />
           <input type="number" inputMode="numeric" min="1" value={cant} onChange={(e) => setCant(e.target.value)} aria-label="Cantidad" className="zmo-cant" />
           <button className="zm-baul-btn" onClick={agregar}>Cargar</button>
         </div>
-        <datalist id="zmo-catalogo">
-          {cat.map((x) => <option key={x.ref} value={x.nombre}>{`${fmtLb(x.peso)}${x.precio ? ` · ${x.precio}` : ''}`}</option>)}
-        </datalist>
+        {sugerencias.length > 0 && (
+          <ul className="zm-baul-sug" aria-label="Objetos del Manual">
+            {sugerencias.map((x) => (
+              <li key={x.ref}><button onClick={() => setBuscar(x.nombre)}><b>{x.nombre}</b><small>{fmtLb(x.peso)}{x.precio ? ` · ${x.precio}` : ''}{x.en ? ` · ${x.en}` : ''}</small></button></li>
+            ))}
+          </ul>
+        )}
         {hallado && <p className="zm-small zmo-nota">{hallado.nombre}: {fmtLb(pesoDeRef(hallado.ref, Math.max(1, num(cant))))}{hallado.precio ? ` · ${hallado.precio}` : ''}{hallado.cat === 'paquete' ? ' · se abre en su contenido' : ''}</p>}
         <div className="zm-baul-fila zm-baul-nuevo">
           <input placeholder="Otro objeto (de un libro, botín…)" value={propio.nombre} onChange={(e) => setPropio({ ...propio, nombre: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && agregarPropio()} aria-label="Nombre del objeto propio" />

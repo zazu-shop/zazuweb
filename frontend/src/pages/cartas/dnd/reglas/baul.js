@@ -45,7 +45,24 @@ export function baulTexto(baul) {
 // las invocaciones gastan de los mismos espacios (baul.sintoniaComp).
 export const MAX_SINTONIA = 3;
 export const maxSintonia = (nivelArtifice = 0) => (nivelArtifice >= 18 ? 6 : nivelArtifice >= 14 ? 5 : nivelArtifice >= 10 ? 4 : MAX_SINTONIA);
-export const sintonizados = (baul) => (baul?.objetos || []).filter((o) => o.magico && o.sintonia && o.sintonizado).length + (Math.max(0, Number(baul?.sintoniaComp) || 0));
+// Cuentan los sintonizados y los que se están sintonizando (la sintonía se completa al terminar un descanso corto)
+export const sintonizados = (baul) => {
+  const l = (baul?.objetos || []).filter((o) => o.magico && o.sintonia && (o.sintonizado || o.sintonizando));
+  // Una Piedra de hogar (WoW) no ocupa espacio de sintonía
+  const libres = Math.min(1, l.filter((o) => o.cat && objetoCatalogo(o.cat)?.noCuenta).length);
+  return l.length - libres + Math.max(0, Number(baul?.sintoniaComp) || 0);
+};
+/** Al terminar un descanso: los que esperaban quedan sintonizados y los que se dejaban, sueltos. null si no cambia nada. */
+export function completarSintonias(baul) {
+  const objs = baul?.objetos || [];
+  if (!objs.some((o) => o.sintonizando || o.desintonizando)) return null;
+  const listos = objs.filter((o) => o.sintonizando).map((o) => o.nombre);
+  const sueltos = objs.filter((o) => o.desintonizando).map((o) => o.nombre);
+  return {
+    baul: { ...baul, objetos: objs.map((o) => (o.sintonizando ? { ...o, sintonizado: true, sintonizando: false } : o.desintonizando ? { ...o, sintonizado: false, desintonizando: false } : o)) },
+    texto: [listos.length ? `Sintonizado: ${listos.join(', ')}` : '', sueltos.length ? `Sin sintonía: ${sueltos.join(', ')}` : ''].filter(Boolean).join(' · '),
+  };
+}
 export function objetosActivos(baul) {
   return (baul?.objetos || []).filter((o) => o.magico && (!o.sintonia || o.sintonizado))
     .map((o) => {
@@ -53,7 +70,7 @@ export function objetosActivos(baul) {
       return { id: o.id, cat: o.cat || '', nombre: o.nombre || 'Objeto mágico', ca: Number(o.bonos?.ca) || 0, salv: Number(o.bonos?.salv) || 0, conj: Number(o.bonos?.conj) || 0, atq: Number(o.bonos?.atq) || 0,
         // Dónde vale la CA: el escudo mágico solo si embrazas escudo; la armadura mágica solo si llevas armadura; los brazales sin ninguna
         cuando: cat ? (cat.tipo === 'Es' ? 'escudo' : cat.tipo === 'Ar' ? 'armadura' : cat.id === 'bracers-of-defense' ? 'sinArmadura' : '') : '',
-        comp: cat?.comp || '',
+        comp: cat?.comp || '', soloLista: cat?.conjLista || '', ef: cat?.ef || null, resTipo: o.resTipo || '', armaDe: o.armaDe || '', arma: Number(cat?.arma) || 0, desc: cat?.desc || '',
         // Característica: «queda en» N (Guanteletes de Fuerza de Ogro: FUE 19; Cinturón de Fuerza de Gigante) o «suma» N hasta un tope
         ...(o.car?.ab && Number(o.car.n) > 0 ? { car: { ab: o.car.ab, modo: o.car.modo === 'suma' ? 'suma' : 'fija', n: Number(o.car.n), tope: Number(o.car.tope) || 30 } } : {}) };
     });
@@ -91,10 +108,12 @@ export function cartasObjetos(baul) {
       tag: `Objeto mágico · ${rareza}${cat ? ` · ${ABREV_LIBRO[cat.libro] || ''}` : ''}${o.sintonia ? ' · sintonizado' : ''}`.replace(' ·  ·', ' ·'), dibujo: dibujoObjeto(cat, o.nombre), name: o.nombre || cat?.nombre || 'Objeto mágico', en: cat?.en || '',
       desc: cat ? `${cat.desc}${o.nota ? `<br><i>${esc(o.nota)}</i>` : ''}` : esc(o.nota),
       left: cat ? `${TIPOS_OBJ[cat.tipo]}${consumible ? ' · consumible' : ''}` : 'Objeto mágico',
-      right: cat ? `${COSTES_OBJ[coste] || 'Pasiva'}${rec === 'X' ? ' · recarga a mano' : rec === 'DL' && n ? ' · al amanecer' : ''}` : 'Baúl',
+      right: cat ? `${COSTES_OBJ[coste] || 'Pasiva'}${rec === 'X' ? ' · recarga a mano' : rec === 'DL' && n ? ` · ${cat.c[3] ? `+${cat.c[3]}` : 'todas'} al amanecer` : ''}` : 'Baúl',
       passive: !cat?.c, objeto: { id: o.id, cat: cat?.id || '', consumible, porCantidad, cant: Math.max(1, Number(o.cant) || 1), recarga: rec || '' },
-      ...(usos ? { uses: { n: usos, rest: consumible ? 'C' : rec === 'X' ? 'X' : 'DL' } } : {}),
+      ...(usos ? { uses: { n: usos, rest: consumible ? 'C' : rec === 'X' ? 'X' : 'DL', ...(rec === 'DL' && cat?.c?.[3] ? { rec: cat.c[3] } : {}) } } : {}),
       ...(cat?.inv ? { invoca: cat.inv } : {}), ...(cat?.cura ? { cura: cat.cura } : {}),
+      // Pociones: lo que dejan al beberlas (las que no tienen efecto propio, al menos como recordatorio)
+      ...(cat?.tipo === 'Po' && !cat.cura ? { bebe: { ...(cat.bebe || { lineas: [cat.desc] }), ...(cat.bebe?.resElige && o.resTipo ? { resist: [o.resTipo] } : {}) } } : {}),
       prompt: '',
     });
   });
@@ -111,5 +130,38 @@ export function dibujoObjeto(cat, nombre = '') {
   const porNombre = DIBUJO_NOMBRE.find(([re]) => re.test(n))?.[1];
   if (porNombre) return porNombre;
   return { Po: 'pocion', Pe: 'pluma', Ba: 'baston', Va: 'baston', Vi: 'baston', Es: 'escudo', Ar: 'escudo', W: 'espada', An: 'estrella' }[cat?.tipo] || 'cofre';
+}
+/**
+ * Junta lo que hacen solos los objetos activos (ver EFECTOS en el catálogo) para la ficha y el modo mazo.
+ * ctx: { shield } (lo que solo vale con el escudo embrazado).
+ */
+const cat0 = (o) => (o.cat ? objetoCatalogo(o.cat) : null);
+export function juntarEfectos(objetos, ctx = {}) {
+  const r = { res: [], inm: [], inmCond: [], vent: {}, ventSi: {}, ventIni: [], prueba: [], hab: {}, habSi: {}, vision: [], sentidos: [], vel: {}, velMin: 0, caBase: [], prof: [], sinArmas: [], idiomas: [] };
+  const mas = (obj, k, v) => { (obj[k] = obj[k] || []).push(v); };
+  (objetos || []).forEach((o) => {
+    const e = o.ef;
+    if (!e || (e.cuando === 'escudo' && !ctx.shield)) return;
+    (e.res || []).forEach((t) => { if (!r.res.includes(t)) r.res.push(t); });
+    // Armadura y Anillo de resistencia, Cota de escamas de dragón: el tipo elegido en el Baúl (las pociones van al beberlas)
+    if (e.resElige && o.resTipo && cat0(o)?.tipo !== 'Po' && !r.res.includes(o.resTipo)) r.res.push(o.resTipo);
+    (e.inm || []).forEach((t) => { if (!r.inm.includes(t)) r.inm.push(t); });
+    (e.inmCond || []).forEach((t) => { if (!r.inmCond.includes(t)) r.inmCond.push(t); });
+    (e.vent || []).forEach((h) => mas(r.vent, h, o.nombre));
+    (e.ventSi || []).forEach(([h, cuando]) => mas(r.ventSi, h, { fuente: o.nombre, cuando }));
+    if (e.ventIni) r.ventIni.push(o.nombre);
+    if (e.prueba) r.prueba.push([o.nombre, e.prueba]);
+    Object.entries(e.hab || {}).forEach(([h, n]) => mas(r.hab, h, [o.nombre, n]));
+    (e.habSi || []).forEach(([h, n, cuando]) => mas(r.habSi, h, { fuente: o.nombre, n, cuando }));
+    if (e.vision) r.vision.push({ n: e.vision, suma: e.visionSuma || 0, fuente: o.nombre });
+    if (e.sentido) r.sentidos.push({ nombre: e.sentido[0], n: e.sentido[1], fuente: o.nombre });
+    Object.entries(e.vel || {}).forEach(([m, n]) => { const prev = r.vel[m]; if (prev == null || n === 'igual' || (prev !== 'igual' && n > prev)) r.vel[m] = n; });
+    if (e.velMin) r.velMin = Math.max(r.velMin, e.velMin);
+    if (e.caBase) r.caBase.push([o.nombre, e.caBase]);
+    if (e.prof) r.prof.push([o.nombre, e.prof]);
+    if (e.sinArmas) r.sinArmas.push([o.nombre, e.sinArmas]);
+    if (e.idioma && !r.idiomas.includes(e.idioma)) r.idiomas.push(e.idioma);
+  });
+  return r;
 }
 const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

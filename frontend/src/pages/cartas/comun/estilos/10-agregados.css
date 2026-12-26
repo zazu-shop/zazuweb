@@ -998,3 +998,14 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zcom-loco .zm-baul-btn { justify-self: start; }
 .zm-baul-objs li.is-cat .zm-baul-magia > label, .zm-baul-objs li.is-cat .zm-baul-car, .zm-baul-objs li.is-cat .zm-baul-bonos { display: none; }
 .zm-baul-inicio { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #cfc4ae; }
+/* Baúl y Mochila se desplazan por dentro: el borde dibujado con ::before se movía con la lista y dejaba una línea
+   suelta a media pantalla. En estos paneles el borde va en el propio recuadro. */
+.zm-panel.zm-baul { border: 1px solid var(--zz-line, rgba(201,162,39,.35)); border-radius: 2px; }
+.zm-panel.zm-baul::before { display: none; }
+.zm-baul-elige select, .zm-baul-elige input { background: var(--zz-void, #0B0710); color: #efe6d2; border: 1px solid var(--line, rgba(201,162,39,.35)); border-radius: 4px; padding: 4px 6px; font: inherit; }
+.zm-baul-elige { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: #d9cfb8; }
+.zm-baul-elige input, .zm-baul-elige select { min-width: 0; flex: 1 1 140px; }
+.zm-baul-ayuda { font-size: 12px; color: #b9ae95; }
+.zm-sinto.is-espera { border-style: dashed; opacity: .9; }
+/* Mochila: los nombres largos se leen enteros (dos líneas si hace falta) */
+.zmo-item-n > span { white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
