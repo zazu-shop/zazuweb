@@ -97,6 +97,8 @@ const porLibros = (texto) => REGLAS_LIBROS.find(([re]) => re.test(texto))?.[1];
 // Elige el dibujo de una carta: primero los propios de Zazu, luego por arma, tipo de daño o palabras del nombre
 export function idDibujo(card) {
   if (POR_CARTA[card.key]) return POR_CARTA[card.key];
+  // Objetos mágicos del baúl: su dibujo viene con la carta (campana, poción, botas…)
+  if (card.kind === 'item' && card.dibujo && GLIFOS[card.dibujo]) return card.dibujo;
   if (card.kind === 'hero') {
     // Retrato por clase (el pícaro encapuchado es el de Zazu)
     const porClase = { 'Pícaro': 'zazuHero', 'Bárbaro': 'furia', Guerrero: 'espada', Mago: 'libro', 'Clérigo': 'simbolo', Druida: 'hoja', Bardo: 'musica', 'Paladín': 'escudo-arma', Explorador: 'arco', Monje: 'puno', Hechicero: 'dragon', Brujo: 'espiral' };

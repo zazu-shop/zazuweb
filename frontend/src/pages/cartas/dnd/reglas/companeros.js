@@ -80,11 +80,46 @@ export const COMPANEROS = [
     ['invocar-elemental', 'Espíritu elemental', ['Aire', 'Tierra', 'Fuego', 'Agua']], ['invocar-celestial', 'Espíritu celestial', ['Vengador', 'Defensor']],
     ['invocar-draconico', 'Espíritu dracónico', ['Cromático', 'Gema', 'Metálico']], ['invocar-infernal', 'Espíritu infernal', ['Demonio', 'Diablo', 'Yugoloth']],
   ].map(([spell, nombre, tipos]) => ({ id: spell, spell, nombre, tipos, conc: true, manual: true, nota: 'Copia CA, PG y ataque de la ficha del libro para este nivel de espacio; el ataque usa tu bonificador de ataque de conjuro.' })),
+  // Criaturas que traen los objetos mágicos (Netheril's Fall, apéndice B). Ficha fija: no depende de tus números.
+  {
+    id: 'magen-terrano', objeto: 'magen-handbell', nombre: 'Magen terrano', berserk: true,
+    calc: () => ({
+      ca: 21, pg: 121, vel: '30 pies, vuelo 20 (flota)',
+      ataques: [
+        { n: 'Puño martillo', hit: '+6', dmg: '3d8+3+3d8', tipo: 'contundente (3d8+3) y de fuerza (3d8)', veces: 2, nota: 'cuerpo a cuerpo 5 pies' },
+        { n: 'Estampido atronador', hit: '+7', dmg: '8d6', tipo: 'trueno', nota: 'a distancia 60 pies' },
+      ],
+      rasgos: [
+        'Constructo Mediano. Ataque múltiple: dos ataques, con Puño martillo o Estampido atronador en cualquier combinación.',
+        'Resistencia mágica: Ventaja en salvaciones contra conjuros y efectos mágicos. Inmune a veneno y trueno, y a Cegado, Hechizado, Ensordecido, Cansancio, Asustado, Paralizado, Petrificado y Envenenado.',
+        'Conjuros (SAB, CD 15, sin componentes materiales): a voluntad Mano de Mago, Reparar y Prestidigitación; 1/día cada uno Desintegrar, Mover Tierra y Moldear la Piedra.',
+        'Percepción +7 (pasiva 17). Entiende tus idiomas pero no habla. Al morir se deshace en polvo.',
+        'Actúa justo después de ti. Desaparece tras 1 hora o si lo despides con una Acción adicional.',
+      ],
+    }),
+  },
+  {
+    id: 'remolino-arcano', objeto: 'fork-of-eddy-summoning', nombre: 'Remolino arcano',
+    calc: () => ({
+      ca: 11, pg: 144, vel: '10 pies, vuelo 40 (flota)',
+      ataques: [
+        { n: 'Zarpazo abrasador', hit: '+6', dmg: '3d6+3', tipo: 'fuego o rayo', veces: 2, nota: 'cuerpo a cuerpo, alcance 10 pies' },
+        { n: 'Descarga arcana', hit: '+6', dmg: '2d10+3', tipo: 'fuerza', nota: 'a distancia 120 pies' },
+      ],
+      rasgos: [
+        'Constructo Grande. Ataque múltiple: dos ataques, con Zarpazo abrasador o Descarga arcana en cualquier combinación.',
+        'Resistencia mágica: Ventaja en salvaciones contra conjuros y efectos mágicos. Resistencia a fuerza; inmune a fuego y rayo, y a Hechizado, Cansancio, Asustado, Paralizado, Petrificado y Envenenado. Vista ciega 60 pies.',
+        'Sobrecarga arcana (Reacción al recibir daño): las criaturas que elija a 5 pies salvan FUE CD 14 o reciben 2d6 de fuerza y quedan Derribadas.',
+        'Amistoso contigo y tus aliados; si no le ordenas nada, solo se defiende. Actúa justo después de ti. Desaparece tras 1 hora o si lo despides con una Acción adicional.',
+      ],
+    }),
+  },
 ];
 
 /** La definición de compañero que corresponde a una carta (conjuro por id, rasgo por nombre). */
 export function companeroDe(card) {
   if (!card) return null;
+  if (card.invoca) return COMPANEROS.find((x) => x.id === card.invoca) || null; // objeto mágico que invoca
   if (card.kind === 'spell') return COMPANEROS.find((x) => x.spell && x.spell === card.spellId) || null;
   return COMPANEROS.find((x) => x.rasgo && x.rasgo.test(String(card.name || '').trim())) || null;
 }
@@ -109,6 +144,6 @@ export function nuevoCompanero(def, card, forma, tipo, ficha, nivelConjuro = 0) 
     nombre: `${def?.nombre || 'Criatura'}${forma ? ` · ${forma}` : ''}`, tipo: tipo || '',
     ca: Number(ficha?.ca) || 10, pgMax: Math.max(1, Number(ficha?.pg) || 1), pg: Math.max(1, Number(ficha?.pg) || 1),
     vel: ficha?.vel || '', ataques: ficha?.ataques || [], rasgos: [...(ficha?.rasgos || []), def?.nota || ''].filter(Boolean),
-    conc: !!def?.conc, nivelConjuro,
+    conc: !!def?.conc, nivelConjuro, ...(def?.berserk ? { berserk: true, loco: false } : {}),
   };
 }

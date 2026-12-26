@@ -8,7 +8,7 @@ import { registrarDe, subclasePropia } from './clasePropia';
 import { registrarEspecieDe } from './especiePropia';
 import { efectosActivos, deTipo, numEfecto, esHabilidad, usosDe, textoEfecto, escalaPorNivel } from './dndEfectos';
 import { NOMBRE_CAR } from '../datos/caracteristicas';
-import { objetosActivos } from './baul';
+import { objetosActivos, cartasObjetos } from './baul';
 
 // Carta personalizada sin texto: sus efectos en palabras (con lo que eligió el jugador)
 function textoEfectosCarta(c, d) {
@@ -307,11 +307,13 @@ export function derive(ch) {
   // Objetos mágicos del baúl (Vara del Pacto, Amuleto…): +CD y +ataque de conjuro, y + a todas las salvaciones
   const objMagicos = objetosActivos(ch.baul);
   const bonoConj = objMagicos.reduce((t, o) => t + o.conj, 0);
+  // Varita del Mago de Guerra, Bastón de los Magos…: solo a las tiradas de ataque de conjuro (no a la CD)
+  const bonoAtq = bonoConj + objMagicos.reduce((t, o) => t + o.atq, 0);
   const bonoSalv = { n: objMagicos.reduce((t, o) => t + o.salv, 0), fuentes: objMagicos.filter((o) => o.salv).map((o) => [o.nombre, o.salv]) };
   // Aura de Protección (Paladín 6): tú también sumas tu CAR (mín. +1) a todas las salvaciones
   if (nv('paladin') >= 6) { const aura = Math.max(1, m.CAR); bonoSalv.n += aura; bonoSalv.fuentes.push(['Aura de Protección', aura]); }
   let spellDC = 8 + prof + castMod + bonoConj;
-  let spellAtk = prof + castMod + bonoConj;
+  let spellAtk = prof + castMod + bonoAtq;
 
   let slots = [];
   let maxSpellLevel = 0;
@@ -347,7 +349,7 @@ export function derive(ch) {
     maxSpellLevel = Math.max(0, ...lanzadores.map(maxPropio));
     if (!caster && lanzadores.length) {
       caster = lanzadores[0].tipo; castAbility = lanzadores[0].ab;
-      castMod = m[castAbility]; spellDC = 8 + prof + castMod + bonoConj; spellAtk = prof + castMod + bonoConj;
+      castMod = m[castAbility]; spellDC = 8 + prof + castMod + bonoConj; spellAtk = prof + castMod + bonoAtq;
     }
   }
 
@@ -398,7 +400,10 @@ export function derive(ch) {
     if (vale) efDesglose.ca.push([x.label, numEfecto(x.e.n, 1)]);
   });
   // Objetos mágicos del baúl (sintonizados o sin sintonía) que suman a la CA
-  objMagicos.filter((o) => o.ca).forEach((o) => efDesglose.ca.push([o.nombre, o.ca]));
+  // El escudo mágico solo cuenta si embrazas un escudo; la armadura mágica, si llevas armadura; los Brazales de Defensa, sin ninguna
+  const conArmadura = ch.armorId && ch.armorId !== 'ninguna';
+  const caVale = (o) => (o.cuando === 'escudo' ? !!ch.shield : o.cuando === 'armadura' ? conArmadura : o.cuando === 'sinArmadura' ? !conArmadura && !ch.shield : true);
+  objMagicos.filter((o) => o.ca && caVale(o)).forEach((o) => efDesglose.ca.push([o.nombre, o.ca]));
   ac += efDesglose.ca.reduce((t, x) => t + x[1], 0);
   // Los bonos temporales o mágicos a la CA se ajustan en el modo mazo (−1 / +1 / +5)
   if (ch.acOverride !== '' && ch.acOverride != null) ac = Number(ch.acOverride);
@@ -557,7 +562,7 @@ export function derive(ch) {
   const valsDe = (lvl, classId = ch.classId, ab = castAbility) => {
     const castMod = ab ? m[ab] : 0;
     const spellDC = 8 + prof + castMod + bonoConj;
-    const spellAtk = prof + castMod + bonoConj;
+    const spellAtk = prof + castMod + bonoAtq;
     return {
     level: lvl, prof, prof2: prof * 2, spellDC, spellAtk: fmt(spellAtk), castMod: fmt(castMod).replace('+', ''),
     sneak: `${Math.ceil(lvl / 2)}d6`,
@@ -704,6 +709,12 @@ export function derive(ch) {
     ...(armor.type && !armorProf.has(armor.type) ? [armor.name] : []),
     ...(ch.shield && !armorProf.has('escudo') ? ['Escudo'] : []),
   ];
+  // Liga (regla de la casa 6): sin competencia no accedes a las propiedades mágicas del objeto. El escudo y la
+  // armadura mágicos dejan de sumar a la CA; las armas se avisan (su bono lo lleva el arma en el editor).
+  const objetosSinComp = ch.liga?.activa ? objMagicos.filter((o) => (o.comp === 'escudo' && ch.shield && !armorProf.has('escudo')) || (o.comp === 'armadura' && armor.type && !armorProf.has(armor.type))) : [];
+  if (objetosSinComp.length && (ch.acOverride === '' || ch.acOverride == null)) {
+    objetosSinComp.forEach((o) => { const i = efDesglose.ca.findIndex((x) => x[0] === o.nombre && x[1] === o.ca); if (i >= 0) { ac -= o.ca; efDesglose.ca.splice(i, 1); } });
+  }
   // Pericia: el Bardo la gana en nivel 2, pero el Pícaro y el Explorador la conocen desde la lista
   const especieSkills = ch.speciesId === 'elfo' ? ['Perspicacia', 'Percepción', 'Supervivencia'] : ch.speciesId === 'humano' ? null : [];
 
@@ -725,7 +736,7 @@ export function derive(ch) {
   // Conjuros que se suman a la lista de tu clase (por ejemplo, los de una marca de dragón)
   const listaExtra = new Set(deTipo(efectos, 'listaExtra').flatMap((x) => x.e.spells || []));
   const innataAb = ['INT', 'SAB', 'CAR'].includes(ch.lineageAbility) ? ch.lineageAbility : null;
-  return { idiomaBase, nivelSub, conjurosDormidos: dormidos.map((x) => x.name), armaduraLenta, armaduraSinComp, desvHab, idiomas, idiomasCuantos, idiomasElegidos, innatas, innataAb, bonoConj, bonoSalv, conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, estilos, rasgoEstilo, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
+  return { objetosSinComp, bonoAtq, idiomaBase, nivelSub, conjurosDormidos: dormidos.map((x) => x.name), armaduraLenta, armaduraSinComp, desvHab, idiomas, idiomasCuantos, idiomasElegidos, innatas, innataAb, bonoConj, bonoSalv, conjurosRepetidos: repetidos, poolPreparar: nivelados, especiales, listaExtra, libros, fueraDeLibros, cartasInactivas, eleccionesEf, velocidades, efectos, efDesglose, efSkills, herramientasExtra, idiomasExtra, siempre, multi, lvlTotal, nv, clasesMc, lanzadores, magiaDe, valsDe, armorProf, especieSkills, preparados, preparaEnDL, conjurosCuenta, scoresDefault, elecciones, elegida, armasMarciales, speciesFeat, estilos, rasgoEstilo, lineage: lin, baseScores, profSkills, expertSkills, skillBudget, clSkills, expertiseBudget, jack, senses, resist, fightingStyle, scoreSources, pact, bgInfo, granted, initiative, sp, cl, sub, feats, scores, saves, asiLevels, lvl, m, prof, caster, castAbility, castMod, spellDC, spellAtk, slots, pactSlots, maxSpellLevel, spellList, hp, ac, acMagoDelta, armor, speed, skillBonus, skillDesglose, initDesglose, cantripDice, vals, custom, bonoGlamur };
 }
 
 export function fill(text, d) {
@@ -1014,7 +1025,7 @@ export { ELEMENTALES };
 // La misma ficha pero lanzando con otra característica (magia de especie o de dote con su propia elección)
 function dAb(d, ab) {
   const castMod = d.m[ab];
-  const spellDC = 8 + d.prof + castMod + (d.bonoConj || 0); const spellAtk = d.prof + castMod + (d.bonoConj || 0);
+  const spellDC = 8 + d.prof + castMod + (d.bonoConj || 0); const spellAtk = d.prof + castMod + (d.bonoAtq ?? d.bonoConj ?? 0);
   return { ...d, castAbility: ab, castMod, spellDC, spellAtk, vals: { ...d.vals, spellDC, spellAtk: fmt(spellAtk), castMod: fmt(castMod).replace('+', '') } };
 }
 // ¿Este conjuro concedido se lanza con otra característica que la de tu clase?
@@ -1026,7 +1037,7 @@ function dDe(d, classId) {
   const mg = d.magiaDe(classId);
   const ab = mg?.ab || d.castAbility;
   const castMod = ab ? d.m[ab] : 0;
-  return { ...d, lvl: x.level, cl: x.cl, sub: x.sub, castAbility: ab, castMod, spellDC: 8 + d.prof + castMod + (d.bonoConj || 0), spellAtk: d.prof + castMod + (d.bonoConj || 0), vals: d.valsDe(x.level, classId, ab) };
+  return { ...d, lvl: x.level, cl: x.cl, sub: x.sub, castAbility: ab, castMod, spellDC: 8 + d.prof + castMod + (d.bonoConj || 0), spellAtk: d.prof + castMod + (d.bonoAtq ?? d.bonoConj ?? 0), vals: d.valsDe(x.level, classId, ab) };
 }
 
 export function buildDeck(ch) {
@@ -1277,6 +1288,8 @@ export function buildDeck(ch) {
 
   // 6b. Liga de Aventureros (si el personaje juega con esas reglas): origen, poción y beneficios por rango
   cartasLiga(ch).forEach((c) => cards.push(c));
+  // 6c. Objetos mágicos del baúl que funcionan ahora (los que piden sintonía, solo sintonizados)
+  cartasObjetos(ch.baul).forEach((c) => cards.push(c));
 
   // 7. Cartas personalizadas
   // (las dotes del club asignadas a una mejora que aún no alcanzas no salen) · sin texto: muestra sus efectos en palabras
@@ -1406,7 +1419,7 @@ export function buildDeck(ch) {
   // Libro de cada carta (lo cargado de base es del PHB 2024) y usos que dependen de la competencia o un modificador
   const libroPropia = CLASSES.propia?.libro || '';
   cards.forEach((c) => {
-    if (c.kind === 'hero' || c.kind === 'liga') c.libro = '';
+    if (c.kind === 'hero' || c.kind === 'liga' || c.kind === 'item') c.libro = ''; // los objetos los da el DM: su libro va en la etiqueta
     else if (c.kind === 'custom' || (c.kind === 'spell' && c.custom)) c.libro = c.libro || '';
     else if (c.kind === 'species') c.libro = d.sp.propia ? d.sp.libro || '' : 'phb';
     else if (c.kind === 'class') c.libro = (c.clase || ch.classId) === 'propia' ? libroPropia : 'phb';

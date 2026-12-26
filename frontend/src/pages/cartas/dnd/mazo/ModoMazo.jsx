@@ -92,6 +92,7 @@ const TIPOS = [
   { key: 'class', label: 'Clase y subclase', kinds: ['class', 'subclass'] },
   { key: 'weapon', label: 'Armas', kinds: ['weapon'] },
   { key: 'custom', label: 'Dotes y extras', kinds: ['custom', 'feat', 'background', 'liga'] },
+  { key: 'item', label: 'Objetos mágicos', kinds: ['item'] },
 ];
 // Multiclase: un filtro por cada clase que aparece en las cartas
 
@@ -210,6 +211,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   }, [enLaMesa]);
   // El Baúl más reciente (las órdenes de la mesa llegan por un oyente que se crea una sola vez)
   const baulRef = useRef(baul); baulRef.current = baul;
+  // Espacios de sintonía: 3; el Artífice sube a 4, 5 y 6 (Adepto, Artificio Avanzado y Maestro de Objetos Mágicos)
+  const maxSint = cards.some((c) => /magic item master|maestr[oa] de objetos/i.test(c.name || '')) ? 6 : cards.some((c) => /advanced artifice|artificio avanzado/i.test(c.name || '')) ? 5 : cards.some((c) => /magic item adept|adept[oa] (en|de) objetos/i.test(c.name || '')) ? 4 : 3;
   const onBaulRef = useRef(onBaul); onBaulRef.current = onBaul;
   // En retro, el personaje se ve con su sprite de pixel art (el mismo de la mesa) y las cartas con su diseño propio
   const spriteHeroe = useMemo(() => spriteDeFicha({ icono: ICONO_CLASE[stats?.claseId] || 'humanoide', nombre: title }), [stats?.claseId, title]);
@@ -363,6 +366,9 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const ctxCompanero = { prof: stats?.prof || 2, spellAtk: Number(stats?.spellAtk) || 0, spellDC: stats?.spellDC || 10, mods: stats?.mods || {}, niveles: stats?.nivelesClase || {}, nivel: stats?.nivel || 1 };
   const pactoCadena = cards.some((c) => /pacto de la cadena|pact of the chain/i.test(c.name || ''));
   const ponerCompanero = (cp) => {
+    // Objeto que invoca (Campanilla del magen, Diapasón): gasta su uso al aparecer la criatura
+    const deObjeto = cards.find((c) => c.key === cp.key && c.invoca && c.uses);
+    if (deObjeto) sumarUso(deObjeto, 1);
     // Un familiar, un corcel o un compañero a la vez: el nuevo reemplaza al anterior del mismo tipo
     set({ companeros: [...companeros.filter((x) => x.defId === 'manual' || x.defId !== cp.defId), cp] });
     setInvocando(null);
@@ -434,6 +440,19 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     // Muerto (3 fallos): curar no sirve; solo un conjuro que devuelve la vida (Revivificar…)
     if ((estado.muerte?.mal || 0) >= 3) { setAvisoEstado('Estás muerto: curar no te levanta. Solo un conjuro como Revivificar te devuelve la vida («Me revivieron» en la ventana de muerte).'); return; }
     set((e) => ({ hp: Math.min(hpMax, Math.min(hpMax, e.hp == null ? hpMax : e.hp) + n) }));
+  };
+  // Consumible del baúl (poción, munición, polvo…): descuenta una unidad; las pociones de curación tiran y curan
+  const usarObjeto = (c) => {
+    const id = c?.objeto?.id; const b = baulRef.current;
+    if (!id || !b) return;
+    const objetos = (b.objetos || []).map((o) => (o.id === id ? { ...o, cant: (Number(o.cant) || 1) - 1 } : o)).filter((o) => (Number(o.cant) || 0) > 0);
+    onBaulRef.current?.({ ...b, objetos });
+    if (c.cura) {
+      const t = tirarDados(c.cura).total;
+      curarN(t);
+      setAvisoEstado(`${c.name}: recuperas ${t} PG (${c.cura}).${liga ? ' En la Liga: beberla tú es Acción adicional; dársela a otro, Acción.' : ''}`);
+    } else setAvisoEstado(`Usaste ${c.name}.`);
+    if (enMesa) emitir('reporte', `usa ${c.name}.`);
   };
   const revivir = () => set({ hp: 1, muerte: null, concAviso: 'Volviste a la vida con 1 PG (Revivificar). Otros conjuros pueden darte más: ajústalo con Curar.' });
   const sumarTemp = (n) => set((e) => ({ temp: Math.max(0, (e.temp || 0) + n), ...((e.temp || 0) + n <= 0 ? { tempDe: '' } : {}) }));
@@ -697,7 +716,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     descansoLargoYa();
   };
   const descansoLargoYa = () => set((e) => ({ contadores: [], baseDL: preparar?.soloUno ? [...preparar.preparados] : null, maestriaDL: false, augurioListo: true, augurio: null, augurioProx: null, dadosRec: [], suerteUsada: 0, inspiracion: esIngenioso || !!e.inspiracion, cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1), resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
-    uses: Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => cards.find((c) => c.key === k)?.uses?.rest === 'T')) }));
+    uses: Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => ['T', 'X', 'C'].includes(cards.find((c) => c.key === k)?.uses?.rest))) }));
   // Memorizar Conjuro (Mago 5): tras un descanso corto cambia UN preparado por otro del libro
   const descansoCorto = () => set((e) => {
     const uses = { ...e.uses };
@@ -1299,7 +1318,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       {mochila && (partido || !onBaul || equipoVer === 'mochila') && <SeccionMesa activo={enMesa} id="mochila" titulo="Mochila">{mochila && cloneElement(mochila, { abiertoInicial: !partido })}</SeccionMesa>}
 
       {(partido || !mochila || equipoVer === 'baul') && <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
-      {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} onAMochila={aMochila} abiertoInicial={!partido} />}
+      {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} onAMochila={aMochila} abiertoInicial={!partido}
+        liga={!!liga} maxSint={maxSint} quien={{ clases: Object.keys(stats?.nivelesClase || {}), lanzador: !!stats?.caster, especie: stats?.especie || '', sinComp: stats?.objetosSinComp || [] }} />}
       </SeccionMesa>}
     </>
   );
@@ -1660,7 +1680,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       <SeccionMesa activo={enMesa} id="siempre" titulo="Siempre activo">
       {(() => {
         // Lo que te beneficia siempre (resistencias, ventajas, no dormir…): para recordarlo cuando te lanzan algo
-        const pasivas = cards.filter((c) => !c.hidden && ['species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga'].includes(c.kind)
+        const pasivas = cards.filter((c) => !c.hidden && ['species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga', 'item'].includes(c.kind)
           && (!c.cost || c.cost === 'Pasiva'));
         // Un sentido que ya es una carta pasiva (Visión en la Oscuridad) no se repite
         const norm = (t) => sinTildes(String(t || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
@@ -1831,7 +1851,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       {(() => {
         // Utilidades: lo que se usa y no tira dados (niebla, alarma, sentido sísmico…): no aparece en "Tus tiradas"
         const enTiradas = new Set((stats?.rolls || []).map((r) => r.key).filter(Boolean));
-        const util = cards.filter((c) => !c.hidden && ['spell', 'species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga'].includes(c.kind)
+        const util = cards.filter((c) => !c.hidden && ['spell', 'species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga', 'item'].includes(c.kind)
           && c.cost && c.cost !== 'Pasiva' && !enTiradas.has(c.key));
         if (!util.length) return null;
         const trucosU = util.filter((c) => c.kind === 'spell' && !(c.spellLevel > 0));
@@ -1851,7 +1871,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                   {c.conc && <small className="is-conc">◉ conc. {c.conc.dur}</small>}
                   {c.ritual && <small>ritual</small>}
                   {c.via && <small>{c.via}</small>}
-                  {n > 0 && <small className={quedan ? '' : 'is-agotado'}>{quedan}/{n} {c.uses.rest === 'DC' ? 'por DC' : c.uses.rest === 'T' ? 'por temporada' : 'por DL'}</small>}
+                  {n > 0 && <small className={quedan ? '' : 'is-agotado'}>{quedan}/{n} {c.uses.rest === 'DC' ? 'por DC' : c.uses.rest === 'T' ? 'por temporada' : c.uses.rest === 'C' ? 'cargas' : c.uses.rest === 'X' ? 'recarga a mano' : 'por DL'}</small>}
                 </span>
               </button>
             </li>
@@ -1980,7 +2000,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           {conUsos.map((c) => (
             <div key={c.key} className="zm-use-line">
               <button className="zm-use-name" onClick={() => abrirCarta(c.key)}>
-                {c.name}<small>{c.uses.label === 'gratis' ? 'gratis · ' : ''}{c.uses.rest === 'DC' ? 'desc. corto' : c.uses.rest === 'T' ? 'por temporada' : c.uses.short ? `+${c.uses.short} en corto · todos en largo` : 'desc. largo'}</small>
+                {c.name}<small>{c.uses.label === 'gratis' ? 'gratis · ' : ''}{c.uses.rest === 'DC' ? 'desc. corto' : c.uses.rest === 'T' ? 'por temporada' : c.uses.rest === 'C' ? 'cargas que no vuelven' : c.uses.rest === 'X' ? 'recarga a mano' : c.uses.short ? `+${c.uses.short} en corto · todos en largo` : 'desc. largo'}</small>
               </button>
               {c.uses.n <= 10 ? (
                 <div>{Array.from({ length: c.uses.n }, (_, i) => (
@@ -2128,8 +2148,14 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             <button className="zm-arrow zm-next" onClick={() => irA(index + 1)} disabled={index >= visibles.length - 1} aria-label="Carta siguiente">›</button>
           </>
         )}
-        {(op || u || concTruco || buffTruco || rasgoCompanero || estadoCarta || costeCarta || convCarta || usableMesa) && (
+        {(op || u || concTruco || buffTruco || rasgoCompanero || estadoCarta || costeCarta || convCarta || usableMesa || actual?.objeto?.porCantidad) && (
           <div className="zm-action">
+            {actual?.objeto?.porCantidad && onBaul && (
+              <button className="zm-fab" onClick={() => usarObjeto(actual)}>
+                <span className="zm-fab-ico" aria-hidden="true">✦</span>
+                <span className="zm-fab-txt"><small>quedan {actual.objeto.cant}{actual.cura ? ` · cura ${actual.cura}` : ''}</small><b>{actual.cura ? 'Beber' : 'Usar uno'}</b></span>
+              </button>
+            )}
             {usableMesa && (() => { const bloq = bloqueoTurno(actual); const c = costeTurno(actual); return (
               <button className={`zm-fab zm-fab-mesa${bloq ? ' is-off' : ''}`} onClick={() => { if (bloq) { setAvisoEstado(bloq); return; } if (vaAlMapa(actual)) apuntarArea(actual); else setDeclarando(actual); }} title={bloq || 'Elige el objetivo: todos verán lo que declaras'}>
                 <span className="zm-fab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg></span>
@@ -2147,7 +2173,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             )}
             {u && !(cartaAugurio && actual?.key === cartaAugurio.key) && (
               <div className="zm-uses" aria-label={`Usos de ${actual.name}`}>
-                <span>Usos · {u.rest === 'DC' ? 'desc. corto' : u.rest === 'T' ? 'por temporada' : u.short ? `+${u.short} en corto, todos en largo` : 'desc. largo'}</span>
+                <span>Usos · {u.rest === 'DC' ? 'desc. corto' : u.rest === 'T' ? 'por temporada' : u.rest === 'C' ? 'cargas que no vuelven' : u.rest === 'X' ? `recarga a mano${/campanilla|handbell/i.test(actual.name) ? ' (1d6 días)' : ''}` : u.short ? `+${u.short} en corto, todos en largo` : 'desc. largo'}</span>
                 {u.n <= 10 ? (
                   Array.from({ length: u.n }, (_, i) => (
                     <button key={i} className={`zm-gem ${i < usados(actual) ? 'is-used' : ''}`} onClick={() => tocarUso(actual, i)} aria-label={`Uso ${i + 1}`} />
@@ -2163,6 +2189,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             )}
             {rasgoCompanero && (() => {
               const ya = companeros.find((x) => x.defId === rasgoCompanero.id);
+              const sinUso = !ya && actual.invoca && actual.uses && quedan(actual) <= 0;
+              if (sinUso) return <button className="zm-fab is-off" onClick={() => setAvisoEstado(`${actual.name}: aún no se puede usar otra vez${actual.uses.rest === 'X' ? ' (márcalo libre cuando pase el tiempo de recarga)' : ' (vuelve al amanecer, con el descanso largo)'}.`)}><span className="zm-fab-txt"><small>sin usos</small><b>Invocar</b></span></button>;
               return (
                 <button className={`zm-fab ${ya ? 'is-free' : ''}`} onClick={() => setInvocando({ def: rasgoCompanero, card: actual, nivel: 0 })}>
                   <span className="zm-fab-ico" aria-hidden="true">✧</span>

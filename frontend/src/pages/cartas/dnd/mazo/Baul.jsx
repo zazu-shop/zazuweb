@@ -4,7 +4,8 @@
 import { VenderObjeto } from './Mochila';
 import { sumarMonedas, textoMonedas } from '../reglas/mochila';
 import { useState } from 'react';
-import { MONEDAS, XP_NIVEL, ORO_CLASE, ORO_TRASFONDO, MAX_SINTONIA, baulVacio, nivelPorXp, sintonizados, totalEnOro } from '../reglas/baul';
+import { MONEDAS, XP_NIVEL, ORO_CLASE, ORO_TRASFONDO, MAX_SINTONIA, baulVacio, nivelPorXp, sintonizados, totalEnOro, objetoDesdeCatalogo } from '../reglas/baul';
+import { buscarObjetos, objetoCatalogo, RAREZAS, TIPOS_OBJ, LIBROS_OBJ, textoSintonia, motivoSinSintonia, ligaObjeto } from '../datos/objetosMagicos';
 
 const IconoBaul = () => (
   <svg className="zm-baul-ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -18,7 +19,7 @@ const IconoBaul = () => (
 const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
 const miles = (n) => Number(n || 0).toLocaleString('es');
 
-export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = true, onCambio, onSubirNivel, onAMochila = null, abiertoInicial = false }) {
+export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = true, onCambio, onSubirNivel, onAMochila = null, abiertoInicial = false, liga = false, quien = null, maxSint = MAX_SINTONIA }) {
   const baul = { ...baulVacio(), ...(crudo || {}), monedas: { ...baulVacio().monedas, ...(crudo?.monedas || {}) } };
   const [abierto, setAbierto] = useState(abiertoInicial);
   const [xpMas, setXpMas] = useState('');
@@ -28,6 +29,7 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
   const [aviso, setAviso] = useState('');
   const [avisoObj, setAvisoObj] = useState('');
   const [vendiendo, setVendiendo] = useState(null);
+  const [verInfo, setVerInfo] = useState(null);
 
   const cambiar = (patch) => onCambio({ ...baul, ...patch });
 
@@ -58,9 +60,19 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
 
   // ---- Objetos
   const objetos = baul.objetos || [];
+  // Del catálogo: el objeto llega con su sintonía, bonos, característica y descripción
+  const sugerencias = buscarObjetos(nuevo.nombre, 8);
+  const agregarCatalogo = (cat) => {
+    const v = liga ? ligaObjeto({ cat: cat.id }) : null;
+    cambiar({ objetos: [...objetos, objetoDesdeCatalogo(cat, num(nuevo.cant) || 1)] });
+    setNuevo({ nombre: '', cant: 1 });
+    setAvisoObj(v?.veto ? `${cat.nombre}: ${v.motivo}` : '');
+  };
   const agregar = () => {
     const nombre = nuevo.nombre.trim();
     if (!nombre) return;
+    const exacto = sugerencias.find((o) => o.nombre.toLowerCase() === nombre.toLowerCase() || o.en.toLowerCase() === nombre.toLowerCase());
+    if (exacto) { agregarCatalogo(exacto); return; }
     cambiar({ objetos: [...objetos, { id: `o${Date.now()}`, nombre, cant: Math.max(1, num(nuevo.cant)), nota: '' }] });
     setNuevo({ nombre: '', cant: 1 });
   };
@@ -127,11 +139,22 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
 
       {/* Objetos */}
       <section className="zm-baul-sec">
-        <h4>Objetos <small>lo que quieres conservar{sintonizados(baul) ? ` · ${sintonizados(baul)}/${MAX_SINTONIA} sintonizados` : ''}</small></h4>
+        <h4>Objetos <small>lo que quieres conservar{sintonizados(baul) ? ` · ${sintonizados(baul)}/${maxSint} sintonizados` : ''}</small></h4>
+        {liga && (
+          <div className="zm-baul-sintcomp" title="Liga, regla de la casa 4: los espacios de sintonía se comparten con familiares e invocaciones">
+            <span>Sintonías que usan tus familiares o invocaciones</span>
+            <div className="zm-baul-cant">
+              <button onClick={() => cambiar({ sintoniaComp: Math.max(0, num(baul.sintoniaComp) - 1) })} aria-label="Una menos">−</button>
+              <b>{num(baul.sintoniaComp)}</b>
+              <button disabled={sintonizados(baul) >= maxSint} onClick={() => cambiar({ sintoniaComp: num(baul.sintoniaComp) + 1 })} aria-label="Una más">+</button>
+            </div>
+          </div>
+        )}
         {!objetos.length && <p className="zm-small">Vacío (y no muerde).</p>}
         <ul className="zm-baul-objs">
           {objetos.map((o) => (
-            <li key={o.id}>
+            // Del catálogo: los ajustes a mano (mágico, sintonía, bonos) se esconden hasta abrir «qué hace»
+            <li key={o.id} className={o.cat && verInfo !== o.id ? 'is-cat' : ''}>
               <div className="zm-baul-obj">
                 <input className="zm-baul-nombre" value={o.nombre} onChange={(e) => editarObj(o.id, { nombre: e.target.value })} aria-label="Nombre del objeto" />
                 <div className="zm-baul-cant">
@@ -158,6 +181,35 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                   setAvisoObj(`Vendiste ${n > 1 ? `${n} × ` : ''}${o.nombre} por ${textoMonedas(pc * n)}.`);
                 }} />
               )}
+              {(() => {
+                const cat = objetoCatalogo(o.cat);
+                const v = liga && o.magico ? ligaObjeto(o) : null;
+                const sinSint = cat && quien ? motivoSinSintonia(cat.sint, quien) : '';
+                if (!cat && !v && !quien?.sinComp?.includes(o.id)) return null;
+                return (
+                  <div className="zm-baul-cat">
+                    {cat && (
+                      <button className={`zm-baul-catcab${verInfo === o.id ? ' is-on' : ''}`} onClick={() => setVerInfo(verInfo === o.id ? null : o.id)} aria-expanded={verInfo === o.id}>
+                        <span>{TIPOS_OBJ[cat.tipo]} · {RAREZAS[cat.rareza]}{cat.sint ? ` · ${textoSintonia(cat.sint).replace('Requiere ', '')}` : ''}</span>
+                        <small>{verInfo === o.id ? 'ocultar' : 'qué hace'}</small>
+                      </button>
+                    )}
+                    {cat && verInfo === o.id && <p className="zm-baul-desc">{cat.desc}<br /><i>{LIBROS_OBJ[cat.libro]} · {cat.en}</i></p>}
+                    {sinSint && <p className="zm-small zm-baul-aviso is-mal">{sinSint} No puedes sintonizarlo.</p>}
+                    {quien?.sinComp?.includes(o.id) && <p className="zm-small zm-baul-aviso is-mal">Liga: sin competencia con {cat?.comp === 'escudo' ? 'escudos' : 'esta armadura'} no usas su magia (no suma a la CA).</p>}
+                    {v && (
+                      <p className={`zm-baul-liga${v.veto || (o.deInicio && v.inicio !== 'si') ? ' is-mal' : v.inicio === 'restringido' ? ' is-medio' : ''}`}>
+                        <b>Liga:</b> {v.motivo}{v.notas.length ? ` ${v.notas.join(' ')}` : ''}
+                      </p>
+                    )}
+                    {v && !v.veto && (
+                      <label className="zm-baul-inicio" title="Objeto mágico de la tabla de beneficios (Rango II común; Rangos VII y IX poco común). Lo aprueba el DM.">
+                        <input type="checkbox" checked={!!o.deInicio} onChange={(e) => editarObj(o.id, { deInicio: e.target.checked })} /> Lo tengo como objeto de inicio (beneficio de rango)
+                      </label>
+                    )}
+                  </div>
+                );
+              })()}
               <input className="zm-baul-nota" value={o.nota || ''} placeholder="Nota (cargas, de dónde salió…)" onChange={(e) => editarObj(o.id, { nota: e.target.value })} aria-label={`Nota de ${o.nombre}`} />
               <div className="zm-baul-magia">
                 <label><input type="checkbox" checked={!!o.magico} onChange={(e) => editarObj(o.id, { magico: e.target.checked })} /> Mágico</label>
@@ -165,8 +217,8 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                   <>
                     <label><input type="checkbox" checked={!!o.sintonia} onChange={(e) => editarObj(o.id, { sintonia: e.target.checked, sintonizado: e.target.checked ? o.sintonizado : false })} /> Pide sintonía</label>
                     {o.sintonia && (
-                      <button className={`zm-sinto${o.sintonizado ? ' is-on' : ''}`} disabled={!o.sintonizado && sintonizados(baul) >= MAX_SINTONIA}
-                        onClick={() => editarObj(o.id, { sintonizado: !o.sintonizado })} title={!o.sintonizado && sintonizados(baul) >= MAX_SINTONIA ? `Ya tienes ${MAX_SINTONIA} objetos sintonizados` : 'La sintonía se hace en un Descanso Corto'}>
+                      <button className={`zm-sinto${o.sintonizado ? ' is-on' : ''}`} disabled={!o.sintonizado && (sintonizados(baul) >= maxSint || !!(quien && motivoSinSintonia(objetoCatalogo(o.cat)?.sint, quien)))}
+                        onClick={() => editarObj(o.id, { sintonizado: !o.sintonizado })} title={!o.sintonizado && sintonizados(baul) >= maxSint ? `Ya tienes ${maxSint} espacios de sintonía ocupados` : 'La sintonía se hace en un Descanso Corto'}>
                         {o.sintonizado ? 'Sintonizado' : 'Sintonizar'}
                       </button>
                     )}
@@ -189,7 +241,7 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                       <small>{!o.car?.ab ? 'Guanteletes de Fuerza de Ogro: FUE «queda en» 19 · Tomo o Manual: «suma» 2 hasta 30' : o.car.modo === 'suma' ? `+${o.car.n} a ${o.car.ab} (máx. ${o.car.tope || 30})` : `${o.car.ab} pasa a ${o.car.n} si la tuya es menor (no se suma)`}</small>
                     </div>
                     <div className="zm-baul-bonos" title="Bonos que suma mientras funciona (sin sintonía o sintonizado)">
-                      {[['ca', 'CA'], ['salv', 'Salvaciones'], ['conj', 'CD y ataque de conjuros']].map(([k, l]) => (
+                      {[['ca', 'CA'], ['salv', 'Salvaciones'], ['conj', 'CD y ataque de conjuros'], ['atq', 'Solo ataque de conjuros']].map(([k, l]) => (
                         <label key={k}><span>{l}</span>
                           <input type="number" min="0" max="5" value={o.bonos?.[k] || ''} placeholder="+0" onChange={(e) => editarObj(o.id, { bonos: { ...(o.bonos || {}), [k]: Math.max(0, Math.min(5, Number(e.target.value) || 0)) } })} aria-label={`Bono a ${l} de ${o.nombre}`} />
                         </label>
@@ -202,8 +254,23 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
           ))}
         </ul>
         {avisoObj && <p className="zm-small zm-baul-aviso" role="status">{avisoObj}</p>}
+        {sugerencias.length > 0 && (
+          <ul className="zm-baul-sug" aria-label="Objetos mágicos del catálogo">
+            {sugerencias.map((cat) => {
+              const v = liga ? ligaObjeto({ cat: cat.id }) : null;
+              return (
+                <li key={cat.id}>
+                  <button onClick={() => agregarCatalogo(cat)}>
+                    <b>{cat.nombre}</b>
+                    <small>{RAREZAS[cat.rareza]} · {cat.en}{cat.sint ? ' · sintonía' : ''}{v?.veto ? ' · vetado en la Liga' : ''}</small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
         <div className="zm-baul-fila zm-baul-nuevo">
-          <input placeholder="Nuevo objeto" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && agregar()} aria-label="Nombre del objeto nuevo" />
+          <input placeholder="Nuevo objeto (o busca uno mágico)" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && agregar()} aria-label="Nombre del objeto nuevo" />
           <input type="number" inputMode="numeric" min="1" value={nuevo.cant} onChange={(e) => setNuevo({ ...nuevo, cant: e.target.value })} aria-label="Cantidad" />
           <button className="zm-baul-btn" onClick={agregar}>Guardar</button>
         </div>

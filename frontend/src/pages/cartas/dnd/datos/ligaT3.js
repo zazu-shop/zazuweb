@@ -190,7 +190,6 @@ export const LIBROS = [
   { id: 'rhw', name: 'Ravenloft: The Horrors Within', abrev: 'RHW' },
   { id: 'au', name: 'Arcana Unleashed', abrev: 'AU' },
   { id: 'wow', name: 'Dungeons & Dragons: World of Warcraft', abrev: 'WoW' },
-  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' }, // la guía de la T3 lo cuenta entre los libros para crear personajes
   { id: 'ddbd', name: 'D&D Beyond Drops', abrev: 'DDB' }, // contenido digital mensual de D&D Beyond (Sorrow Knight…); el club lo permite en la Liga
   // Solo en D&D 2024 libre: la Liga no los permite (con la Liga activa no se ofrecen y lo que los use queda marcado)
   { id: '2014', name: 'Libros de 2014', abrev: '2014', soloGeneral: true },
@@ -202,6 +201,9 @@ export const LIBROS_NO_PERMITIDOS = [];
 // Se reconocen por si algo viejo los nombra.
 export const LIBROS_DM = [
   { id: 'aif', name: 'Adventures in Faerûn', abrev: 'AiF' },
+  // Netheril's Fall: aventura, lugares, anomalías, objetos mágicos (apéndice A) y bestiario. Sin especies, clases,
+  // subclases, trasfondos, dotes ni conjuros: sus objetos los da el DM y se anotan en el Baúl.
+  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' },
 ];
 // Una entrada puede ser de varios libros a la vez («abh,rhw»: el Dhampir sale en los dos). Basta con marcar uno.
 export const partesLibro = (id) => String(id || '').split(',').map((x) => x.trim()).filter(Boolean);

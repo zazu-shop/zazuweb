@@ -342,6 +342,8 @@ export const IDIOMAS_ESTANDAR = ['Lenguaje de Señas Común', 'Dracónico', 'Ena
 // Raros (PHB 2024): solo si un rasgo los da o el DM lo permite. Primordial incluye acuano, aurano, ígneo y terrano.
 // Druídico y Jerga de Ladrones son los de Druida y Pícaro (sus clases ya los dan).
 export const IDIOMAS_RAROS = ['Abisal', 'Celestial', 'Dialecto de las Profundidades', 'Druídico', 'Infernal', 'Infracomún', 'Jerga de Ladrones', 'Primordial', 'Silvano'];
+// Heroes of Faerûn: idiomas regionales de Faerûn que se suman a los estándar (tabla «Standard Languages of Faerûn»)
+export const IDIOMAS_FAERUN = ['Aglarondano', 'Alzhedo', 'Bothii', 'Chessentano', 'Chondathano', 'Damarano', 'Illuskano', 'Lantanés', 'Midani', 'Mulhorandi', 'Netherés', 'Rashemí', 'Reghédico', 'Sespechiano', 'Thayano', 'Túrmico', 'Untheriano'];
 // World of Warcraft (su libro reemplaza las tablas del Manual): sabes Común (Alianza) u Orco (Horda) y eliges de su tabla
 export const IDIOMAS_WOW = {
   alianza: ['Lenguaje de Señas Común', 'Darnassiano', 'Dracónico', 'Draenei', 'Enano', 'Gnomo', "Hara'ni", 'Pandaren', 'Thalassiano'],

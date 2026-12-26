@@ -19,7 +19,9 @@ function usosHtml(u) {
   if (!u || !u.n) return '';
   const descanso = u.rest === 'DC' ? 'Descanso corto' : u.rest === 'T' ? 'la próxima temporada' : u.short ? `${u.short === 1 ? 'uno' : u.short} en Descanso corto y todos en Descanso largo` : 'Descanso largo';
   const marcas = u.n <= 10 ? '<span class="zc-uses-boxes">' + '○'.repeat(u.n).split('').join(' ') + '</span>' : `____ / ${u.n}`;
-  return `<div class="zc-uses"><b>${u.label === 'gratis' ? 'Uso gratis' : 'Usos'}:</b> ${marcas} <i>· se recupera en ${descanso}</i></div>`;
+  // Objetos: cargas que no vuelven (C) o que se recargan con su propio plazo (X: la Campanilla del magen, 1d6 días)
+  const cola = u.rest === 'C' ? 'no se recuperan' : u.rest === 'X' ? 'recarga según el objeto' : `se recupera en ${descanso}`;
+  return `<div class="zc-uses"><b>${u.label === 'gratis' ? 'Uso gratis' : u.rest === 'C' ? 'Cargas' : 'Usos'}:</b> ${marcas} <i>· ${cola}</i></div>`;
 }
 
 // Carta de juego (63.5 × 88.9 mm). El texto se reduce solo si no cabe.

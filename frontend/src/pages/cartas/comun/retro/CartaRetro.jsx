@@ -19,6 +19,7 @@ const ICONOS = {
   species: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
   hero: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0',
   custom: 'M12 3l8 9-8 9-8-9z',
+  item: 'M9 3h6l-1 4h-4zM7 8h10l2 12H5z', // objeto mágico: frasco
 };
 export const iconoRetro = (card) => (/^1R$/i.test(card?.cost || '') ? ICONOS.reaccion : ICONOS[card?.theme] || ICONOS.custom);
 

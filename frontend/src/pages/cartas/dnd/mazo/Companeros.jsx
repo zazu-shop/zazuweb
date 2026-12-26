@@ -36,6 +36,22 @@ export function PanelCompaneros({ lista = [], onCambio, tirar, onOtra }) {
             </div>
             <button className={`zcom-info${info[c.uid] ? ' is-on' : ''}`} onClick={() => setInfo({ ...info, [c.uid]: !info[c.uid] })} aria-expanded={!!info[c.uid]} aria-label={`Información de ${c.nombre}`} title="Rasgos y ataques">i</button>
           </div>
+          {c.berserk && (c.loco || c.pg <= c.pgMax / 2) && (
+            <div className={`zcom-loco${c.loco ? ' is-on' : ''}`} role="status">
+              {c.loco ? (
+                <>
+                  <b>Fuera de control</b>
+                  <small>No te obedece: ataca a lo más cercano (o a un objeto). No puedes despedirlo. Quien tenga la campanilla usa Influir y supera Carisma (Persuasión) CD 15 para recuperarlo.</small>
+                  <button className="zm-baul-btn" onClick={() => cambiar(c.uid, { loco: false, ultimo: '' })}>Recuperé el control</button>
+                </>
+              ) : (
+                <>
+                  <small>Maltrecho: al empezar su turno tira 1d6; con un 6 enloquece.{c.ultimo ? ` Último: ${c.ultimo}.` : ''}</small>
+                  <button className="zm-baul-btn" onClick={() => { const r = 1 + Math.floor(Math.random() * 6); cambiar(c.uid, { loco: r === 6, ultimo: `sacó ${r}` }); }}>Tirar 1d6</button>
+                </>
+              )}
+            </div>
+          )}
           <div className="zcom-vida">
             <b className={c.pg <= c.pgMax / 2 ? 'is-baja' : ''}>{c.pg}<small>/{c.pgMax} PG</small></b>
             <div className="zm-baul-barra" role="progressbar" aria-valuemin={0} aria-valuemax={c.pgMax} aria-valuenow={c.pg} aria-label={`PG de ${c.nombre}`}><i style={{ width: `${(c.pg / c.pgMax) * 100}%` }} /></div>
@@ -55,7 +71,7 @@ export function PanelCompaneros({ lista = [], onCambio, tirar, onOtra }) {
               {c.rasgos.length > 0 && <ul className="zcom-rasgos">{c.rasgos.map((r, i) => <li key={i}>{r}</li>)}</ul>}
               <div className="zcom-pie">
                 {c.de && <small>De {c.de}</small>}
-                <button className="zmo-al-baul" onClick={() => onCambio(lista.filter((x) => x.uid !== c.uid))}>Despedir</button>
+                <button className="zmo-al-baul" onClick={() => onCambio(lista.filter((x) => x.uid !== c.uid))} title={c.loco ? 'Enloquecido no se puede despedir: desaparece al pasar la hora o al morir' : ''}>{c.loco ? 'Pasó la hora' : 'Despedir'}</button>
               </div>
             </div>
           )}
@@ -97,7 +113,7 @@ export function ElegirCompanero({ pedido, ctx, cadena = false, onListo, onCerrar
     <div className="zm-sheet-back" onClick={(e) => e.target === e.currentTarget && onCerrar()}>
       <section className="zm-sheet zcom-hoja" role="dialog" aria-label="Invocar">
         <p className="eyebrow">{card?.name || 'Compañero'}{nivel ? ` · nivel ${nivel}` : ''}</p>
-        <h2>{def ? `¿Cómo es tu ${def.nombre.toLowerCase()}?` : 'Otra criatura'}</h2>
+        <h2>{def?.objeto ? `Invocar: ${def.nombre}` : def ? `¿Cómo es tu ${def.nombre.toLowerCase()}?` : 'Otra criatura'}</h2>
         {def?.tipos?.length > 0 && (
           <div className="zcom-chips" role="radiogroup" aria-label="Tipo">
             {def.tipos.map((t) => <button key={t} role="radio" aria-checked={tipo === t} className={`zcom-chip${tipo === t ? ' is-on' : ''}`} onClick={() => setTipo(t)}>{t}</button>)}

@@ -36,7 +36,7 @@ import { vectorArt, dibujo, esVectorial, valorVectorial, CATALOGO } from '../com
 import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo, leerPartida, guardarPartida } from '../../../lib/cartasService';
-import { IDIOMAS_ESTANDAR, IDIOMAS_RAROS, IDIOMAS_WOW, SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, ORIGEN_EN_MEJORA, TIPOS_ADEPTO, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
+import { IDIOMAS_ESTANDAR, IDIOMAS_RAROS, IDIOMAS_WOW, IDIOMAS_FAERUN, SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, ORIGEN_EN_MEJORA, TIPOS_ADEPTO, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
 import { buildDeck, fill, slug, masteryOptions, newCharacter, fmt, masteryCount, masteredIds, duplicatedCustoms } from './reglas/dndCalc';
 import { ventajasEnSalvaciones } from './reglas/ventajas';
 import { resumenTexto } from './exportar/resumen';
@@ -1269,7 +1269,7 @@ export default function CartasDnd() {
                       <label key={i} className="zc-field"><span>Idioma {i + 1}</span>
                         <select value={elegidos[i] || ''} disabled={bloqueado} onChange={(e) => setI(i, e.target.value)}>
                           <option value="">Elige…</option>
-                          {(wow ? [['Alianza', IDIOMAS_WOW.alianza], ['Horda', IDIOMAS_WOW.horda]] : [['Estándar', IDIOMAS_ESTANDAR]]).map(([g, l]) => (
+                          {(wow ? [['Alianza', IDIOMAS_WOW.alianza], ['Horda', IDIOMAS_WOW.horda]] : [['Estándar', IDIOMAS_ESTANDAR], ...(d.libros?.has?.('hof') ? [['Regiones de Faerûn (Heroes of Faerûn)', IDIOMAS_FAERUN]] : [])]).map(([g, l]) => (
                             <optgroup key={g} label={g}>
                               {l.map((x) => <option key={g + x} value={x} disabled={elegidos.includes(x) && elegidos[i] !== x || fijos.includes(x)}>{x}</option>)}
                             </optgroup>
@@ -2655,7 +2655,7 @@ export default function CartasDnd() {
                 portrait: ch.art?.hero || null,
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
                 especie: d.sp.name, clase: d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : d.cl.name, subclase: d.multi ? d.clasesMc.map((x) => x.sub?.name).filter(Boolean).join(' · ') : d.sub?.name || '',
-                init: d.initiative, speed: d.speed, armaduraSinComp: d.armaduraSinComp || [], resist: d.resist, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
+                init: d.initiative, speed: d.speed, armaduraSinComp: d.armaduraSinComp || [], objetosSinComp: (d.objetosSinComp || []).map((o) => o.id), resist: d.resist, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
                 caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls, initDesglose: d.initDesglose,
                 reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),
                 // Salvaciones, habilidades y pruebas de característica para tirar d20 desde el modo mazo
