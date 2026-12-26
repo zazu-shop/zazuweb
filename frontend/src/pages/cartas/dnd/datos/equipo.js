@@ -228,3 +228,14 @@ export const EQUIPO_TRASFONDO = {
 };
 // Opción B de cualquier trasfondo
 export const ORO_TRASFONDO_B = 50;
+
+// Precios del libro de armas y armaduras (para vender lo que no usas)
+export const PRECIO_ARMA = {
+  garrote: '1 pa', daga: '2 po', 'gran-garrote': '2 pa', 'hacha-mano': '5 po', jabalina: '5 pa', 'martillo-ligero': '2 po', maza: '5 po', baston: '2 pa', hoz: '1 po', lanza: '1 po',
+  dardo: '5 pc', 'ballesta-ligera': '25 po', 'arco-corto': '25 po', honda: '1 pa',
+  'hacha-batalla': '10 po', mangual: '10 po', guja: '20 po', 'gran-hacha': '30 po', 'gran-espada': '50 po', alabarda: '20 po', 'lanza-caballeria': '10 po', 'espada-larga': '15 po', mazo: '10 po',
+  'lucero-alba': '15 po', pica: '5 po', estoque: '25 po', cimitarra: '25 po', 'espada-corta': '10 po', tridente: '5 po', 'martillo-guerra': '15 po', 'pico-guerra': '5 po', latigo: '2 po',
+  cerbatana: '10 po', 'ballesta-mano': '75 po', 'ballesta-pesada': '50 po', 'arco-largo': '50 po', mosquete: '500 po', pistola: '250 po',
+};
+export const PRECIO_ARMADURA = { acolchada: '5 po', cuero: '10 po', tachonado: '45 po', pieles: '10 po', camisote: '50 po', escamas: '50 po', coraza: '400 po', media: '750 po', anillas: '30 po', mallas: '75 po', bandas: '200 po', placas: '1.500 po' };
+export const PRECIO_ESCUDO = '10 po';

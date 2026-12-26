@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\PaginaDnd.jsx
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import EstadoGuardado from '../comun/componentes/EstadoGuardado';
 import ClubCartas from '../comun/componentes/ClubCartas';
 import PanelLiga from './editor/PanelLiga';
@@ -9,10 +9,12 @@ import PanelEspeciePropia from './editor/PanelEspeciePropia';
 import PanelSubclasePropia from './editor/PanelSubclasePropia';
 import { BarraBiblioteca, BuscarEnClub, ClubDeItem, Plegable, olvidarListasClub } from './biblioteca/BibliotecaDnd';
 import { TIPO_DOTE, TIPO_TRASFONDO } from './reglas/bibliotecaTipos';
+import { faltasDotes, antesDe, dotesTomadas, motivoDote, motivoEleccion, requisitoClub, cambiosConjurosLiga } from './reglas/revisar';
 import EditorEfectos, { EleccionesEfectos } from './editor/EditorEfectos';
 import { SelectorUsos } from './editor/EditorRasgos';
 import PanelLibros from './editor/PanelLibros';
 import Mochila from './mazo/Mochila';
+import SelectorConjuros from './editor/SelectorConjuros';
 import { cargaDe, noCabe, itemDelBaul } from './reglas/mochila';
 import Biblioteca, { LibrosCtx, useListaClub } from './biblioteca/BibliotecaDnd';
 import { TIPO_CLASE, TIPO_ESPECIE, tipoSubclase } from './reglas/bibliotecaTipos';
@@ -34,7 +36,7 @@ import { vectorArt, dibujo, esVectorial, valorVectorial, CATALOGO } from '../com
 import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo, leerPartida, guardarPartida } from '../../../lib/cartasService';
-import { SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
+import { IDIOMAS_ESTANDAR, IDIOMAS_RAROS, IDIOMAS_WOW, SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, ORIGEN_EN_MEJORA, TIPOS_ADEPTO, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
 import { buildDeck, fill, slug, masteryOptions, newCharacter, fmt, masteryCount, masteredIds, duplicatedCustoms } from './reglas/dndCalc';
 import { ventajasEnSalvaciones } from './reglas/ventajas';
 import { resumenTexto } from './exportar/resumen';
@@ -62,10 +64,11 @@ const MesaJuego = lazy(importarSeguro(() => import('../mesa/MesaJuego')));
 const EntrarMesa = lazy(importarSeguro(() => import('../mesa/EntrarMesa')));
 const SubirNivel = lazy(importarSeguro(() => import('./editor/SubirNivel')));
 const MazoDefinitivo = lazy(importarSeguro(() => import('./admin/MazoDefinitivo')));
+const ExplorarOpciones = lazy(importarSeguro(() => import('./editor/ExplorarOpciones')));
 import { NOMBRE_CAR } from './datos/caracteristicas';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
-const STEPS = ['Especie y trasfondo', 'Clase y subclase', 'Características', 'Conjuros y equipo', 'Arte y revisión'];
+const STEPS = ['Especie y trasfondo', 'Clase y subclase', 'Características', 'Conjuros', 'Equipo', 'Resumen', 'Arte de las cartas'];
 
 // Personaje en blanco que todavía nadie tocó: no se lista ni se guarda, solo sostiene la página vacía
 // Personaje nuevo: especie y clase quedan «por elegir» (por dentro hay valores provisionales para calcular, pero no se
@@ -120,6 +123,13 @@ export default function CartasDnd() {
   const [notice, setNotice] = useState('');
   const [buscarDote, setBuscarDote] = useState(null); // { clave, nivel } de la mejora que busca una dote del club
   const [draft, setDraft] = useState(null);
+  // Requisitos de una carta-dote: se guardan solo los que tienen valor
+  const setReq = (patch) => setDraft((dr) => {
+    const r = { ...(dr.requisito || {}), ...patch };
+    Object.keys(r).forEach((k) => { if (!r[k] || (Array.isArray(r[k]) && !r[k].length)) delete r[k]; });
+    const { requisito, ...resto } = dr; // eslint-disable-line no-unused-vars
+    return Object.keys(r).length ? { ...resto, requisito: r } : resto;
+  });
   const [confirmDel, setConfirmDel] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
@@ -137,6 +147,39 @@ export default function CartasDnd() {
   const [pregenAbierta, setPregenAbierta] = useState(false); // personajes pregenerados
   const [spellAbiertos, setSpellAbiertos] = useState({}); // niveles de conjuros abiertos en el editor (sin búsqueda)
   const [definitivo, setDefinitivo] = useState(false); // deck definitivo (administradores)
+  const [explorar, setExplorar] = useState(''); // «¿qué da?»: especie, clase, subclase, trasfondo o dote
+  // Cajas del editor plegables: tocar su título las pliega o despliega (la mochila empieza plegada)
+  const panelRef = useRef(null);
+  const plegadas = useRef(new Set(['0:Libros de esta partida']));
+  const claveCaja = (h) => `${step}:${String(h.childNodes[0]?.textContent || h.textContent).trim().slice(0, 40)}`;
+  const alPlegar = (e) => {
+    const h = e.target.closest('h4');
+    if (!h || e.target.closest('button, a, input, select, label, summary') || !h.parentElement?.classList.contains('zc-box')) return;
+    const k = claveCaja(h);
+    if (plegadas.current.has(k)) plegadas.current.delete(k); else plegadas.current.add(k);
+    h.parentElement.classList.toggle('is-plegada', plegadas.current.has(k));
+    h.setAttribute('aria-expanded', String(!plegadas.current.has(k)));
+  };
+  // Al cambiar de paso (Siguiente, Anterior o las pestañas) se vuelve al inicio del paso
+  const pasoPrevio = useRef(step);
+  useEffect(() => {
+    if (pasoPrevio.current === step) return;
+    pasoPrevio.current = step;
+    const w = panelRef.current?.closest('.zc-wizard');
+    if (!w) return;
+    const y = w.getBoundingClientRect().top + window.scrollY - 70;
+    if (window.scrollY > y) window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    if (w.scrollHeight > w.clientHeight) w.scrollTop = 0;
+  }, [step]);
+  useLayoutEffect(() => {
+    panelRef.current?.querySelectorAll('.zc-box > h4').forEach((h) => {
+      h.classList.add('zc-plegable-h');
+      h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0');
+      const plegada = plegadas.current.has(claveCaja(h));
+      h.parentElement.classList.toggle('is-plegada', plegada);
+      h.setAttribute('aria-expanded', String(!plegada));
+    });
+  });
   const [subida, setSubida] = useState(null); // nivel al que acaba de subir (asistente)
   // «Mis personajes»: inicio para quien tiene cuenta y al menos un personaje guardado (se muestra al entrar)
   // Al entrar siempre se ve «Mis personajes» (los de la cuenta y los de este navegador); la configuración solo
@@ -167,7 +210,20 @@ export default function CartasDnd() {
   const completaFor = (c) => ch.art?.[`full_${c.key}`] || null; // carta especial: arte en toda la carta
   const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
   const usarImagen = (key, src) => { update((x) => ({ art: { ...x.art, [key]: src } })); setMisImg(null); };
-  const { d, cards, rolls } = useMemo(() => buildDeck(ch), [ch]);
+  // Blindado: si algún dato raro rompe el cálculo (un nivel o una elección imposibles), se arma sin lo dudoso
+  // en vez de dejar la página en blanco, y se avisa
+  const mazoCalc = useMemo(() => {
+    try { return { ...buildDeck(ch), roto: '' }; } catch (e) {
+      try { return { ...buildDeck({ ...ch, level: Math.max(1, Math.min(20, Number(ch.level) || 1)), multiclaseOn: false, multiclase: [], feats: {} }), roto: e.message || 'error' }; } catch {
+        return { ...buildDeck({ ...newCharacter(), id: ch.id, name: ch.name }), roto: e.message || 'error' };
+      }
+    }
+  }, [ch]);
+  const { d, cards, rolls } = mazoCalc;
+  // Conjuros base de otro libro (Descarga Caótica, Mortaja Espiritual: libros de 2014) solo si ese libro está activo
+  const enLibros = (x) => !x.libro || libroEn(x.libro, d.libros);
+  // PG y CA calculados sin lo escrito a mano (solo se recalcula si hay algo escrito)
+  const sinMano = useMemo(() => (ch.hpOverride || (ch.acOverride !== '' && ch.acOverride != null) ? buildDeck({ ...ch, hpOverride: '', acOverride: '' }).d : d), [ch, d]);
   // ---------- Modo mesa: la mesa abierta (se recuerda en esta pestaña) y el hueco donde va el modo mazo
   const [mesaId, setMesaId] = useState(() => { try { return sessionStorage.getItem('zazu_mesa_abierta') || null; } catch { return null; } });
   // ?mesa=CÓDIGO abre la entrada con el código, salvo que ya se esté dentro de una mesa (al recargar)
@@ -201,7 +257,8 @@ export default function CartasDnd() {
   const paraPropiaMc = claveNombre(ch.clasePropia?.name || '') ? `club:${claveNombre(ch.clasePropia.name)}` : '';
   const subPropiaMc = paraPropiaMc ? todasSubClub.filter((x) => x.para_clase === paraPropiaMc) : [];
   const trasfondosClub = deMisLibros(useListaClub('trasfondo', clubOn));
-  const dotesBib = deMisLibros(useListaClub('dote', clubOn)).filter((x) => !(ch.customCards || []).some((c) => c.bib?.id === x.id));
+  const dotesClubTodas = deMisLibros(useListaClub('dote', clubOn));
+  const dotesBib = dotesClubTodas.filter((x) => !(ch.customCards || []).some((c) => c.bib?.id === x.id));
   const abrevDe = (l) => libroDe(l)?.abrev || '';
   // ¿Los números escritos son los totales de la hoja o la base sin bonos? (se guarda en el personaje)
   const scoreMode = ch.scoresAre === 'total' ? 'total' : 'base';
@@ -252,9 +309,15 @@ export default function CartasDnd() {
           // Las bandas de Trench Crusade viven en la misma tabla: aquí solo los personajes de D&D
           const deCuenta = mazos.filter((m) => m.datos?.juego !== 'trench').map((m) => {
             const local = locales.find((c) => c.cloudId === m.id);
-            if (local?.dirty) return { ...local, id: m.id }; // conserva cambios aún no guardados
             // El id del personaje es el de su fila en la cuenta: dos filas nunca comparten id
-            return { ...m.datos, id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
+            // Liga: si se guardó antes de existir la lista base de conjuros, la base es lo que está en la cuenta
+            let baseLiga = m.datos?.baseLiga;
+            if (m.datos?.liga?.activa && !baseLiga) {
+              const nivel = Math.min(20, (Number(m.datos.level) || 1) + (m.datos.multiclaseOn ? (m.datos.multiclase || []).reduce((t, x) => t + (Number(x.level) || 0), 0) : 0));
+              baseLiga = { level: nivel, spells: [...(m.datos.spells || [])] };
+            }
+            if (local?.dirty) return { ...local, ...(local.baseLiga || !baseLiga ? {} : { baseLiga }), id: m.id }; // conserva cambios aún no guardados
+            return { ...m.datos, ...(baseLiga ? { baseLiga } : {}), id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
           });
           // El ejemplo (Zazu) sin tocar solo se queda si no tienes ningún personaje propio
           const borradores = locales.filter((c) => !c.cloudId && !(c.isExample && (!c.dirty || (c.name || '').trim() === 'Zazu')) && !(esVacio(c) && deCuenta.length));
@@ -291,6 +354,8 @@ export default function CartasDnd() {
     setGuardando(true);
     try {
       let pj = { ...ch, isExample: false };
+      // Liga: la lista de conjuros guardada al llegar a cada nivel es la base para revisar los cambios (reglas 2024)
+      if (ch.liga?.activa && (!ch.baseLiga || !cambiosConjurosLiga(ch, d))) pj = { ...pj, baseLiga: { level: d.lvlTotal, spells: [...(ch.spells || [])] } };
       if (mismoNombre && modo === 'otro') {
         let n = 2;
         while (store.characters.some((c) => c.name === `${ch.name} (${n})`)) n++;
@@ -321,7 +386,7 @@ export default function CartasDnd() {
   // Paladín y Explorador (2024): tras un descanso largo cambian UN conjuro por otro de su lista que puedan lanzar
   const unoDL = ['paladin', 'explorador'].includes(ch.classId) && !d.multi && !!d.conjurosCuenta && !!d.spellList;
   const poolUno = unoDL ? [
-    ...SPELLS.filter((x) => x.lvl > 0 && x.lvl <= (d.maxSpellLevel || 0) && x.cls.includes(d.spellList) && !d.granted?.has?.(x.id) && !d.siempre?.has?.(x.id)),
+    ...SPELLS.filter((x) => enLibros(x) && x.lvl > 0 && x.lvl <= (d.maxSpellLevel || 0) && x.cls.includes(d.spellList) && !d.granted?.has?.(x.id) && !d.siempre?.has?.(x.id)),
     ...(ch.classId === 'paladin' ? d.poolPreparar.filter((x) => x.custom) : []),
   ] : [];
   const prepararUno = (ids) => {
@@ -370,8 +435,11 @@ export default function CartasDnd() {
     }, 1200);
   };
   // Subir de nivel desde el baúl: abre la edición con el nivel nuevo para elegir lo que da
+  const [subidaEnMazo, setSubidaEnMazo] = useState(false);
   const subirNivelEnMesa = (nuevo) => {
     if (nuevo) setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, level: nuevo, dirty: true } : c)) }));
+    // Una sola clase: el asistente se abre encima del mazo y al terminar se vuelve a él (sin pasar por el editor)
+    if (nuevo) { setSubidaEnMazo(true); setSubida(nuevo); return; }
     if (userId && ch.cloudId) setEditando(true);
     closeMazo();
     // Con un nivel nuevo, el asistente muestra lo que da y deja elegir ahí mismo (no se salta al primer paso del editor)
@@ -706,6 +774,7 @@ export default function CartasDnd() {
   }, []);
   const availableSpells = SPELLS.filter((s) => {
     if (ligaOn && LIGA.conjurosProhibidos.includes(s.id)) return false;
+    if (!enLibros(s) && !(ch.spells || []).includes(s.id)) return false; // de un libro que esta partida no usa (Libros de 2014)
     if (spellScope === 'all' || grantedIds.has(s.id)) return true;
     // Conjuros que un rasgo o dote suma a tu lista (si lanzas conjuros)
     if (d.listaExtra.has(s.id) && (d.caster || d.lanzadores.length) && (s.lvl === 0 || s.lvl <= (d.maxSpellLevel || 0))) return true;
@@ -765,7 +834,7 @@ export default function CartasDnd() {
               </button>
             )}
             {esAdmin && (
-              <button className="zc-btn zc-btn-ghost zc-btn-icon" onClick={() => setDefinitivo(true)} title="Deck definitivo: todas las cartas para revisarlas (solo administradores)" aria-label="Deck definitivo">
+              <button className="zc-btn zc-btn-ghost zc-btn-icon zc-btn-pregen" onClick={() => setDefinitivo(true)} title="Deck definitivo: todas las cartas para revisarlas (solo administradores)" aria-label="Deck definitivo">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="10" height="14" rx="1.5" /><rect x="8" y="7" width="10" height="14" rx="1.5" /><path d="M11 12h4M11 15h4" /></svg>
               </button>
             )}
@@ -781,7 +850,7 @@ export default function CartasDnd() {
             <span>{d.multi ? `Nivel ${d.cl.name}` : 'Nivel'}{d.multi ? <small className="zc-nivel-total"> · total {d.lvlTotal}</small> : null}</span>
             <div className="zc-stepper">
               <button type="button" onClick={() => update({ level: Math.max(1, (Number(ch.level) || 1) - 1) })} disabled={bloqueado || d.lvl <= 1} aria-label="Bajar nivel">−</button>
-              <input type="number" min="1" max="20" value={ch.level} readOnly={bloqueado} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} />
+              <input type="number" min="1" max="20" value={ch.level} readOnly={bloqueado} aria-label="Nivel" onChange={(e) => update({ level: Math.max(1, Math.min(20 - (d.lvlTotal - d.lvl), Number(e.target.value) || 1)) })} />
               <button type="button" onClick={() => { const n = Math.min(20, (Number(ch.level) || 1) + 1); update({ level: n }); if (n > (Number(ch.level) || 1) && !faltaClase) setSubida(n); }} disabled={bloqueado || d.lvlTotal >= 20} aria-label="Subir nivel">+</button>
             </div>
           </div>
@@ -843,6 +912,9 @@ export default function CartasDnd() {
       {notice && notice !== '__rep__' && (
         <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
       )}
+      {mazoCalc.roto && (
+        <div className="zc-notice no-print" role="alert">Algo de este personaje no se pudo calcular ({mazoCalc.roto}). Se muestra sin multiclase ni mejoras hasta que lo corrijas en el editor; no se borró nada.</div>
+      )}
 
       {esperandoLista && <p className="zc-cargando-lista no-print" role="status">Cargando tus personajes…</p>}
       {mostrarInicio && (
@@ -886,10 +958,11 @@ export default function CartasDnd() {
             ))}
           </ol>
 
-          <div className="zc-panel">
+          <div className="zc-panel" ref={panelRef} onClick={alPlegar} onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('zc-plegable-h')) { e.preventDefault(); alPlegar(e); } }}>
 
             {step === 0 && <PanelLibros ch={ch} d={d} update={update} userId={userId} esAdmin={!!esAdmin} />}
             {step === 0 && <PanelLiga ch={ch} d={d} metodo={metodo} update={update} />}
+            {step === 0 && <p className="zxo-fila"><button type="button" className="zc-link zxo-abrir" onClick={() => setExplorar('especie')}>ⓘ ¿Qué da cada especie y sus linajes?</button></p>}
             {step === 0 && (
               <div className="zc-choice-grid">
                 {Object.entries(SPECIES).filter(([id]) => id !== 'propia' || otrosLibros || ch.speciesId === 'propia').map(([id, s]) => {
@@ -945,7 +1018,7 @@ export default function CartasDnd() {
                     <label className="zc-field">
                       <span>Truco del {d.lineage.name}</span>
                       <select value={ch.lineageCantrip || d.lineage.spells?.[0]?.[0] || 'prestidigitacion'} onChange={(e) => update({ lineageCantrip: e.target.value })}>
-                        {SPELLS.filter((x) => x.lvl === 0 && x.cls.includes(d.lineage.cantripSwap)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
+                        {SPELLS.filter((x) => enLibros(x) && x.lvl === 0 && x.cls.includes(d.lineage.cantripSwap)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
                       </select>
                     </label>
                   )}
@@ -964,7 +1037,7 @@ export default function CartasDnd() {
                         <label key={k} className="zc-field"><span>{label}</span>
                           <select value={ch.speciesSpells?.[k] || ''} onChange={(e) => setSs(k, e.target.value)}>
                             <option value="">—</option>
-                            {SPELLS.filter((x) => x.lvl === nv && x.cls.includes(lista)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
+                            {SPELLS.filter((x) => enLibros(x) && x.lvl === nv && x.cls.includes(lista)).map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
                           </select>
                         </label>
                       ))}
@@ -1005,12 +1078,12 @@ export default function CartasDnd() {
               const bb = ch.bgBonus || { mode: 'included' };
               const cb = { abilities: ['', '', ''], skills: ['', ''], tool: '', feat: '', ...(ch.customBg || {}) };
               const mi = bi.feat?.magicInitiate;
-              const miCantrips = mi ? SPELLS.filter((x) => x.lvl === 0 && x.cls.includes(mi)) : [];
-              const miSpells = mi ? SPELLS.filter((x) => x.lvl === 1 && x.cls.includes(mi)) : [];
+              const miCantrips = mi ? SPELLS.filter((x) => enLibros(x) && x.lvl === 0 && x.cls.includes(mi)) : [];
+              const miSpells = mi ? SPELLS.filter((x) => enLibros(x) && x.lvl === 1 && x.cls.includes(mi)) : [];
               const setBs = (k, v) => update((c) => ({ bgSpells: { c1: '', c2: '', s1: '', ...(c.bgSpells || {}), [k]: v } }));
               return (
                 <div className="zc-box">
-                  <h4>Trasfondo</h4>
+                  <h4>Trasfondo <button type="button" className="zc-link zxo-abrir" onClick={() => setExplorar('trasfondo')}>ⓘ ¿Qué da cada uno?</button></h4>
                   <select value={ch.backgroundId || (ch.customBg?.bib && trasfondosClub.some((x) => x.id === ch.customBg.bib.id) ? `bib:${ch.customBg.bib.id}` : '')}
                     onChange={(e) => {
                       const v = e.target.value;
@@ -1173,8 +1246,49 @@ export default function CartasDnd() {
               );
             })()}
 
+            {step === 0 && (() => {
+              // Idiomas (PHB 2024): Común + 2 estándar a elegir (más los que den la clase o los rasgos)
+              const elegidos = [...(ch.idiomas || [])];
+              const setI = (i, v) => update((c) => { const a = [...(c.idiomas || [])]; a[i] = v; return { idiomas: a }; });
+              const fijos = (d.idiomas || []).filter((x) => !d.idiomasElegidos?.includes(x));
+              const wow = !!d.libros?.has?.('wow'); // su libro usa sus propias tablas de idiomas
+              return (
+                <div className="zc-box">
+                  <h4>Idiomas <small className="zc-muted">{(d.idiomasElegidos || []).length} de {d.idiomasCuantos}</small></h4>
+                  <p className="zc-hint">Sabes <b>{fijos.join(', ')}</b>. Elige {d.idiomasCuantos} más de {wow ? 'las tablas de la Alianza o de la Horda (libro de World of Warcraft)' : 'los estándar'}{d.idiomasCuantos > 2 ? ' (tu clase suma idiomas)' : ''}. Los raros solo si un rasgo te los da o el DM lo permite.</p>
+                  {wow && (
+                    <label className="zc-field"><span>Idioma de origen (World of Warcraft)</span>
+                      <select value={ch.idiomaBase === 'Orco' ? 'Orco' : 'Común'} disabled={bloqueado} onChange={(e) => update({ idiomaBase: e.target.value })}>
+                        <option value="Común">Común (Alianza)</option>
+                        <option value="Orco">Orco (Horda)</option>
+                      </select>
+                    </label>
+                  )}
+                  <div className="zc-row">
+                    {Array.from({ length: d.idiomasCuantos }, (_, i) => (
+                      <label key={i} className="zc-field"><span>Idioma {i + 1}</span>
+                        <select value={elegidos[i] || ''} disabled={bloqueado} onChange={(e) => setI(i, e.target.value)}>
+                          <option value="">Elige…</option>
+                          {(wow ? [['Alianza', IDIOMAS_WOW.alianza], ['Horda', IDIOMAS_WOW.horda]] : [['Estándar', IDIOMAS_ESTANDAR]]).map(([g, l]) => (
+                            <optgroup key={g} label={g}>
+                              {l.map((x) => <option key={g + x} value={x} disabled={elegidos.includes(x) && elegidos[i] !== x || fijos.includes(x)}>{x}</option>)}
+                            </optgroup>
+                          ))}
+                          {/* El Pícaro y el Explorador pueden elegir también raros; el resto, solo si el DM lo permite */}
+                          <optgroup label={d.idiomasCuantos > 2 ? 'Raros (con permiso del rasgo o del DM)' : 'Raros (solo con permiso del DM)'}>
+                            {(wow ? IDIOMAS_WOW.raros : IDIOMAS_RAROS).map((x) => <option key={x} value={x} disabled={elegidos.includes(x) && elegidos[i] !== x || fijos.includes(x)}>{x === 'Primordial' ? 'Primordial (acuano, aurano, ígneo, terrano)' : x}</option>)}
+                          </optgroup>
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             {step === 1 && (
               <>
+                <p className="zxo-fila"><button type="button" className="zc-link zxo-abrir" onClick={() => setExplorar('clase')}>ⓘ ¿Qué da cada clase, nivel a nivel?</button></p>
                 <div className="zc-choice-grid">
                   {Object.entries(CLASSES).filter(([id]) => id !== 'propia' || otrosLibros || ch.classId === 'propia').map(([id, c]) => {
                     const enlazada = id === 'propia' && ch.clasePropia?.bib && clasesClub.some((x) => x.id === ch.clasePropia.bib.id);
@@ -1203,10 +1317,11 @@ export default function CartasDnd() {
                 {faltaClase ? <p className="zc-hint zc-por-elegir">Elige una clase para ver su subclase, rasgos y elecciones.</p> : (<>
                 {(ch.classId === 'propia' || (ch.multiclaseOn && (ch.multiclase || []).some((x) => x.classId === 'propia'))) && <PanelClasePropia ch={ch} update={update} userId={userId} esAdmin={!!esAdmin} />}
                 <div className="zc-box">
-                  <h4>Subclase</h4>
-                  {d.lvl < 3 ? (
+                  <h4>Subclase {!faltaClase && <button type="button" className="zc-link zxo-abrir" onClick={() => setExplorar('subclase')}>ⓘ ¿Qué da cada una?</button>}</h4>
+                  {d.lvl < 3 && !(ch.useCustomSubclass && d.nivelSub <= d.lvl) ? (
                     <p className="zc-hint">
                       El {d.cl.name.toLowerCase()} elige su subclase al llegar a <b>nivel 3</b>. Tu personaje es nivel {d.lvl}: súbelo con el selector de <b>Nivel</b> de arriba y podrás elegirla aquí.
+                      {' '}Algunas subclases de otros libros empiezan antes (por ejemplo, las de World of Warcraft): si tu partida usa ese libro, elígela desde «¿Qué da cada una?».
                     </p>
                   ) : (
                     <>
@@ -1236,11 +1351,14 @@ export default function CartasDnd() {
                   const bgSk = d.bgInfo.skills;
                   const deClase = ch.skills.filter((x) => d.clSkills.list.includes(x) && !bgSk.includes(x));
                   const n = d.clSkills.n;
+                  // Hábil (humano), el elfo y dotes como Hábil dan habilidades a elegir: pueden salir de esta misma lista
+                  const libresHab = (d.skillBudget?.especie || 0) + (d.skillBudget?.dotes || 0);
                   return (
                     <div className="zc-box">
                       <h4>Habilidades de {d.cl.name}</h4>
                       <p className={`zc-hint ${deClase.length < n ? 'zb-aviso' : ''}`}>
-                        Elige <b>{n}</b> de su lista: llevas <b className={deClase.length > n ? 'zc-warn' : ''}>{deClase.length} de {n}</b>.
+                        Elige <b>{n}</b> de su lista: llevas <b className={deClase.length > n + libresHab ? 'zc-warn' : ''}>{Math.min(deClase.length, n)} de {n}</b>.
+                        {deClase.length > n && deClase.length <= n + libresHab ? ` ${deClase.length - n === 1 ? 'La otra marcada cuenta' : `Las ${deClase.length - n} de más cuentan`} como la${deClase.length - n === 1 ? '' : 's'} de tu especie o tus dotes.` : ''}
                         {bgSk.length ? ` Las de tu trasfondo (${bgSk.join(' y ')}) ya las tienes: elige otras.` : ''}
                       </p>
                       <div className="zlb-chips" role="group" aria-label={`Habilidades de ${d.cl.name}`}>
@@ -1310,7 +1428,7 @@ export default function CartasDnd() {
               <>
                 <div className="zc-row">
                   <label className="zc-field"><span>PG manual (opcional)</span>
-                    <input value={ch.hpOverride} placeholder={`Calculado: ${buildDeck({ ...ch, hpOverride: '' }).d.hp}`} onChange={(e) => update({ hpOverride: e.target.value.replace(/\D/g, '') })} />
+                    <input value={ch.hpOverride} placeholder={`Calculado: ${sinMano.hp}`} onChange={(e) => update({ hpOverride: e.target.value.replace(/\D/g, '') })} />
                   </label>
                 </div>
                 <BonosOtrasFuentes ch={ch} d={d} update={update} />
@@ -1422,7 +1540,7 @@ export default function CartasDnd() {
                 <EleccionesEfectos ch={ch} d={d} update={update} />
                 {d.feats.length > 0 ? (
                   <div className="zc-box">
-                    <h4>Mejoras por nivel</h4>
+                    <h4>Mejoras por nivel <button type="button" className="zc-link zxo-abrir" onClick={() => setExplorar('dote')}>ⓘ ¿Qué hace cada dote?</button></h4>
                     <p className="zc-hint">En cada uno de estos niveles eliges subir características o tomar una dote.</p>
                     {(() => {
                   // Dotes que ya vienen dadas (trasfondo y especie): se ven junto a las mejoras, pero se cambian en el paso 1
@@ -1441,11 +1559,21 @@ export default function CartasDnd() {
                       const feat = featById(entry.id);
                       const setEntry = (patch) => update((c) => ({ feats: { ...(c.feats || {}), [clave]: { ...((c.feats || {})[clave] || {}), ...patch } } }));
                       const opciones = FEATS.filter((x) => (L === 19 ? true : x.type !== 'epic'));
+                      // Reglas 2024: no se repite una dote salvo las repetibles, y cada una pide sus requisitos
+                      // (se miran con el personaje tal como llegó a este nivel). Las que no valen se ven grises con el motivo.
+                      const dAntes = antesDe(ch, clave);
+                      const tomadas = dotesTomadas(d, clave);
+                      const actual = featById(entry.id)?.id || '';
+                      const motivo = (x) => motivoDote(x, dAntes, tomadas);
+                      const opcion = (x, extra = '') => { const m = motivo(x); return <option key={x.id} value={x.id} disabled={!!m && x.id !== actual}>{x.name}{extra}{m ? ` — ${m}` : ''}</option>; };
+                      const origen = ORIGIN_FEATS.filter((x) => ORIGEN_EN_MEJORA(x.id));
+                      const motivoActual = feat && !feat.asi ? motivo(feat) || motivoEleccion(feat, entry, d, clave) : '';
+                      const motivoClub = (c) => motivoDote({ id: `club:${c.id}`, name: c.name }, dAntes, tomadas, requisitoClub(c) || { repetible: false }, L);
                       const choices = feat?.spellChoice ? SPELLS.filter((sp) => sp.lvl === feat.spellChoice.lvl && feat.spellChoice.schools.includes(sp.school)) : [];
                       return (
                         <div key={clave} className="zc-feat-row">
                           <span className="zc-feat-lvl">{etiqueta || (d.multi ? `${d.cl.name} ${L}` : `Nv ${L}`)}</span>
-                          <select value={entry.id || ''} onChange={(e) => {
+                          <select value={featById(entry.id)?.id || entry.id || ''} onChange={(e) => {
                             const v = e.target.value;
                             if (v === '__club') { setBuscarDote({ clave, nivel: L }); return; }
                             if (v.startsWith('bib:')) { const x = dotesBib.find((y) => `bib:${y.id}` === v); if (x) usarDoteClub(x, (id) => setEntry({ id, abilities: [], spell: '' })); return; }
@@ -1456,16 +1584,22 @@ export default function CartasDnd() {
                               {opciones.filter((x) => x.asi).map((x) => <option key={x.id} value={x.id}>{x.name}: +2 a una o +1 a dos</option>)}
                             </optgroup>
                             <optgroup label="Dotes generales (PHB)">
-                              {opciones.filter((x) => !x.asi && x.type !== 'epic').map((x) => <option key={x.id} value={x.id}>{x.name}{x.abil?.length ? ` (+1 ${x.abil.length > 2 ? 'a elegir' : x.abil.join('/')})` : ''}</option>)}
+                              {opciones.filter((x) => !x.asi && x.type === 'general').map((x) => opcion(x, x.abil?.length ? ` (+1 ${x.abil.length > 2 ? 'a elegir' : x.abil.join('/')})` : ''))}
+                            </optgroup>
+                            <optgroup label="Estilo de combate (con el rasgo Estilo de Combate)">
+                              {opciones.filter((x) => x.type === 'estilo').map((x) => opcion(x))}
+                            </optgroup>
+                            <optgroup label="Dotes de origen">
+                              {origen.map((x) => opcion(x))}
                             </optgroup>
                             {L === 19 && (
                               <optgroup label="Dones épicos (nivel 19)">
-                                {opciones.filter((x) => x.type === 'epic').map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                                {opciones.filter((x) => x.type === 'epic').map((x) => opcion(x))}
                               </optgroup>
                             )}
                             {(otrosLibros || String(entry.id || '').startsWith('club:')) && dotesClub.length > 0 && (
                               <optgroup label="Dotes de otros libros (tus cartas)">
-                                {dotesClub.map((c) => <option key={c.id} value={`club:${c.id}`}>{c.name}{libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}</option>)}
+                                {dotesClub.map((c) => { const m = motivoClub(c); return <option key={c.id} value={`club:${c.id}`} disabled={!!m && `club:${c.id}` !== entry.id}>{c.name}{libroDe(c.libro)?.abrev ? ` · ${libroDe(c.libro).abrev}` : ''}{m ? ` — ${m}` : ''}</option>; })}
                               </optgroup>
                             )}
                             {dotesBib.length > 0 && (
@@ -1494,6 +1628,41 @@ export default function CartasDnd() {
                               {feat.abil.map((a) => <option key={a} value={a}>+1 {a}</option>)}
                             </select>
                           )}
+                          {motivoActual && <small className="zc-feat-aviso" role="alert">{feat.name} no vale aquí: {motivoActual}.</small>}
+                          {(() => { const cc = String(entry.id || '').startsWith('club:') ? (ch.customCards || []).find((c) => `club:${c.id}` === entry.id) : null; const m = cc && motivoClub(cc); return m ? <small className="zc-feat-aviso" role="alert">{cc.name} no vale aquí: {m}.</small> : null; })()}
+                          {feat?.id === 'adepto-elemental' && (
+                            <select value={entry.tipo || ''} onChange={(e) => setEntry({ tipo: e.target.value })} aria-label="Tipo de daño">
+                              <option value="">Tipo de daño…</option>
+                              {TIPOS_ADEPTO.map((t) => { const usado = d.feats.some((x) => String(x.clave || x.level) !== String(clave) && x.feat?.id === 'adepto-elemental' && x.entry?.tipo === t); return <option key={t} value={t} disabled={usado && entry.tipo !== t}>{t}{usado ? ' — ya lo tienes' : ''}</option>; })}
+                            </select>
+                          )}
+                          {feat?.id === 'estilo-combate' && (
+                            <select value={entry.estilo || ''} onChange={(e) => setEntry({ estilo: e.target.value })} aria-label="Estilo de combate">
+                              <option value="">Estilo…</option>
+                              {Object.entries(FIGHTING_STYLES).map(([id, f]) => { const usado = id === d.fightingStyle || d.feats.some((x) => String(x.clave || x.level) !== String(clave) && x.feat?.id === 'estilo-combate' && x.entry?.estilo === id); return <option key={id} value={id} disabled={usado && entry.estilo !== id}>{f.name}{usado ? ' — ya lo tienes' : ''}</option>; })}
+                            </select>
+                          )}
+                          {feat?.magicInitiate && (() => {
+                            // Iniciado en la Magia en una mejora: 2 trucos y 1 conjuro de nivel 1 de su lista
+                            const mi = entry.mi || {};
+                            const setMi = (k, v) => setEntry({ mi: { ...mi, [k]: v } });
+                            const trucos = SPELLS.filter((x) => enLibros(x) && x.lvl === 0 && x.cls.includes(feat.magicInitiate));
+                            const nivel1 = SPELLS.filter((x) => enLibros(x) && x.lvl === 1 && x.cls.includes(feat.magicInitiate));
+                            return (
+                              <>
+                                {['c1', 'c2'].map((k, i) => (
+                                  <select key={k} value={mi[k] || ''} onChange={(e) => setMi(k, e.target.value)} aria-label={`Truco ${i + 1}`}>
+                                    <option value="">Truco {i + 1}…</option>
+                                    {trucos.map((x) => <option key={x.id} value={x.id} disabled={x.id === (k === 'c1' ? mi.c2 : mi.c1)}>{nombreConjuro(x)}</option>)}
+                                  </select>
+                                ))}
+                                <select value={mi.s1 || ''} onChange={(e) => setMi('s1', e.target.value)} aria-label="Conjuro de nivel 1">
+                                  <option value="">Nivel 1…</option>
+                                  {nivel1.map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
+                                </select>
+                              </>
+                            );
+                          })()}
                           {feat?.spellChoice && (
                             <select value={entry.spell || ''} onChange={(e) => setEntry({ spell: e.target.value })}>
                               <option value="">Conjuro…</option>
@@ -1617,9 +1786,11 @@ export default function CartasDnd() {
                   {(() => {
                     // Lo que necesita escudo o armadura y no lo llevas
                     const avisos = [];
-                    if (!ch.shield && d.fightingStyle === 'proteccion') avisos.push('El estilo Protección solo funciona si llevas escudo.');
+                    if (d.armaduraLenta) avisos.push(`${d.armor.name} pide Fuerza ${d.armor.fuerza}: con FUE ${d.scores.FUE} tu velocidad baja 10 pies (ya restado).`);
+                    if (d.armor.sigilo) avisos.push(`${d.armor.name} te da Desventaja en Sigilo (ya marcada en la tirada).`);
+                    if (!ch.shield && d.estilos?.has('proteccion')) avisos.push('El estilo Protección solo funciona si llevas escudo.');
                     if (!ch.shield && d.feats.some((x) => x.feat?.id === 'maestro-escudo')) avisos.push('Maestro del Escudo necesita que lleves escudo (el empujón y la protección contra salvaciones de DES).');
-                    if (ch.armorId === 'ninguna' && d.fightingStyle === 'defensa') avisos.push('El estilo Defensa solo da +1 CA si llevas armadura.');
+                    if (ch.armorId === 'ninguna' && d.estilos?.has('defensa')) avisos.push('El estilo Defensa solo da +1 CA si llevas armadura.');
                     if (!ch.shield) cards.filter((c) => !c.hidden && c.kind !== 'spell' && /escudo|shield/i.test(`${c.req || ''} ${c.left || ''}`)).forEach((c) => avisos.push(`«${c.name}» pide escudo${c.req ? `: ${String(c.req).replace(/<[^>]+>/g, '')}` : ''}.`));
                     return avisos.length ? <div className="zc-hint zc-warn">{avisos.map((t) => <p key={t} style={{ margin: 0 }}><IconoAviso />{t}</p>)}</div> : null;
                   })()}
@@ -1642,7 +1813,7 @@ export default function CartasDnd() {
                 )}
                 <div className="zc-row">
                   <label className="zc-field"><span>CA final manual (opcional)</span>
-                    <input value={ch.acOverride ?? ''} placeholder={`Calculada: ${buildDeck({ ...ch, acOverride: '' }).d.ac}`} onChange={(e) => update({ acOverride: e.target.value.replace(/\D/g, '') })} />
+                    <input value={ch.acOverride ?? ''} placeholder={`Calculada: ${sinMano.ac}`} onChange={(e) => update({ acOverride: e.target.value.replace(/\D/g, '') })} />
                   </label>
                 </div>
                 {(() => {
@@ -1709,39 +1880,62 @@ export default function CartasDnd() {
                   {!d.caster && !d.lanzadores.length && sinFuente.length > 0 && (
                     <p className="zc-hint zc-warn">Tienes {sinFuente.length === 1 ? '1 conjuro marcado' : `${sinFuente.length} conjuros marcados`} que ni tu clase, ni tu especie, ni tus dotes te dan: {sinFuente.map((s) => s.name).join(', ')}. Quítalos si no corresponden.</p>
                   )}
+                  {ch.liga?.activa && ch.cloudId && cambiosConjurosLiga(ch, d) && <p className="zc-warn" role="alert"><IconoAviso />{cambiosConjurosLiga(ch, d)}</p>}
+                  {d.conjurosDormidos?.length > 0 && (
+                    <p className="zc-hint">Guardados de un nivel que todavía no lanzas (no cuentan ni salen en el mazo; vuelven solos al subir): {d.conjurosDormidos.join(', ')}.</p>
+                  )}
                   <input className="zc-spell-search" type="search" value={spellQ} onChange={(e) => setSpellQ(e.target.value)} placeholder="Buscar en español o inglés: fuego, Fire Bolt, curar…" aria-label="Buscar conjuro" />
+                  {d.conjurosCuenta && d.preparaEnDL && ch.classId !== 'mago' && (
+                    <p className="zc-hint zc-aviso-lista">
+                      Según tu clase ({d.cl.name}) tienes a mano <b>todos los conjuros de su lista</b> hasta nivel {d.maxSpellLevel}: no hace falta marcarlos todos.
+                      Lo que cuenta es cuántos llevas <b>preparados: {d.conjurosCuenta.preparados}</b>{d.conjurosCuenta.trucos ? <> y cuántos <b>trucos</b> eliges: {d.conjurosCuenta.trucos}</> : null}.
+                      Marca abajo los que sueles usar y en «Preparados hoy» elige los de hoy.
+                    </p>
+                  )}
                   {d.conjurosCuenta && (
                     <p className="zc-hint">
                       {d.conjurosCuenta.trucos > 0 && <>Trucos: <b className={d.conjurosCuenta.trucosElegidos > d.conjurosCuenta.trucos ? 'zc-warn' : ''}>{d.conjurosCuenta.trucosElegidos} de {d.conjurosCuenta.trucos}</b> · </>}
                       {d.conjurosCuenta.libro
                         ? <>Libro de conjuros: <b className={d.conjurosCuenta.enLista > d.conjurosCuenta.libro ? 'zc-warn' : ''}>{d.conjurosCuenta.enLista} de {d.conjurosCuenta.libro}</b>{d.conjurosCuenta.sabio ? <small className="zc-muted"> (incluye {d.conjurosCuenta.sabio.usados} de {d.conjurosCuenta.sabio.cupo} gratis de {d.conjurosCuenta.sabio.escuela}{d.conjurosCuenta.sabio.usados ? `: ${d.conjurosCuenta.sabio.nombres.join(', ')}, marcados «gratis»` : ', elige conjuros de esa escuela'})</small> : null} · </>
-                        : d.preparaEnDL ? <>En tu lista: <b>{d.conjurosCuenta.enLista}</b> · </> : null}
+                        : d.preparaEnDL ? <>En tu lista: <b>{d.conjurosCuenta.enLista}</b> <small className="zc-muted">(sin tope: {d.cl.name} prepara de toda su lista; son los que tienes a mano para cambiar)</small> · </> : null}
                       Preparados: <b className={d.conjurosCuenta.preparadosElegidos > d.conjurosCuenta.preparados ? 'zc-warn' : ''}>{d.conjurosCuenta.preparadosElegidos} de {d.conjurosCuenta.preparados}</b>
                       {d.granted.size ? ` · además ${d.granted.size} de dotes o especie (✦, no cuentan)` : ''}
                       {d.siempre.size ? ` · ${d.siempre.size} siempre preparados por tu clase o subclase (✦, no cuentan)` : ''}
                     </p>
                   )}
                   {!d.conjurosCuenta && ch.spells.length > 0 && <p className="zc-hint">Elegidos: <b>{ch.spells.length}</b></p>}
-                  {spellsByLevel.length === 0 && <p className="zc-hint">No hay conjuros que coincidan.</p>}
-                  {spellsByLevel.map((group) => {
-                    // Sin búsqueda, cada nivel se pliega (elegidos/límite en trucos, elegidos/en la lista en el resto);
-                    // buscando, se ve todo abierto como siempre
-                    const L = group[0].lvl;
-                    const elegidos = group.filter((s) => ch.spells.includes(s.id) && !grantedIds.has(s.id)).length; // los ✦ (de dotes o especie) no cuentan
-                    const tope = L === 0 && d.conjurosCuenta?.trucos ? d.conjurosCuenta.trucos : group.length;
-                    const abierto = spellQ.trim() ? true : (spellAbiertos[L] ?? L === 0);
-                    const titulo = L === 0 ? 'Trucos' : `Nivel ${L}`;
+                  {d.elegida('explosion-agonica') && (() => {
+                    // Explosión Agónica: a qué truco de Brujo con daño se suma el CAR (uno solo)
+                    const trucos = SPELLS.filter((x) => enLibros(x) && x.lvl === 0 && (x.cls || []).includes('brujo') && ch.spells.includes(x.id) && /d\d/.test(x.right || x.desc || ''));
+                    if (!trucos.length) return null;
+                    const actualId = ch.choices?.agonicaTruco || 'estallido';
                     return (
-                    <div key={L} className={`zc-spell-group${spellQ.trim() ? '' : ' is-plegable'}${abierto ? ' is-open' : ''}`}>
-                      {spellQ.trim() ? <h5>{titulo}</h5> : (
-                        <button type="button" className="zc-spell-cab" aria-expanded={abierto} onClick={() => setSpellAbiertos((m) => ({ ...m, [L]: !abierto }))}>
-                          <span>{titulo}</span>
-                          <b className={L === 0 && elegidos > tope ? 'zc-warn' : ''}>{elegidos}/{tope}</b>
-                          <i aria-hidden="true">{abierto ? '▾' : '▸'}</i>
-                        </button>
-                      )}
-                      {abierto && <div className="zc-tags">
-                        {group.map((s) => (
+                      <label className="zc-field zc-agonica">
+                        <span>Explosión Agónica: ¿a qué truco le sumas el CAR?</span>
+                        <select value={trucos.some((x) => x.id === actualId) ? actualId : ''} onChange={(e) => update((c) => ({ choices: { ...(c.choices || {}), agonicaTruco: e.target.value } }))}>
+                          {!trucos.some((x) => x.id === actualId) && <option value="">— elige —</option>}
+                          {trucos.map((x) => <option key={x.id} value={x.id}>{nombreConjuro(x)}</option>)}
+                        </select>
+                      </label>
+                    );
+                  })()}
+                  {spellsByLevel.length === 0 && <p className="zc-hint">No hay conjuros que coincidan.</p>}
+                  <SelectorConjuros grupos={spellsByLevel} buscando={!!spellQ.trim()} abiertos={spellAbiertos} setAbiertos={setSpellAbiertos}
+                    contador={(L, group) => {
+                      // Trucos: los que te tocan elegir (sin contar los ✦ que dan dotes, especie o subclase) sobre tu tope
+                      if (L === 0 && d.conjurosCuenta?.trucos) return { texto: `${d.conjurosCuenta.trucosElegidos}/${d.conjurosCuenta.trucos}`, pasado: d.conjurosCuenta.trucosElegidos > d.conjurosCuenta.trucos };
+                      const n = group.filter((x) => ch.spells.includes(x.id) && !grantedIds.has(x.id)).length;
+                      // Cada nivel: lo elegido en él sobre lo que te queda (tu tope menos lo elegido en los otros niveles).
+                      // Mago: el tope es el libro. Quien tiene a mano toda su lista no marca contra un tope: solo se cuenta.
+                      const cc = d.conjurosCuenta;
+                      if (L > 0 && cc && !(cc.preparaEnDL && ch.classId !== 'mago')) {
+                        const cap = cc.libro != null ? cc.libro : cc.preparados;
+                        const tot = cc.libro != null ? cc.enLista : cc.preparadosElegidos;
+                        return { texto: `${n}/${Math.max(0, cap - (tot - n))}`, pasado: tot > cap };
+                      }
+                      return { texto: n ? `${n} marcado${n > 1 ? 's' : ''}` : '0 marcados' };
+                    }}
+                    renderItem={(s) => (
                           grantedIds.has(s.id) ? (
                             <span key={s.id} className="zc-tag zc-tag-spell is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦<small className="zc-en">{s.en}</small></span>
                           ) : (
@@ -1749,18 +1943,14 @@ export default function CartasDnd() {
                               {s.name}{s.ritual ? ' ®' : ''}{d.conjurosCuenta?.sabio?.ids?.includes(s.id) && <b className="zc-sabio" title={`Gratis por el Sabio de la ${d.conjurosCuenta.sabio.escuela}: no cuenta en el límite del libro`}>gratis</b>}<small className="zc-en">{s.en}</small>
                             </button>
                           )
-                        ))}
-                      </div>}
-                    </div>
-                    );
-                  })}
+                        )} />
                 </div>
 
                 {d.elegida('pacto-tomo') && (() => {
                   // Libro de las Sombras: trucos de cualquier clase y rituales de nivel 1 de cualquier clase
                   const tomo = ch.tomo || {};
-                  const trucos = SPELLS.filter((x) => x.lvl === 0).sort((a, b) => a.name.localeCompare(b.name, 'es'));
-                  const rituales = SPELLS.filter((x) => x.lvl === 1 && x.ritual).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+                  const trucos = SPELLS.filter((x) => enLibros(x) && x.lvl === 0).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+                  const rituales = SPELLS.filter((x) => enLibros(x) && x.lvl === 1 && x.ritual).sort((a, b) => a.name.localeCompare(b.name, 'es'));
                   const poner = (campo, i, v) => update((c) => { const l = [...((c.tomo || {})[campo] || [])]; l[i] = v; return { tomo: { ...(c.tomo || {}), [campo]: l } }; });
                   const fila = (campo, i, lista) => (
                     <select key={`${campo}${i}`} value={(tomo[campo] || [])[i] || ''} onChange={(e) => poner(campo, i, e.target.value)} aria-label={`${campo === 'trucos' ? 'Truco' : 'Ritual'} ${i + 1} del Libro de las Sombras`}>
@@ -1830,6 +2020,11 @@ export default function CartasDnd() {
                   </div>
                 )}
 
+              </>
+            )}
+
+            {step === 4 && !faltaEsp && !faltaClase && (
+              <>
                 <div className="zc-box">
                   <h4>Armas</h4>
                   <p className="zc-hint">{d.cl.name}: competente con armas <b>{WEAPON_PROF[ch.classId] || 'simples'}</b>. Las que no domina están ocultas; si las muestras, llevan ⚠ y no suman competencia al ataque.</p>
@@ -1992,6 +2187,58 @@ export default function CartasDnd() {
 
                 <Mochila ch={ch} d={d} onCambio={update} enEditor />
 
+              </>
+            )}
+
+            {step === 5 && !faltaEsp && !faltaClase && (() => {
+              // Resumen: qué está completo y qué falta, con un enlace al paso donde se arregla
+              const bgSk = d.bgInfo?.skills || [];
+              const propias = (ch.skills || []).filter((x) => !bgSk.includes(x));
+              const cc = d.conjurosCuenta;
+              const filas = [
+                ['Especie', faltaEsp ? 'pend' : d.sp.lineages && !d.lineage ? 'pend' : 'ok', faltaEsp ? 'Sin elegir' : `${d.sp.name}${d.lineage ? ` · ${d.lineage.name || ''}` : d.sp.lineages ? ' · falta el linaje' : ''}`, 0],
+                ['Trasfondo', ch.backgroundId || ch.customBg?.name || ch.customBackground ? 'ok' : 'pend', ch.backgroundId ? BACKGROUNDS[ch.backgroundId]?.name : ch.customBg?.name || ch.customBackground || 'Sin elegir', 0],
+                ['Clase', 'ok', `${d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name} ${d.lvl}`}`, 1],
+                ['Subclase', d.lvl < d.nivelSub ? 'nada' : d.sub ? 'ok' : 'pend', d.lvl < d.nivelSub ? `llega en nivel ${d.nivelSub}` : d.sub ? d.sub.name : 'Sin elegir', 1],
+                ['Elecciones de clase', d.elecciones.some((x) => x.elegidas.length < x.cuantas) ? 'pend' : d.elecciones.length ? 'ok' : 'nada',
+                  d.elecciones.filter((x) => x.elegidas.length < x.cuantas).map((x) => `${x.e.titulo}: ${x.elegidas.length} de ${x.cuantas}`).join(' · ') || (d.elecciones.length ? 'Todo elegido' : 'Ninguna'), 1],
+                ['Lo que dan tus rasgos y dotes', (d.eleccionesEf || []).some((x) => !x.valor) ? 'pend' : (d.eleccionesEf || []).length ? 'ok' : 'nada',
+                  (d.eleccionesEf || []).length ? `${(d.eleccionesEf || []).filter((x) => x.valor).length} de ${(d.eleccionesEf || []).length} elegidas` : 'Nada que elegir', 1],
+                ['Idiomas', (d.idiomasElegidos || []).length < d.idiomasCuantos ? 'pend' : 'ok', `${(d.idiomas || []).join(', ')}${(d.idiomasElegidos || []).length < d.idiomasCuantos ? ` · faltan ${d.idiomasCuantos - (d.idiomasElegidos || []).length}` : ''}`, 0],
+                ...(d.feats?.length ? [(() => { const fd = faltasDotes(d, ch); return ['Mejoras y dotes', fd.length ? 'pend' : 'ok', fd.length ? fd.join(' · ') : d.feats.map((x) => `${x.etiqueta || `Nv ${x.level}`}: ${x.feat?.name || (x.entry?.id ? 'dote del club' : '—')}`).join(' · '), 2]; })()] : []),
+                ['Características', d.scoresDefault ? 'aviso' : metodo === 'compra' && puntosUsados !== 27 ? 'aviso' : 'ok',
+                  d.scoresDefault ? 'Siguen los valores por defecto' : metodo === 'compra' ? `Compra de puntos: ${puntosUsados} de 27` : ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((a) => `${a} ${d.scores?.[a] ?? ''}`).join(' · '), 2],
+                ['Habilidades', propias.length < d.skillBudget.total ? 'pend' : propias.length > d.skillBudget.total ? 'aviso' : 'ok', `${propias.length} de ${d.skillBudget.total} elegidas${d.expertiseBudget ? ` · pericias ${[...d.expertSkills].length} de ${d.expertiseBudget}` : ''}`, 2],
+                ...(cc ? [
+                  ['Trucos', cc.trucosElegidos < cc.trucos ? 'pend' : cc.trucosElegidos > cc.trucos ? 'aviso' : 'ok', `${cc.trucosElegidos} de ${cc.trucos}`, 3],
+                  ['Conjuros preparados', cc.preparadosElegidos < cc.preparados ? 'pend' : cc.preparadosElegidos > cc.preparados ? 'aviso' : 'ok', `${cc.preparadosElegidos} de ${cc.preparados}${cc.libro ? ` · libro ${cc.enLista} de ${cc.libro}` : ''}`, 3],
+                ] : []),
+                ['Armadura y armas', ch.weapons?.length || ch.armorId !== 'ninguna' ? 'ok' : 'aviso', `${ch.armorId && ch.armorId !== 'ninguna' ? ARMORS[ch.armorId]?.name || 'Armadura' : 'Sin armadura'}${ch.shield ? ' + escudo' : ''} · ${(ch.weapons || []).length} arma${(ch.weapons || []).length === 1 ? '' : 's'}`, 4],
+                ['Mochila', ch.mochila?.inicial || ch.mochila?.items?.length ? 'ok' : 'aviso', ch.mochila?.inicial ? 'Equipo inicial recibido' : ch.mochila?.items?.length ? `${ch.mochila.items.length} cosas` : 'Sin equipo inicial', 4],
+                ...(ligaOn ? [['Liga', ch.liga?.faccion && ch.liga?.alineamiento ? 'ok' : 'pend', [ch.liga?.faccion ? 'facción ✓' : 'falta la facción', ch.liga?.alineamiento ? 'alineamiento ✓' : 'falta el alineamiento'].join(' · '), 0]] : []),
+              ];
+              const pend = filas.filter((f) => f[1] === 'pend').length;
+              const avisos = filas.filter((f) => f[1] === 'aviso').length;
+              const ICONO = { ok: '✓', pend: '!', aviso: '?', nada: '·' };
+              return (
+                <div className="zc-box zrs">
+                  <h4>Resumen de {ch.name || 'tu personaje'}</h4>
+                  <p className={`zc-hint ${pend ? 'zb-aviso' : ''}`}>{pend ? `Te falta completar ${pend} cosa${pend > 1 ? 's' : ''}.` : avisos ? 'Está completo; revisa lo marcado con «?».' : 'Todo completo: tu personaje está listo para jugar.'}</p>
+                  <ul className="zrs-lista">
+                    {filas.map(([que, est, txt, paso]) => (
+                      <li key={que} className={`is-${est}`}>
+                        <i aria-hidden="true">{ICONO[est]}</i>
+                        <div><b>{que}</b><span>{txt}</span></div>
+                        {est !== 'ok' && est !== 'nada' && <button className="zc-link" onClick={() => { setStep(paso); }}>Ir a «{STEPS[paso]}»</button>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })()}
+
+            {step === 6 && !faltaEsp && !faltaClase && (
+              <>
                 <div className="zc-box">
                   <h4>Cartas personalizadas</h4>
                   <p className="zc-hint">Para dotes, objetos mágicos, rasgos de una subclase propia o contenido de otros libros. Si la dote cambia números (características, CA, velocidad…), anótalo también en «Bonos de otras fuentes» (paso 3).</p>
@@ -2024,8 +2271,23 @@ export default function CartasDnd() {
                       <div className="zc-row">
                         <SelectorUsos value={draft.usesN ? { n: draft.usesN, rest: draft.usesRest || 'DL' } : null} onChange={(u) => setDraft({ ...draft, usesN: u?.n ?? '', usesRest: u?.rest || 'DL' })} />
                         <label className="zc-field zc-narrow"><span>Nivel mínimo</span>
-                          <input type="number" min="0" max="20" value={draft.requisito?.nivel || ''} placeholder="—" onChange={(e) => { const n = Number(e.target.value) || 0; const { requisito, ...resto } = draft; setDraft(n > 0 ? { ...resto, requisito: { nivel: n } } : resto); }} />
+                          <input type="number" min="0" max="20" value={draft.requisito?.nivel || ''} placeholder="—" onChange={(e) => setReq({ nivel: Number(e.target.value) || 0 })} />
                         </label>
+                      </div>
+                      {/* Requisitos de dote (reglas 2024): la mejora de nivel los valida al elegirla */}
+                      <div className="zc-req-dote">
+                        <span className="zc-req-t">Requisitos si es una dote</span>
+                        <span className="zc-req-cars">{ABILITIES.map((a) => (
+                          <label key={a} className="zc-check"><input type="checkbox" checked={(draft.requisito?.car || []).includes(a)} onChange={(e) => { const c = new Set(draft.requisito?.car || []); if (e.target.checked) c.add(a); else c.delete(a); setReq({ car: [...c] }); }} /> {a} 13+</label>
+                        ))}</span>
+                        <label className="zc-check"><input type="checkbox" checked={!!draft.requisito?.magia} onChange={(e) => setReq({ magia: e.target.checked })} /> Lanzar conjuros</label>
+                        <label className="zc-field zc-narrow"><span>Armadura</span>
+                          <select value={draft.requisito?.armadura || ''} onChange={(e) => setReq({ armadura: e.target.value })}>
+                            <option value="">—</option><option value="Ligera">Ligera</option><option value="Media">Media</option><option value="Pesada">Pesada</option><option value="escudo">Escudo</option>
+                          </select>
+                        </label>
+                        <label className="zc-check"><input type="checkbox" checked={!!draft.requisito?.repetible} onChange={(e) => setReq({ repetible: e.target.checked })} /> Repetible</label>
+                        <small className="zc-muted">Varias características marcadas = basta una de ellas en 13 o más.</small>
                       </div>
                       <div className="zc-row">
                         <label className="zc-field"><span>Pie izquierdo</span><input value={draft.left} onChange={(e) => setDraft({ ...draft, left: e.target.value })} /></label>
@@ -2047,7 +2309,7 @@ export default function CartasDnd() {
               </>
             )}
 
-            {step === 4 && !faltaEsp && !faltaClase && (
+            {step === 6 && !faltaEsp && !faltaClase && (
               <>
                 <div className="zc-box">
                   <h4>Arte de las cartas sin imagen</h4>
@@ -2364,7 +2626,7 @@ export default function CartasDnd() {
               trucoLinaje={d.lineage?.cantripSwap ? {
                 nombre: d.lineage.name,
                 actual: ch.lineageCantrip || d.lineage.spells?.[0]?.[0] || 'prestidigitacion',
-                opciones: SPELLS.filter((x) => x.lvl === 0 && x.cls.includes(d.lineage.cantripSwap)).map((x) => ({ id: x.id, nombre: nombreConjuro(x) })),
+                opciones: SPELLS.filter((x) => enLibros(x) && x.lvl === 0 && x.cls.includes(d.lineage.cantripSwap)).map((x) => ({ id: x.id, nombre: nombreConjuro(x) })),
               } : null}
               onTrucoLinaje={(id) => cambiarEnMesa({ lineageCantrip: id })}
               baul={ch.baul || null}
@@ -2393,18 +2655,18 @@ export default function CartasDnd() {
                 portrait: ch.art?.hero || null,
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
                 especie: d.sp.name, clase: d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : d.cl.name, subclase: d.multi ? d.clasesMc.map((x) => x.sub?.name).filter(Boolean).join(' · ') : d.sub?.name || '',
-                init: d.initiative, speed: d.speed, resist: d.resist, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
+                init: d.initiative, speed: d.speed, armaduraSinComp: d.armaduraSinComp || [], resist: d.resist, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
                 caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls, initDesglose: d.initDesglose,
                 reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),
                 // Salvaciones, habilidades y pruebas de característica para tirar d20 desde el modo mazo
                 pruebas: {
                   ventajasGenerales: ventajas.general,
                   salvaciones: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + (d.saves.has(a) ? d.prof : 0) + d.bonoSalv.n, comp: d.saves.has(a),
-                    ventaja: ventajas.porCar[a].auto, ventajaSi: ventajas.porCar[a].cond,
+                    ventaja: ventajas.porCar[a].auto, ventajaSi: ventajas.porCar[a].cond, desventaja: ['FUE', 'DES'].includes(a) && d.armaduraSinComp?.length ? [`${d.armaduraSinComp.join(' y ')} sin entrenamiento`] : [],
                     desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.saves.has(a) ? [['Competencia', d.prof]] : []), ...d.bonoSalv.fuentes] })),
                   // Aprendiz de Todo (bardo) también suma a las pruebas de característica pura
                   caracteristicas: ABILITIES.map((a) => ({ ab: a, mod: d.m[a] + d.jack + d.bonoGlamur(a), desglose: [[NOMBRE_CAR[a], d.m[a]], ...(d.jack ? [['Aprendiz de Todo', d.jack]] : []), ...(d.bonoGlamur(a) ? [['Glamur de Otro Mundo (Sabiduría)', d.bonoGlamur(a)]] : [])] })),
-                  habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), desglose: d.skillDesglose(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '' }))
+                  habilidades: SKILLS.map(([n, ab]) => ({ name: n, ab, mod: d.skillBonus(n), desglose: d.skillDesglose(n), nivel: d.expertSkills.has(n) ? 'pericia' : d.profSkills.has(n) ? 'comp' : '', desventaja: [...(d.desvHab?.[n] || []), ...(['FUE', 'DES'].includes(ab) && d.armaduraSinComp?.length ? [`${d.armaduraSinComp.join(' y ')} sin entrenamiento`] : [])] }))
                     .sort((x, y) => x.name.localeCompare(y.name, 'es')),
                 },
               }}
@@ -2426,9 +2688,51 @@ export default function CartasDnd() {
         </Suspense>
       )}
       {definitivo && <Suspense fallback={null}><MazoDefinitivo onCerrar={() => setDefinitivo(false)} /></Suspense>}
-      {subida && !mazoOpen && (
-        <Suspense fallback={null}><SubirNivel ch={ch} hasta={subida} update={update} onCerrar={() => setSubida(null)}
-          onIr={(paso) => { setSubida(null); setInicio(false); setStep(paso); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); }} /></Suspense>
+      {explorar && (
+        <Suspense fallback={null}>
+          <ExplorarOpciones tipo={explorar} ch={ch} onCerrar={() => setExplorar('')}
+            club={({ especie: especiesClub, clase: clasesClub, subclase: subclasesClub, trasfondo: trasfondosClub, dote: dotesClubTodas }[explorar] || []).map((x) => ({ id: x.id, nombre: x.nombre, libro: abrevDe(x.libro) }))}
+            actualClub={{ especie: ch.speciesId === 'propia' ? ch.especiePropia?.bib?.id : '', clase: ch.classId === 'propia' ? ch.clasePropia?.bib?.id : '', subclase: ch.useCustomSubclass ? ch.customSubclass?.bib?.id : '', trasfondo: !ch.backgroundId ? ch.customBg?.bib?.id : '' }[explorar] || ''}
+            armarClub={(tipo, item) => {
+              if (tipo === 'especie') return { speciesId: 'propia', lineage: '', especiePropia: TIPO_ESPECIE.importar(item) };
+              if (tipo === 'clase') return { classId: 'propia', subclassId: '', multiclase: [], clasePropia: TIPO_CLASE.importar(item) };
+              if (tipo === 'subclase') return { useCustomSubclass: true, subclassId: '', customSubclass: tipoSubclase(paraClaseSub, d.cl.name).importar(item) };
+              if (tipo === 'trasfondo') {
+                const n = TIPO_TRASFONDO.importar(item);
+                return { backgroundId: '', customBackground: n.name || 'Trasfondo', customBg: { abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', feat: String(n.feat || '').startsWith('club:') ? '' : n.feat || '' } };
+              }
+              return { customCards: [{ ...TIPO_DOTE.importar(item), id: 'ccprueba' }] };
+            }}
+            onElegirClub={bloqueado || explorar === 'dote' ? null : (x) => {
+              if (!x) return;
+              if (explorar === 'especie') usarEspecieClub(x);
+              else if (explorar === 'clase') usarClaseClub(x);
+              else if (explorar === 'subclase') usarSubclaseClub(x);
+              else if (explorar === 'trasfondo') { chooseBackground(''); traerDelClub(x.id, (item) => aplicarTrasfondo(TIPO_TRASFONDO.importar(item))); }
+            }}
+            onElegir={bloqueado || explorar === 'dote' ? null : (id, lin) => {
+              if (explorar === 'especie') update({ speciesId: id, ...(lin ? { lineage: lin } : {}) });
+              else if (explorar === 'clase') update({ classId: id, spells: [], subclassId: '' });
+              else if (explorar === 'subclase') update({ subclassId: id, useCustomSubclass: false });
+              else if (explorar === 'trasfondo') update({ backgroundId: id });
+            }} />
+        </Suspense>
+      )}
+      {subida && (!mazoOpen || subidaEnMazo) && (
+        <Suspense fallback={null}><SubirNivel ch={ch} hasta={subida} update={update} sobreMazo={mazoOpen && subidaEnMazo}
+          onCerrar={() => {
+            setSubida(null);
+            if (subidaEnMazo) {
+              setSubidaEnMazo(false);
+              // Ya guardado en la cuenta: se guarda solo; si no, queda en este navegador como siempre
+              if (userId && ch.cloudId) saveToAccount();
+            }
+          }}
+          onIr={(paso) => {
+            setSubida(null);
+            if (subidaEnMazo) { setSubidaEnMazo(false); if (userId && ch.cloudId) setEditando(true); closeMazo(); }
+            setInicio(false); setStep(paso); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+          }} /></Suspense>
       )}
       {pregenAbierta && (
         <Suspense fallback={null}>

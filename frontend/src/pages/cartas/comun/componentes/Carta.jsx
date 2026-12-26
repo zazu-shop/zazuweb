@@ -147,8 +147,8 @@ function CartaFrente({ card, art, onClick, completa = null, pixel = false }) {
   const artePx = usePixelArte(fuentePx, 'color', card.kind === 'hero' ? [60, 60] : [64, 48]);
 
   return (
-    <article className={`zc-card zc-theme-${card.theme} ${card.kind === 'hero' ? 'zc-hero' : ''} ${card.layout ? `zc-layout-${card.layout}` : ''} ${completa ? 'zc-full' : ''}`} onClick={onClick}
-      style={completa ? { '--zc-full': `url("${completa}")` } : undefined}>
+    <article className={`zc-card zc-theme-${card.theme} ${card.kind === 'hero' ? 'zc-hero' : ''} ${card.layout ? `zc-layout-${card.layout}` : ''} ${completa ? 'zc-full' : ''}${card.fac ? ` zc-fac zc-fac-${card.fac.id}` : ''}`} onClick={onClick}
+      style={{ ...(completa ? { '--zc-full': `url("${completa}")` } : {}), ...(card.fac ? { '--fac': card.fac.color, '--fac2': card.fac.color2 } : {}) }}>
       {completa && <span className="zc-full-bg" aria-hidden="true" />}
       <div className="zc-frame">
         <div className="zc-gem">

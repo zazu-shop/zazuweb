@@ -3,7 +3,9 @@
 import { COMPANEROS, companeroDe, nuevoCompanero, fichaSrd } from '../../src/pages/cartas/dnd/reglas/companeros';
 import { recetasBase, cartasDe, problemasDe } from '../../src/pages/cartas/dnd/reglas/mazoCompleto';
 import { SPELLS } from '../../src/pages/cartas/dnd/datos/dndData';
-import { derive, newCharacter } from '../../src/pages/cartas/dnd/reglas/dndCalc';
+import { derive, newCharacter, buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCalc';
+import { agruparConjuros } from '../../src/pages/cartas/dnd/reglas/dndEfectos';
+import { ESTADOS, efectosActivos } from '../../src/pages/cartas/dnd/reglas/estadosMazo';
 
 export default function probar() {
   let total = 0; const problemas = [];
@@ -55,6 +57,40 @@ export default function probar() {
   const bm = derive({ ...newCharacter(), classId: 'guerrero', subclassId: 'maestro-batalla', level: 3 });
   const g1 = derive({ ...newCharacter(), classId: 'guerrero', subclassId: 'campeon', level: 3 });
   igual('Maestro de Batalla: una habilidad más (Estudiante de la Guerra)', bm.skillBudget.clase - g1.skillBudget.clase, 1);
+
+  // ---------- Bladesinger: armas marciales y la Canción con INT
+  const seren = { ...canto, weapons: ['daga', 'estoque', 'baston'], scoresAre: 'total', scores: { FUE: 8, DES: 16, CON: 15, INT: 17, SAB: 8, CAR: 8 },
+    customSubclass: { ...canto.customSubclass, rasgos: [...canto.customSubclass.rasgos, { id: 'r2', level: 3, name: 'Bladesong', cost: 'BA', desc: 'x', uses: { n: 3, rest: 'DL' }, efectos: [] }] } };
+  const ds = buildDeck(seren);
+  const est = ds.rolls.find((r) => r.key === 'wpn_estoque');
+  ok('Bladesinger: estoque con competencia', est && !/sin competencia/.test(est.nota || ''));
+  const bas = ds.rolls.find((r) => r.key === 'wpn_baston');
+  igual('Canción: el bastón ataca y daña con INT', [bas?.conInt?.hit, bas?.conInt?.dmg?.split(' / ')[0]], ['+5', '1d6+3']);
+  ok('Sin la Canción el bastón sigue con FUE', bas?.desglose?.[0]?.[0] === 'Fuerza');
+  ok('La daga (DES 16 = INT 17) no cambia', !ds.rolls.find((r) => r.key === 'wpn_daga')?.conInt);
+  const efC = efectosActivos([{ id: 'cancion-espada' }], { mods: { INT: 3 } });
+  igual('Canción: INT a las armas, +3 a la Concentración, Ventaja en Acrobacias', [efC.armaCon, efC.concBono, efC.ventHab.Acrobacias?.length], ['INT', 3, 1]);
+  // ---------- Forma de Pavor (Undead Patron)
+  const fp = ESTADOS.find((e) => e.id === 'forma-pavor');
+  ok('Forma de Pavor se reconoce por su carta', fp?.carta.test('Form of Dread'));
+  igual('Forma de Pavor: 1d10 + nivel de Brujo', fp?.efectos({ niveles: { brujo: 5 } }).tempDados, '1d10+5');
+  // ---------- Explosión Agónica en el truco elegido
+  const vela = (extra) => buildDeck({ ...newCharacter(), classId: 'brujo', level: 3, spells: ['estallido', 'toque-helado'], scoresAre: 'total', scores: { FUE: 8, DES: 14, CON: 14, INT: 10, SAB: 10, CAR: 16 }, choices: { invocaciones: ['explosion-agonica'], ...extra } });
+  const v1 = vela({}); const v2 = vela({ agonicaTruco: 'toque-helado' });
+  igual('Explosión Agónica: por defecto al Estallido', [v1.rolls.find((r) => r.name === 'Estallido Sobrenatural')?.dmg, v1.rolls.find((r) => r.name === 'Toque Helado')?.dmg], ['1d10+3', '1d10']);
+  igual('Explosión Agónica elegida en Toque Helado', [v2.rolls.find((r) => r.name === 'Estallido Sobrenatural')?.dmg, v2.rolls.find((r) => r.name === 'Toque Helado')?.dmg], ['1d10', '1d10+3']);
+  // ---------- Conjuros siempre preparados por nivel
+  const ef = [['perdicion', 0], ['ceguera-sordera', 0], ['fuerza-fantasmal', 0], ['hablar-muertos', 5]].map(([spell, desdeNivel]) => ({ t: 'conjuro', spell, modo: 'siempre', desdeNivel }));
+  const txt = agruparConjuros('', ef, 3);
+  ok('Undead Spells: agrupados por nivel', /<b>Nivel 3:<\/b>[^<]*Perdición/.test(txt) && /<b>Nivel 5:<\/b>/.test(txt));
+  igual('Texto escrito a mano: se respeta', agruparConjuros('Mi texto', ef, 3), 'Mi texto');
+
+  // ---------- Modos que se activan desde su carta
+  [['Forma Estelar', 'forma-estelar'], ['Defensa Superior', 'defensa-superior'], ['Atleta Sin Par', 'atleta-sin-par'], ['Voto de Enemistad', 'voto-enemistad'], ['Alas de Dragón', 'alas-dragon'], ['Furia de los Dioses', 'furia-dioses']]
+    .forEach(([n, id]) => igual(`«${n}» se activa`, ESTADOS.find((e) => e.carta.test(n))?.id, id));
+  const efD = efectosActivos([{ id: 'defensa-superior' }, { id: 'atleta-sin-par' }], { mods: {} });
+  ok('Defensa Superior: resiste todo menos fuerza', efD.resist.includes('cortante') && !efD.resist.includes('fuerza'));
+  ok('Atleta Sin Par: Ventaja en Atletismo', efD.ventHab.Atletismo?.length === 1);
 
   return { nombre: 'Compañeros y deck definitivo', total, problemas };
 }

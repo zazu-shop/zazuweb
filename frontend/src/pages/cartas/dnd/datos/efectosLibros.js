@@ -8,7 +8,8 @@ const fija = (skill) => ({ t: 'hab', skill });
 
 export const EFECTOS_LIBRO = {
   // ---------- Subclases (HoF y AU)
-  bladesingertraininginwarandsong: [elige('Acrobacias', 'Atletismo', 'Interpretación', 'Persuasión')],
+  // Bladesinger: armas marciales cuerpo a cuerpo de una mano (la página habilita las marciales) y una habilidad
+  bladesingertraininginwarandsong: [{ t: 'armas' }, elige('Acrobacias', 'Atletismo', 'Interpretación', 'Persuasión')],
   collegeofthemoonprimallore: [elige('Trato con Animales', 'Perspicacia', 'Medicina', 'Naturaleza', 'Percepción', 'Supervivencia')],
   knowledgedomainblessingsofknowledge: [elige('Arcanos', 'Historia', 'Naturaleza', 'Religión'), elige('Historia', 'Arcanos', 'Naturaleza', 'Religión'),
     { t: 'pericia', skill: 'Arcanos', elegir: ['Arcanos', 'Historia', 'Naturaleza', 'Religión'] }, { t: 'pericia', skill: 'Historia', elegir: ['Historia', 'Arcanos', 'Naturaleza', 'Religión'] }],

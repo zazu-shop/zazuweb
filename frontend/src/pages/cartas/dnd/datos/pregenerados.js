@@ -190,6 +190,11 @@ export function crearDesdePregenerado(p, { nivel = 3, liga = null } = {}) {
   let ch = sinVetos({ ...newCharacter(), ...p.personaje(), id: `pj_${Date.now()}`, isExample: false, pregenerado: p.id, art: { ...(p.arte || {}) } });
   if (liga) ch.liga = { ...ch.liga, ...liga, activa: true };
   if (nivel !== ch.level) ch = ajustarANivel(ch, nivel);
+  // Idiomas: el de su especie primero y luego los más comunes (se pueden cambiar en el editor)
+  if (!ch.idiomas?.length) {
+    const deEspecie = { elfo: 'Élfico', enano: 'Enano', mediano: 'Mediano', gnomo: 'Gnomo', orco: 'Orco', goliat: 'Gigante', draconido: 'Dracónico', tiflin: 'Infernal', aasimar: 'Celestial' }[ch.speciesId];
+    ch.idiomas = [...new Set([deEspecie, 'Élfico', 'Enano', 'Mediano', 'Gnomo', 'Goblin'].filter(Boolean))].slice(0, 4);
+  }
   return ch;
 }
 

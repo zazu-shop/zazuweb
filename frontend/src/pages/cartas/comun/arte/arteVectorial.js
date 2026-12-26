@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\comun\arte\arteVectorial.js
-import { GLIFOS, GRUPOS_EXTRA, ARMA_DIBUJO, REGLAS, REGLAS_LIBROS, DANO_CONJURO, NOMBRE_CONJURO, NOMBRE_CONJURO_DESPUES } from './iconosExtra';
+import { GLIFOS, GLIFO_CRUDO, GRUPOS_EXTRA, ARMA_DIBUJO, REGLAS, REGLAS_LIBROS, DANO_CONJURO, NOMBRE_CONJURO, NOMBRE_CONJURO_DESPUES, porNombreCarta } from './iconosExtra';
 
 // Arte vectorial para las cartas: no ocupa espacio, se imprime nítido y no necesita subir nada.
 // Los íconos de Zazu vienen del mazo v11 (generador_carta_v11.html); el resto son emblemas por tipo y escuela.
@@ -102,6 +102,8 @@ export function idDibujo(card) {
     const porClase = { 'Pícaro': 'zazuHero', 'Bárbaro': 'furia', Guerrero: 'espada', Mago: 'libro', 'Clérigo': 'simbolo', Druida: 'hoja', Bardo: 'musica', 'Paladín': 'escudo-arma', Explorador: 'arco', Monje: 'puno', Hechicero: 'dragon', Brujo: 'espiral' };
     return porClase[card.costSub] || porLibros(card.costSub || '') || 'zazuHero';
   }
+  // Nombres concretos con su dibujo (Imagen Múltiple: tres figuras, Contrahechizo: magia tachada…)
+  if (card.kind !== 'weapon') { const pn = porNombreCarta(card.name); if (pn && GLIFOS[pn]) return pn; }
   if (card.kind === 'weapon') {
     const id = String(card.key).replace(/^wpn_/, '');
     if (ARMA_DIBUJO[id]) return ARMA_DIBUJO[id];
@@ -126,9 +128,115 @@ export function idDibujo(card) {
   return { species: 'raza', class: 'clase', subclass: 'subclase', feat: 'dote', background: 'dote' }[card.kind] || 'extra';
 }
 
+// ---------- Cartas con el mismo tema, dibujos distintos
+// Muchas cartas de un mismo mazo caen en el mismo glifo (todo lo radiante es un sol). Para que no se repitan, cada
+// carta compone su dibujo: el glifo del tema + un acento pequeño que dice algo de la carta (Destello Protector:
+// luz + escudo; Palabra Radiante: luz + bocadillo), un tono y un motivo de fondo que salen de su nombre.
+
+// Cartas concretas: [glifo principal, acento]
+const COMPUESTO = {
+  'resplandor del alba': ['sol', 'montana'], 'destello protector': ['radiante', 'escudo'], 'destello mejorado': ['radiante', 'corona'],
+  'palabra radiante': ['radiante', 'bocadillo'], 'rayo guía': ['radiante', 'diana'], 'llama sagrada': ['radiante', 'fuego'],
+  'orientación': ['sol', 'brujula'], 'bendición': ['sol', 'simbolo'], 'levantar maldición': ['sol', 'cadena'],
+  'corona de luz': ['radiante', 'corona'], 'rayo de sol': ['sol', 'diana'], 'resplandor solar': ['sol', 'estrella'],
+  'guardián de la fe': ['radiante', 'fortaleza'], 'favor divino': ['radiante', 'espada'], 'manto del cruzado': ['radiante', 'escudo-arma'],
+  'rayo de luna': ['luna', 'radiante'], 'chispa estelar': ['estrella', 'radiante'], 'conjurar celestial': ['radiante', 'alas'],
+  'disipar el bien y el mal': ['simbolo', 'antimagia'], 'santificar': ['simbolo', 'escudo'], 'prohibición': ['antimagia', 'escudo'],
+  'aura sagrada': ['simbolo', 'radiante'], 'curación en masa': ['corazon', 'trio'], 'insecto gigante': ['insectos', 'garra'],
+  'transporte vegetal': ['arbol', 'portal'], 'tsunami': ['ola', 'trueno'],
+};
+// Palabras del nombre → acento (el primero que no sea el mismo glifo)
+const ACENTOS = [
+  [/escud|protec|guard|defens|salvaguard|custodi|baluarte|resisten/i, 'escudo'],
+  [/palabra|habla|voz|mensaje|idioma|lengu|susurr|orden|recado|sugesti|labia|burla/i, 'bocadillo'],
+  [/gu[ií]a|orientaci|camino|rastro|localiz|encontrar/i, 'brujula'],
+  [/alba|amanecer|solar|sol|d[ií]a/i, 'sol'],
+  [/mayor|mejorad|superior|suprem|[ée]pic|maestr|perfect/i, 'corona'],
+  [/masa|grupo|compart|t[aá]ndem|duplic/i, 'trio'],
+  [/llama|fuego|ardient|abras|incendi/i, 'fuego'],
+  [/cura|sana|vida|restaura|revivi|resurrec|salvar/i, 'corazon'],
+  [/golpe|ataque|arma|cuchilla|combate|guerra|batalla/i, 'espada'],
+  [/muert|no muerto|difunto|alma/i, 'calavera'],
+  [/ojo|visi[oó]n|ver|detect|sentido|percep/i, 'ojo'],
+  [/paso|movimiento|zancada|salt|veloz|r[aá]pid|correr/i, 'botas'],
+  [/tormenta|rel[aá]mpago|electri/i, 'rayo'],
+  [/trueno|atronad|palmada/i, 'trueno'],
+  [/hielo|fr[ií]o|escarcha|congel/i, 'frio'],
+  [/estrell|estelar|c[oó]smic|constelaci/i, 'estrella'],
+  [/mente|ps[ií]q|telep|telequin|pensamiento/i, 'psiquico'],
+  [/maldici|atadura|inmoviliz|aprisiona/i, 'cadena'],
+  [/bendic|sagrad|divin|celestial|santific|devoci/i, 'simbolo'],
+  [/invoca|conjurar|portal|teletrans|plano/i, 'portal'],
+  [/venen|t[oó]xic|enferm/i, 'veneno'],
+  [/agua|mar|marea|oce[aá]n|acu[aá]t/i, 'ola'],
+  [/piedra|tierra|terremoto|monta/i, 'montana'],
+  [/planta|espina|enred|vegetal|[aá]rbol|ramas|ra[ií]ces/i, 'enredadera'],
+  [/sombr|oscur|noche|sue[nñ]o|dormir/i, 'luna'],
+  [/tiempo|presciencia|instinto|acelerar|ralentiz/i, 'reloj'],
+  [/m[uú]sica|canci[oó]n|danza|inspiraci/i, 'musica'],
+  [/viento|nube|niebla|aire|gas/i, 'nube'],
+  [/bestia|animal|salvaje|forma/i, 'garra'],
+  [/drac|drag[oó]n/i, 'dragon'],
+  [/suerte|azar|caos/i, 'dado'],
+  [/cazador|presa|enemigo|cr[ií]tico|preciso/i, 'diana'],
+  [/furia|ira|frenes/i, 'furia'],
+  [/ilusi|fantas|espejism|imagen|enga/i, 'mascara'],
+  [/hechiz|encant|seduc|majestad|presencia|domin/i, 'corona'],
+  [/libro|conjuro|m[aá]gi|arcan|ritual|hechicer/i, 'libro'],
+];
+const semilla = (t) => { let h = 2166136261; for (const ch of String(t || '')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+// Gira el tono de un color #rrggbb
+function girarTono(hex, grados) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m || !grados) return hex;
+  const n = parseInt(m[1], 16); let r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b); let h = 0; const l = (max + min) / 2; const d = max - min;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + grados + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m0 = l - c / 2;
+  [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return `#${[r, g, b].map((v) => Math.round((v + m0) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+// Motivos de fondo (detrás del glifo), en el color del aro
+const MOTIVOS = [
+  (c) => `<circle cx="60" cy="45" r="33" fill="none" stroke="${c}" stroke-width="0.8" stroke-dasharray="2 4" opacity="0.6"/>`,
+  (c) => `<g stroke="${c}" stroke-width="0.7" opacity="0.35">${Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6; return `<path d="M${60 + 22 * Math.cos(a)} ${45 + 22 * Math.sin(a)}L${60 + 44 * Math.cos(a)} ${45 + 44 * Math.sin(a)}"/>`; }).join('')}</g>`,
+  (c) => `<circle cx="60" cy="45" r="36" fill="none" stroke="${c}" stroke-width="0.8" opacity="0.5"/><circle cx="60" cy="45" r="30" fill="none" stroke="${c}" stroke-width="0.5" opacity="0.4"/>`,
+  (c, s) => `<g fill="${c}" opacity="0.55">${Array.from({ length: 9 }, (_, i) => { const x = 8 + ((s >>> (i % 16)) * 37 + i * 29) % 104; const y = 6 + ((s >>> ((i + 5) % 16)) * 23 + i * 17) % 78; return `<circle cx="${x}" cy="${y}" r="${i % 3 ? 0.9 : 1.5}"/>`; }).join('')}</g>`,
+  (c) => `<g stroke="${c}" stroke-width="0.6" opacity="0.22">${Array.from({ length: 10 }, (_, i) => `<path d="M${-20 + i * 16} 90L${20 + i * 16} 0"/>`).join('')}</g>`,
+  (c) => `<polygon points="60,10 90,27 90,63 60,80 30,63 30,27" fill="none" stroke="${c}" stroke-width="0.8" opacity="0.45"/>`,
+  (c) => `<circle cx="60" cy="45" r="34" fill="none" stroke="${c}" stroke-width="0.6" opacity="0.45"/><g stroke="${c}" stroke-width="1.4" opacity="0.6">${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4 + 0.39; return `<path d="M${60 + 31 * Math.cos(a)} ${45 + 31 * Math.sin(a)}L${60 + 37 * Math.cos(a)} ${45 + 37 * Math.sin(a)}"/>`; }).join('')}</g>`,
+  (c) => `<path d="M22 20Q60 2 98 20M22 70Q60 88 98 70" fill="none" stroke="${c}" stroke-width="0.9" opacity="0.5"/>`,
+];
+/** Acento de una carta: el de su nombre que no repite el glifo principal. */
+function acentoDe(nombre, principal) {
+  const n = String(nombre || '').toLowerCase().trim();
+  if (COMPUESTO[n]) return COMPUESTO[n][1];
+  const a = ACENTOS.find(([re, id]) => id !== principal && GLIFO_CRUDO[id] && re.test(n));
+  return a ? a[1] : null;
+}
+function componer(principal, acento, s) {
+  const { c1, c2, g } = GLIFO_CRUDO[principal];
+  const tono = girarTono(c1, ((s % 7) - 3) * 12);
+  const cx = 42 + (s % 5) * 4, cy = 40 + ((s >>> 3) % 4) * 5;
+  const motivo = MOTIVOS[(s >>> 5) % MOTIVOS.length](c2, s);
+  // El glifo queda centrado; el acento va como insignia dentro de la zona que se ve en cualquier marco
+  // (la ventana del arte recorta el dibujo según su forma: arriba y abajo en las anchas, a los lados en las altas)
+  const k = acento ? 0.94 : 1; const dx = 0;
+  const ac = acento && GLIFO_CRUDO[acento];
+  const insignia = ac ? `<g transform="translate(87 59) scale(0.3) translate(-60 -45)"><circle cx="60" cy="45" r="40" fill="#0B0710" fill-opacity="0.88" stroke="${ac.c2}" stroke-width="3.5"/>${ac.g}</g>` : '';
+  return `<svg viewBox="0 0 120 90"><defs><radialGradient id="gc" cx="${cx}%" cy="${cy}%" r="62%"><stop offset="0%" stop-color="${tono}" stop-opacity="0.68"/><stop offset="100%" stop-color="#0B0710"/></radialGradient></defs><rect width="120" height="90" fill="url(#gc)"/>${motivo}<g transform="translate(${60 + dx} 45) scale(${k}) translate(-60 -45)">${g}</g>${insignia}</svg>`;
+}
+
 // Dibujo automático para una carta según su tipo, arma, daño o nombre
 export function vectorArt(card) {
-  const id = idDibujo(card);
-  const svg = V11[id] || GLIFOS[id]?.svg || EMBLEMAS[id] || EMBLEMAS['Conjuración'];
-  return unico(svg);
+  const id0 = idDibujo(card);
+  const nombre = String(card?.name || '').toLowerCase().trim();
+  const id = COMPUESTO[nombre]?.[0] || id0;
+  // Los dibujos propios de Zazu, los retratos y los emblemas de escuela van tal cual
+  if (V11[id] || card?.kind === 'hero' || POR_CARTA[card?.key] || !GLIFO_CRUDO[id]) {
+    return unico(V11[id] || GLIFOS[id]?.svg || EMBLEMAS[id] || EMBLEMAS['Conjuración']);
+  }
+  return unico(componer(id, card.kind === 'weapon' ? null : acentoDe(nombre, id), semilla(card.name || card.key)));
 }

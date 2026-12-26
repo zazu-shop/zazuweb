@@ -161,7 +161,7 @@ export const SPECIES = {
 };
 
 export { CLASSES, SLOTS, PACT, ASI_LEVELS, SPELLS_KNOWN } from './dndClases';
-export { FEATS, featById, ORIGIN_FEATS, originFeatById } from './dndDotes';
+export { FEATS, featById, ORIGIN_FEATS, originFeatById, ORIGEN_EN_MEJORA, ORIGEN_REPETIBLE, REPETIBLES, REQUISITOS_DOTE, textoRequisito, TIPOS_ADEPTO } from './dndDotes';
 
 // ---------------------------------------------------------------------------
 // CONJUROS (selección del SRD 5.2)
@@ -337,20 +337,33 @@ export const MASTERY_TEXT = {
   Slow: 'al impactar, su velocidad baja 10 pies',
 };
 
+// Idiomas (PHB 2024): todos saben Común y eligen 2 de los estándar; los raros solo si un rasgo lo dice
+export const IDIOMAS_ESTANDAR = ['Lenguaje de Señas Común', 'Dracónico', 'Enano', 'Élfico', 'Gigante', 'Gnomo', 'Goblin', 'Mediano', 'Orco'];
+// Raros (PHB 2024): solo si un rasgo los da o el DM lo permite. Primordial incluye acuano, aurano, ígneo y terrano.
+// Druídico y Jerga de Ladrones son los de Druida y Pícaro (sus clases ya los dan).
+export const IDIOMAS_RAROS = ['Abisal', 'Celestial', 'Dialecto de las Profundidades', 'Druídico', 'Infernal', 'Infracomún', 'Jerga de Ladrones', 'Primordial', 'Silvano'];
+// World of Warcraft (su libro reemplaza las tablas del Manual): sabes Común (Alianza) u Orco (Horda) y eliges de su tabla
+export const IDIOMAS_WOW = {
+  alianza: ['Lenguaje de Señas Común', 'Darnassiano', 'Dracónico', 'Draenei', 'Enano', 'Gnomo', "Hara'ni", 'Pandaren', 'Thalassiano'],
+  horda: ['Lenguaje de Señas Orco', 'Dracónico', 'Goblin', 'Renegado', "Hara'ni", 'Pandaren', 'Shalassiano', 'Taur-ahe', 'Thalassiano', 'Vulpera', 'Zandali'],
+  raros: ['Cifras de los Primeros', 'Druídico', 'Eredun', 'Fúrbolg', 'Jerga de Ladrones', 'Kalimag', 'Nathrezim', 'Nazja', 'Nerglish', 'Nerubiano', 'Ogro', 'Qiraji', "Shath'Yar", 'Titán', 'Vrykul'],
+};
+
 export const ARMORS = {
   ninguna: { name: 'Sin armadura', base: 10, dexMax: 99 },
-  acolchada: { name: 'Acolchada', base: 11, dexMax: 99, type: 'Ligera' },
+  // fuerza: Fuerza mínima (si no la tienes, −10 pies de velocidad) · sigilo: Desventaja en Sigilo (PHB 2024)
+  acolchada: { name: 'Acolchada', base: 11, dexMax: 99, type: 'Ligera', sigilo: true },
   cuero: { name: 'Cuero', base: 11, dexMax: 99, type: 'Ligera' },
   tachonado: { name: 'Cuero tachonado', base: 12, dexMax: 99, type: 'Ligera' },
   pieles: { name: 'Pieles', base: 12, dexMax: 2, type: 'Media' },
   camisote: { name: 'Camisote de mallas', base: 13, dexMax: 2, type: 'Media' },
-  escamas: { name: 'Cota de escamas', base: 14, dexMax: 2, type: 'Media' },
+  escamas: { name: 'Cota de escamas', base: 14, dexMax: 2, type: 'Media', sigilo: true },
   coraza: { name: 'Coraza', base: 14, dexMax: 2, type: 'Media' },
-  media: { name: 'Media armadura', base: 15, dexMax: 2, type: 'Media' },
-  anillas: { name: 'Cota de anillas', base: 14, dexMax: 0, type: 'Pesada' },
-  mallas: { name: 'Cota de mallas', base: 16, dexMax: 0, type: 'Pesada' },
-  bandas: { name: 'Bandas', base: 17, dexMax: 0, type: 'Pesada' },
-  placas: { name: 'Placas', base: 18, dexMax: 0, type: 'Pesada' },
+  media: { name: 'Media armadura', base: 15, dexMax: 2, type: 'Media', sigilo: true },
+  anillas: { name: 'Cota de anillas', base: 14, dexMax: 0, type: 'Pesada', sigilo: true },
+  mallas: { name: 'Cota de mallas', base: 16, dexMax: 0, type: 'Pesada', fuerza: 13, sigilo: true },
+  bandas: { name: 'Bandas', base: 17, dexMax: 0, type: 'Pesada', fuerza: 15, sigilo: true },
+  placas: { name: 'Placas', base: 18, dexMax: 0, type: 'Pesada', fuerza: 15, sigilo: true },
 };
 
 export const SKILLS = [

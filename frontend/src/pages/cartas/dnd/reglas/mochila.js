@@ -3,7 +3,7 @@
 // Cuenta el peso de la armadura, el escudo, las armas y todo lo de la mochila contra su capacidad de carga
 // (Fuerza × 15 lb; × 2 si es Grande o tiene Complexión Poderosa). Pasada la capacidad no se puede cargar más.
 // Se guarda en el personaje: ch.mochila = { items: [{ id, ref, nombre, cant, peso, cat, nota, elegir }], inicial }
-import { OBJETOS, PAQUETES, ELEGIBLES, EQUIPO_CLASE, EQUIPO_TRASFONDO, ORO_TRASFONDO_B, PESO_ARMA, PESO_ARMADURA, PESO_ESCUDO, objetoDe, opcionesElegible } from '../datos/equipo';
+import { OBJETOS, PAQUETES, ELEGIBLES, EQUIPO_CLASE, EQUIPO_TRASFONDO, ORO_TRASFONDO_B, PESO_ARMA, PESO_ARMADURA, PESO_ESCUDO, PRECIO_ARMA, PRECIO_ARMADURA, PRECIO_ESCUDO, objetoDe, opcionesElegible } from '../datos/equipo';
 import { WEAPONS, ARMORS, BACKGROUNDS } from '../datos/dndData';
 
 export const mochilaVacia = () => ({ items: [], inicial: null });
@@ -182,3 +182,33 @@ export function equipoInicial(ch, opClase, opTras) {
   });
   return { weapons, armorId, shield, oro, items: items.filter(Boolean) };
 }
+
+// ---------- Vender (PHB 2024: lo usado se vende a la mitad de su precio)
+const EN_PC = { pp: 1000, po: 100, pe: 50, pa: 10, pc: 1 };
+// «25 po» → 2500 pc; «1 po / 20» (munición) → 5 pc cada una
+export function precioEnPc(texto) {
+  const m = String(texto || '').replace(/\./g, '').match(/([\d,]+)\s*(pp|po|pe|pa|pc)(?:\s*\/\s*(\d+))?/i);
+  if (!m) return 0;
+  const n = Number(m[1].replace(',', '.')) * EN_PC[m[2].toLowerCase()];
+  return m[3] ? n / Number(m[3]) : n;
+}
+// Precio del libro de una línea de la mochila (o de algo del baúl con el mismo nombre), en piezas de cobre
+export function precioDe(it) {
+  let ref = it?.ref || '';
+  if (!ref) ref = catalogo().find((c) => n_(c.nombre) === n_(it?.nombre) && c.cat !== 'paquete')?.ref || '';
+  if (ref.startsWith('a:')) return precioEnPc(PRECIO_ARMA[ref.slice(2)]);
+  if (ref.startsWith('r:')) return precioEnPc(PRECIO_ARMADURA[ref.slice(2)]);
+  if (ref === 'escudo') return precioEnPc(PRECIO_ESCUDO);
+  return precioEnPc(objetoDe(ref)?.precio);
+}
+// Piezas de cobre a monedas (en oro, plata y cobre) sumadas a las del baúl
+export function sumarMonedas(monedas = {}, pc) {
+  let resto = Math.max(0, Math.round(pc));
+  const po = Math.floor(resto / 100); resto -= po * 100;
+  const pa = Math.floor(resto / 10); resto -= pa * 10;
+  return { ...monedas, po: (Number(monedas.po) || 0) + po, pa: (Number(monedas.pa) || 0) + pa, pc: (Number(monedas.pc) || 0) + resto };
+}
+export const textoMonedas = (pc) => {
+  const po = Math.floor(pc / 100); const pa = Math.floor((pc % 100) / 10); const c = Math.round(pc % 10);
+  return [po ? `${po.toLocaleString('es')} po` : '', pa ? `${pa} pa` : '', c ? `${c} pc` : ''].filter(Boolean).join(' ') || '0 pc';
+};

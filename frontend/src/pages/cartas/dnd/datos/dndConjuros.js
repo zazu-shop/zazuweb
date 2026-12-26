@@ -10,6 +10,8 @@ const s = (id, name, lvl, esc, t, r, d, cls, c, desc, right, extra = {}) => ({
   id, name, lvl, school: ESC[esc], t, r, d, cls: [...cls].map((x) => L[x]), c, desc, right, ...extra,
 });
 const RIT = { ritual: true };
+// No están en el Manual 2024 (Xanathar y Tasha): solo salen con «Libros de 2014» activo, y nunca en la Liga
+const LIB_2014 = { libro: '2014' };
 
 export const MAS_CONJUROS = [
   // ======================================================== TRUCOS
@@ -76,8 +78,8 @@ export const MAS_CONJUROS = [
   s('golpe-atronador', 'Golpe Atronador', 1, 'Ev', 'BA', 'Personal', 'Instant.', 'P', 'V', 'Al impactar: <b>+2d6 de trueno</b> y salvación de FUE <b>CD {spellDC}</b> o lo empujas 10 pies y cae Derribado.', '+2d6 trueno'),
   s('sirviente-invisible', 'Sirviente Invisible', 1, 'Co', '1A', '60 pies', '1 hora', 'BKW', 'V, S, M', 'Una fuerza invisible hace tareas simples que le ordenes.', 'Sirviente', RIT),
   s('saeta-bruja', 'Saeta Bruja', 1, 'Ev', '1A', '60 pies', 'Conc. 1 min', 'SKW', 'V, S, M', 'Ataque <b>+{spellAtk}</b>: <b>2d12 de rayo</b>; cada turno, con BA, <b>1d12</b> automático al mismo objetivo.', '2d12 rayo'),
-  s('golpe-colerico', 'Golpe Colérico', 1, 'Ev', 'BA', 'Personal', 'Instant.', 'P', 'V', 'Al impactar: <b>+1d6 psíquico</b> y salvación de SAB <b>CD {spellDC}</b> o queda <b>Asustado</b> 1 min.', '+1d6 psíq.'),
-  s('descarga-caotica', 'Descarga Caótica', 1, 'Ev', '1A', '120 pies', 'Instant.', 'S', 'V, S', 'Ataque <b>+{spellAtk}</b>: <b>2d8 + 1d6</b> de un tipo al azar; si los d8 salen iguales, salta a otra criatura.', '2d8+1d6'),
+  s('golpe-colerico', 'Golpe Colérico', 1, 'Ev', 'BA', 'Personal', 'Instant.', 'P', 'V', 'Al impactar: <b>+1d6 necrótico</b> y salvación de SAB <b>CD {spellDC}</b> o queda <b>Asustado</b> 1 min. +1d6 por nivel de espacio superior.', '+1d6 necro'),
+  s('descarga-caotica', 'Descarga Caótica', 1, 'Ev', '1A', '120 pies', 'Instant.', 'S', 'V, S', 'Ataque <b>+{spellAtk}</b>: <b>2d8 + 1d6</b> de un tipo al azar; si los d8 salen iguales, salta a otra criatura.', '2d8+1d6', LIB_2014),
   // ======================================================== NIVEL 2
   s('alterar-propio', 'Alterar el Propio Aspecto', 2, 'Tr', '1A', 'Personal', 'Conc. 1 h', 'SW', 'V, S', 'Te adaptas al agua (nadar y respirar), cambias tu apariencia o tus manos se vuelven armas naturales (<b>1d6</b>, mágicas).', 'Forma'),
   s('mensajero-animal', 'Mensajero Animal', 2, 'En', '1A', '30 pies', '24 horas', 'BDR', 'V, S, M', 'Un animal diminuto lleva un mensaje de 25 palabras a un lugar que describas.', 'Mensaje', RIT),
@@ -142,7 +144,7 @@ export const MAS_CONJUROS = [
   s('llamar-relampago', 'Llamar al Relámpago', 3, 'Co', '1A', '120 pies', 'Conc. 10 min', 'D', 'V, S', 'Aparece una nube de tormenta. Al lanzarlo, y con una acción mágica en tus turnos siguientes, haces caer un rayo en un punto: criaturas a 5 pies hacen salvación de DES <b>CD {spellDC}</b>, <b>3d10 de rayo</b> (mitad si superan).', '3d10 rayo'),
   s('clarividencia', 'Clarividencia', 3, 'Ad', '10 min', '1 milla', 'Conc. 10 min', 'BCSW', 'V, S, M', 'Creas un sensor invisible en un lugar conocido y ves u oyes a través de él.', 'Espiar'),
   s('conjurar-animales', 'Conjurar Animales', 3, 'Co', '1A', '60 pies', 'Conc. 10 min', 'DR', 'V, S', 'Una manada espectral te acompaña: quien empiece o pase cerca hace salvación de DES <b>CD {spellDC}</b> o <b>3d10 cortante</b>.', '3d10 cort.'),
-  s('conjurar-andanada', 'Conjurar Andanada', 3, 'Co', '1A', 'Cono 60 pies', 'Instant.', 'R', 'V, S, M', 'Lanzas una lluvia de munición: salvación de DES <b>CD {spellDC}</b>, <b>5d8</b> del tipo del arma.', '5d8'),
+  s('conjurar-andanada', 'Conjurar Andanada', 3, 'Co', '1A', 'Cono 60 pies', 'Instant.', 'R', 'V, S, M', 'Lanzas una lluvia de armas espectrales: salvación de DES <b>CD {spellDC}</b>, <b>5d8 de fuerza</b>; mitad si superan. +1d8 por nivel de espacio superior.', '5d8 fuerza'),
   s('crear-comida', 'Crear Comida y Agua', 3, 'Co', '1A', '30 pies', 'Instant.', 'CP', 'V, S', 'Comida y agua para <b>15 personas</b> durante 24 horas.', 'Comida'),
   s('manto-cruzado', 'Manto del Cruzado', 3, 'Ev', '1A', 'Personal', 'Conc. 1 min', 'P', 'V', 'Aura de 30 pies: tus aliados hacen <b>+1d4 radiante</b> con sus ataques con arma.', '+1d4 rad.'),
   s('luz-dia', 'Luz del Día', 3, 'Ev', '1A', '60 pies', '1 hora', 'CDPRS', 'V, S', 'Esfera de 60 pies de <b>luz solar</b> que disipa la oscuridad mágica de nivel 3 o menor.', 'Luz solar'),
@@ -170,7 +172,7 @@ export const MAS_CONJUROS = [
   s('ralentizar', 'Ralentizar', 3, 'Tr', '1A', '120 pies', 'Conc. 1 min', 'BSW', 'V, S, M', 'Hasta 6 criaturas: salvación de SAB <b>CD {spellDC}</b> o −2 a CA y DES, mitad de velocidad y sin reacciones.', 'Lento'),
   s('hablar-muertos', 'Hablar con los Muertos', 3, 'Ni', '1A', '10 pies', '10 min', 'BCW', 'V, S, M', 'Un cadáver responde hasta 5 preguntas con lo que sabía en vida.', '5 preguntas'),
   s('hablar-plantas', 'Hablar con las Plantas', 3, 'Tr', '1A', 'Personal', '10 min', 'BDR', 'V, S', 'Te comunicas con las plantas a 30 pies y puedes pedirles que se aparten.', 'Plantas'),
-  s('mortaja-espiritual', 'Mortaja Espiritual', 3, 'Ni', 'BA', 'Personal', 'Conc. 1 min', 'CPKW', 'V, S', 'Tus ataques hacen <b>+1d8</b> radiante, necrótico o de frío, y los enemigos a 10 pies pierden 10 pies de velocidad.', '+1d8'),
+  s('mortaja-espiritual', 'Mortaja Espiritual', 3, 'Ni', 'BA', 'Personal', 'Conc. 1 min', 'CPKW', 'V, S', 'Tus ataques hacen <b>+1d8</b> radiante, necrótico o de frío, y los enemigos a 10 pies pierden 10 pies de velocidad.', '+1d8', LIB_2014),
   s('nube-apestosa', 'Nube Apestosa', 3, 'Co', '1A', '90 pies', 'Conc. 1 min', 'BSW', 'V, S, M', 'Esfera de 20 pies: salvación de CON <b>CD {spellDC}</b> o queda <b>Envenenado</b> y pierde su acción.', 'Envenenado'),
   s('invocar-feerico', 'Invocar Feérico', 3, 'Co', '1A', '90 pies', 'Conc. 1 h', 'DRKW', 'V, S, M', 'Un espíritu feérico (furioso, alegre o travieso) lucha a tu lado.', 'Aliado'),
   s('invocar-no-muerto', 'Invocar No Muerto', 3, 'Ni', '1A', '90 pies', 'Conc. 1 h', 'KW', 'V, S, M', 'Un espíritu no muerto (fantasmal, pútrido o esquelético) lucha a tu lado.', 'Aliado'),
@@ -233,7 +235,7 @@ export const MAS_CONJUROS = [
   s('comunion-naturaleza', 'Comunión con la Naturaleza', 5, 'Ad', '1 min', 'Personal', 'Instant.', 'DR', 'V, S', 'Conoces el terreno, aguas, plantas, criaturas y peligros a 3 millas.', 'Conocimiento', RIT),
   s('cono-frio', 'Cono de Frío', 5, 'Ev', '1A', 'Cono 60 pies', 'Instant.', 'DSW', 'V, S, M', 'Salvación de CON <b>CD {spellDC}</b>: <b>8d8 de frío</b>; mitad si superan.', '8d8 frío'),
   s('conjurar-elemental', 'Conjurar Elemental', 5, 'Co', '1A', '60 pies', 'Conc. 10 min', 'DW', 'V, S', 'Un espíritu elemental en un punto: Apresa y hace <b>8d8</b> del tipo elegido a quien esté a 5 pies.', '8d8'),
-  s('conjurar-descarga', 'Conjurar Descarga', 5, 'Co', '1A', 'Personal', 'Instant.', 'R', 'V, S, M', 'Lluvia de munición en un cilindro de 40 pies: salvación de DES <b>CD {spellDC}</b>, <b>8d8</b> del tipo del arma.', '8d8'),
+  s('conjurar-descarga', 'Conjurar Descarga', 5, 'Co', '1A', 'Personal', 'Instant.', 'R', 'V, S, M', 'Lluvia de armas espectrales en un cilindro de 40 pies: salvación de DES <b>CD {spellDC}</b>, <b>8d8 de fuerza</b>; mitad si superan.', '8d8 fuerza'),
   s('contactar-otro-plano', 'Contactar con Otro Plano', 5, 'Ad', '1 min', 'Personal', '1 min', 'KW', 'V', 'Haces 5 preguntas a una entidad extraplanar; con INT CD 15 evitas <b>6d6 psíquico</b>.', '5 preguntas', RIT),
   s('contagio', 'Contagio', 5, 'Ni', '1A', 'Toque', '7 días', 'CD', 'V, S', 'Salvación de CON <b>CD {spellDC}</b>: <b>11d8 necrótico</b> y queda Envenenado, con Desventaja en una característica.', '11d8 necro'),
   s('creacion', 'Creación', 5, 'Il', '1 min', '30 pies', 'Especial', 'SW', 'V, S, M', 'Creas un objeto no vivo de materia vegetal o mineral de hasta un cubo de 5 pies.', 'Crear'),
@@ -241,7 +243,7 @@ export const MAS_CONJUROS = [
   s('disipar-bien-mal', 'Disipar el Bien y el Mal', 5, 'Ab', '1A', 'Personal', 'Conc. 1 min', 'CP', 'V, S, M', 'Celestiales, elementales, feéricos, infernales y muertos vivientes tienen Desventaja al atacarte. Puedes terminarlo para: <b>romper un encantamiento</b> (quitar Hechizado, Asustado o posesión a una criatura que toques) o <b>expulsar</b> a una de esas criaturas (salvación de CAR CD {spellDC} o vuelve a su plano).', 'Protección'),
   s('dominar-persona', 'Dominar Persona', 5, 'En', '1A', '60 pies', 'Conc. 1 min', 'BSW', 'V, S', 'Un humanoide hace salvación de SAB <b>CD {spellDC}</b> o lo controlas.', 'Control'),
   s('ensueno', 'Ensueño', 5, 'Il', '1 min', 'Especial', '8 horas', 'BKW', 'V, S, M', 'Entras en los sueños de alguien para hablarle o darle una pesadilla (<b>3d6 psíquico</b>).', 'Sueño'),
-  s('golpe-flamigero', 'Golpe Flamígero', 5, 'Ev', '1A', '60 pies', 'Instant.', 'C', 'V, S, M', 'Columna de 10 pies: salvación de DES <b>CD {spellDC}</b>, <b>5d10</b> de fuego y radiante; mitad si superan.', '5d10'),
+  s('golpe-flamigero', 'Golpe Flamígero', 5, 'Ev', '1A', '60 pies', 'Instant.', 'C', 'V, S, M', 'Columna de 10 pies de radio: salvación de DES <b>CD {spellDC}</b>, <b>5d6 de fuego</b> y <b>5d6 radiante</b>; mitad si superan. Ambos +1d6 por nivel de espacio superior.', '5d6 + 5d6'),
   s('geas', 'Geas', 5, 'En', '1 min', '60 pies', '30 días', 'BCDPW', 'V', 'Salvación de SAB <b>CD {spellDC}</b> o queda obligado a cumplir una orden; si la incumple, <b>5d10 psíquico</b>.', 'Orden'),
   s('restauracion-mayor', 'Restauración Mayor', 5, 'Ab', '1A', 'Toque', 'Instant.', 'BCDPR', 'V, S, M', 'Quitas agotamiento, hechizos, petrificación, maldiciones o reducciones de características o PG máximos.', 'Restaura'),
   s('santificar', 'Santificar', 5, 'Ab', '24 h', 'Toque', 'Permanente', 'C', 'V, S, M', 'Consagras un área: ciertos tipos de criatura no pueden entrar y le das un efecto extra.', 'Lugar sagrado'),
@@ -356,7 +358,7 @@ export const MAS_CONJUROS = [
   s('aprisionamiento', 'Aprisionamiento', 9, 'Ab', '1 min', '30 pies', 'Hasta disiparlo', 'KW', 'V, S, M', 'Salvación de SAB <b>CD {spellDC}</b> o queda atrapada para siempre (cadenas, sueño, prisión…).', 'Prisión'),
   s('curar-masa', 'Curación en Masa', 9, 'Ab', '1A', '60 pies', 'Instant.', 'C', 'V, S', 'Repartes <b>700 PG</b> entre las criaturas que elijas y les quitas condiciones.', '700 PG'),
   s('lluvia-meteoros', 'Lluvia de Meteoros', 9, 'Ev', '1A', '1 milla', 'Instant.', 'SW', 'V, S', 'Cuatro esferas de 40 pies: salvación de DES <b>CD {spellDC}</b>, <b>20d6 de fuego + 20d6 contundente</b>.', '40d6'),
-  s('palabra-curar', 'Palabra de Poder: Curar', 9, 'En', '1A', '60 pies', 'Instant.', 'BC', 'V', 'Una criatura recupera <b>todos sus PG</b> y se le quitan varias condiciones.', 'PG máx.'),
+  s('palabra-curar', 'Palabra de Poder: Curar', 9, 'En', '1A', '60 pies', 'Instant.', 'BC', 'V', 'Una criatura recupera <b>todos sus PG</b> y deja de estar Asustada, Aturdida, Envenenada, Hechizada y Paralizada; si estaba Derribada, puede levantarse con su Reacción.', 'PG máx.'),
   s('palabra-matar', 'Palabra de Poder: Matar', 9, 'En', '1A', '60 pies', 'Instant.', 'BSKW', 'V', 'Si tiene 100 PG o menos, muere; si no, recibe <b>12d12 psíquico</b>.', 'Muerte'),
   s('muro-prismatico', 'Muro Prismático', 9, 'Ab', '1A', '60 pies', '10 min', 'BW', 'V, S', 'Un muro de 7 capas de colores, cada una con su efecto y su forma de destruirla.', 'Muro'),
   s('cambiar-forma', 'Cambiar de Forma', 9, 'Tr', '1A', 'Personal', 'Conc. 1 h', 'DW', 'V, S, M', 'Te transformas en cualquier criatura de VD igual o menor a tu nivel, y puedes cambiar cada turno.', 'Forma'),

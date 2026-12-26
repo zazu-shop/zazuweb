@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { buildDeck } from '../reglas/dndCalc';
 import { SELLO_CLASE } from '../../comun/componentes/Carta';
 import { leerEstado } from '../mazo/estadoPartida';
+import { nivelPorXp } from '../reglas/baul';
 
 // «PG 12/31 · 2 espacios gastados · Concentrado en Bendición»
 function lineaPartida(id, hpMax) {
@@ -18,6 +19,16 @@ function lineaPartida(id, hpMax) {
   if (e.conc?.name) partes.push(`concentrado en ${e.conc.name}`);
   if ((e.activos || []).length) partes.push(`${e.activos.length} efecto${e.activos.length > 1 ? 's' : ''} activo${e.activos.length > 1 ? 's' : ''}`);
   return partes.length ? { texto: partes.join(' · '), herido: hp < hpMax } : { texto: `PG ${hpMax}/${hpMax} · descansado`, herido: false };
+}
+
+// El nivel debe ir con la experiencia del baúl (tabla del PHB 2024). Sin XP anotada (por hitos) no se avisa.
+function avisoXp(c, nivel) {
+  const xp = Number(c.baul?.xp) || 0;
+  if (!xp || !nivel) return '';
+  const n = nivelPorXp(xp);
+  if (n > nivel) return `Con ${xp.toLocaleString('es')} XP ya puede ser nivel ${n}: súbelo desde el baúl.`;
+  if (n < nivel) return `Es nivel ${nivel} pero su baúl tiene ${xp.toLocaleString('es')} XP (nivel ${n}). Revisa la experiencia o el nivel.`;
+  return '';
 }
 
 export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false }) {
@@ -35,6 +46,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
       sello: SELLO_CLASE[c.classId] || SELLO_CLASE.propia,
       estado: c.cloudId ? (c.dirty ? ['Cambios sin guardar', 'aviso'] : ['En tu cuenta', 'ok']) : ['Solo en este navegador', 'local'],
       partida: d ? lineaPartida(c.id, d.hp) : null,
+      xp: d ? avisoXp(c, d.lvlTotal || d.lvl) : '',
     };
   }), [personajes]);
 
@@ -64,6 +76,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
               <h5>{x.c.name || 'Sin nombre'}</h5>
               <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}</p>
               {x.partida && <p className={`zmp-partida${x.partida.herido ? ' is-herido' : ''}`}>{x.partida.texto}</p>}
+              {x.xp && <p className="zmp-partida is-herido" role="note">{x.xp}</p>}
               <div className="zmp-botones">
                 {onMesaCon && <button className="zc-btn zc-btn-gold zmp-mesa" onClick={() => onMesaCon(x.c.id)} title="Unirte a la mesa de tu DM con este personaje">Jugar en una mesa</button>}
                 <button className={`zc-btn ${onMesaCon ? 'zc-btn-ghost' : 'zc-btn-gold'}`} onClick={() => onJugar(x.c.id)} title="Abrir su mazo de cartas">{onMesaCon ? 'Su mazo' : 'Jugar'}</button>

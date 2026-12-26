@@ -4,6 +4,7 @@
 // Web Audio: no hay archivos de audio ni tráfico. Cada jugador la oye en su equipo; el volumen y el silencio se
 // guardan en este navegador. Fuera de la mesa no suena.
 import { useSyncExternalStore } from 'react';
+import { armarTemas, ritmoDe } from './temasExtra';
 
 const CLAVE = 'zazu_musica';
 const leerPref = () => { try { const v = JSON.parse(localStorage.getItem(CLAVE)); return { on: v?.on !== false, vol: Number.isFinite(v?.vol) ? v.vol : 0.4 }; } catch { return { on: true, vol: 0.4 }; } };
@@ -60,6 +61,9 @@ const PERC = {
   k: (b, t) => tono(b, t, 150, 0.14, { w: 'sine', v: 0.35, rel: 0.1, slide: 40 }),
   s: (b, t) => soplo(b, t, 0.11, { v: 0.12, f: 1500 }),
   h: (b, t) => soplo(b, t, 0.03, { v: 0.035, f: 7000 }),
+  t: (b, t) => tono(b, t, 120, 0.16, { w: 'triangle', v: 0.3, rel: 0.12, slide: 70 }), // tambor de piel
+  c: (b, t) => tono(b, t, 1100, 0.03, { w: 'p12', v: 0.05, rel: 0.02 }), // bloque de madera
+  y: (b, t) => { tono(b, t, 1760, 0.22, { w: 'p12', v: 0.045, rel: 0.18 }); tono(b, t, 2637, 0.16, { w: 'sine', v: 0.03, rel: 0.12 }); soplo(b, t, 0.03, { v: 0.06, f: 4000 }); }, // yunque
 };
 // Capas continuas (viento, olas, retumbo, zumbido): ruido u ondas con un vaivén lento
 function capa(bus, tipo, v) {
@@ -71,7 +75,7 @@ function capa(bus, tipo, v) {
   } else {
     const s = ctx.createBufferSource(); s.buffer = ruido; s.loop = true;
     const fi = ctx.createBiquadFilter();
-    const cfg = { viento: ['bandpass', 650, 0.9, 0.07], olas: ['lowpass', 480, 0.5, 0.11], retumbo: ['lowpass', 110, 0.8, 0.3] }[tipo];
+    const cfg = { viento: ['bandpass', 650, 0.9, 0.07], olas: ['lowpass', 480, 0.5, 0.11], retumbo: ['lowpass', 110, 0.8, 0.3], lluvia: ['highpass', 2600, 0.4, 0.04] }[tipo];
     fi.type = cfg[0]; fi.frequency.value = cfg[1]; fi.Q.value = cfg[2];
     s.connect(fi); fi.connect(g); s.start(); nodos.push(s);
     lfo(cfg[3], v * 0.85, g.gain);
@@ -89,10 +93,15 @@ const EVENTO = {
   chispa: (b, t) => tono(b, t, hz(['C6', 'D6', 'E6', 'F#6', 'G#6', 'A#6'][Math.floor(Math.random() * 6)]), 0.07, { w: 'p12', v: 0.035, conEco: true }),
   crepita: (b, t) => { const n = 3 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) soplo(b, t + Math.random() * 0.35, 0.012, { v: 0.08, f: 2500 }); },
   murmullo: (b, t) => { for (let i = 0; i < 5; i++) tono(b, t + i * 0.11, 170 + Math.random() * 90, 0.09, { w: 'p50', v: 0.012 }); },
+  trueno: (b, t) => { soplo(b, t, 2.6, { v: 0.28, tipo: 'lowpass', f: 420, f2: 50 }); soplo(b, t + 0.05, 0.25, { v: 0.12, tipo: 'lowpass', f: 1500, f2: 300 }); },
+  campana: (b, t) => { const f = [523, 587, 440][Math.floor(Math.random() * 3)]; tono(b, t, f, 2.2, { w: 'sine', v: 0.06, rel: 2, conEco: true }); tono(b, t, f * 2.76, 1.2, { w: 'sine', v: 0.02, rel: 1.1 }); },
+  rana: (b, t) => { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tono(b, t + i * 0.16, 140 + Math.random() * 30, 0.1, { w: 'p50', v: 0.05, slide: 220 }); },
+  cuervo: (b, t) => { for (let i = 0; i < 2; i++) { tono(b, t + i * 0.32, 760, 0.18, { w: 'p50', v: 0.03, slide: 520 }); soplo(b, t + i * 0.32, 0.16, { v: 0.03, tipo: 'bandpass', f: 1200, q: 2 }); } },
+  cadena: (b, t) => { for (let i = 0; i < 4; i++) tono(b, t + i * 0.07 + Math.random() * 0.03, 2400 + Math.random() * 900, 0.04, { w: 'p12', v: 0.025, rel: 0.03 }); },
 };
 
 // ---------- Las situaciones
-const TEMAS = {
+const TEMAS_ORIG = {
   pueblo: { nombre: 'Pueblo o ciudad', que: 'Melodía alegre con arpegios y murmullo de gente.', grupo: 'escenas', bpm: 112,
     voces: [
       { w: 'p25', v: 0.07, n: 'E5 . G5 . C6 . G5 E5 | F5 . A5 . G5 . E5 . | D5 . F5 . E5 . C5 . | D5 . B4 . C5 - - .' },
@@ -152,6 +161,8 @@ const TEMAS = {
       { w: 'p12', v: 0.025, n: 'D4 F4 G#4 B4' },
     ], perc: { k: 'x..x..x.x..x..x.', s: '....x.......x.xx', h: 'xxxxxxxxxxxxxxxx' } },
 };
+// Los de siempre + los nuevos (temasExtra.js) + sus variaciones (tranquila, oscura, viva, lluvia…)
+const TEMAS = armarTemas(TEMAS_ORIG);
 const GOLPES = {
   guarida: { nombre: 'Turno de la guarida', que: 'Retumbo grave y un golpe seco.', dur: 2.4, tocar: (b, t) => {
     soplo(b, t, 1.8, { v: 0.25, tipo: 'lowpass', f: 300, f2: 60 });
@@ -192,7 +203,9 @@ const GOLPES = {
 
 
 // ---------- Reproductor: un bucle a la vez, con fundido; los golpes se montan encima
-const hayMesa = () => typeof document === 'undefined' || !!document.querySelector('.zmesa');
+// Fuera de la mesa suena solo si el jugador la pidió en «Mundo» (modo mazo)
+let libre = false;
+const hayMesa = () => libre || typeof document === 'undefined' || !!document.querySelector('.zmesa');
 let sonando = null; // { id, bus, paso, proximo, parar[], timers[] }
 let pedido = null; // el tema que se quiere (aunque el navegador todavía no deje sonar)
 const lapso = (tm) => 60 / tm.bpm / (tm.div || 2);
@@ -265,6 +278,9 @@ export function golpeMusica(id) {
   setTimeout(() => bus.disconnect(), (g.dur + 1) * 1000);
 }
 export function pararMusica() { pedido = null; aplicar(); }
+// La sección «Mundo» del modo mazo deja oír la música fuera de la mesa (y la apaga al cerrar el modo mazo)
+export function musicaLibre(on) { libre = !!on; if (!on) pedido = null; aplicar(); }
+export const temaSonando = () => (sonando ? sonando.id : null);
 
 // Preferencias de este navegador: música sí o no y volumen (0 a 1)
 export const prefMusica = () => pref;
@@ -278,5 +294,10 @@ export function ponerPrefMusica(cambio) {
 export const usePrefMusica = () => useSyncExternalStore((f) => { oyentes.add(f); return () => oyentes.delete(f); }, prefMusica, prefMusica);
 
 // Para elegir en las listas (modo creativo y DM)
-export const TEMAS_MUSICA = Object.entries(TEMAS).map(([id, t]) => ({ id, nombre: t.nombre, grupo: t.grupo }));
+// base: el tema del que sale una variación (las listas de la mesa muestran solo los temas, sin variaciones)
+export const TEMAS_MUSICA = Object.entries(TEMAS).map(([id, t]) => ({
+  id, nombre: t.nombre, grupo: t.grupo, que: t.que || '', base: t.base || null, variante: t.variante || '',
+  amb: t.amb || [], estilo: t.estilo || [], clase: t.clase || [], ritmo: ritmoDe(t.bpm), bpm: t.bpm, temporada: t.temporada || '',
+}));
 export const GOLPES_MUSICA = Object.keys(GOLPES);
+export const GOLPES_INFO = Object.entries(GOLPES).map(([id, g]) => ({ id, nombre: g.nombre || id, que: g.que || '' }));

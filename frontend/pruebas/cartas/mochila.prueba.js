@@ -1,6 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\pruebas\cartas\mochila.prueba.js
 // Mochila: pesos del PHB 2024, paquetes, equipo inicial de clase y trasfondo, y capacidad de carga.
-import { capacidadDe, cargaDe, noCabe, abrir, juntar, equipoInicial, opcionesClase, opcionesTrasfondo, pesoItems, elegirEn, pesoDeRef } from '../../src/pages/cartas/dnd/reglas/mochila';
+import { capacidadDe, cargaDe, noCabe, abrir, juntar, equipoInicial, opcionesClase, opcionesTrasfondo, pesoItems, elegirEn, pesoDeRef, precioEnPc, precioDe, sumarMonedas, textoMonedas } from '../../src/pages/cartas/dnd/reglas/mochila';
+import { PRECIO_ARMA } from '../../src/pages/cartas/dnd/datos/equipo';
 import { OBJETOS, PAQUETES, EQUIPO_CLASE, EQUIPO_TRASFONDO, PESO_ARMA, objetoDe } from '../../src/pages/cartas/dnd/datos/equipo';
 import { WEAPONS, BACKGROUNDS, CLASSES } from '../../src/pages/cartas/dnd/datos/dndData';
 import { derive, newCharacter } from '../../src/pages/cartas/dnd/reglas/dndCalc';
@@ -58,6 +59,15 @@ export default function probar() {
   igual('Elegir laúd', [laud.nombre, laud.peso, laud.elegir], ['Laúd', 2, 'instrumento']);
   const cri = equipoInicial(pj({ classId: 'picaro', backgroundId: 'criminal', weapons: [] }), 'A', 'A');
   igual('Pícaro criminal: 2 dagas de clase + 2 del trasfondo (1 en armas, 3 de repuesto)', cri.items.filter((x) => x.ref === 'a:daga').reduce((t, x) => t + x.cant, 0), 3);
+
+  // ---------- Vender
+  WEAPONS.forEach((w) => ok(`Precio del arma ${w.name}`, precioEnPc(PRECIO_ARMA[w.id]) > 0));
+  igual('25 po en cobre', precioEnPc('25 po'), 2500);
+  igual('Flecha: 1 po / 20', precioEnPc('1 po / 20'), 5);
+  igual('Precio del catálogo de placas (1.500 po)', precioDe({ ref: 'r:placas' }), 150000);
+  igual('Precio por nombre (objeto del baúl)', precioDe({ nombre: 'Cuerda (50 pies)' }), 100);
+  igual('Sumar 1234 pc al baúl', sumarMonedas({ po: 5, pa: 1, pc: 0 }, 1234), { po: 17, pa: 4, pc: 4 });
+  igual('Texto de monedas', textoMonedas(1255), '12 po 5 pa 5 pc');
 
   return { nombre: 'Mochila y equipo', total, problemas };
 }

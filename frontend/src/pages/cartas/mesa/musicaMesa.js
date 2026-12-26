@@ -11,9 +11,9 @@ import { fuera } from './reglasMesa';
 import { esGuarida } from './guarida';
 
 export const MUSICA_DE_AMBIENTE = {
-  neutro: 'pueblo', taberna: 'taberna', madera: 'taberna', carpa: 'taberna', bosque: 'bosque', jardin: 'bosque', campo: 'bosque', nieve: 'bosque',
-  playa: 'puerto', mar: 'puerto', isla: 'puerto', puerto: 'puerto', castillo: 'castillo', cripta: 'cripta', cueva: 'cripta', pantano: 'cripta',
-  halloween: 'cripta', ciudad: 'pueblo', feria: 'pueblo', navidad: 'pueblo', desierto: 'pueblo', volcan: 'volcan', feerico: 'torre',
+  neutro: 'pueblo', taberna: 'taberna', madera: 'taberna', carpa: 'taberna', bosque: 'bosque', jardin: 'bosque', campo: 'bosque', nieve: 'nieve',
+  playa: 'puerto', mar: 'barco', isla: 'puerto', puerto: 'puerto', castillo: 'castillo', cripta: 'cripta', cueva: 'subterraneo', pantano: 'pantano',
+  halloween: 'mansion', ciudad: 'pueblo', feria: 'mercado', navidad: 'pueblo', desierto: 'desierto', volcan: 'volcan', feerico: 'feywild',
 };
 
 // Un lugar con trono: al entrar suenan las trompetas antes de la marcha del castillo

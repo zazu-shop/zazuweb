@@ -44,5 +44,7 @@ export const MAX_SINTONIA = 3;
 export const sintonizados = (baul) => (baul?.objetos || []).filter((o) => o.magico && o.sintonia && o.sintonizado).length;
 export function objetosActivos(baul) {
   return (baul?.objetos || []).filter((o) => o.magico && (!o.sintonia || o.sintonizado))
-    .map((o) => ({ nombre: o.nombre || 'Objeto mágico', ca: Number(o.bonos?.ca) || 0, salv: Number(o.bonos?.salv) || 0, conj: Number(o.bonos?.conj) || 0 }));
+    .map((o) => ({ nombre: o.nombre || 'Objeto mágico', ca: Number(o.bonos?.ca) || 0, salv: Number(o.bonos?.salv) || 0, conj: Number(o.bonos?.conj) || 0,
+      // Característica: «queda en» N (Guanteletes de Fuerza de Ogro: FUE 19; Cinturón de Fuerza de Gigante) o «suma» N hasta un tope
+      ...(o.car?.ab && Number(o.car.n) > 0 ? { car: { ab: o.car.ab, modo: o.car.modo === 'suma' ? 'suma' : 'fija', n: Number(o.car.n), tope: Number(o.car.tope) || 30 } } : {}) }));
 }

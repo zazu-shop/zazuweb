@@ -26,8 +26,14 @@ export default function PanelLiga({ ch, d, metodo, update }) {
         <div className="zl-cuerpo">
           {LIGA.premisa && (
             <details className="zl-mas">
-              <summary>De qué trata la {LIGA.temporada}</summary>
+              <summary>De qué trata la {LIGA.temporada}{LIGA.titulo ? `: ${LIGA.titulo}` : ''}</summary>
               <div className="zl-premisa">
+                {(LIGA.formato || LIGA.inicio) && <p className="zc-muted">{[LIGA.formato, LIGA.inicio && `inicio: ${LIGA.inicio}`].filter(Boolean).join(' · ')}</p>}
+                {LIGA.historia?.sinopsis && (<><h5>Sinopsis</h5>{LIGA.historia.sinopsis.map((t) => <p key={t}>{t}</p>)}</>)}
+                {LIGA.historia?.campana && (<><h5>La campaña</h5>{LIGA.historia.campana.map((t) => <p key={t}>{t}</p>)}</>)}
+                {LIGA.historia?.mundo && (<><h5>{LIGA.mundo}</h5>{LIGA.historia.mundo.map((t) => <p key={t}>{t}</p>)}
+                  <ul>{LIGA.facciones.map((x) => <li key={x.id}><b>{x.name}</b>{x.ubicacion ? `, en ${x.ubicacion}` : ''}.</li>)}</ul></>)}
+                <h5>Inspiración</h5>
                 <p>{LIGA.premisa.inspiracion}</p>
                 <p><b>{LIGA.premisa.mision}</b></p>
                 <p className="zc-muted">{LIGA.premisa.ambientacion}</p>
@@ -106,7 +112,8 @@ export default function PanelLiga({ ch, d, metodo, update }) {
           )}
           {ben.includes('nombre-conocido') && (
             <label className="zc-field"><span>Nombre Conocido · ciudad de {LIGA.mundo}</span>
-              <input value={liga.ciudad} maxLength={60} onChange={(e) => set({ ciudad: e.target.value })} />
+              <input value={liga.ciudad} maxLength={60} list="zl-lugares" onChange={(e) => set({ ciudad: e.target.value })} />
+              <datalist id="zl-lugares">{(LIGA.lugares || []).map((x) => <option key={x} value={x.replace(/ \(.*\)$/, '')} />)}</datalist>
             </label>
           )}
           {ben.includes('archivo') && (
@@ -153,6 +160,7 @@ export default function PanelLiga({ ch, d, metodo, update }) {
             </div>
             {liga.bastion.tipo === 'islote' && <p className="zc-muted">En un islote, todos los miembros del bastión deben ser de la misma facción.</p>}
             <ul>{(LIGA.bastionReglas || []).map((r) => <li key={r}>{r}</li>)}</ul>
+            {LIGA.lugares?.length > 0 && <p className="zc-muted">Lugares del Mar del Medio y alrededores: {LIGA.lugares.join(', ')}.</p>}
           </details>
 
           <details className="zl-mas">

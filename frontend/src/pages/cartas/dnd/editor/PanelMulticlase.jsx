@@ -1,5 +1,6 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\editor\PanelMulticlase.jsx
-// Multiclase (PHB 2024): clases añadidas con su nivel y subclase, requisito de 13 (solo aviso) y resumen de lo que cambia.
+// Multiclase (PHB 2024): clases añadidas con su nivel y subclase y resumen de lo que cambia. Requisito de 13 en la
+// característica principal de la clase que dejas y de la que entras: sin él no se puede añadir esa clase.
 import { CLASSES } from '../datos/dndData';
 import { MC_REQUISITO } from '../reglas/dndCalc';
 
@@ -12,7 +13,7 @@ const GANA = {
 };
 
 // ¿Cumple el 13 en la característica principal? Devuelve el texto que falta o ''
-function falta(classId, scores) {
+export function falta(classId, scores) {
   const req = MC_REQUISITO[classId] || [];
   const malos = req.filter((r) => (Array.isArray(r) ? !r.some((a) => Number(scores[a]) >= 13) : Number(scores[r]) < 13));
   return malos.map((r) => (Array.isArray(r) ? r.map((a) => NOMBRE[a]).join(' o ') : NOMBRE[r])).join(' y ');
@@ -27,6 +28,8 @@ export default function PanelMulticlase({ ch, d, update, subPropiaClub = [], usa
   const cambiar = (i, patch) => setLista(lista.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const totalPedido = (Number(ch.level) || 1) + lista.reduce((t, x) => t + (Number(x.level) || 0), 0);
   const avisos = [];
+  const faltaInicial = falta(ch.classId, d.scores);
+  const libresOk = libres.filter((id) => !falta(id, d.scores));
   if (on) {
     const fp = falta(ch.classId, d.scores);
     if (fp && lista.length) avisos.push(`Para salir de ${d.cl.name} necesitas 13 en ${fp}.`);
@@ -37,10 +40,10 @@ export default function PanelMulticlase({ ch, d, update, subPropiaClub = [], usa
   return (
     <div className={`zc-box zmcl ${on ? 'is-on' : ''}`}>
       <label className="zl-interruptor">
-        <input type="checkbox" checked={on} onChange={(e) => update({ multiclaseOn: e.target.checked, multiclase: e.target.checked && !lista.length ? [{ classId: libres[0], level: 1, subclassId: '' }] : lista })} />
+        <input type="checkbox" checked={on} disabled={!on && (!!faltaInicial || !libresOk.length)} onChange={(e) => update({ multiclaseOn: e.target.checked, multiclase: e.target.checked && !lista.length ? [{ classId: libresOk[0], level: 1, subclassId: '' }] : lista })} />
         <span>
           <b>Multiclase</b>
-          <small>{d.cl.name} es tu clase inicial (nivel {d.lvl}). Suma otras clases con su propio nivel.</small>
+          <small>{d.cl.name} es tu clase inicial (nivel {d.lvl}). Suma otras clases con su propio nivel.{!on && faltaInicial ? ` Para salir de ${d.cl.name} necesitas 13 en ${faltaInicial}.` : ''}</small>
         </span>
       </label>
 
@@ -55,13 +58,13 @@ export default function PanelMulticlase({ ch, d, update, subPropiaClub = [], usa
                 <label className="zc-field"><span>Clase</span>
                   <select value={x.classId} onChange={(e) => cambiar(i, { classId: e.target.value, subclassId: '' })}>
                     <option value={x.classId}>{c.name}</option>
-                    {libres.map((id) => <option key={id} value={id}>{CLASSES[id].name}</option>)}
+                    {libres.map((id) => { const f = falta(id, d.scores); return <option key={id} value={id} disabled={!!f}>{CLASSES[id].name}{f ? ` — necesitas 13 en ${f}` : ''}</option>; })}
                   </select>
                 </label>
                 <div className="zc-field"><span>Nivel</span>
                   <div className="zc-stepper">
                     <button type="button" onClick={() => cambiar(i, { level: Math.max(1, L - 1) })} disabled={L <= 1} aria-label={`Bajar nivel de ${c.name}`}>−</button>
-                    <input type="number" min="1" max="19" value={L} aria-label={`Nivel de ${c.name}`} onChange={(e) => cambiar(i, { level: Math.max(1, Math.min(19, Number(e.target.value) || 1)) })} />
+                    <input type="number" min="1" max="19" value={L} aria-label={`Nivel de ${c.name}`} onChange={(e) => cambiar(i, { level: Math.max(1, Math.min(19, 20 - (totalPedido - L), Number(e.target.value) || 1)) })} />
                     <button type="button" onClick={() => cambiar(i, { level: Math.min(19, L + 1) })} disabled={totalPedido >= 20} aria-label={`Subir nivel de ${c.name}`}>+</button>
                   </div>
                 </div>
@@ -85,7 +88,7 @@ export default function PanelMulticlase({ ch, d, update, subPropiaClub = [], usa
             );
           })}
           {libres.length > 0 && totalPedido < 20 && (
-            <button className="zc-btn" onClick={() => setLista([...lista, { classId: libres[0], level: 1, subclassId: '' }])}>+ Añadir otra clase</button>
+            <button className="zc-btn" disabled={!libresOk.length || !!faltaInicial || totalPedido >= 20} onClick={() => setLista([...lista, { classId: libresOk[0], level: 1, subclassId: '' }])}>+ Añadir otra clase</button>
           )}
           <p className="zc-hint">
             Nivel de personaje <b>{d.lvlTotal}</b> ({d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ')}) · Competencia <b>+{d.prof}</b> · Dados de golpe {d.clasesMc.map((x) => `${x.level}d${x.cl.hitDie}`).join(' + ')}.

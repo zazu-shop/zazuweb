@@ -13,6 +13,10 @@ export const FEATS = [
   { id: 'asi', name: 'Mejora de Característica', type: 'general', abil: ALL, asi: true,
     desc: '+2 a una característica, o +1 a dos características (máximo 20).' },
 
+  // ---- Estilo de combate (reglas 2024): para quien ya tiene el rasgo Estilo de Combate. Se repite con otro estilo.
+  { id: 'estilo-combate', name: 'Estilo de Combate', type: 'estilo', abil: null,
+    card: { cost: 'Pasiva', desc: '{estilo}', left: 'Estilo de combate', right: '{estiloNombre}' } },
+
   // ---- Generales (nivel 4+)
   { id: 'toque-feerico', name: 'Tocado por las Hadas', aliases: ['Toque Feérico', 'Fey Touched'], type: 'general', abil: MENTAL,
     spells: ['paso-brumoso'], spellChoice: { lvl: 1, schools: ['Adivinación', 'Encantamiento'] },
@@ -46,11 +50,6 @@ export const FEATS = [
     card: { cost: 'Gratis', desc: 'Tras un descanso, hasta 6 aliados ganan <b>{level} + mod. de {abil}</b> PG temporales.', left: 'Tras descanso', right: 'PG temp' } },
   { id: 'agarrador', name: 'Agarrador', type: 'general', abil: ['FUE', 'DES'],
     card: { cost: 'Pasiva', desc: 'Al impactar con un golpe sin armas puedes dañar y <b>agarrar</b> a la vez (1/turno). Tienes <b>Ventaja</b> en ataques contra quien tienes agarrado.', left: 'Agarre', right: 'Ventaja' } },
-  { id: 'duro', name: 'Duro', type: 'general', abil: null, hpPerLevel: 2,
-    card: { cost: 'Pasiva', desc: 'Tus PG máximos aumentan en <b>2 por nivel</b> (ya incluido).', left: 'PG máximos', right: '+2/nivel' } },
-  { id: 'afortunado', name: 'Afortunado', type: 'general', abil: null,
-    card: { cost: 'Gratis', desc: 'Tienes <b>{prof} puntos de suerte</b> por Descanso Largo: gasta uno para tener <b>Ventaja</b> en una tirada d20, o imponer Desventaja a un ataque contra ti.', left: '{prof}/DL', right: 'Ventaja' } },
-
   { id: 'actor', name: 'Actor', type: 'general', abil: ['CAR'],
     card: { cost: 'Pasiva', desc: '<b>Ventaja</b> en Engaño e Interpretación para hacerte pasar por otro, y puedes imitar voces y sonidos (Perspicacia CD {dcCAR} para notarlo).', left: 'Disfraz', right: 'Imitar' } },
   { id: 'atleta', name: 'Atleta', type: 'general', abil: ['FUE', 'DES'],
@@ -134,7 +133,46 @@ export const FEATS = [
 
 ];
 
-export const featById = (id) => FEATS.find((f) => f.id === id);
+// Duro y Afortunado son dotes de origen en 2024 (no generales). Los personajes que ya las tenían como
+// «generales» en una mejora siguen funcionando: se leen como la de origen.
+const ALIAS_DOTE = { duro: 'duro-origen', afortunado: 'afortunado-origen' };
+// Una mejora de nivel puede ser cualquier dote para la que cumplas: general, épica o de origen
+export const featById = (id) => FEATS.find((f) => f.id === id) || ORIGIN_FEATS.find((f) => f.id === (ALIAS_DOTE[id] || id));
+// Dotes de origen que se pueden tomar en una mejora de nivel: todas. Hábil se repite; Iniciado en la Magia se
+// repite con otra lista (Clérigo, Druida o Mago son dotes distintas, así que basta con no repetir la misma)
+export const ORIGEN_EN_MEJORA = () => true;
+export const ORIGEN_REPETIBLE = new Set(['habil']);
+
+// Reglas 2024: una dote se toma una sola vez salvo que diga «Repetible»
+// (Mejora de Característica, Adepto Elemental con otro tipo de daño, Iniciado en la Magia con otra lista, Hábil)
+export const REPETIBLES = new Set(['asi', 'adepto-elemental', 'habil', 'estilo-combate']);
+// Tipos de daño de Adepto Elemental (se elige uno cada vez)
+export const TIPOS_ADEPTO = ['ácido', 'frío', 'fuego', 'rayo', 'trueno'];
+// Requisitos de las dotes generales (además de nivel 4+; los dones épicos piden nivel 19+):
+// car: una de esas características en 13 o más · magia: rasgo Lanzamiento de conjuros o Magia del Pacto
+// armadura: entrenamiento previo con ese tipo de armadura ('escudo' = con escudos)
+export const REQUISITOS_DOTE = {
+  'estilo-combate': { estilo: true },
+  'lanzador-guerra': { magia: true }, centinela: { car: ['FUE', 'DES'] }, 'maestro-armas-asta': { car: ['FUE', 'DES'] },
+  'maestro-armas-pesadas': { car: ['FUE'] }, 'tirador-experto': { car: ['DES'] }, 'experto-ballestas': { car: ['DES'] },
+  'combatiente-dos-armas': { car: ['FUE', 'DES'] }, veloz: { car: ['DES', 'CON'] }, observador: { car: ['INT', 'SAB'] },
+  'lider-inspirador': { car: ['SAB', 'CAR'] }, agarrador: { car: ['FUE', 'DES'] }, actor: { car: ['CAR'] }, atleta: { car: ['FUE', 'DES'] },
+  cargador: { car: ['FUE', 'DES'] }, aplastador: { car: ['FUE', 'CON'] }, 'duelista-defensivo': { car: ['DES'] },
+  'adepto-elemental': { magia: true }, 'acorazado-pesado': { armadura: 'Media' }, 'maestro-armadura-pesada': { armadura: 'Pesada' },
+  'mente-aguda': { car: ['INT'] }, 'maestro-armadura-media': { armadura: 'Media' }, 'acorazado-moderado': { armadura: 'Ligera' },
+  perforador: { car: ['FUE', 'DES'] }, 'lanzador-rituales': { car: ['INT', 'SAB', 'CAR'] }, 'maestro-escudo': { armadura: 'escudo' },
+  acechador: { car: ['DES'] }, cortador: { car: ['FUE', 'DES'] }, 'francotirador-conjuros': { magia: true }, 'don-recordar': { magia: true },
+};
+// Texto corto del requisito, para la lista («FUE o DES 13», «armadura media»…)
+export function textoRequisito(id) {
+  const r = REQUISITOS_DOTE[id];
+  if (!r) return '';
+  if (r.car) return `${r.car.join(' o ')} 13`;
+  if (r.magia) return 'lanzar conjuros';
+  if (r.estilo) return 'rasgo Estilo de Combate';
+  if (r.armadura) return r.armadura === 'escudo' ? 'entrenamiento con escudos' : `armadura ${r.armadura.toLowerCase()}`;
+  return '';
+}
 
 // ---------------------------------------------------------------------------
 // DOTES DE ORIGEN (las da el trasfondo en nivel 1)

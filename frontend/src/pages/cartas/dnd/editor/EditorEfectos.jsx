@@ -213,23 +213,39 @@ export function EleccionesEfectos({ ch, d, update }) {
   if (!lista.length) return null;
   const faltan = lista.filter((x) => !x.valor).length;
   const set = (clave, v) => update((c) => ({ elecEf: { ...(c.elecEf || {}), [clave]: v } }));
+  // Agrupadas por el rasgo o la dote que las da; cada fila dice solo qué eliges (habilidad, truco, idioma…)
+  const grupos = lista.reduce((g, x) => { (g[x.label] = g[x.label] || []).push(x); return g; }, {});
+  const QUE = { hab: 'Habilidad', pericia: 'Pericia', idioma: 'Idioma', herr: 'Herramienta', salv: 'Salvación', armadura: 'Armadura', dote: 'Dote' };
+  const queEs = (e) => (e.t === 'conjuro' ? (/truco/i.test(textoEfecto(e)) ? 'Truco' : 'Conjuro') : QUE[e.t] || textoEfecto(e).replace(/\s*\(a elegir\)\s*$/, ''));
   return (
     <div className="zc-box zef-elecciones">
-      <h4>Elige lo que dan tus rasgos y dotes</h4>
+      <h4>Elige lo que dan tus rasgos y dotes <small className="zc-muted">· {lista.length - faltan} de {lista.length}</small></h4>
       <p className={`zc-hint ${faltan ? 'zb-aviso' : ''}`}>{faltan ? `Te falta elegir ${faltan}. Hasta que elijas, ese beneficio no se suma.` : 'Todo elegido.'}</p>
-      {lista.map((x) => (
-        <label key={x.clave} className="zc-field">
-          <span>{x.label} · {textoEfecto(x.e)}</span>
-          {x.opciones === null ? (
-            <ElegirDeLista valor={ch.elecEf?.[x.clave] || ''} idioma={x.e.t === 'idioma'} onChange={(v) => set(x.clave, v)} />
-          ) : (
-            <select value={x.valor} onChange={(ev) => set(x.clave, ev.target.value)}>
-              <option value="">— Elige —</option>
-              {x.opciones.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
-            </select>
-          )}
-        </label>
-      ))}
+      <div className="zef-grupos">
+        {Object.entries(grupos).map(([fuente, items]) => {
+          const m = fuente.match(/^(.*?)\s*\((.*)\)$/);
+          return (
+            <section key={fuente} className={`zef-grupo${items.every((x) => x.valor) ? ' is-listo' : ''}`}>
+              <header><b>{m ? m[1] : fuente}</b>{m && <small>{m[2]}</small>}</header>
+              {items.map((x) => (
+                <label key={x.clave} className={`zef-fila${x.valor ? ' is-ok' : ''}`}>
+                  <span title={textoEfecto(x.e)}>{queEs(x.e)}</span>
+                  <div className="zef-ctrl">
+                    {x.opciones === null ? (
+                      <ElegirDeLista valor={ch.elecEf?.[x.clave] || ''} idioma={x.e.t === 'idioma'} onChange={(v) => set(x.clave, v)} />
+                    ) : (
+                      <select value={x.valor} onChange={(ev) => set(x.clave, ev.target.value)}>
+                        <option value="">— Elige —</option>
+                        {x.opciones.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+                      </select>
+                    )}
+                  </div>
+                </label>
+              ))}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

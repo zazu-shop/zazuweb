@@ -859,6 +859,15 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     const mio = ref.current.participantes.find((p) => p.tipo === 'pj' && p.user_id === uid);
     hacer(() => api.evento(mesaId, { tipo: 'nota', texto: `${mio?.datos?.nombre || 'Alguien'} ${texto}` }));
   }), [uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Acciones de cualquiera desde el mazo (Esquivar, Esconderse…): gastan tu acción del turno y se anotan
+  useEffect(() => escuchar('gastarEcon', ({ que = 'a', texto = '' } = {}) => {
+    const mio = ref.current.participantes.find((p) => p.tipo === 'pj' && p.user_id === uid);
+    if (!mio) return;
+    const datos = { ...mio.datos, econ: { ...econDe(mio, ref.current.mesa?.estado), [que]: 1 } };
+    actualizarParticipanteLocal(mio.id, { datos });
+    hacer(() => api.cambiarParticipante(mio.id, { datos }));
+    if (texto) hacer(() => api.evento(mesaId, { tipo: 'nota', texto: `${mio.datos?.nombre || 'Alguien'} ${texto}` }));
+  }), [uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => escuchar('tirada', (t) => {
     const mio = ref.current.participantes.find((p) => p.tipo === 'pj' && p.user_id === uid);
     const { texto, oculta, ataque, iniciativa, res } = typeof t === 'string' ? { texto: t, oculta: false } : t;

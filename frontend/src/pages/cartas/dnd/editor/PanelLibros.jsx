@@ -67,7 +67,7 @@ export default function PanelLibros({ ch, d, update, userId, esAdmin = false }) 
   const librosFuera = [...new Set(fuera.map((x) => libroParaMarcar(x.libro)).filter(Boolean))];
   return (
     <div className="zc-box">
-      <h4>Libros de esta partida</h4>
+      <h4>Libros de esta partida <small className="zc-muted zlb-cuenta">· {librosDelModo(ch).filter((l) => activos.has(l.id)).length} de {librosDelModo(ch).length} marcados</small></h4>
       <p className="zc-hint">Lo cargado de base es del <b>Player's Handbook 2024</b>. La biblioteca del club muestra solo lo de los libros marcados, y lo que venga de otro se marca para que el DM lo vea.</p>
       {liga
         ? <p className="zc-hint">Con las reglas de la <b>Liga</b> marca solo lo que permite la mesa; los libros de 2014 no se ofrecen.</p>
@@ -96,16 +96,22 @@ export default function PanelLibros({ ch, d, update, userId, esAdmin = false }) 
           </div>
         </>
       )}
-      {conVinculo && (
+      {userId && (
         <div className="zb-panel">
           <p className="zl-sub">Actualizar desde el club</p>
-          <p className="zc-hint">Este personaje usa {vinculados(ch).length} cosas de la biblioteca del club. Si alguien las mejoró (textos, pies, efectos…), aquí las traes todas de una vez. Reemplaza la copia del personaje: si le habías cambiado algo a mano, se pierde.</p>
-          <div className="zcp-acc"><button type="button" className="zc-btn zc-btn-gold" onClick={actualizar}>Traer versiones nuevas</button></div>
-          {estadoAct && <p className="zc-hint" role="status">{estadoAct}</p>}
+          {conVinculo ? (
+            <>
+              <p className="zc-hint">Este personaje usa {vinculados(ch).length === 1 ? 'una cosa' : `${vinculados(ch).length} cosas`} de la biblioteca del club. Si alguien las mejoró (textos, pies, efectos…), aquí las traes todas de una vez. Reemplaza la copia del personaje: si le habías cambiado algo a mano, se pierde.</p>
+              <div className="zcp-acc"><button type="button" className="zc-btn zc-btn-gold" onClick={actualizar}>Traer versiones nuevas</button></div>
+              {estadoAct && <p className="zc-hint" role="status">{estadoAct}</p>}
+            </>
+          ) : (
+            <p className="zc-hint">Este personaje todavía no usa nada de la biblioteca del club (solo cosas de los libros base o hechas a mano), así que no hay nada que actualizar. Cuando elijas una especie, clase, subclase, trasfondo, dote o conjuro del club, aquí aparece el botón «Traer versiones nuevas».</p>
+          )}
         </div>
       )}
       {/* Cargar un libro entero por .json es tarea de administración: los jugadores no lo ven */}
-      {esAdmin && activos.size > 1 && <Suspense fallback={null}><ImportarBiblioteca userId={userId} /></Suspense>}
+      {esAdmin && <Suspense fallback={null}><ImportarBiblioteca userId={userId} /></Suspense>}
     </div>
   );
 }

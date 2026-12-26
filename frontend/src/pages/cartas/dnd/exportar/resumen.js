@@ -7,6 +7,7 @@ import { buildDeck, fmt, masteredIds, masteryCount } from '../reglas/dndCalc';
 import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
 import { baulTexto } from '../reglas/baul';
 import { mochilaTexto } from '../reglas/mochila';
+import { pendientesDe } from '../reglas/revisar';
 
 // Resumen en texto plano de todo lo calculado (para comparar con la hoja de Shard, D&D Beyond, etc.)
 export function resumenTexto(ch) {
@@ -27,9 +28,15 @@ export function resumenTexto(ch) {
   if (d.speciesFeat) L.push(`Dote de especie (Versátil): ${d.speciesFeat.name}`);
   d.elecciones.forEach(({ e, elegidas, cuantas }) => L.push(`${e.titulo}${e.unica ? '' : ` (${elegidas.length}/${cuantas})`}: ${elegidas.map((x) => x.name).join(', ') || '—'}`));
   L.push(`Exportado desde Zazu · Taller de cartas · ${new Date().toLocaleString('es')}`);
+  // Lo que falta elegir: arriba, para que se vea antes de jugar
+  const faltan = pendientesDe(ch, d);
+  if (faltan.length) {
+    titulo('Por completar');
+    faltan.forEach(([t]) => L.push(`- ${t}`));
+  }
 
   titulo('Combate');
-  L.push(`CA ${d.ac} (${d.armor.name}${ch.shield ? ` + escudo${Number(ch.shieldBonus) ? ` +${ch.shieldBonus}` : ''}` : ''}${d.fightingStyle === 'defensa' ? ' + Defensa' : ''}${ch.acOverride !== '' && ch.acOverride != null ? ', escrita a mano' : ''})`);
+  L.push(`CA ${d.ac} (${d.armor.name}${ch.shield ? ` + escudo${Number(ch.shieldBonus) ? ` +${ch.shieldBonus}` : ''}` : ''}${d.estilos?.has('defensa') ? ' + Defensa' : ''}${ch.acOverride !== '' && ch.acOverride != null ? ', escrita a mano' : ''})`);
   L.push(`Puntos de Golpe ${d.hp}${ch.hpOverride ? ' (escritos a mano)' : ' (calculados)'} · Dados de golpe ${d.multi ? d.clasesMc.map((x) => `${x.level}d${x.cl.hitDie}`).join(' + ') : `${d.lvl}d${d.cl.hitDie}`}`);
   L.push(`Iniciativa ${fmt(d.initiative)} · Velocidad ${d.speed} pies · Tamaño ${d.sp.size} · Competencia +${d.prof}`);
   if (d.senses.length) L.push(`Sentidos: ${d.senses.join(', ')}`);
@@ -37,7 +44,7 @@ export function resumenTexto(ch) {
   if (Object.keys(d.velocidades || {}).length) L.push(`Otras velocidades: ${Object.entries(d.velocidades).map(([m, p]) => `${m} ${p} pies`).join(', ')}`);
   const herr = [d.bgInfo.tool ? `${d.bgInfo.tool} (trasfondo)` : '', ...(d.herramientasExtra || [])].filter(Boolean);
   if (herr.length) L.push(`Herramientas: ${herr.join(', ')}`);
-  if (d.idiomasExtra?.length) L.push(`Idiomas extra: ${d.idiomasExtra.join(', ')}`);
+  if (d.idiomas?.length) L.push(`Idiomas: ${d.idiomas.join(', ')}`);
 
   // Lo que siempre tienes (para recordarlo cuando te lanzan algo)
   const pasivas = cards.filter((c) => !c.hidden && ['species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga'].includes(c.kind) && (!c.cost || c.cost === 'Pasiva'));
@@ -71,7 +78,12 @@ export function resumenTexto(ch) {
 
   titulo('Tiradas');
   if (masteryCount(ch.classId, d.lvl, ch)) L.push(`Maestrías (${masteryCount(ch.classId, d.lvl, ch)}): ${masteredIds(ch, d.lvl).map((id) => { const w = WEAPONS.find((x) => x.id === id) || (ch.customWeapons || []).find((x) => x.id === id) || { name: id }; return `${w.name} (${w.mastery || '—'})${ch.weapons.includes(id) || (ch.customWeapons || []).some((x) => x.id === id) ? '' : ' [no la llevas]'}`; }).join(', ') || '—'}`);
-  rolls.forEach((r) => L.push(`${r.grupo}: ${r.name} · golpe ${r.hit} · daño ${r.dmg}${r.tipo ? ` ${r.tipo}` : ''}${r.nota ? ` · ${r.nota}` : ''}`));
+  // Sin «golpe» ni «daño» vacíos: Orientación o Escudo de Fe no tiran nada
+  rolls.forEach((r) => {
+    const golpe = r.hit && !/^sin tirada$/i.test(String(r.hit).trim()) ? `golpe ${r.hit}` : '';
+    const dano = String(r.dmg ?? '').trim() ? `${/PG/.test(r.dmg) ? 'cura' : 'daño'} ${r.dmg}${r.tipo ? ` ${r.tipo}` : ''}` : '';
+    L.push([`${r.grupo}: ${r.name}`, golpe, dano, r.nota || ''].filter(Boolean).join(' · ') + (!golpe && !dano ? ' · sin tirada (efecto)' : ''));
+  });
 
   if (d.caster) {
     titulo('Magia');

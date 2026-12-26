@@ -103,10 +103,25 @@ export const TIPO_TRASFONDO = armar({
 });
 
 // --- Dote (o cualquier carta personalizada) ----------------------------------------------------------
+const CARS = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
+const limpiarRequisito = (r) => {
+  if (!r || typeof r !== 'object') return null;
+  const x = {
+    ...(Number(r.nivel) > 0 ? { nivel: Math.min(20, Math.trunc(Number(r.nivel))) } : {}),
+    ...(Array.isArray(r.car) && r.car.filter((a) => CARS.includes(a)).length ? { car: [...new Set(r.car.filter((a) => CARS.includes(a)))] } : {}),
+    ...(r.magia ? { magia: true } : {}),
+    ...(['Ligera', 'Media', 'Pesada', 'escudo'].includes(r.armadura) ? { armadura: r.armadura } : {}),
+    ...(r.repetible ? { repetible: true } : {}),
+  };
+  return Object.keys(x).length ? x : null;
+};
+const textoRequisitoClub = (v) => [v?.nivel ? `nivel ${v.nivel}+` : '', v?.car ? `${v.car.join(' o ')} 13+` : '', v?.magia ? 'lanzar conjuros' : '', v?.armadura ? `armadura ${v.armadura.toLowerCase()}` : '', v?.repetible ? 'repetible' : ''].filter(Boolean).join(', ') || 'ninguno';
 const limpiarDote = (d) => ({
   name: txt(d?.name, 60).trim(), libro: d?.libro || '', cost: txt(d?.cost, 20), tag: txt(d?.tag, 60), desc: txt(d?.desc),
   req: txt(d?.req, 300), usesN: !d?.usesN ? '' : Number.isFinite(Number(d.usesN)) ? num(d.usesN) : String(d.usesN), usesRest: d?.usesN ? d?.usesRest || 'DL' : '',
-  ...(Number(d?.requisito?.nivel) > 0 ? { requisito: { nivel: Math.trunc(Number(d.requisito.nivel)) } } : {}),
+  // Requisitos de la dote (reglas 2024): nivel mínimo, una característica en 13+, lanzar conjuros, entrenamiento
+  // con armadura, y si se puede repetir. La app los usa para validar la mejora de nivel donde se elige.
+  ...(limpiarRequisito(d?.requisito) ? { requisito: limpiarRequisito(d.requisito) } : {}),
   left: txt(d?.left, 60), right: txt(d?.right, 60), efectos: efectos(d?.efectos),
 });
 export const TIPO_DOTE = armar({
@@ -116,10 +131,10 @@ export const TIPO_DOTE = armar({
     { k: 'name', label: 'Nombre' }, { k: 'libro', label: 'Libro' }, { k: 'tag', label: 'Etiqueta' }, { k: 'cost', label: 'Coste' },
     { k: 'desc', label: 'Texto', tipo: 'texto' }, { k: 'req', label: 'Requisito', tipo: 'texto' },
     { k: 'usesN', label: 'Usos', fmt: (v, x) => (v ? `${v === 'prof' ? 'competencia' : v}/${x.usesRest}` : 'sin límite') },
-    { k: 'requisito', label: 'Requisito', fmt: (v) => (v?.nivel ? `nivel ${v.nivel}+` : 'ninguno') },
+    { k: 'requisito', label: 'Requisito', fmt: textoRequisitoClub },
     { k: 'left', label: 'Pie izquierdo' }, { k: 'right', label: 'Pie derecho' }, { k: 'efectos', label: 'Efectos', tipo: 'efectos' },
   ]),
-  resumen: (d) => { const x = limpiarDote(d); return [x.tag, x.requisito ? `nivel ${x.requisito.nivel}+` : '', x.cost, x.efectos.length ? x.efectos.map(textoEfecto).join(', ') : ''].filter(Boolean).join(' · '); },
+  resumen: (d) => { const x = limpiarDote(d); return [x.tag, x.requisito ? textoRequisitoClub(x.requisito) : '', x.cost, x.efectos.length ? x.efectos.map(textoEfecto).join(', ') : ''].filter(Boolean).join(' · '); },
 });
 
 // --- Conjuro --------------------------------------------------------------------------------------
@@ -164,4 +179,45 @@ export function tipoDe(tipo, paraClase) {
   if (tipo === 'dote') return TIPO_DOTE;
   if (tipo === 'conjuro') return TIPO_CONJURO;
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Revisión de reglas (PHB 2024) de lo que trae la biblioteca: no bloquea, avisa lo que no cuadra.
+// tipo: 'especie' | 'clase' | 'subclase' | 'trasfondo' | 'dote' · datos: lo ya limpiado
+export function revisarReglasClub(tipo, datos) {
+  const a = [];
+  const d = datos || {};
+  const efectosDe = (l) => (l || []).flatMap((r) => r.efectos || []);
+  if (tipo === 'especie') {
+    if (!(d.rasgos || []).length) a.push('no tiene rasgos');
+    if (!['Pequeño', 'Mediano', 'Mediano o Pequeño', 'Pequeño o Mediano', 'Grande'].includes(d.size)) a.push(`tamaño «${d.size}» poco común`);
+    if (Number(d.speed) < 25 || Number(d.speed) > 35) a.push(`velocidad ${d.speed} pies (en 2024 casi todas tienen 30)`);
+    if (efectosDe(d.rasgos).some((e) => e.t === 'car')) a.push('sube características: en 2024 eso lo da el trasfondo, no la especie');
+  }
+  if (tipo === 'clase') {
+    if (![6, 8, 10, 12].includes(Number(d.hitDie))) a.push(`dado de golpe d${d.hitDie} (debe ser d6, d8, d10 o d12)`);
+    if (new Set(d.saves || []).size !== 2) a.push('debe tener exactamente 2 salvaciones con competencia');
+    if (!(Number(d.hab?.n) >= 2 && Number(d.hab?.n) <= 4)) a.push('las clases eligen entre 2 y 4 habilidades');
+    if (d.caster && !d.castAbility) a.push('lanza conjuros pero no dice con qué característica');
+    const asi = (d.asi || []).map(Number);
+    if (![4, 8, 12, 16, 19].every((n) => asi.includes(n))) a.push('le faltan mejoras de característica en 4, 8, 12, 16 o 19');
+  }
+  if (tipo === 'subclase') {
+    const niveles = (d.rasgos || []).map((r) => Number(r.level) || 0);
+    if (!niveles.length) a.push('no tiene rasgos');
+    else if (!niveles.includes(3)) a.push('en 2024 las subclases dan sus primeros rasgos en el nivel 3');
+    if (niveles.some((n) => n > 0 && n < 3)) a.push(`empieza en nivel ${Math.min(...niveles.filter((n) => n > 0))}, antes que las del Manual (la app la deja elegir desde ese nivel)`);
+  }
+  if (tipo === 'trasfondo') {
+    if (new Set((d.abilities || []).filter(Boolean)).size !== 3) a.push('debe ofrecer 3 características distintas');
+    if (new Set((d.skills || []).filter(Boolean)).size !== 2) a.push('debe dar 2 habilidades');
+    if (!String(d.tool || '').trim()) a.push('le falta la herramienta');
+    if (!d.feat && !d.featClub?.nombre) a.push('le falta la dote de origen');
+  }
+  if (tipo === 'dote') {
+    if (/general/i.test(d.tag || '') && !(Number(d.requisito?.nivel) >= 4)) a.push('una dote general pide nivel 4+: márcalo en sus requisitos');
+    // Don épico (Epic Boon), no los «Dones Oscuros» de Ravenloft, que da un trasfondo
+    if (/(épic|epic)/i.test(d.tag || '') && !(Number(d.requisito?.nivel) >= 19)) a.push('un don épico pide nivel 19+');
+  }
+  return a;
 }

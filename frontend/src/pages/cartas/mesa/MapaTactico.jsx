@@ -935,7 +935,7 @@ export default function MapaTactico({
           <select value={nv.musica || ''} onChange={(e) => { const { musica: _m, ...resto } = nv; ponerNivel(e.target.value ? { ...resto, musica: e.target.value } : resto); }}>
             <option value="">Automática: {TEMAS_MUSICA.find((t) => t.id === (MUSICA_DE_AMBIENTE[nv.ambiente || 'neutro'] || 'pueblo'))?.nombre}</option>
             <option value="off">Sin música</option>
-            {TEMAS_MUSICA.filter((t) => t.grupo === 'escenas').map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+            {TEMAS_MUSICA.filter((t) => t.grupo === 'escenas' && !t.base).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
           </select>
         </label>
         <div className="zmt-tematica">

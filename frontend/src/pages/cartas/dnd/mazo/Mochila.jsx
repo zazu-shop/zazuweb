@@ -4,7 +4,7 @@
 // puede cargar más. También reparte el equipo inicial de la clase y el trasfondo (opciones del PHB 2024).
 // La usan el editor (paso «Conjuros y equipo») y el modo mazo; onCambio recibe un parche del personaje.
 import { useMemo, useState } from 'react';
-import { cargaDe, noCabe, fmtLb, abrir, juntar, elegirEn, catalogo, pesoDeRef, opcionesClase, opcionesTrasfondo, equipoInicial, mochilaVacia } from '../reglas/mochila';
+import { cargaDe, noCabe, fmtLb, abrir, juntar, elegirEn, catalogo, pesoDeRef, opcionesClase, opcionesTrasfondo, equipoInicial, mochilaVacia, precioDe, sumarMonedas, textoMonedas } from '../reglas/mochila';
 import { opcionesElegible } from '../datos/equipo';
 import { baulVacio } from '../reglas/baul';
 
@@ -26,6 +26,26 @@ const GRUPOS = [
 ];
 const grupoDe = (cat) => GRUPOS.find((g) => g[0] === cat) || GRUPOS[GRUPOS.length - 1];
 
+// Vender: cuántos y a qué precio (por defecto, la mitad del precio del libro; se puede cambiar)
+export function VenderObjeto({ item, onVender, onCancelar }) {
+  const libro = precioDe(item);
+  const [cant, setCant] = useState(1);
+  const [precio, setPrecio] = useState(libro ? String(Math.floor(libro / 2) / 100) : '');
+  const n = Math.max(1, Math.min(Number(item.cant) || 1, Math.floor(Number(cant) || 1)));
+  const pcCada = Math.max(0, Math.round((Number(String(precio).replace(',', '.')) || 0) * 100));
+  return (
+    <div className="zmo-vender">
+      <p className="zm-small">{libro ? `Precio del libro: ${textoMonedas(libro)} c/u · lo usado se vende a la mitad.` : 'No tiene precio en el libro: pon lo que te paguen.'}</p>
+      <div className="zm-baul-fila">
+        {item.cant > 1 && <label>Cuántos<input type="number" inputMode="numeric" min="1" max={item.cant} value={cant} onChange={(e) => setCant(e.target.value)} /></label>}
+        <label>po c/u<input inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="0" /></label>
+        <button className="zm-baul-btn" onClick={() => onVender(n, pcCada)}>Vender por {textoMonedas(pcCada * n)}</button>
+        <button className="zm-baul-btn is-tenue" onClick={onCancelar}>Cancelar</button>
+      </div>
+    </div>
+  );
+}
+
 export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInicial = false }) {
   const mochila = { ...mochilaVacia(), ...(ch.mochila || {}) };
   const items = mochila.items || [];
@@ -37,6 +57,7 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
   const [aviso, setAviso] = useState('');
   const [opC, setOpC] = useState('A');
   const [opT, setOpT] = useState('A');
+  const [vendiendo, setVendiendo] = useState(null);
   const cat = useMemo(() => catalogo(), []);
 
   const guardar = (nuevos, extra = {}) => onCambio({ mochila: { ...mochila, items: nuevos }, ...extra });
@@ -72,6 +93,14 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
     const objetos = [...(baul.objetos || []), { id: `o${Date.now()}`, nombre: it.nombre, cant: it.cant, nota: [it.nota, `${fmtLb(it.peso)} c/u`].filter(Boolean).join(' · '), mochila: { ref: it.ref, peso: it.peso, cat: it.cat } }];
     setAviso('');
     guardar(items.filter((x) => x.id !== it.id), { baul: { ...baul, objetos } });
+  };
+  // Vender: sale de la mochila y el dinero va al baúl
+  const vender = (it, n, pcCada) => {
+    const baul = { ...baulVacio(), ...(ch.baul || {}) };
+    const resto = it.cant - n;
+    guardar(resto > 0 ? items.map((x) => (x.id === it.id ? { ...x, cant: resto } : x)) : items.filter((x) => x.id !== it.id), { baul: { ...baul, monedas: sumarMonedas(baul.monedas, pcCada * n) } });
+    setVendiendo(null);
+    setAviso(`Vendiste ${n > 1 ? `${n} × ` : ''}${it.nombre} por ${textoMonedas(pcCada * n)} (al baúl).`);
   };
   const cambiarEleccion = (it, ref) => {
     const nuevo = elegirEn(it, ref);
@@ -138,16 +167,16 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
         </section>
       )}
 
-      <section className="zm-baul-sec">
-        <h4>Puesto <small>{fmtLb(carga.fijo)}{enEditor ? ' · se cambia en armadura y armas' : ' · se cambia en el editor'}</small></h4>
+      <details className="zm-baul-sec zmo-sec">
+        <summary><h4>Puesto <small>{fmtLb(carga.fijo)}{enEditor ? ' · se cambia en armadura y armas' : ' · se cambia en el editor'}</small></h4></summary>
         {!carga.puesto.length && <p className="zm-small">Nada puesto.</p>}
         <ul className="zmo-puesto">
           {carga.puesto.map((x, i) => <li key={i}><span>{x.nombre}</span><small>{fmtLb(x.peso)}</small></li>)}
         </ul>
-      </section>
+      </details>
 
-      <section className="zm-baul-sec">
-        <h4>En la mochila <small>{fmtLb(carga.enMochila)}</small></h4>
+      <details className="zm-baul-sec zmo-sec" open>
+        <summary><h4>En la mochila <small>{fmtLb(carga.enMochila)}</small></h4></summary>
         {!items.length && <p className="zm-small">Vacía.</p>}
         {grupos.map(([g, lista]) => {
           const color = grupoDe(lista[0].cat)[2];
@@ -173,9 +202,13 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
                     <button className="zmo-icono" onClick={() => alBaul(it)} title="Guardarlo en el baúl (deja de pesar)" aria-label={`Guardar ${it.nombre} en el baúl`}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v1H3zM3 11h18v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM10 9.5h4v4h-4z" /></svg>
                     </button>
+                    <button className={`zmo-icono is-vender${vendiendo === it.id ? ' is-on' : ''}`} onClick={() => setVendiendo(vendiendo === it.id ? null : it.id)} title="Vender" aria-label={`Vender ${it.nombre}`}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M14.5 9.2c-.5-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.4 5 4.1 0 1.1-1.1 2-2.5 2-1.1 0-2.1-.5-2.6-1.3M12 6.5V8M12 16v1.5" /></svg>
+                    </button>
                     <button className="zmo-icono is-tirar" onClick={() => quitar(it)} aria-label={`Tirar ${it.nombre}`}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                     </button>
+                    {vendiendo === it.id && <VenderObjeto item={it} onVender={(n, pc) => vender(it, n, pc)} onCancelar={() => setVendiendo(null)} />}
                   </li>
                 ))}
               </ul>
@@ -202,7 +235,7 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
             <button className="zc-link" onClick={() => onCambio({ mochila: { ...mochila, inicial: null } })}>Volver a elegirlo</button>
           </p>
         )}
-      </section>
+      </details>
     </>
   );
 

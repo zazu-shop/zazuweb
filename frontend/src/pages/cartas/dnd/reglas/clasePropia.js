@@ -4,7 +4,7 @@
 // así funciona en todo el sistema: clase principal, multiclase, espacios de conjuro, modo mazo, ficha y Club.
 import { CLASSES, CLASS_SKILLS, ASI_LEVELS, SPELLS_KNOWN } from '../datos/dndClases';
 import { SPELLS, WEAPON_PROF, ARMOR_PROF } from '../datos/dndData';
-import { textoEfecto } from './dndEfectos';
+import { textoEfecto, agruparConjuros } from './dndEfectos';
 
 export const ID_PROPIA = 'propia';
 
@@ -32,7 +32,12 @@ const PREP_HALF = [2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14,
 const PREP_THIRD = [0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13];
 
 // Sin texto: la carta muestra sus efectos en palabras (cada jugador escribe el texto con su libro)
-export const textoORasgo = (r) => r.desc || ((r.efectos || []).length ? `<b>${r.efectos.map(textoEfecto).join(' · ')}</b>` : '');
+export const textoORasgo = (r) => {
+  // Varios conjuros siempre preparados por nivel: por nivel, no en una lista corrida
+  const agrupado = agruparConjuros(r.desc || '', r.efectos, r.level);
+  if (agrupado !== (r.desc || '')) return agrupado;
+  return r.desc || ((r.efectos || []).length ? `<b>${r.efectos.map(textoEfecto).join(' · ')}</b>` : '');
+};
 const rasgo = (r) => ({ level: Number(r.level) || 1, name: r.name || 'Rasgo', cost: r.cost || 'Pasiva', desc: textoORasgo(r), left: r.left || '', right: r.right || '', ...(r.uses?.n ? { uses: { n: Number.isFinite(Number(r.uses.n)) ? Number(r.uses.n) : r.uses.n, rest: r.uses.rest === 'DC' ? 'DC' : 'DL' } } : {}) });
 
 let firmaActual = '';

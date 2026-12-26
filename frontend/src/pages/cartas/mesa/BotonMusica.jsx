@@ -37,7 +37,10 @@ export default function BotonMusica({ esDm = false, estado = {}, acc, suena = nu
                 <option value="">Automática (lugar, hora y combate)</option>
                 <option value="off">Sin música</option>
                 <optgroup label="Fija (fuera de combate)">
-                  {TEMAS_MUSICA.filter((t) => t.grupo === 'escenas').map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                  {TEMAS_MUSICA.filter((t) => t.grupo === 'escenas' && !t.base).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                </optgroup>
+                <optgroup label="Momentos (fuera de combate)">
+                  {TEMAS_MUSICA.filter((t) => t.grupo === 'momentos' && !t.base && !['combate', 'jefe'].includes(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
                 </optgroup>
               </select>
             </label>

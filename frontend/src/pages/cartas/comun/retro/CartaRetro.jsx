@@ -55,7 +55,8 @@ export default function CartaRetro({ card, art = '', sprite = '', onClick }) {
   // El pie no repite los usos si la etiqueta de la izquierda ya los dice («2 usos/DL»)
   const usos = /uso/i.test(card.left || '') ? '' : usosTexto(card.uses);
   return (
-    <article className={`zr-carta${card.kind === 'hero' ? ' is-heroe' : ''}`} onClick={onClick}>
+    <article className={`zr-carta${card.kind === 'hero' ? ' is-heroe' : ''}${card.fac ? ` zr-fac zr-fac-${card.fac.id}` : ''}`} onClick={onClick}
+      style={card.fac ? { '--fac': card.fac.color, '--fac2': card.fac.color2 } : undefined}>
       <header className="zr-carta-cab">
         <span className="zr-carta-coste">{card.cost}{card.costSub ? <small>{card.costSub}</small> : null}</span>
         <span className="zr-carta-tipo">{card.tag}</span>

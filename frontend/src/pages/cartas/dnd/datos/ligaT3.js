@@ -10,6 +10,29 @@ export const LIGA = {
   temporada: 'Temporada 3', // lo que se imprime junto al logo (el logo ya dice «Liga de Aventureros»)
   sede: 'El Café de Javier',
   mundo: 'Meánbhith',
+  // Presentación de la temporada (diapositivas oficiales de la Liga), resumida con nuestras palabras
+  titulo: 'Los Ecos del Vacío',
+  formato: 'Campaña West Marches · D&D 5e 2024',
+  inicio: '16 de enero',
+  historia: {
+    sinopsis: [
+      'Hace menos de diez años, Pravia y Edín libraron la Gran Guerra, el mayor conflicto que el plano recuerda: destrucción, muertes, hambrunas y escasez en todo el mundo.',
+      'El final fue extraño. Un monje de los Custodios del Saber bajó de un monasterio en la montaña más alta y se reunió en secreto con la Zarina Vladilena I y un grupo de Asambleístas de Edín. Nadie sabe qué hizo, pero tras esa reunión la guerra terminó y todo volvió a como estaba antes.',
+      'La reconstrucción avanza, pero las dos potencias viven una Guerra Fría… y eso está a punto de cambiar.',
+    ],
+    campana: [
+      'Los personajes son aventureros de Meánbhith que responden al llamado de los mecenas para encontrar al salvador: el monje. Con el tiempo se verá si lo hacen por salvar al mundo o por una agenda propia.',
+      'Hay que seguir los rastros que el monje dejó en otras personas y las pistas, de las más tenues a las más obvias, recorriendo un continente tan tenso que cualquier incidente puede encender un nuevo conflicto.',
+    ],
+    mundo: [
+      'Meánbhith es un mundo remoto y pequeño: dos continentes chicos unidos por un istmo estrecho.',
+      'Los mares lejos de la costa destrozan a cualquier barco que se adentre, así que desde hace más de mil años sus pueblos viven confinados a este territorio.',
+    ],
+  },
+  // Lugares del Mar del Medio y alrededores (mapa de los bastiones de la T3)
+  lugares: ['Acquaviva', 'Base da Serra', 'Corallo', 'El Istmo', 'Forte da Atalaia', 'Forte da Garganta', 'Golfo de Levante', 'Grenzwacht', 'Isla Sokol',
+    'Kelámare (sede de la Armada Unida)', 'La Cumbre', 'Lucerna', 'Mar del Medio', 'Maresia', 'Monte Fumo', 'Murello', 'Mysovoy', 'Nebbiosa', 'Nueva Ondina',
+    'Páramo Oeste', 'Porto Cenere', 'Portofosco', 'Secche delle Campane', 'Sommeria', 'Svetgrad', 'Carvalhal'],
   // Preguntas frecuentes de la temporada (resumido con nuestras palabras)
   premisa: {
     inspiracion: 'Está inspirada, de lejos, en «El acercamiento a Almotásim», un cuento de Jorge Luis Borges.',
@@ -23,15 +46,15 @@ export const LIGA = {
   nivelInicioMax: 5,
   puntos: 27, // compra de puntos obligatoria
   facciones: [
-    { id: 'pravia', name: 'El Dominio de Pravia', lema: 'Por la Luz y la Corona', gobierno: 'Teocracia absolutista gobernada por una Zarina Ilustrada.',
+    { id: 'pravia', name: 'El Dominio de Pravia', ubicacion: 'el norte', lema: 'Por la Luz y la Corona', gobierno: 'Teocracia absolutista gobernada por una Zarina Ilustrada.',
       geografia: 'Accidentada; cruento invierno más allá de la Torre Resonante.', religion: 'Iglesia Ortodoxa de la Revelación Divina mediante la Luz Celestial.',
       inspiracion: 'Nombres y títulos del Imperio Ruso y del Imperio Otomano.', nombres: 'de sonido ruso u otomano (como Zarina, Archimandrita o Svetgrad)',
       especies: ['humano', 'goliat', 'enano', 'orco'], escudo: '/liga/escudo-pravia.webp', color: '#5b2a86', color2: '#d4af37' },
-    { id: 'edin', name: 'La Liga de Edín', lema: 'Mérito, Ley y Concordia', gobierno: 'Federación de naciones gobernada por una Asamblea de Representantes.',
+    { id: 'edin', name: 'La Liga de Edín', ubicacion: 'el sur', lema: 'Mérito, Ley y Concordia', gobierno: 'Federación de naciones gobernada por una Asamblea de Representantes.',
       geografia: 'Planicies, valles al norte y desiertos secos hacia el sur.', religion: 'Libertad de culto; varía por región.',
       inspiracion: 'Nombres de la Península Ibérica; su forma de gobierno no imita a ninguna nación real.', nombres: 'y apellidos de sonido ibérico',
       especies: ['elfo', 'gnomo', 'humano', 'tiflin'], escudo: '/liga/escudo-edin.webp', color: '#2f6b3a', color2: '#c3c9cc' },
-    { id: 'inundadas', name: 'Las Ciudades Inundadas', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval, gobernadas por familias reales o un Consejo de Notables.',
+    { id: 'inundadas', name: 'Las Ciudades Inundadas', ubicacion: 'el ecuador, en el Mar del Medio', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval, gobernadas por familias reales o un Consejo de Notables.',
       geografia: 'Islas con ciudades bajo el nivel del mar, cruzadas por canales.', religion: 'Mayoritariamente agnóstica; templos a la Luna y las Mareas.',
       inspiracion: 'Muy inspiradas en las ciudades italianas del Renacimiento: casas mercantiles, intrigas y poder naval.', nombres: 'de sonido italiano renacentista',
       especies: ['draconido', 'mediano', 'enano'], escudo: '/liga/escudo-inundadas.webp', color: '#1f5f78', color2: '#d29a50' },
@@ -294,6 +317,19 @@ export function beneficiosLiga(liga) {
 
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+// Emblema de cada facción para su carta de origen: escudo con sus colores y su símbolo
+//   Pravia: corona sobre la Luz · Edín: balanza de la Ley entre laureles · Ciudades Inundadas: luna sobre la marea
+const SIMBOLO_FACCION = {
+  pravia: (c2) => `<g fill="${c2}" stroke="#fff7d6" stroke-width="0.8"><path d="M47 34l4-9 5 6 4-9 4 9 5-6 4 9z"/><rect x="47" y="34" width="26" height="4" rx="1"/></g><circle cx="60" cy="53" r="8" fill="#fef3c7" stroke="${c2}" stroke-width="1.5"/><g stroke="${c2}" stroke-width="2" stroke-linecap="round"><path d="M60 41v-1M60 66v-1M47 53h1M72 53h1M51 44l1 1M68 61l1 1M51 62l1-1M68 45l1-1"/></g>`,
+  edin: (c2) => `<g stroke="${c2}" stroke-width="2" fill="none" stroke-linecap="round"><path d="M60 28v34M46 36h28M52 66h16"/><path d="M46 36l-6 12h12zM74 36l-6 12h12z"/></g><g fill="${c2}"><path d="M40 48h12a6 3 0 0 1-12 0zM68 48h12a6 3 0 0 1-12 0z"/><circle cx="60" cy="27" r="2.5"/></g><g fill="none" stroke="#a7f3d0" stroke-width="1.2"><path d="M38 70c-6-8-6-18 0-26M82 70c6-8 6-18 0-26"/></g>`,
+  inundadas: (c2) => `<path d="M66 30a12 12 0 1 0 0 20 9 9 0 1 1 0-20z" fill="#f5e6c8" stroke="${c2}" stroke-width="1.2"/><g fill="none" stroke="${c2}" stroke-width="2.4" stroke-linecap="round"><path d="M38 58c4-4 8-4 12 0s8 4 12 0 8-4 12 0 8 4 10 0"/><path d="M38 66c4-4 8-4 12 0s8 4 12 0 8-4 12 0 8 4 10 0" opacity=".7"/></g>`,
+};
+export function emblemaFaccion(f) {
+  if (!f) return '';
+  const s = SIMBOLO_FACCION[f.id];
+  return `<svg viewBox="0 0 120 90"><defs><radialGradient id="gfac-${f.id}" cx="50%" cy="45%" r="62%"><stop offset="0%" stop-color="${f.color}" stop-opacity="0.95"/><stop offset="100%" stop-color="#0B0710"/></radialGradient></defs><rect width="120" height="90" fill="url(#gfac-${f.id})"/><g opacity="0.35" stroke="${f.color2}" stroke-width="0.6">${Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8; return `<path d="M60 48L${60 + 70 * Math.cos(a)} ${48 + 70 * Math.sin(a)}"/>`; }).join('')}</g><path d="M60 14l30 8v24c0 18-13 28-30 34-17-6-30-16-30-34V22z" fill="${f.color}" stroke="${f.color2}" stroke-width="2.5"/><path d="M60 19l25 6.5v20.5c0 15-11 23.5-25 28.5-14-5-25-13.5-25-28.5V25.5z" fill="none" stroke="${f.color2}" stroke-width="0.8" opacity=".7"/>${s ? s(f.color2) : ''}</svg>`;
+}
+
 // Cartas que agrega la Liga al mazo (formato de buildDeck)
 export function cartasLiga(ch) {
   const liga = ch.liga;
@@ -304,7 +340,9 @@ export function cartasLiga(ch) {
   if (f) {
     out.push({ ...base, key: 'liga_origen', cost: 'Pasiva', passive: true, tag: `Origen · ${LIGA.nombre}`, name: f.name,
       desc: `<i>«${f.lema}»</i><br><b>Gobierno:</b> ${f.gobierno}<br><b>Religión:</b> ${f.religion}`,
-      left: 'Facción de origen', right: LIGA.mundo });
+      left: 'Facción de origen', right: LIGA.mundo,
+      // Se distingue por facción: sus colores en el marco y su emblema como dibujo
+      fac: { id: f.id, name: f.name, color: f.color, color2: f.color2 }, svg: emblemaFaccion(f) });
   }
   out.push({ ...base, key: 'liga_pocion', cost: 'BA', tag: `Regla de la casa · ${LIGA.sede}`, name: 'Beber una poción',
     desc: '<b>En ti:</b> Acción adicional. <b>A otra criatura:</b> Acción.<br>No puedes tener más de <b>una poción activa</b> en ti a la vez.',

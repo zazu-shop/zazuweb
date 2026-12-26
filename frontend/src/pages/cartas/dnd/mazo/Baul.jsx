@@ -1,6 +1,8 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\mazo\Baul.jsx
 // Baúl del personaje (modo mazo): experiencia, monedas y objetos que quiere conservar.
 // Se guarda dentro del personaje (ch.baul), así que viaja con él a la cuenta, a la ficha y al resumen.
+import { VenderObjeto } from './Mochila';
+import { sumarMonedas, textoMonedas } from '../reglas/mochila';
 import { useState } from 'react';
 import { MONEDAS, XP_NIVEL, ORO_CLASE, ORO_TRASFONDO, MAX_SINTONIA, baulVacio, nivelPorXp, sintonizados, totalEnOro } from '../reglas/baul';
 
@@ -25,6 +27,7 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
   const [nuevo, setNuevo] = useState({ nombre: '', cant: 1 });
   const [aviso, setAviso] = useState('');
   const [avisoObj, setAvisoObj] = useState('');
+  const [vendiendo, setVendiendo] = useState(null);
 
   const cambiar = (patch) => onCambio({ ...baul, ...patch });
 
@@ -90,7 +93,7 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
         </div>
         {nivelXp > nivel && (
           <div className="zm-baul-subir">
-            <p>Tu experiencia alcanza el <b>nivel {nivelXp}</b>.{puedeSubir ? ' Al subir se abre el editor para que elijas lo que da el nivel nuevo.' : ' Sube de nivel desde el editor (multiclase: eliges en qué clase).'}</p>
+            <p>Tu experiencia alcanza el <b>nivel {nivelXp}</b>.{puedeSubir ? ' Al subir se abre aquí el asistente para que elijas lo que da el nivel nuevo, y vuelves al mazo.' : ' Sube de nivel desde el editor (multiclase: eliges en qué clase).'}</p>
             {onSubirNivel && <button className="zm-baul-btn" onClick={() => onSubirNivel(puedeSubir ? nivel + 1 : null)}>{puedeSubir ? `Subir a nivel ${nivel + 1}` : 'Ir al editor'}</button>}
           </div>
         )}
@@ -139,10 +142,22 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                 {onAMochila && !o.magico && (
                   <button className="zmo-al-baul" title="Llevarlo encima (cuenta su peso)" onClick={() => { const err = onAMochila(o); setAvisoObj(err || ''); }}>A la mochila</button>
                 )}
+                <button className={`zmo-icono is-vender${vendiendo === o.id ? ' is-on' : ''}`} onClick={() => setVendiendo(vendiendo === o.id ? null : o.id)} title="Vender" aria-label={`Vender ${o.nombre}`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M14.5 9.2c-.5-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.4 5 4.1 0 1.1-1.1 2-2.5 2-1.1 0-2.1-.5-2.6-1.3M12 6.5V8M12 16v1.5" /></svg>
+                </button>
                 <button className="zm-baul-x" onClick={() => quitarObj(o.id)} aria-label={`Sacar ${o.nombre} del baúl`}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
               </div>
+              {vendiendo === o.id && (
+                <VenderObjeto item={{ ...o, ref: o.mochila?.ref || '' }} onCancelar={() => setVendiendo(null)} onVender={(n, pc) => {
+                  // Vendido: sale del baúl y el dinero entra en las monedas
+                  const resto = o.cant - n;
+                  cambiar({ objetos: resto > 0 ? objetos.map((x) => (x.id === o.id ? { ...x, cant: resto } : x)) : objetos.filter((x) => x.id !== o.id), monedas: sumarMonedas(baul.monedas, pc * n) });
+                  setVendiendo(null);
+                  setAvisoObj(`Vendiste ${n > 1 ? `${n} × ` : ''}${o.nombre} por ${textoMonedas(pc * n)}.`);
+                }} />
+              )}
               <input className="zm-baul-nota" value={o.nota || ''} placeholder="Nota (cargas, de dónde salió…)" onChange={(e) => editarObj(o.id, { nota: e.target.value })} aria-label={`Nota de ${o.nombre}`} />
               <div className="zm-baul-magia">
                 <label><input type="checkbox" checked={!!o.magico} onChange={(e) => editarObj(o.id, { magico: e.target.checked })} /> Mágico</label>
@@ -155,6 +170,24 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                         {o.sintonizado ? 'Sintonizado' : 'Sintonizar'}
                       </button>
                     )}
+                    <div className="zm-baul-car" title="Característica que cambia mientras funciona (sin sintonía o sintonizado)">
+                      <span>Característica</span>
+                      <select value={o.car?.ab || ''} onChange={(e) => editarObj(o.id, { car: e.target.value ? { modo: 'fija', n: 19, ...(o.car || {}), ab: e.target.value } : null })} aria-label={`Característica que cambia ${o.nombre}`}>
+                        <option value="">ninguna</option>
+                        {['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'].map((a) => <option key={a} value={a}>{a}</option>)}
+                      </select>
+                      {o.car?.ab && (
+                        <>
+                          <select value={o.car.modo || 'fija'} onChange={(e) => editarObj(o.id, { car: { ...o.car, modo: e.target.value, n: e.target.value === 'suma' ? 2 : 19, tope: e.target.value === 'suma' ? 30 : undefined } })} aria-label="Cómo la cambia">
+                            <option value="fija">queda en</option>
+                            <option value="suma">suma</option>
+                          </select>
+                          <input type="number" min="1" max="30" value={o.car.n || ''} onChange={(e) => editarObj(o.id, { car: { ...o.car, n: Math.max(1, Math.min(30, Number(e.target.value) || 0)) } })} aria-label="Valor" />
+                          {o.car.modo === 'suma' && <label className="zm-baul-tope"><span>hasta</span><input type="number" min="1" max="30" value={o.car.tope || 30} onChange={(e) => editarObj(o.id, { car: { ...o.car, tope: Math.max(1, Math.min(30, Number(e.target.value) || 30)) } })} aria-label="Tope" /></label>}
+                        </>
+                      )}
+                      <small>{!o.car?.ab ? 'Guanteletes de Fuerza de Ogro: FUE «queda en» 19 · Tomo o Manual: «suma» 2 hasta 30' : o.car.modo === 'suma' ? `+${o.car.n} a ${o.car.ab} (máx. ${o.car.tope || 30})` : `${o.car.ab} pasa a ${o.car.n} si la tuya es menor (no se suma)`}</small>
+                    </div>
                     <div className="zm-baul-bonos" title="Bonos que suma mientras funciona (sin sintonía o sintonizado)">
                       {[['ca', 'CA'], ['salv', 'Salvaciones'], ['conj', 'CD y ataque de conjuros']].map(([k, l]) => (
                         <label key={k}><span>{l}</span>

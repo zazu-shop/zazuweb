@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react';
 import { LIBROS, LIBROS_NO_PERMITIDOS, libroDe, partesLibro } from '../datos/ligaT3';
 import { claveNombre, parecidas } from '../reglas/bibliotecaDiff';
-import { tipoDe } from '../reglas/bibliotecaTipos';
+import { tipoDe, revisarReglasClub } from '../reglas/bibliotecaTipos';
 import { ListaCambios, olvidarListasClub } from './BibliotecaDnd';
 import { actualizarEnBiblioteca, listarBiblioteca, listarBibliotecaConDatos, obtenerDeBiblioteca, publicarEnBiblioteca } from '../../../../lib/cartasService';
 
@@ -122,7 +122,9 @@ export default function ImportarBiblioteca({ userId }) {
         if (claveNombre(nombre).length < 2) { out.push({ ...base, nombre: nombre || `Entrada ${i + 1}`, estado: 'error', nota: 'Le falta el nombre.' }); continue; }
         const mismas = publicadas.filter((x) => x.tipo === adaptador.tipo && (x.para_clase || '') === (adaptador.paraClase || ''));
         const igual = mismas.find((x) => x.clave === claveNombre(nombre));
-        const fila = { ...base, adaptador, datos, nombre, libro };
+        // Reglas 2024: lo que no cuadra se avisa (no impide subirla)
+        const reglas = revisarReglasClub(adaptador.tipo, datos);
+        const fila = { ...base, adaptador, datos, nombre, libro, reglas };
         if (igual) {
           const item = await obtenerDeBiblioteca(igual.id);
           const mismo = item && adaptador.firma(item.datos) === adaptador.firma(datos);
@@ -209,6 +211,7 @@ export default function ImportarBiblioteca({ userId }) {
                   <span className={`zim-est zim-${f.estado}`}>{{ nueva: 'Nueva', distinta: 'Con cambios', igual: 'Ya igual', error: 'Error', ok: 'Lista' }[f.estado]}</span>{' '}
                   <b>{f.nombre}</b> <small>{NOMBRE_TIPO[f.tipo] || f.tipo}{f.paraClase ? ` de ${f.paraClase}` : ''} · {libroDe(f.libro)?.abrev || 'sin libro'}{f.datos?.pagina ? ` · pág. ${f.datos.pagina}` : ''}{f.adaptador && f.datos ? ` · ${f.adaptador.resumen(f.datos)}` : ''}</small>
                   {f.nota && <small>{f.nota}</small>}
+                  {f.reglas?.length > 0 && <small className="zc-warn">Reglas 2024: {f.reglas.join('; ')}.</small>}
                   {f.estado === 'distinta' && (
                     <>
                       <button className="zc-link" onClick={() => setVerCambios(verCambios === k ? null : k)}>{verCambios === k ? 'Ocultar cambios' : `Ver cambios (v${f.item.version} → v${f.item.version + 1})`}</button>

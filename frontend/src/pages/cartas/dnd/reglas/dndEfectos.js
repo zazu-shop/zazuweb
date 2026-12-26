@@ -211,6 +211,20 @@ export const MODOS_CONJURO = [
   ['rasgo', 'Sin espacio, pagando el recurso del rasgo'],
   ['ritual', 'Solo como ritual'],
 ];
+// Texto de una carta cuyos efectos son varios conjuros «siempre preparados» por nivel (Undead Spells, Oath Spells…):
+// si su texto es la lista corrida que arma la página («A (siempre preparado) · B (siempre preparado) (desde nivel 5)»),
+// se reordena por nivel. Si el texto lo escribió alguien a mano, se deja como está.
+export function agruparConjuros(desc, efectos, nivelRasgo = 1) {
+  const conj = (efectos || []).filter((e) => e.t === 'conjuro' && e.spell && (e.modo || 'siempre') === 'siempre');
+  const plano = String(desc || '').replace(/<[^>]+>/g, '');
+  if (conj.length < 3 || (plano.trim() && (plano.match(/\(siempre preparado\)/g) || []).length < 2)) return desc;
+  const porNivel = {};
+  conj.forEach((e) => { const L = Math.max(Number(e.desdeNivel) || 0, Number(nivelRasgo) || 1); (porNivel[L] = porNivel[L] || []).push(nombreConjuro(e.spell)); });
+  const otros = (efectos || []).filter((e) => !conj.includes(e)).map(textoEfecto);
+  return ['Al alcanzar cada nivel de la clase, tienes <b>siempre preparados</b> estos conjuros (no cuentan en tus preparados):',
+    ...Object.keys(porNivel).map(Number).sort((a, b) => a - b).map((L) => `<b>Nivel ${L}:</b> ${porNivel[L].join(', ')}.`),
+    ...(otros.length ? [otros.join(' · ')] : [])].join('<br>');
+}
 export function modoConjuroTexto(modo) {
   return ({ gratis: '(1 vez gratis por descanso largo)', voluntad: '(a voluntad, sin espacio)', rasgo: '(sin espacio, con el recurso del rasgo)', ritual: '(solo como ritual)' })[modo] || '(siempre preparado)';
 }
