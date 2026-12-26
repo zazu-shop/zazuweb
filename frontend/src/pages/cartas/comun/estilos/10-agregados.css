@@ -642,15 +642,20 @@ html:has(.zc-page) { overflow-anchor: none; }
 /* Augurio: los botones de texto («Tirar 2 d20», «En mi tirada») no caben en el botón cuadrado de +/− */
 .zm-augurio .zm-mini, .zm-augurio-carta .zm-mini { width: auto; height: auto; min-height: 28px; padding: 4px 10px; font-size: 13px; line-height: 1.15; white-space: nowrap; }
 .zm-augurio-dado { min-width: 0; }
-/* Tus tiradas en un panel angosto (lateral de la mesa, celular): el nombre ocupa su propia fila y los dados
-   van debajo, lado a lado, para que «Hacha de Batalla» o «Golpe sin armas» no se partan letra por letra */
+/* Tus tiradas en un panel angosto (lateral de la mesa, celular): una sola fila por arma o conjuro, con el nombre a
+   la izquierda (hasta en dos líneas) y los dados compactos a la derecha. Si el nombre no tiene ni ~9 letras de
+   ancho, los dos dados bajan juntos a una segunda fila en vez de partir el nombre letra por letra. */
 .zm-rolls { container-type: inline-size; }
 @container (max-width: 460px) {
-  .zm-roll { grid-template-columns: 1fr 1fr; gap: 6px 8px; }
-  .zm-roll-name { grid-column: 1 / -1; }
-  .zm-roll-name b { overflow-wrap: normal; word-break: normal; }
-  .zm-roll-name small { overflow-wrap: normal; }
-  .zm-roll .zm-die { width: 100%; min-width: 0; }
+  .zm-roll { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .zm-roll-name { flex: 1 1 8.5em; min-width: 0; }
+  .zm-roll-name b { overflow-wrap: normal; word-break: normal; font-size: 15px; line-height: 1.15; }
+  .zm-roll-name small { overflow-wrap: normal; font-size: 12px; }
+  .zm-roll-dados { flex: 0 0 auto; margin-left: auto; gap: 6px; }
+  .zm-roll .zm-die { width: auto; min-width: 62px; padding: 2px 6px; }
+  .zm-roll .zm-die span { font-size: 8px; letter-spacing: .1em; }
+  .zm-roll .zm-die b { font-size: 14px; }
+  .zm-roll .zm-die-efecto b { font-size: 13px; max-width: 80px; }
 }
 /* Mis personajes en el celular (dos columnas angostas): «Su mazo» y «Editar» comparten la fila a lo ancho y el
    menú «⋯» sube a la esquina del retrato, así ningún botón se corta */
@@ -666,8 +671,6 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zm-insp-mini svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .zm-insp-mini:hover { opacity: 1; }
 /* Extras al impactar (Furia, Ataque Furtivo…): no se tiran solos, así que una sola casilla «se suma al daño» */
-.zm-roll .zm-die-extra { grid-column: span 2; }
-@container (max-width: 460px) { .zm-roll .zm-die-extra { grid-column: 1 / -1; } }
 /* Tus tiradas en la mesa: lo que este turno ya no se puede usar */
 .zm-roll.is-bloq { opacity: .55; }
 .zm-roll.is-bloq .zm-roll-name b { color: #b9ae95; }

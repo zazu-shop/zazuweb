@@ -95,7 +95,8 @@
 
 .zm-rolls .zm-small { margin-bottom: 6px; }
 .zm-roll-group h4 { margin: 10px 0 4px; font-family: 'Cinzel', serif; font-size: 14px; letter-spacing: .06em; color: var(--zz-parchment, #ECE3CE); border-bottom: 1px solid var(--zz-line-soft, rgba(236,227,206,.12)); padding-bottom: 3px; }
-.zm-roll { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 0; }
+.zm-roll { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; }
+.zm-roll-dados { display: flex; gap: 8px; align-items: stretch; justify-content: flex-end; }
 .zm-roll + .zm-roll { border-top: 1px dashed var(--zz-line-soft, rgba(236,227,206,.12)); }
 .zm-roll-name b { display: block; font-size: 16px; font-weight: 500; }
 .zm-roll-name small { display: block; font-size: 13px; color: var(--zz-parchment-dim, #b9ae95); line-height: 1.2; }

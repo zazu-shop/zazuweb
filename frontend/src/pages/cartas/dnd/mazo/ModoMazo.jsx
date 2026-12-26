@@ -1856,6 +1856,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                         {r.coste && <em className={`zm-coste ${r.nivel === 0 ? 'is-libre' : 'is-espacio'}`}>{r.coste}</em>}
                         {r.nota && <small>{r.nota}</small>}
                       </button>
+                      <div className="zm-roll-dados">
                       {g === 'Extras al impactar' ? (
                         dano
                           ? <button className="zm-die zm-die-dmg zm-die-extra is-roll" title="Normalmente lo sumas en «Preparar daño»; aquí lo tiras solo" onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: r.tipo })}><span>{r.hit && !/^d20|^salv/i.test(r.hit) ? `${String(r.hit).toLowerCase()} · ` : ''}se suma al daño <IconoDado /></span><b>{r.dmg}</b></button>
@@ -1874,6 +1875,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                           ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? (r.tipo === 'PG temporales' ? 'PG temporales' : 'PG recuperados') : r.tipo, veces: r.veces, nombreVez: r.nombreVez, opciones: r.opciones, gwf: r.gwf, tipos: r.tipos, partes: r.partes, tipoAzar: r.tipoAzar })}><span>{cura ? (r.tipo === 'PG temporales' ? 'PG temp.' : 'cura') : r.partes ? 'daños' : r.tipos ? (r.tipoAzar ? 'tipo al azar' : 'tipo a elegir') : (r.tipo || 'daño')} <IconoDado /></span><b>{r.veces ? `${r.veces}× ${r.dmg}` : r.dmg}</b></button>
                           : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : (r.tipo || 'daño')}</span><b>{r.dmg}</b></div>}
                       </>}
+                      </div>
                     </div>
                   );
                 })}

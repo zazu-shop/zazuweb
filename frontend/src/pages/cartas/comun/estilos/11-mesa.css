@@ -1823,11 +1823,12 @@ svg.zpx { stroke: none !important; opacity: 1 !important; }
 @media (prefers-reduced-motion: reduce) { .zmt-turno-anillo, .zmt-turno-flecha, .zmt-destino-onda { animation: none; } }
 
 /* ---------- Tus tiradas en la mesa: el nombre del arma o conjuro es un título, no otro botón como los dados */
-:is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll { padding: 10px 0 8px; }
+:is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll { padding: 8px 0 6px; }
+@container (max-width: 460px) { :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll { padding: 5px 0; } }
 html body :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll > button.zm-roll-name.zm-roll-name, html body :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll > button.zm-roll-name.zm-roll-name:is(:hover, :focus-visible, :disabled) { background: none !important; background-color: transparent !important; border-image: none !important; border: 0 !important; border-left: 3px solid currentColor !important; border-radius: 0 !important; box-shadow: none !important; min-height: 0 !important; padding: 1px 0 1px 9px !important; text-transform: none !important; letter-spacing: 0 !important; }
 :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name:hover { background: none !important; text-decoration: underline; text-underline-offset: 3px; }
 html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name { color: #f3d98b; }
-html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name b { font: 700 17px/1.2 'Cormorant Garamond', Georgia, serif !important; color: #f3d98b; }
+html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name b { font: 700 16px/1.15 'Cormorant Garamond', Georgia, serif !important; color: #f3d98b; }
 html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-name small { font: italic 500 13px/1.25 'Cormorant Garamond', Georgia, serif !important; color: #c9bfa6; }
 
 /* ---------- Recompensa sugerida al final de la aventura */
