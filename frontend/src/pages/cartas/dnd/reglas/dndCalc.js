@@ -65,6 +65,7 @@ const tier = (lvl, steps) => steps.findIndex((s) => lvl < s) === -1 ? steps.leng
 export function newCharacter() {
   return {
     id: 'pj_' + Date.now(),
+    creadoEn: new Date().toISOString(),
     name: 'Nuevo personaje',
     speciesId: 'humano',
     classId: 'guerrero',
@@ -1240,8 +1241,8 @@ export function buildDeck(ch) {
     .filter((s) => s.via || s.siempre || s.lvl === 0 || !d.caster || !d.maxSpellLevel || s.lvl <= d.maxSpellLevel)
     .filter((s) => s.via || s.siempre || s.lvl === 0 || !SPELLS.some((x) => x.id === s.id) || d.preparados.has(s.id) || (ch.classId === 'mago' && s.ritual))
     .map((s) => (!s.via && !s.siempre && s.lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id) ? { ...s, sinPreparar: true } : s))
-    // Primero los de tu clase; los que vienen de dotes van aparte, al final
-    .sort((a, b) => (a.via ? 1 : 0) - (b.via ? 1 : 0) || a.lvl - b.lvl)
+    // Por nivel y, dentro de cada nivel, en orden alfabético
+    .sort((a, b) => a.lvl - b.lvl || a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }))
     // Multiclase: cada conjuro se lanza con la característica de la clase que lo tiene en su lista
     .map((s) => {
       if (!d.multi || s.via || d.lanzadores.length < 2) return s;

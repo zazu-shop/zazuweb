@@ -10,7 +10,7 @@ export default function PrepararConjuros({ pool, preparados, max, esMago, onCamb
   const nuevos = deBase ? [...marcados].filter((id) => !deBase.has(id)).length : 0;
   const tope = deBase ? Math.min(max, deBase.size) : max; // cambiar, no sumar
   const porNivel = {};
-  pool.forEach((s) => { (porNivel[s.lvl] = porNivel[s.lvl] || []).push(s); });
+  [...pool].sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { sensitivity: 'base' })).forEach((s) => { (porNivel[s.lvl] = porNivel[s.lvl] || []).push(s); });
   const cambiar = (id) => {
     const nuevo = new Set(marcados);
     if (nuevo.has(id)) nuevo.delete(id);

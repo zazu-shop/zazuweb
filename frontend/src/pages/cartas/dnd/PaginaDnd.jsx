@@ -316,8 +316,8 @@ export default function CartasDnd() {
               const nivel = Math.min(20, (Number(m.datos.level) || 1) + (m.datos.multiclaseOn ? (m.datos.multiclase || []).reduce((t, x) => t + (Number(x.level) || 0), 0) : 0));
               baseLiga = { level: nivel, spells: [...(m.datos.spells || [])] };
             }
-            if (local?.dirty) return { ...local, ...(local.baseLiga || !baseLiga ? {} : { baseLiga }), id: m.id }; // conserva cambios aún no guardados
-            return { ...m.datos, ...(baseLiga ? { baseLiga } : {}), id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, isExample: false };
+            if (local?.dirty) return { ...local, ...(local.baseLiga || !baseLiga ? {} : { baseLiga }), id: m.id, creadoEn: local.creadoEn || m.created_at || '' }; // conserva cambios aún no guardados
+            return { ...m.datos, ...(baseLiga ? { baseLiga } : {}), id: m.id, cloudId: m.id, ownerId: userId, dirty: false, savedAt: m.updated_at, creadoEn: m.datos?.creadoEn || m.created_at || '', isExample: false };
           });
           // El ejemplo (Zazu) sin tocar solo se queda si no tienes ningún personaje propio
           const borradores = locales.filter((c) => !c.cloudId && !(c.isExample && (!c.dirty || (c.name || '').trim() === 'Zazu')) && !(esVacio(c) && deCuenta.length));

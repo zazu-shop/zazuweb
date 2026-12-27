@@ -1338,7 +1338,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   const listaConjuros = useMemo(() => {
     const m = new Map();
     cards.filter((c) => c.kind === 'spell' && !c.hidden).forEach((c) => { const n = c.spellLevel || 0; if (!m.has(n)) m.set(n, []); m.get(n).push(c); });
-    return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([n, l]) => [n, l.sort((a, b) => a.name.localeCompare(b.name))]);
+    return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([n, l]) => [n, l.sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }))]);
   }, [cards]);
   const hpPct = hpMax ? Math.round((hp / hpMax) * 100) : 0;
   const filtroLabel = [tiposTodos.find((t) => t.key === tipo)?.label, accion !== 'all' ? ACCIONES.find((a) => a.key === accion)?.label : '', q.trim() ? `«${q.trim()}»` : '']
@@ -1833,11 +1833,17 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             ['Objetos', 'varitas, bastones y anillos: marca en su carta las cargas que gastes'],
             ['Extras al impactar', ''],
           ].map(([g, sub]) => {
-            const lista = todasTiradas.filter((r) => r.grupo === g).map(conEstados)
+            // Orden alfabético en cada grupo (conjuros: primero por nivel); el golpe sin armas va al final de las armas
+            const nivelDe = (r) => cards.find((c) => c.key === r.key)?.spellLevel || 0;
+            const alfaR = (x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'es', { sensitivity: 'base' });
+            const ordenR = g === 'Extras al impactar' ? null
+              : g === 'Armas' ? (x, y) => Number(/^golpe sin armas/i.test(x.name)) - Number(/^golpe sin armas/i.test(y.name)) || alfaR(x, y)
+                : g === 'Conjuros' ? (x, y) => nivelDe(x) - nivelDe(y) || alfaR(x, y) : alfaR;
+            const lista = todasTiradas.filter((r) => r.grupo === g).sort(ordenR || (() => 0)).map(conEstados)
               .map((r) => (esMarca(cards.find((c) => c.key === r.key)) ? { ...r, hit: 'al marcado', nota: [r.nota, marcaActiva?.key === r.key ? 'marca activa: súmalo al impactar a tu objetivo marcado' : 'primero lanza el conjuro sobre un objetivo'].filter(Boolean).join(' · ') } : r));
             // Trucos que no tiran dados (exploración y roleo: Luz, Elementalismo, Mensaje…): viven en «Utilidades»
             const enTir = g === 'Trucos' ? new Set((stats?.rolls || []).map((r) => r.key).filter(Boolean)) : null;
-            const trucosUtil = g === 'Trucos' ? cards.filter((c) => !c.hidden && c.kind === 'spell' && !(c.spellLevel > 0) && !enTir.has(c.key)) : [];
+            const trucosUtil = g === 'Trucos' ? cards.filter((c) => !c.hidden && c.kind === 'spell' && !(c.spellLevel > 0) && !enTir.has(c.key)).sort(alfaR) : [];
             if (!lista.length && !trucosUtil.length) return null;
             const cura = g === 'Curación';
             return (
@@ -1898,7 +1904,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
         // Utilidades: lo que se usa y no tira dados (niebla, alarma, sentido sísmico…): no aparece en "Tus tiradas"
         const enTiradas = new Set((stats?.rolls || []).map((r) => r.key).filter(Boolean));
         const util = cards.filter((c) => !c.hidden && ['spell', 'species', 'class', 'subclass', 'background', 'feat', 'custom', 'liga', 'item'].includes(c.kind)
-          && c.cost && c.cost !== 'Pasiva' && !enTiradas.has(c.key));
+          && c.cost && c.cost !== 'Pasiva' && !enTiradas.has(c.key))
+          .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { sensitivity: 'base' }));
         if (!util.length) return null;
         const trucosU = util.filter((c) => c.kind === 'spell' && !(c.spellLevel > 0));
         const conjuros = util.filter((c) => c.kind === 'spell' && c.spellLevel > 0);

@@ -31,9 +31,17 @@ function avisoXp(c, nivel) {
   return '';
 }
 
+// Fecha de creación: la guardada, o la que lleva el id local (pj_<milisegundos>), o la última vez que se guardó
+const fechaDe = (c) => Date.parse(c.creadoEn || '') || Number(String(c.id || '').match(/^pj_(\d{10,})/)?.[1]) || Date.parse(c.savedAt || '') || 0;
+const ORDENES = [['fecha', 'Recientes'], ['nombre', 'Nombre'], ['clase', 'Clase'], ['tipo', 'Tipo de juego']];
+const leerOrden = () => { try { return localStorage.getItem('zazu_mis_pj_orden') || 'fecha'; } catch { return 'fecha'; } };
+const alfa = (a, b) => String(a || '').localeCompare(String(b || ''), 'es', { sensitivity: 'base' });
+
 export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false }) {
   const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
-  const lista = useMemo(() => personajes.map((c) => {
+  const [orden, setOrdenRaw] = useState(leerOrden);
+  const setOrden = (o) => { setOrdenRaw(o); try { localStorage.setItem('zazu_mis_pj_orden', o); } catch { /* sin almacenamiento */ } };
+  const base = useMemo(() => personajes.map((c) => {
     let d = null;
     try { d = buildDeck(c).d; } catch { /* personaje a medio armar: se muestra igual */ }
     const clases = d ? (d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name} ${d.lvl}`) : '';
@@ -47,8 +55,21 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
       estado: c.cloudId ? (c.dirty ? ['Cambios sin guardar', 'aviso'] : ['En tu cuenta', 'ok']) : ['Solo en este navegador', 'local'],
       partida: d ? lineaPartida(c.id, d.hp) : null,
       xp: d ? avisoXp(c, d.lvlTotal || d.lvl) : '',
+      fecha: fechaDe(c),
+      claseNom: d?.cl?.name || '',
+      liga: !!c.liga?.activa,
     };
   }), [personajes]);
+  const lista = useMemo(() => {
+    const porNombre = (a, b) => alfa(a.c.name, b.c.name);
+    const cmp = {
+      fecha: (a, b) => b.fecha - a.fecha || porNombre(a, b),
+      nombre: porNombre,
+      clase: (a, b) => alfa(a.claseNom, b.claseNom) || porNombre(a, b),
+      tipo: (a, b) => Number(b.liga) - Number(a.liga) || porNombre(a, b),
+    }[orden] || porNombre;
+    return [...base].sort(cmp);
+  }, [base, orden]);
 
   return (
     <section className="zmp no-print" aria-label="Mis personajes">
@@ -63,6 +84,12 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
         </div>
         {club && <div className="zmp-club">{club}</div>}
       </header>
+      {lista.length > 1 && (
+        <div className="zmp-orden" role="group" aria-label="Ordenar personajes">
+          <span>Ordenar</span>
+          {ORDENES.map(([id, t]) => <button key={id} type="button" className={orden === id ? 'is-on' : ''} aria-pressed={orden === id} onClick={() => setOrden(id)}>{t}</button>)}
+        </div>
+      )}
       <ul className="zpg-lista zmp-lista">
         {lista.map((x) => (
           <li key={x.c.id} className={`zpg-carta zmp-carta${x.c.id === actualId ? ' is-actual' : ''}`} style={{ '--sello': x.sello[1] }}>
@@ -74,7 +101,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             </button>
             <div className="zpg-txt">
               <h5>{x.c.name || 'Sin nombre'}</h5>
-              <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}</p>
+              <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}<small className="zmp-tipo"> · {x.liga ? 'Liga T3' : 'D&D 2024'}</small></p>
               {x.partida && <p className={`zmp-partida${x.partida.herido ? ' is-herido' : ''}`}>{x.partida.texto}</p>}
               {x.xp && <p className="zmp-partida is-herido" role="note">{x.xp}</p>}
               <div className="zmp-botones">

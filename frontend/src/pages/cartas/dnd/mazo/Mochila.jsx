@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { cargaDe, noCabe, fmtLb, abrir, juntar, elegirEn, catalogo, pesoDeRef, opcionesClase, opcionesTrasfondo, equipoInicial, mochilaVacia, precioDe, sumarMonedas, textoMonedas } from '../reglas/mochila';
 import { opcionesElegible } from '../datos/equipo';
 import { baulVacio } from '../reglas/baul';
+import { usoObjeto } from '../datos/usoObjetos';
 
 const IconoMochila = () => (
   <svg className="zm-baul-ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -58,6 +59,7 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
   const [opC, setOpC] = useState('A');
   const [opT, setOpT] = useState('A');
   const [vendiendo, setVendiendo] = useState(null);
+  const [info, setInfo] = useState(null); // id del objeto con su «para qué sirve» abierto
   const cat = useMemo(() => catalogo(), []);
 
   const guardar = (nuevos, extra = {}) => onCambio({ mochila: { ...mochila, items: nuevos }, ...extra });
@@ -131,6 +133,7 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
   };
 
   const grupos = Object.entries(items.reduce((g, x) => { const k = grupoDe(x.cat)[1]; (g[k] = g[k] || []).push(x); return g; }, {}))
+    .map(([k, l]) => [k, [...l].sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }))])
     .sort((a, b) => GRUPOS.findIndex((g) => g[1] === a[0]) - GRUPOS.findIndex((g) => g[1] === b[0]));
   const pct = Math.min(100, (carga.total / Math.max(1, carga.lb)) * 100);
 
@@ -207,6 +210,11 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
                       <b>{it.cant}</b>
                       <button onClick={() => cambiarCant(it, 1)} aria-label={`Uno más de ${it.nombre}`}>+</button>
                     </div>
+                    {usoObjeto(it) && (
+                      <button className={`zmo-icono is-info${info === it.id ? ' is-on' : ''}`} onClick={() => setInfo(info === it.id ? null : it.id)} title="Para qué sirve" aria-label={`Para qué sirve ${it.nombre}`} aria-expanded={info === it.id}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.6v.2" /></svg>
+                      </button>
+                    ) || <span className="zmo-icono-vacio" aria-hidden="true" />}
                     <button className="zmo-icono" onClick={() => alBaul(it)} title="Guardarlo en el baúl (deja de pesar)" aria-label={`Guardar ${it.nombre} en el baúl`}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v1H3zM3 11h18v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM10 9.5h4v4h-4z" /></svg>
                     </button>
@@ -216,6 +224,7 @@ export default function Mochila({ ch, d, onCambio, enEditor = false, abiertoInic
                     <button className="zmo-icono is-tirar" onClick={() => quitar(it)} aria-label={`Tirar ${it.nombre}`}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                     </button>
+                    {info === it.id && <p className="zmo-info">{usoObjeto(it)}</p>}
                     {vendiendo === it.id && <VenderObjeto item={it} onVender={(n, pc) => vender(it, n, pc)} onCancelar={() => setVendiendo(null)} />}
                   </li>
                 ))}

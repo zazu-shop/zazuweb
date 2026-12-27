@@ -6,6 +6,7 @@ import { sumarMonedas, textoMonedas } from '../reglas/mochila';
 import { useState } from 'react';
 import { MONEDAS, XP_NIVEL, ORO_CLASE, ORO_TRASFONDO, MAX_SINTONIA, baulVacio, nivelPorXp, sintonizados, totalEnOro, objetoDesdeCatalogo } from '../reglas/baul';
 import { SPELLS } from '../datos/dndData';
+import { usoObjeto } from '../datos/usoObjetos';
 import { TIPOS_DANO, buscarObjetos, objetoCatalogo, RAREZAS, TIPOS_OBJ, LIBROS_OBJ, textoSintonia, motivoSinSintonia, ligaObjeto } from '../datos/objetosMagicos';
 
 const IconoBaul = () => (
@@ -31,6 +32,8 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
   const [avisoObj, setAvisoObj] = useState('');
   const [vendiendo, setVendiendo] = useState(null);
   const [verInfo, setVerInfo] = useState(null);
+  const [verUso, setVerUso] = useState(null); // objeto no mágico con su «para qué sirve» abierto
+  const usoDe = (o) => (o.cat ? '' : usoObjeto({ ref: o.mochila?.ref || '', nombre: o.nombre }));
 
   const cambiar = (patch) => onCambio({ ...baul, ...patch });
 
@@ -153,7 +156,7 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
         )}
         {!objetos.length && <p className="zm-small">Vacío (y no muerde).</p>}
         <ul className="zm-baul-objs">
-          {objetos.map((o) => (
+          {[...objetos].sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' })).map((o) => (
             // Del catálogo: los ajustes a mano (mágico, sintonía, bonos) se esconden hasta abrir «qué hace»
             <li key={o.id} className={o.cat && verInfo !== o.id ? 'is-cat' : ''}>
               <div className="zm-baul-obj">
@@ -166,6 +169,11 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                 {onAMochila && !o.magico && (
                   <button className="zmo-al-baul" title="Llevarlo encima (cuenta su peso)" onClick={() => { const err = onAMochila(o); setAvisoObj(err || ''); }}>A la mochila</button>
                 )}
+                {usoDe(o) && (
+                  <button className={`zmo-icono is-info${verUso === o.id ? ' is-on' : ''}`} onClick={() => setVerUso(verUso === o.id ? null : o.id)} title="Para qué sirve" aria-label={`Para qué sirve ${o.nombre}`} aria-expanded={verUso === o.id}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.6v.2" /></svg>
+                  </button>
+                )}
                 <button className={`zmo-icono is-vender${vendiendo === o.id ? ' is-on' : ''}`} onClick={() => setVendiendo(vendiendo === o.id ? null : o.id)} title="Vender" aria-label={`Vender ${o.nombre}`}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M14.5 9.2c-.5-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.4 5 4.1 0 1.1-1.1 2-2.5 2-1.1 0-2.1-.5-2.6-1.3M12 6.5V8M12 16v1.5" /></svg>
                 </button>
@@ -173,6 +181,7 @@ export default function Baul({ baul: crudo, nivel, claseId = '', puedeSubir = tr
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
               </div>
+              {verUso === o.id && <p className="zmo-info">{usoDe(o)}</p>}
               {vendiendo === o.id && (
                 <VenderObjeto item={{ ...o, ref: o.mochila?.ref || '' }} onCancelar={() => setVendiendo(null)} onVender={(n, pc) => {
                   // Vendido: sale del baúl y el dinero entra en las monedas

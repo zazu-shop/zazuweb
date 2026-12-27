@@ -1012,3 +1012,16 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zm-sinto.is-espera { border-style: dashed; opacity: .9; }
 /* Mochila: los nombres largos se leen enteros (dos líneas si hace falta) */
 .zmo-item-n > span { white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+/* Mis personajes: orden discreto (texto pequeño, sin cajas grandes) */
+.zmp-orden { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; margin: -6px 0 12px; font: 12px 'JetBrains Mono', monospace; color: #a99f8c; }
+.zmp-orden > span { margin-right: 4px; letter-spacing: .08em; text-transform: uppercase; font-size: 10.5px; opacity: .8; }
+.zmp-orden button { background: none; border: 0; border-bottom: 1px solid transparent; padding: 2px 6px; font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+.zmp-orden button:hover { color: var(--gold-2, #e8c468); }
+.zmp-orden button.is-on { color: var(--gold-2, #e8c468); border-bottom-color: currentColor; }
+.zmp-tipo { opacity: .75; }
+/* Mochila y baúl: «para qué sirve» de cada objeto (botón ⓘ y texto debajo de la fila) */
+.zmo-item { grid-template-columns: minmax(0, 1fr) auto auto auto auto auto; }
+.zmo-icono-vacio { width: 28px; height: 28px; }
+.zmo-icono.is-info:hover, .zmo-icono.is-info.is-on { border-color: #8fc3e8; color: #b9dcf5; }
+.zmo-info { grid-column: 1 / -1; margin: 2px 0 4px; padding: 6px 10px; border-left: 2px solid #8fc3e8; background: rgba(143, 195, 232, .07); font: 14px/1.4 'EB Garamond', serif; color: #e6dcc6; }
+.zm-baul-objs .zmo-info { margin: 4px 0 2px; }

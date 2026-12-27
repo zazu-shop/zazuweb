@@ -25,7 +25,7 @@ const rutaDeUrl = (url, base) => {
 export async function listarMazos() {
   const { data, error } = await supabase
     .from("mazos_dnd")
-    .select("id, nombre, datos, updated_at")
+    .select("id, nombre, datos, created_at, updated_at")
     .order("updated_at", { ascending: false });
   lanzar(error);
   return data;

@@ -93,7 +93,7 @@ export function objetoDesdeCatalogo(cat, cant = 1) {
  */
 export function cartasObjetos(baul) {
   const out = [];
-  (baul?.objetos || []).filter((o) => o.magico && (!o.sintonia || o.sintonizado)).forEach((o) => {
+  [...(baul?.objetos || [])].sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' })).filter((o) => o.magico && (!o.sintonia || o.sintonizado)).forEach((o) => {
     const cat = o.cat ? objetoCatalogo(o.cat) : null;
     if (!cat && !String(o.nota || '').trim()) return;
     const [coste, n, rec] = cat?.c || ['Pasiva', null, ''];

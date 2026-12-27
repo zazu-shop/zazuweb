@@ -5,6 +5,9 @@ import { newCharacter, buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCa
 import { OBJETOS_MAGICOS, objetoCatalogo, buscarObjetos, ligaObjeto, textoSintonia, motivoSinSintonia } from '../../src/pages/cartas/dnd/datos/objetosMagicos';
 import { objetoDesdeCatalogo, cartasObjetos, sintonizados, completarSintonias } from '../../src/pages/cartas/dnd/reglas/baul';
 import { companeroDe, nuevoCompanero } from '../../src/pages/cartas/dnd/reglas/companeros';
+import { usoObjeto } from '../../src/pages/cartas/dnd/datos/usoObjetos';
+import { OBJETOS } from '../../src/pages/cartas/dnd/datos/equipo';
+import { WEAPONS } from '../../src/pages/cartas/dnd/datos/dndData';
 
 export default function probar() {
   let total = 0; const problemas = [];
@@ -204,14 +207,25 @@ export default function probar() {
 
   // Pociones: lo que dejan al beberlas
   const pv = cartasObjetos({ objetos: [objetoDesdeCatalogo(objetoCatalogo('potion-of-speed')), { ...objetoDesdeCatalogo(objetoCatalogo('potion-of-resistance')), resTipo: 'fuego' }, objetoDesdeCatalogo(objetoCatalogo('potion-of-water-breathing'))] });
-  igual('Poción de velocidad: +2 CA y velocidad', [pv[0].bebe.ca, pv[0].bebe.velDoble], [2, 1]);
-  igual('Poción de resistencia: la elegida', pv[1].bebe.resist, ['fuego']);
-  igual('Poción sin efecto propio: recordatorio', pv[2].bebe.lineas.length, 1);
+  const pDe = (id) => pv.find((c) => c.objeto?.cat === id) || {};
+  igual('Poción de velocidad: +2 CA y velocidad', [pDe('potion-of-speed').bebe?.ca, pDe('potion-of-speed').bebe?.velDoble], [2, 1]);
+  igual('Poción de resistencia: la elegida', pDe('potion-of-resistance').bebe?.resist, ['fuego']);
+  igual('Poción sin efecto propio: recordatorio', pDe('potion-of-water-breathing').bebe?.lineas.length, 1);
+  igual('Cartas de objetos en orden alfabético', pv.map((c) => c.name), pv.map((c) => c.name).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' })));
 
   // Resúmenes completos: ya no quedan «ver el libro» y la Piedra de hogar no ocupa sintonía
   igual('sin «ver el libro»', OBJETOS_MAGICOS.filter((o) => /ver el libro/.test(o.desc)).map((o) => o.id), []);
   igual('Piedra de hogar no cuenta', sintonizados({ objetos: [{ cat: 'hearthstone', magico: true, sintonia: true, sintonizado: true }, { cat: 'cloak-of-protection', magico: true, sintonia: true, sintonizado: true }] }), 1);
   igual('Crematoria: +1d10 fuego', conObj([at('ashbringer')]).efObj ? objetoCatalogo('ashbringer').ef.dano : null, ['1d10', 'fuego', '']);
   igual('Cordón de Harkon: +1 a pruebas', conObj(['harkons-cord']).skillBonus('Sigilo') - d0.skillBonus('Sigilo'), 1);
+  // «Para qué sirve» de los objetos normales de la mochila y el baúl
+  OBJETOS.filter((o) => o.cat !== 'paquete').forEach((o) => { total++; if (!usoObjeto({ ref: o.id })) problemas.push(`sin «para qué sirve»: ${o.id}`); });
+  WEAPONS.forEach((w) => { total++; if (!usoObjeto({ ref: `a:${w.id}` })) problemas.push(`arma sin texto: ${w.id}`); });
+  igual('Útiles de envenenador por nombre', /veneno b[aá]sico/.test(usoObjeto({ nombre: 'Útiles de envenenador' })), true);
+  igual('Escudo: +2 CA', usoObjeto({ ref: 'escudo' }).startsWith('+2'), true);
+  // Conjuros del mazo: por nivel y en orden alfabético
+  const dz = buildDeck({ ...newCharacter(), classId: 'mago', level: 3, spells: ['proyectil-magico', 'armadura-mago', 'dormir', 'escudo'], preparados: ['proyectil-magico', 'armadura-mago', 'dormir', 'escudo'] });
+  const nv1 = dz.cards.filter((c) => c.kind === 'spell' && c.spellLevel === 1).map((c) => c.name);
+  igual('Conjuros de nivel 1 en orden alfabético', nv1, [...nv1].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' })));
   return { nombre: 'Objetos mágicos', total, problemas };
 }
