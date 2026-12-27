@@ -1046,33 +1046,9 @@ export default function CartasDnd() {
                 </div>
               );
             })()}
-            {step === 0 && !faltaEsp && !faltaClase && d.innatas?.size > 0 && (() => {
-              // Magia de especie, linaje y dotes: en 2024 eliges con qué característica mental se lanza
-              const ab = d.innataAb;
-              const mod = (x) => d.m[x];
-              const cd = (x) => 8 + d.prof + mod(x) + (d.bonoConj || 0);
-              const atq = (x) => fmt(d.prof + mod(x) + (d.bonoConj || 0));
-              const usa = ab || d.castAbility || ['INT', 'SAB', 'CAR'].sort((a2, b2) => mod(b2) - mod(a2))[0];
-              const distinta = d.caster && ab && ab !== d.castAbility;
-              return (
-                <div className="zc-box">
-                  <h4>Magia de especie y dotes</h4>
-                  <p className="zc-hint">De: <b>{[...d.innatas].join(', ')}</b>. Al crear el personaje eliges si estos conjuros usan Inteligencia, Sabiduría o Carisma.</p>
-                  <label className="zc-field">
-                    <span>Característica para esa magia</span>
-                    <select value={ab || ''} onChange={(e) => update({ lineageAbility: e.target.value })}>
-                      <option value="">{d.caster ? `La de tu clase (${d.castAbility})` : 'La más alta (automático)'}</option>
-                      {['INT', 'SAB', 'CAR'].map((x) => <option key={x} value={x}>{x} ({fmt(mod(x))})</option>)}
-                    </select>
-                  </label>
-                  <p className={`zc-hint ${distinta ? 'zc-warn' : ''}`}>
-                    {distinta
-                      ? <>Ojo: tu clase lanza con <b>{d.castAbility}</b>, pero estos conjuros usan <b>{ab}</b>: CD <b>{cd(ab)}</b> · ataque <b>{atq(ab)}</b>. Sus cartas y tiradas ya lo tienen en cuenta.</>
-                      : <>Se lanzan con <b>{usa}</b>: CD <b>{cd(usa)}</b> · ataque <b>{atq(usa)}</b>.{d.caster && !ab ? ' Si tu clase usa otra mental más baja, conviene elegirla aquí.' : ''}</>}
-                  </p>
-                </div>
-              );
-            })()}
+            {step === 0 && !faltaEsp && faltaClase && d.innatas?.size > 0 && (
+              <p className="zc-hint">Tu especie o tu dote te dan magia ({[...d.innatas].join(', ')}): con qué característica se lanza lo eliges en el paso 2, al final, cuando ya tengas tu clase.</p>
+            )}
             {step === 0 && (() => {
               const bi = d.bgInfo;
               const bb = ch.bgBonus || { mode: 'included' };
@@ -1414,6 +1390,33 @@ export default function CartasDnd() {
               </>
             )}
 
+            {step === 1 && !faltaEsp && !faltaClase && d.innatas?.size > 0 && (() => {
+              // Magia de especie, linaje y dotes: en 2024 eliges con qué característica mental se lanza
+              const ab = d.innataAb;
+              const mod = (x) => d.m[x];
+              const cd = (x) => 8 + d.prof + mod(x) + (d.bonoConj || 0);
+              const atq = (x) => fmt(d.prof + mod(x) + (d.bonoConj || 0));
+              const usa = ab || d.castAbility || ['INT', 'SAB', 'CAR'].sort((a2, b2) => mod(b2) - mod(a2))[0];
+              const distinta = d.caster && ab && ab !== d.castAbility;
+              return (
+                <div className="zc-box">
+                  <h4>Magia de especie y dotes</h4>
+                  <p className="zc-hint">De: <b>{[...d.innatas].join(', ')}</b>. Elige si estos conjuros usan Inteligencia, Sabiduría o Carisma (puede ser distinta de la de tu clase).</p>
+                  <label className="zc-field">
+                    <span>Característica para esa magia</span>
+                    <select value={ab || ''} onChange={(e) => update({ lineageAbility: e.target.value })}>
+                      <option value="">{d.caster ? `La de tu clase (${d.castAbility})` : 'La más alta (automático)'}</option>
+                      {['INT', 'SAB', 'CAR'].map((x) => <option key={x} value={x}>{x} ({fmt(mod(x))})</option>)}
+                    </select>
+                  </label>
+                  <p className={`zc-hint ${distinta ? 'zc-warn' : ''}`}>
+                    {distinta
+                      ? <>Ojo: tu clase lanza con <b>{d.castAbility}</b>, pero estos conjuros usan <b>{ab}</b>: CD <b>{cd(ab)}</b> · ataque <b>{atq(ab)}</b>. Sus cartas y tiradas ya lo tienen en cuenta.</>
+                      : <>Se lanzan con <b>{usa}</b>: CD <b>{cd(usa)}</b> · ataque <b>{atq(usa)}</b>.{d.caster && !ab ? ' Si tu clase usa otra mental más baja, conviene elegirla aquí.' : ''}</>}
+                  </p>
+                </div>
+              );
+            })()}
             {step >= 2 && (faltaEsp || faltaClase) && (
               <div className="zc-box zc-por-elegir">
                 <h4>Antes, lo básico</h4>
