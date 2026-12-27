@@ -1390,6 +1390,19 @@ export default function CartasDnd() {
               </>
             )}
 
+            {step === 1 && !faltaClase && fightingStyleLevel(ch.classId) > 0 && (
+              <div className="zc-box">
+                <h4>Estilo de combate</h4>
+                <label className="zc-field">
+                  <span>Dote de Estilo de combate {d.lvl < fightingStyleLevel(ch.classId) ? `(desde nivel ${fightingStyleLevel(ch.classId)})` : ''}</span>
+                  <select value={ch.fightingStyle || ''} disabled={d.lvl < fightingStyleLevel(ch.classId)} onChange={(e) => update({ fightingStyle: e.target.value })}>
+                    <option value="">— Sin elegir —</option>
+                    {Object.entries(FIGHTING_STYLES).map(([id, f]) => <option key={id} value={id}>{f.name}: {f.desc}</option>)}
+                  </select>
+                </label>
+                <p className="zc-hint">Puedes cambiarlo por otro cada vez que subes de nivel en esta clase.</p>
+              </div>
+            )}
             {step === 1 && !faltaEsp && !faltaClase && d.innatas?.size > 0 && (() => {
               // Magia de especie, linaje y dotes: en 2024 eliges con qué característica mental se lanza
               const ab = d.innataAb;
@@ -2068,14 +2081,8 @@ export default function CartasDnd() {
                     </div>
                     );
                   })}
-                  {fightingStyleLevel(ch.classId) > 0 && (
-                    <label className="zc-field">
-                      <span>Estilo de combate {d.lvl < fightingStyleLevel(ch.classId) ? `(desde nivel ${fightingStyleLevel(ch.classId)})` : ''}</span>
-                      <select value={ch.fightingStyle || ''} disabled={d.lvl < fightingStyleLevel(ch.classId)} onChange={(e) => update({ fightingStyle: e.target.value })}>
-                        <option value="">— Sin elegir —</option>
-                        {Object.entries(FIGHTING_STYLES).map(([id, f]) => <option key={id} value={id}>{f.name}: {f.desc}</option>)}
-                      </select>
-                    </label>
+                  {fightingStyleLevel(ch.classId) > 0 && d.lvl >= fightingStyleLevel(ch.classId) && (
+                    <p className="zc-hint">Estilo de combate: <b>{FIGHTING_STYLES[ch.fightingStyle]?.name || 'sin elegir'}</b> · se elige en el paso 2, Clase y subclase.</p>
                   )}
                   {ch.shield && ['gran-arma', 'dos-armas'].includes(ch.fightingStyle) && (
                     // Con escudo tienes una mano ocupada: estos dos estilos no se aplican
