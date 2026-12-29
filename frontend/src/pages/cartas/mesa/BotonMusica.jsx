@@ -3,10 +3,12 @@
 // El DM además elige qué suena para toda la mesa: automática (según el lugar y el combate), un tema fijo o nada.
 import { useEffect, useRef, useState } from 'react';
 import IconoPixel from '../comun/componentes/IconoPixel';
-import { ponerPrefMusica, usePrefMusica, TEMAS_MUSICA } from '../comun/retro/musica8bit';
+import { ponerPrefMusica, usePrefMusica, useMusicaCompleta, TEMAS_MUSICA } from '../comun/retro/musica8bit';
 
 export default function BotonMusica({ esDm = false, estado = {}, acc, suena = null }) {
   const pref = usePrefMusica();
+  const completa = useMusicaCompleta();
+  const op = (t) => <option key={t.id} value={t.id}>{t.nombre}{!completa && !t.libre ? ' (con pago)' : ''}</option>;
   const [abierto, setAbierto] = useState(false);
   const caja = useRef(null);
   useEffect(() => {
@@ -31,16 +33,17 @@ export default function BotonMusica({ esDm = false, estado = {}, acc, suena = nu
             <input type="range" min="0" max="100" value={Math.round(pref.vol * 100)} onChange={(e) => ponerPrefMusica({ vol: Number(e.target.value) / 100 })} aria-label="Volumen de la música" />
           </label>
           <small>{suena ? `Suena: ${nombre(suena)}.` : 'Ahora no suena nada.'} Si no la oyes, toca la pantalla una vez: el navegador lo pide.</small>
+          {esDm && !completa && <small>Sin pago, los temas «(con pago)» suenan como su básico más parecido. Se abren todos con cualquier compra del Taller.</small>}
           {esDm && (
             <label className="zmesa-musica-dm">Para toda la mesa
               <select value={eleccion} onChange={(e) => acc.cambiarMusica(e.target.value)} aria-label="Música para toda la mesa">
                 <option value="">Automática (lugar, hora y combate)</option>
                 <option value="off">Sin música</option>
                 <optgroup label="Fija (fuera de combate)">
-                  {TEMAS_MUSICA.filter((t) => t.grupo === 'escenas' && !t.base).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                  {TEMAS_MUSICA.filter((t) => t.grupo === 'escenas' && !t.base).map(op)}
                 </optgroup>
                 <optgroup label="Momentos (fuera de combate)">
-                  {TEMAS_MUSICA.filter((t) => t.grupo === 'momentos' && !t.base && !['combate', 'jefe'].includes(t.id)).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                  {TEMAS_MUSICA.filter((t) => t.grupo === 'momentos' && !t.base && !['combate', 'jefe'].includes(t.id)).map(op)}
                 </optgroup>
               </select>
             </label>

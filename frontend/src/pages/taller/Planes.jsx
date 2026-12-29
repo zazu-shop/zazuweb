@@ -7,6 +7,8 @@ import { useAuth } from "../../lib/AuthContext";
 import { productosTaller, estadoTaller, useTaller, comprar, renovarPase, canjearCodigo, historialTaller } from "../../lib/tallerService";
 import { listarMazos } from "../../lib/cartasService";
 import { precioTexto, horasTexto, CUPOS_GRATIS, MAZOS_GRATIS } from "../../lib/tallerReglas";
+import { useMusicaCuenta, probarMusica } from "../../lib/musicaService";
+import { TEMAS_MUSICA, TEMAS_LIBRES, AVANCES_MUSICA, avanceMusica, pararAvance, useAvanceMusica } from "../cartas/comun/retro/musica8bit";
 import "./planes.css";
 
 // Las muestras traen los datos de D&D (cartas de verdad): se cargan aparte
@@ -17,7 +19,12 @@ const GRATIS = [
   `Guardar ${CUPOS_GRATIS} personajes en tu cuenta (mazo, sincronización y mesa en línea)`,
   `Imprimir el mazo de ${MAZOS_GRATIS} personajes, con los dibujos del Taller`,
   "Unirte a cualquier mesa con tu personaje",
+  "Toda la música de 8 bits dentro de las mesas, y los temas básicos fuera de ellas",
 ];
+// La discografía: temas (sin contar variaciones), variaciones y leyendas de ópera
+const N_TEMAS = TEMAS_MUSICA.filter((t) => !t.base).length;
+const N_VARIACIONES = TEMAS_MUSICA.filter((t) => t.base).length;
+const N_LEYENDAS = TEMAS_MUSICA.filter((t) => !t.base && t.grupo === "leyenda").length;
 const ICONO = { horas: "⌛", pase: "★", cupos: "＋", extras: "✦" };
 const fecha = (x) => (x ? new Date(x).toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" }) : "");
 
@@ -34,6 +41,17 @@ export default function Planes() {
   const [codigo, setCodigo] = useState("");
   const [aviso, setAviso] = useState("");
   const [vuelta, setVuelta] = useState(null); // { ref, estado: 'esperando' | 'pagado' | 'pendiente' }
+  const musica = useMusicaCuenta(uid);
+  const avance = useAvanceMusica();
+  useEffect(() => () => pararAvance(), []); // al salir de Planes se calla
+  const tocarAvance = (id) => (avance === id ? pararAvance() : avanceMusica(id, 25));
+  const [probando, setProbando] = useState(false);
+  const empezarPrueba = async () => {
+    setError(""); setAviso(""); setProbando(true);
+    try { await probarMusica(); setAviso("Listo: tienes toda la discografía por 7 días. Ábrela en el modo mazo, sección Mundo."); } catch (e) { setError(e.message); }
+    setProbando(false);
+  };
+  const diasPrueba = musica?.prueba_activa ? Math.max(1, Math.ceil((new Date(musica.prueba_hasta).getTime() - Date.now()) / 86400000)) : 0;
 
   useEffect(() => { productosTaller().then(setProductos).catch(() => setProductos([])); }, []);
   useEffect(() => {
@@ -139,7 +157,7 @@ export default function Planes() {
       <header className="zz-planes__cab">
         <p className="eyebrow">Taller de cartas</p>
         <h1>Planes del Taller</h1>
-        <p className="lead">Crear personajes y jugar con su mazo es gratis. Pagas solo lo que usas: horas con la IA como DM, extras para tus cartas o lugar para más personajes.</p>
+        <p className="lead">Crear personajes y jugar con su mazo es gratis. Pagas solo lo que usas: horas con la IA como DM, extras para tus cartas o lugar para más personajes. Cualquier compra abre además toda la música de 8 bits.</p>
       </header>
 
       {vuelta && (
@@ -162,6 +180,7 @@ export default function Planes() {
               <div><small>Personajes en tu cuenta</small><b>{estado.personajes_nube} de {estado.pase_activo ? "∞" : CUPOS_GRATIS + Number(estado.cupos_extra || 0)}</b></div>
               <div><small>Pase del mes</small><b>{estado.pase_activo ? `hasta el ${fecha(estado.pase_hasta)}` : "sin pase"}</b>{estado.renovar && <span>se renueva solo</span>}</div>
               <div><small>Pases de extras</small><b>{(estado.pases || []).length}</b></div>
+              <div><small>Música de 8 bits</small><b>{musica?.completa ? (diasPrueba ? `prueba: ${diasPrueba} día${diasPrueba === 1 ? "" : "s"}` : "completa") : "básica"}</b>{!musica?.completa && <span>en las mesas suena toda</span>}</div>
             </>
           )}
         </div>
@@ -190,8 +209,9 @@ export default function Planes() {
             <h3>{p.nombre}</h3>
             <p className="zz-planes__precio">{precioTexto(p.precio)}{p.tipo === "pase" && <small> por 30 días</small>}{p.tipo === "horas" && <small> · {precioTexto(Math.round((p.precio / (p.minutos / 60)) * 100) / 100)} la hora</small>}</p>
             <p>{p.detalle}</p>
-            {p.tipo === "horas" && <ul><li>Paga solo quien crea la partida: tus amigos juegan gratis</li><li>5 jugadores incluidos; del 6.º al 8.º, +25 % por jugador</li><li>Se descuenta el tiempo de juego activo: el silencio no cuenta</li><li>{p.minutos <= 120 ? "Ideal para aventuras de una sesión, dificultad fácil a media" : "Para campañas con trama secreta y varias sesiones, dificultad media a difícil"}</li></ul>}
-            {p.tipo === "pase" && <ul><li>Modo narrativo hasta 30 horas en el mes, hasta 8 jugadores sin recargo</li><li>Extras para todos tus personajes</li><li>Personajes sin límite en tu cuenta</li><li>Avisamos en tu cuenta antes de que venza</li></ul>}
+            {p.tipo === "horas" && <ul><li>Paga solo quien crea la partida: tus amigos juegan gratis</li><li>5 jugadores incluidos; del 6.º al 8.º, +25 % por jugador</li><li>Se descuenta el tiempo de juego activo: el silencio no cuenta</li><li>{p.minutos <= 120 ? "Ideal para aventuras de una sesión, dificultad fácil a media" : "Para campañas con trama secreta y varias sesiones, dificultad media a difícil"}</li><li>Toda la música de 8 bits mientras te queden horas</li></ul>}
+            {p.tipo === "pase" && <ul><li>Modo narrativo hasta 30 horas en el mes, hasta 8 jugadores sin recargo</li><li>Extras para todos tus personajes</li><li>Personajes sin límite en tu cuenta</li><li>Toda la música de 8 bits, con las leyendas de ópera</li><li>Avisamos en tu cuenta antes de que venza</li></ul>}
+            {(p.tipo === "cupos" || p.tipo === "extras") && <ul><li>{p.tipo === "cupos" ? "Los lugares son tuyos para siempre" : "El pase queda en ese personaje para siempre"}</li><li>Abre toda la música de 8 bits en tu cuenta</li></ul>}
             {p.tipo === "extras" && (uid ? (
               sinExtras.length ? (
                 <label className="zz-planes__elegir">Para
@@ -222,6 +242,39 @@ export default function Planes() {
       )}
       {productos === null && <p className="zz-bazar__status">Cargando planes…</p>}
       {productos && productos.length === 0 && <p className="zz-bazar__status">Los planes todavía no están disponibles.</p>}
+
+      <div className="zz-planes__musica">
+        <div>
+          <p className="eyebrow">Música de 8 bits</p>
+          <h2>{N_TEMAS} temas y {N_VARIACIONES} variaciones para ambientar</h2>
+          <p>Lugares (pueblos, bosques, criptas, puertos, planos…), momentos (sigilo, trampa, negociación, coronación…) y {N_LEYENDAS} <b>leyendas de ópera</b> con coro y timbales para enemigos legendarios. Se generan en tu navegador: no gastan datos.</p>
+          <div className="zz-planes__avances" role="group" aria-label="Escuchar un avance de las leyendas">
+            <small>Escucha cómo suenan las leyendas (25 segundos):</small>
+            {AVANCES_MUSICA.map((a) => (
+              <button key={a.id} type="button" className={`zz-planes__avance${avance === a.id ? " is-on" : ""}`} onClick={() => tocarAvance(a.id)} aria-pressed={avance === a.id}>
+                <span aria-hidden="true">{avance === a.id ? "❚❚" : "▶"}</span> {a.nombre.replace(/^Avance · (.)/, (_, c) => c.toUpperCase())}
+              </button>
+            ))}
+          </div>
+        </div>
+        <table className="zz-planes__tabla">
+          <thead><tr><th>Dónde y con qué</th><th>Qué suena</th></tr></thead>
+          <tbody>
+            <tr><td>En una mesa (DM o jugador)</td><td><b>Todo</b>, para todos, aunque la cuenta sea gratis</td></tr>
+            <tr><td>Cuenta gratis, fuera de la mesa</td><td>Los {TEMAS_LIBRES.size} temas básicos: pueblo, taberna, bosque, noche, cripta, castillo, combate, jefe…</td></tr>
+            <tr><td>Con horas o pase del mes vigentes</td><td>Todo, mientras duren</td></tr>
+            <tr><td>Con lugares extra o un pase de extras</td><td>Todo</td></tr>
+            <tr><td>Prueba gratis</td><td>Todo por 7 días, una vez por cuenta</td></tr>
+          </tbody>
+        </table>
+        <div className="zz-planes__musica-accion">
+          {estado?.admin ? <small className="zz-planes__nota">Incluida en tu cuenta de administrador.</small>
+            : !uid ? <Link className="btn" to="/cuenta/login?volver=/taller/planes">Entra para probar gratis 7 días</Link>
+              : musica?.completa ? <small className="zz-planes__nota">{diasPrueba ? `Tu prueba termina en ${diasPrueba} día${diasPrueba === 1 ? "" : "s"}.` : "Ya tienes toda la música."} Ábrela en el modo mazo, sección Mundo.</small>
+                : musica && !musica.prueba_usada ? <button type="button" className="btn" onClick={empezarPrueba} disabled={probando}>{probando ? "Abriendo…" : "Probar gratis toda la discografía por 7 días"}</button>
+                  : musica?.prueba_usada ? <small className="zz-planes__nota">Ya usaste tu prueba gratis. Cualquier compra de arriba abre toda la música.</small> : null}
+        </div>
+      </div>
 
       <Suspense fallback={null}><MuestrasTaller /></Suspense>
 

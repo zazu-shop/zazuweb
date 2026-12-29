@@ -4,7 +4,10 @@
 // (tranquila, oscura, viva, con lluvia…); se buscan por nombre, ritmo, estilo, clase o ambiente.
 // En la mesa la música la elige el DM: aquí solo se ajusta el volumen.
 import { useEffect, useMemo, useState } from 'react';
-import { TEMAS_MUSICA, GOLPES_INFO, ponerMusica, pararMusica, golpeMusica, musicaLibre, temaSonando, usePrefMusica, ponerPrefMusica } from '../../comun/retro/musica8bit';
+import { Link } from 'react-router-dom';
+import { TEMAS_MUSICA, GOLPES_INFO, TEMAS_LIBRES, ponerMusica, pararMusica, golpeMusica, musicaLibre, temaSonando, usePrefMusica, ponerPrefMusica, musicaCompleta, useMusicaCompleta, suplenteDe } from '../../comun/retro/musica8bit';
+import { useAuth } from '../../../../lib/AuthContext';
+import { useMusicaCuenta, probarMusica, cargarMusicaPago } from '../../../../lib/musicaService';
 import { ICONOS, PALETA } from '../../comun/retro/iconosMusica';
 import { SONIDOS, sonar } from '../../comun/retro/sonidos8bit';
 import { LIGA } from '../datos/liga';
@@ -37,6 +40,25 @@ export default function Mundo({ enMesa = false, liga = null, claseId = '' }) {
   const [amb, setAmb] = useState('');
   // Música de Meánbhith (Temporada 3 de la Liga): un atajo para verla sola
   const [soloT3, setSoloT3] = useState(false);
+  // Fuera de la mesa, la música completa depende de lo que pagó esta cuenta (en la mesa, de lo que pagó su dueño)
+  const { session } = useAuth() || {};
+  const cuentaMusica = useMusicaCuenta(session?.user?.id || null);
+  const completa = useMusicaCompleta();
+  const [probando, setProbando] = useState(false);
+  const [errorPrueba, setErrorPrueba] = useState('');
+  useEffect(() => {
+    if (enMesa) return;
+    const si = !!cuentaMusica?.completa;
+    musicaCompleta(si);
+    if (si) cargarMusicaPago();
+  }, [enMesa, cuentaMusica?.completa]);
+  const empezarPrueba = async () => {
+    setProbando(true); setErrorPrueba('');
+    try { await probarMusica(); } catch (e) { setErrorPrueba(e.message); }
+    setProbando(false);
+  };
+  const diasPrueba = cuentaMusica?.prueba_activa ? Math.max(1, Math.ceil((new Date(cuentaMusica.prueba_hasta).getTime() - Date.now()) / 86400000)) : 0;
+  const nombreDe = (id) => TEMAS_MUSICA.find((t) => t.id === id)?.nombre || '';
   useEffect(() => {
     // Fuera de la mesa, la música de esta sección puede sonar; en la mesa manda el DM
     if (!enMesa) musicaLibre(true);
@@ -126,10 +148,29 @@ export default function Mundo({ enMesa = false, liga = null, claseId = '' }) {
                 {opciones.amb.map((x) => <option key={x} value={x}>{may(x)}</option>)}
               </select>
             </div>
+            <button className={`zmu-t3${estilo === 'ópera' ? ' is-on' : ''}`} onClick={() => setEstilo((v) => (v === 'ópera' ? '' : 'ópera'))} aria-pressed={estilo === 'ópera'}>
+              <IconoTema id="ultimo_en_pie" tam={18} /> Leyendas · ópera <small>coro, timbales y una voz solista para enemigos legendarios y momentos que deciden la campaña</small>
+            </button>
             {nT3 > 0 && (
               <button className={`zmu-t3${soloT3 ? ' is-on' : ''}`} onClick={() => setSoloT3((v) => !v)} aria-pressed={soloT3}>
                 <IconoTema id="ecos_vacio" tam={18} /> Meánbhith · Temporada 3 <small>{nT3} temas de Pravia, Edín, las Ciudades Inundadas y más</small>
               </button>
+            )}
+            {!completa && (
+              <div className="zm-small zmu-plan">
+                <p>Con la cuenta gratis suenan los {TEMAS_LIBRES.size} temas básicos (pueblo, taberna, bosque, mazmorra, combate, jefe…). Los demás y todas las variaciones se abren con cualquier compra del Taller; mientras tanto, cada uno suena como su básico más parecido. En las mesas suena todo. <Link to="/taller/planes">Ver planes</Link></p>
+                {!session ? (
+                  <p><Link to="/cuenta/login?volver=/bitacora/cartas">Inicia sesión</Link> para probar gratis toda la discografía por 7 días.</p>
+                ) : cuentaMusica && !cuentaMusica.prueba_usada ? (
+                  <button type="button" className="zmu-probar" onClick={empezarPrueba} disabled={probando}>
+                    {probando ? 'Abriendo…' : 'Probar gratis toda la discografía por 7 días'}
+                  </button>
+                ) : cuentaMusica?.prueba_usada ? <p>Tu prueba gratis de 7 días ya terminó.</p> : null}
+                {errorPrueba && <p className="zmu-error" role="alert">{errorPrueba}</p>}
+              </div>
+            )}
+            {completa && diasPrueba > 0 && !enMesa && (
+              <p className="zm-small zmu-plan">Prueba gratis: te queda{diasPrueba === 1 ? '' : 'n'} {diasPrueba} día{diasPrueba === 1 ? '' : 's'} con toda la discografía. <Link to="/taller/planes">Ver planes</Link></p>
             )}
             <p className="zm-small zmu-cuenta">
               {lista.length} tema{lista.length === 1 ? '' : 's'} · {nVars} variaci{nVars === 1 ? 'ón' : 'ones'}
@@ -145,15 +186,15 @@ export default function Mundo({ enMesa = false, liga = null, claseId = '' }) {
                     <button className="zmu-tema-main" onClick={() => tocar(t.id)} aria-pressed={suena === t.id} title={t.que}>
                       <IconoTema id={t.id} />
                       <span className="zmu-tema-txt">
-                        <b>{suena === t.id ? '❚❚ ' : '▶ '}{t.nombre}</b>
-                        <small>{t.que}</small>
+                        <b>{suena === t.id ? '❚❚ ' : '▶ '}{t.nombre}{!completa && !t.libre && <span className="zmu-candado">Con pago</span>}</b>
+                        <small>{t.que}{!completa && !t.libre ? ` Sin pago suena como «${nombreDe(suplenteDe(t.id))}».` : ''}</small>
                         <em>{[may(t.ritmo), ...t.estilo.map(may), ...t.amb.map(may)].join(' · ')}</em>
                       </span>
                     </button>
                     {t.vars.length > 0 && (
                       <div className="zmu-vars" role="group" aria-label={`Variaciones de ${t.nombre}`}>
                         {t.vars.map((v) => (
-                          <button key={v.id} className={`${suena === v.id ? 'is-on' : ''}${hayFiltro && t.varsOk.includes(v.id) ? ' is-match' : ''}`} onClick={() => tocar(v.id)} aria-pressed={suena === v.id} title={v.que}>
+                          <button key={v.id} className={`${suena === v.id ? 'is-on' : ''}${hayFiltro && t.varsOk.includes(v.id) ? ' is-match' : ''}${completa ? '' : ' is-cerrada'}`} onClick={() => tocar(v.id)} aria-pressed={suena === v.id} title={completa ? v.que : `${v.que} Con pago (sin pago suena «${nombreDe(suplenteDe(v.id))}»).`}>
                             {suena === v.id ? '❚❚ ' : ''}{v.variante}
                           </button>
                         ))}

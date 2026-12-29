@@ -1,12 +1,63 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\editor\MisPersonajes.jsx
 // Inicio del Taller para quien ya guardó personajes en su cuenta: cada uno como carta, con su arte,
 // cómo quedó su última partida (en este dispositivo) y los botones Jugar (modo mazo) y Editar.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { buildDeck } from '../reglas/dndCalc';
 import { SELLO_CLASE } from '../../comun/componentes/Carta';
 import { leerEstado } from '../mazo/estadoPartida';
 import { nivelPorXp } from '../reglas/baul';
+import { prestarMazo, prestamosDe, terminarPrestamo, quedarmePrestamo } from '../../../../lib/cartasService';
+
+const diasHasta = (h) => Math.max(0, Math.ceil((new Date(h).getTime() - Date.now()) / 86400000));
+const fechaCorta = (h) => new Date(h).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' });
+
+// Admin: prestar una copia de este personaje por 7 días a una cuenta (correo o código de amigo) y ver los préstamos
+function DialogoPrestar({ pj, onCerrar }) {
+  const [para, setPara] = useState('');
+  const [lista, setLista] = useState(null);
+  const [msg, setMsg] = useState(null); // { ok, texto }
+  const [ocupado, setOcupado] = useState(false);
+  const leer = () => prestamosDe(pj.cloudId).then(setLista).catch((e) => { setLista([]); setMsg({ ok: false, texto: e.message }); });
+  useEffect(() => { leer(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const enviar = async (e) => {
+    e.preventDefault(); setOcupado(true); setMsg(null);
+    try {
+      const r = await prestarMazo(pj.cloudId, para.trim());
+      setMsg({ ok: true, texto: `Listo: ${r.para} tiene a ${pj.name} hasta el ${fechaCorta(r.hasta)}. Lo verá en Mis personajes al entrar.` });
+      setPara(''); leer();
+    } catch (err) { setMsg({ ok: false, texto: err.message }); }
+    setOcupado(false);
+  };
+  const terminar = async (id) => {
+    setOcupado(true);
+    try { await terminarPrestamo(id); leer(); } catch (err) { setMsg({ ok: false, texto: err.message }); }
+    setOcupado(false);
+  };
+  return (
+    <div className="zmp-dialogo" role="dialog" aria-modal="true" aria-label={`Prestar a ${pj.name}`} onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
+      <div className="zmp-dialogo-caja">
+        <h3>Prestar a {pj.name} por 7 días</h3>
+        <p className="zc-hint">Quien lo recibe juega con él y lo sube de nivel, pero no cambia su especie, linaje, clase ni trasfondo. No le ocupa lugar. Al vencer se borra; antes puede quedárselo si tiene un lugar libre.</p>
+        <form onSubmit={enviar} className="zmp-dialogo-form">
+          <input value={para} onChange={(e) => setPara(e.target.value)} placeholder="Correo o código de amigo del club" aria-label="Correo o código de amigo" required />
+          <button type="submit" className="zc-btn zc-btn-gold" disabled={ocupado || para.trim().length < 4}>{ocupado ? 'Un momento…' : 'Prestar 7 días'}</button>
+        </form>
+        {msg && <p className={`zmp-dialogo-msg${msg.ok ? ' is-ok' : ' is-error'}`} role={msg.ok ? 'status' : 'alert'}>{msg.texto}</p>}
+        <h4>Préstamos vigentes</h4>
+        {lista === null ? <p className="zc-hint">Cargando…</p> : !lista.length ? <p className="zc-hint">Ninguno.</p> : (
+          <ul className="zmp-dialogo-lista">
+            {lista.map((p) => (
+              <li key={p.id}><span><b>{p.para}</b> · vence el {fechaCorta(p.hasta)}</span>
+                <button type="button" className="zc-btn zc-btn-ghost" disabled={ocupado} onClick={() => terminar(p.id)}>Terminar ya</button></li>
+            ))}
+          </ul>
+        )}
+        <div className="zmp-dialogo-pie"><button type="button" className="zc-btn zc-btn-ghost" onClick={onCerrar}>Cerrar</button></div>
+      </div>
+    </div>
+  );
+}
 
 // «PG 12/31 · 2 espacios gastados · Concentrado en Bendición»
 function lineaPartida(id, hpMax) {
@@ -37,9 +88,17 @@ const ORDENES = [['fecha', 'Recientes'], ['nombre', 'Nombre'], ['clase', 'Clase'
 const leerOrden = () => { try { return localStorage.getItem('zazu_mis_pj_orden') || 'fecha'; } catch { return 'fecha'; } };
 const alfa = (a, b) => String(a || '').localeCompare(String(b || ''), 'es', { sensitivity: 'base' });
 
-export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, onPasarAlOriginal = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onArmarAuto = null, onFicha, onResumen, onImprimir, onEliminar, onPasarAlOriginal = null, esAdmin = false, onRecargar = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
   const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
   const [pasar, setPasar] = useState(null); // versión narrativa que espera el segundo toque para pasar su progreso
+  const [prestar, setPrestar] = useState(null); // admin: el personaje que va a prestar
+  const [quedar, setQuedar] = useState(null); // préstamo que espera el segundo toque para quedárselo
+  const [avisoPrestamo, setAvisoPrestamo] = useState(null);
+  const quedarme = async (c) => {
+    setAvisoPrestamo(null);
+    try { await quedarmePrestamo(c.cloudId); setAvisoPrestamo({ ok: true, texto: `${c.name} ya es tuyo: ahora lo editas entero.` }); onRecargar?.(); }
+    catch (e) { setAvisoPrestamo({ ok: false, texto: e.message }); }
+  };
   const [orden, setOrdenRaw] = useState(leerOrden);
   const setOrden = (o) => { setOrdenRaw(o); try { localStorage.setItem('zazu_mis_pj_orden', o); } catch { /* sin almacenamiento */ } };
   // Las versiones narrativas (copias que juegan en el modo narrativo) se ocultan salvo que se pidan
@@ -106,6 +165,8 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
           )}
         </div>
       )}
+      {avisoPrestamo && <p className={`zmp-dialogo-msg${avisoPrestamo.ok ? ' is-ok' : ' is-error'}`} role={avisoPrestamo.ok ? 'status' : 'alert'}>{avisoPrestamo.texto}</p>}
+      {prestar && <DialogoPrestar pj={prestar} onCerrar={() => setPrestar(null)} />}
       <ul className="zpg-lista zmp-lista">
         {lista.map((x) => (
           <li key={x.c.id} className={`zpg-carta zmp-carta${x.c.id === actualId ? ' is-actual' : ''}`} style={{ '--sello': x.sello[1] }}>
@@ -117,14 +178,15 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             </button>
             <div className="zpg-txt">
               <h5>{x.c.name || 'Sin nombre'}</h5>
-              <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}<small className="zmp-tipo"> · {x.c.campana ? `Modo narrativo${(x.c.campana.mesas || []).length > 1 ? ` · ${x.c.campana.mesas.length} campañas` : x.c.campana.nombre ? ` · ${x.c.campana.nombre}` : ''}` : x.liga ? 'Liga T3' : 'D&D 2024'}</small></p>
+              <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}<small className="zmp-tipo"> · {x.c.campana ? `Modo narrativo${(x.c.campana.mesas || []).length > 1 ? ` · ${x.c.campana.mesas.length} campañas` : x.c.campana.nombre ? ` · ${x.c.campana.nombre}` : ''}` : x.c.prestamo ? 'Prestado' : x.liga ? 'Liga T3' : 'D&D 2024'}</small></p>
+              {x.c.prestamo?.hasta && <p className="zmp-prestamo" role="note">Prestado por {x.c.prestamo.por || 'Zazu'} · {diasHasta(x.c.prestamo.hasta) ? `quedan ${diasHasta(x.c.prestamo.hasta)} día${diasHasta(x.c.prestamo.hasta) === 1 ? '' : 's'}` : 'vence hoy'} (hasta el {fechaCorta(x.c.prestamo.hasta)})</p>}
               {x.partida && <p className={`zmp-partida${x.partida.herido ? ' is-herido' : ''}`}>{x.partida.texto}</p>}
               {x.xp && <p className="zmp-partida is-herido" role="note">{x.xp}</p>}
               <div className="zmp-botones">
                 {onMesaCon && <button className="zc-btn zc-btn-gold zmp-mesa" onClick={() => onMesaCon(x.c.id)} title="Unirte a la mesa de tu DM con este personaje">Jugar en una mesa</button>}
                 <button className={`zc-btn ${onMesaCon ? 'zc-btn-ghost' : 'zc-btn-gold'}`} onClick={() => onJugar(x.c.id)} title="Abrir su mazo de cartas">{onMesaCon ? 'Su mazo' : 'Jugar'}</button>
                 <button className="zc-btn zc-btn-ghost" onClick={() => onEditar(x.c.id)}>Editar</button>
-                <details className="zc-more zmp-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setBorrar(null); setPasar(null); } }}>
+                <details className="zc-more zmp-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setBorrar(null); setPasar(null); setQuedar(null); } }}>
                   <summary className="zc-btn zc-btn-ghost" aria-label={`Más acciones de ${x.c.name}`} title="Más acciones">⋯</summary>
                   <div className="zc-more-menu">
                     {[['Imprimir mazo (3×3)', () => onImprimir(x.c.id)], ['Exportar ficha (PDF A4)', () => onFicha(x.c, false)], ['Ficha + descripción de conjuros', () => onFicha(x.c, true)], ['Exportar resumen (.txt)', () => onResumen(x.c)]].map(([t, f]) => (
@@ -135,6 +197,15 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
                         title={`El original (${x.c.campana.deNombre || 'tu personaje'}) queda con el nivel, la experiencia, las elecciones y el baúl de esta versión`}>
                         {pasar === x.c.id ? `¿Reemplazar a ${x.c.campana.deNombre || 'el original'} con este progreso? Toca otra vez` : 'Pasar su progreso al original'}
                       </button>
+                    )}
+                    {x.c.prestamo && !x.c.campana && x.c.cloudId && (
+                      <button onClick={(e) => { if (quedar !== x.c.id) { setQuedar(x.c.id); return; } e.currentTarget.closest('details').open = false; setQuedar(null); quedarme(x.c); }}
+                        title="Pasa a ser tuyo como cualquier otro personaje: usa un lugar de tu cuenta y ya no vence">
+                        {quedar === x.c.id ? '¿Quedártelo? Usa un lugar de tu cuenta. Toca otra vez' : 'Quedármelo (usa un lugar)'}
+                      </button>
+                    )}
+                    {esAdmin && x.c.cloudId && !x.c.campana && !x.c.prestamo && (
+                      <button onClick={(e) => { e.currentTarget.closest('details').open = false; setPrestar(x.c); }} title="Darle una copia por 7 días a alguien del club">Prestar 7 días…</button>
                     )}
                     <button className="zc-more-danger" onClick={(e) => { if (borrar !== x.c.id) { setBorrar(x.c.id); return; } e.currentTarget.closest('details').open = false; setBorrar(null); onEliminar(x.c); }}>
                       {borrar === x.c.id ? `¿Eliminar a ${x.c.name}? Toca otra vez` : 'Eliminar personaje'}
@@ -151,6 +222,14 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             <b>Nuevo personaje</b><small>desde cero, paso a paso</small>
           </button>
         </li>
+        {onArmarAuto && (
+          <li className="zpg-carta zmp-extra">
+            <button onClick={onArmarAuto}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z" /></svg>
+              <b>Armar automático</b><small>eliges especie y clase, el resto lo hace el Taller</small>
+            </button>
+          </li>
+        )}
         <li className="zpg-carta zmp-extra">
           <button onClick={onPregenerados}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11" height="15" rx="1.5" /><path d="M8 3h11.5A1.5 1.5 0 0 1 21 4.5V17" /></svg>

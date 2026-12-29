@@ -51,7 +51,7 @@ import PanelComposicion from './PanelComposicion';
 import { proponerRecompensa } from './recompensa';
 import BotonMusica from './BotonMusica';
 import GuiaTour, { guiaVista } from './GuiaTour';
-import { ponerMusica, golpeMusica, pararMusica } from '../comun/retro/musica8bit';
+import { ponerMusica, golpeMusica, pararMusica, musicaCompleta } from '../comun/retro/musica8bit';
 import { temaMusica, golpesDeEventos, finalDeCombate, tieneTrono } from './musicaMesa';
 import { frase } from './motorDm';
 import { textoPrueba, resultadosGrupal, leerSalvacion } from './grupal';
@@ -61,6 +61,7 @@ import { descubrimientos } from './pasiva';
 import { nuevaDuracion, ponerDuracion, quitarDuracion, avanzarDuraciones, textoDuracion } from './duraciones';
 import PanelDmIa from './dmIa/PanelDmIa';
 import { useAuth } from '../../../lib/AuthContext';
+import { cargarMusicaPago } from '../../../lib/musicaService';
 import { useDmIa } from './dmIa/useDmIa';
 import useSuplente from './dmIa/useSuplente';
 import { estadoDmIa } from './dmIa/clienteDmIa';
@@ -1256,6 +1257,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     // Tope de jugadores (2 a 8): lo revisa Supabase al entrar a la mesa; los que ya están no salen
     // Música para toda la mesa: '' automática, 'off' sin música o un tema fijo (fuera de combate)
     cambiarMusica: (v) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, musica: v || null })),
+    cambiarMusicaCombate: (v) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, musicaCombate: v || null })),
     // Marca en el mapa hacia dónde seguir ({ tn, x, y, texto }) o null para quitarla
     ponerDestino: (d) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, destino: d || null })),
     cambiarTope: (n) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, tope: Math.max(2, Math.min(8, Number(n) || 6)) })),
@@ -1811,6 +1813,10 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       await api.evento(mesaId, { tipo: 'nota', texto: '¡El cofre abre unas fauces llenas de dientes! Era un mímico.' });
     }),
   };
+
+  // En las mesas suena toda la música, para todos: las partituras de pago se piden al servidor una vez (con el
+  // permiso de esta mesa) y mientras llegan suena el básico más parecido
+  useEffect(() => { musicaCompleta(true); if (uid) cargarMusicaPago({ mesa: mesaId }); }, [uid, mesaId]);
 
   // Duraciones: al cambiar el turno, el DM descuenta lo que toca, quita lo que venció y tira (o pide) las
   // salvaciones «al final de cada uno de sus turnos». Solo corre en la pantalla del DM.

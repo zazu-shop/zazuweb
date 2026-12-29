@@ -6,7 +6,8 @@ import { supabase } from "./supabaseClient";
 // reemplaza el mismo archivo) y al guardar se borran las que ya no usa ninguna carta.
 
 function lanzar(error) {
-  if (error) throw new Error(error.message);
+  // «PRESTAMO: …» y «TALLER_CUPOS: …» vienen de la base con un mensaje ya escrito para la persona
+  if (error) throw new Error(String(error.message || "").replace(/^(PRESTAMO|TALLER_CUPOS):\s*/, ""));
 }
 
 async function dataUrlABlob(dataUrl) {
@@ -23,6 +24,8 @@ const rutaDeUrl = (url, base) => {
 
 // Lista los mazos guardados del usuario con sesión iniciada
 export async function listarMazos() {
+  // Antes de listar se borran los préstamos vencidos (si la base todavía no tiene préstamos, no pasa nada)
+  await supabase.rpc("prestamos_limpiar").then(() => {}, () => {});
   const { data, error } = await supabase
     .from("mazos_dnd")
     .select("id, nombre, datos, created_at, updated_at")
@@ -224,3 +227,19 @@ export async function guardarPartida(mazoId, estado) {
   const { error } = await supabase.from("partidas_dnd").upsert({ mazo_id: mazoId, estado, updated_at: new Date().toISOString() });
   lanzar(error);
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Personajes prestados (ver supabase/migrations_prestamos.sql): el admin presta una copia por 7 días a cualquier
+// cuenta (correo o código de amigo); quien la recibe puede quedársela si tiene un lugar libre.
+async function rpcPrestamo(nombre, args) {
+  const { data, error } = await supabase.rpc(nombre, args);
+  if (error) {
+    if (/function .* does not exist|Could not find the function/i.test(error.message)) throw new Error("Los préstamos aún no están activados en la base de datos.");
+    lanzar(error);
+  }
+  return data;
+}
+export const prestarMazo = (mazoId, para) => rpcPrestamo("admin_prestar_mazo", { p_mazo: mazoId, p_para: para });
+export const prestamosDe = (mazoId) => rpcPrestamo("admin_prestamos", { p_mazo: mazoId });
+export const terminarPrestamo = (id) => rpcPrestamo("admin_terminar_prestamo", { p_id: id });
+export const quedarmePrestamo = (id) => rpcPrestamo("prestamo_quedarme", { p_id: id });

@@ -1068,3 +1068,53 @@ html:has(.zc-page) { overflow-anchor: none; }
   .zc-liga-temporada small { display: none; }
   .zc-liga-temporada b { font-size: 13px; }
 }
+
+/* Música: temas que se abren con pago (cuenta gratis) */
+.zmu-plan { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--zz-gold); background: rgba(201, 162, 39, .08); }
+.zmu-plan a { color: var(--zz-gold-bright); }
+.zmu-candado { margin-left: 6px; padding: 0 6px; border: 1px solid var(--zz-gold); border-radius: 999px; font: 600 .62rem var(--font-mono); letter-spacing: .06em; color: var(--zz-gold); vertical-align: middle; white-space: nowrap; }
+.zmu-vars .is-cerrada { opacity: .6; border-style: dashed; }
+.zmu-plan p { margin: 0 0 6px; }
+.zmu-plan p:last-child { margin-bottom: 0; }
+.zmu-probar { margin-top: 2px; padding: 6px 12px; border: 1px solid var(--zz-gold); border-radius: 8px; background: var(--zz-gold); color: var(--zz-void); font: 600 .78rem var(--font-mono); letter-spacing: .04em; cursor: pointer; }
+.zmu-probar:hover, .zmu-probar:focus-visible { background: var(--zz-gold-bright); }
+.zmu-probar:disabled { opacity: .6; cursor: default; }
+.zmu-error { color: #e07a6a; }
+
+/* Personajes prestados: aviso en la carta y diálogo del admin para prestar */
+.zmp-prestamo { margin: 0; padding: 6px 8px; border-left: 2px solid #7fd8f0; background: rgba(127, 216, 240, .07); font: 500 12px 'JetBrains Mono', monospace; color: #d8f2f8; line-height: 1.35; }
+.zmp-dialogo { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5, 3, 8, .72); }
+.zmp-dialogo-caja { width: min(520px, 100%); max-height: 90vh; overflow: auto; padding: 18px 20px; border: 1px solid var(--gold, #c9a227); border-radius: 12px; background: #15101c; color: #e9dfc6; display: flex; flex-direction: column; gap: 10px; }
+.zmp-dialogo-caja h3 { margin: 0; font-size: 20px; }
+.zmp-dialogo-caja h4 { margin: 6px 0 0; font: 600 12px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--gold, #c9a227); }
+.zmp-dialogo-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.zmp-dialogo-form input { flex: 1 1 220px; min-width: 0; padding: 9px 12px; border: 1px solid rgba(233, 223, 198, .2); border-radius: 8px; background: #0e0a14; color: #f4efe0; font-size: 14px; }
+.zmp-dialogo-msg { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid; font-size: 13px; }
+.zmp-dialogo-msg.is-ok { border-color: #5cbf60; background: rgba(92, 191, 96, .08); }
+.zmp-dialogo-msg.is-error { border-color: #e07a6a; background: rgba(224, 122, 106, .08); }
+.zmp-dialogo-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.zmp-dialogo-lista li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.zmp-dialogo-pie { display: flex; justify-content: flex-end; }
+
+/* Armar automáticamente */
+.zaa { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5, 3, 8, .72); }
+.zaa-caja { width: min(720px, 100%); max-height: 92vh; overflow: auto; padding: 18px 20px; border: 1px solid var(--gold, #c9a227); border-radius: 12px; background: #15101c; color: #e9dfc6; display: flex; flex-direction: column; gap: 12px; }
+.zaa-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.zaa-cab h3 { margin: 2px 0 4px; font-size: 22px; }
+.zaa-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.zaa-campos label { display: flex; flex-direction: column; gap: 4px; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--gold, #c9a227); }
+.zaa-campos select, .zaa-campos input { padding: 8px 10px; border: 1px solid rgba(233, 223, 198, .2); border-radius: 8px; background: #0e0a14; color: #f4efe0; font: 14px system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
+.zaa-nombre span { display: flex; gap: 6px; }
+.zaa-nombre input { flex: 1; min-width: 0; }
+.zaa-vista { padding: 12px 14px; border: 1px solid rgba(233, 223, 198, .14); border-radius: 10px; background: rgba(255, 255, 255, .02); display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.zaa-vista p { margin: 0; }
+.zaa-vista small { font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--gold, #c9a227); margin-right: 4px; }
+.zaa-titulo { font-size: 15px; }
+.zaa-stats, .zaa-datos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.zaa-datos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.zaa-stats li, .zaa-datos li { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border: 1px solid rgba(233, 223, 198, .12); border-radius: 8px; background: #0e0a14; }
+.zaa-stats b, .zaa-datos b { font-size: 18px; color: #f4efe0; }
+.zaa-stats span { font: 12px 'JetBrains Mono', monospace; color: #c9bfa6; }
+.zaa-error { margin: 0; color: #e07a6a; font-size: 13px; }
+.zaa-pie { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 560px) { .zaa-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .zaa-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -32,3 +32,10 @@ export function quePuede(estado = {}, personajeId = '', origenId = '') {
     nuevoEnNube: todo || (Number(estado.personajes_nube) || 0) < CUPOS_GRATIS + (Number(estado.cupos_extra) || 0),
   };
 }
+
+/** Música de 8 bits completa (todos los temas y sus variaciones): con cualquier cosa pagada del Taller que siga
+ *  vigente (pase del mes, horas, lugares extra o pases de extras de un personaje). Sin eso, los temas básicos. */
+export function musicaPagada(estado = null) {
+  if (!estado) return false;
+  return !!(estado.admin || estado.pase_activo || Number(estado.minutos) > 0 || Number(estado.cupos_extra) > 0 || (estado.pases || []).length > 0);
+}

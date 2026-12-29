@@ -112,6 +112,7 @@ const CAPITULOS = [
   ['escenarios', 'Escenarios y campañas', BICHOS.dragon],
   ['convivencia', 'Jugar bien juntos', HEROES.clerigo],
   ['retro', 'Modo retro y sonidos', BICHOS.lobo],
+  ['musica', 'Música de 8 bits', BICHOS.dragon],
   ['glosario', 'Glosario y atajos', GUIA],
 ];
 const ROMANOS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII'];
@@ -524,6 +525,16 @@ function CapNarrativo() {
         <li>Arma la escena en el mapa: el lugar, los PNJ, las criaturas y las trampas (estas no se ven). La ficha de quien habla brilla.</li>
         <li>Lleva una <b>trama secreta</b> con hitos. Al cumplir uno, reparte experiencia a todos.</li>
         <li>Si alguien le pide oro, experiencia o que cambie las reglas, no lo hace: responde dentro de la historia.</li>
+        <li>Los PNJ que presenta o que hablan aparecen en el mapa, y en un lugar nuevo pone a la gente que lo habita (el mercader del mercado, la posadera de la taberna). Si de una cueva salían ruidos, al entrar hay criaturas escondidas que el DM revela cuando toca.</li>
+        <li>Lo que encuentran (una carta, una llave, una daga en un cofre) va al Baúl de quien lo encontró, aunque el DM se olvide de entregarlo.</li>
+      </ul>
+
+      <h3 className="zman-h3">Si el grupo se separa</h3>
+      <ul className="zman-lista">
+        <li>Di claro adónde vas y quién va: «Yo me quedo arriba vigilando», «Bajo yo solo por el pozo». Solo se mueve quien lo dijo; los demás siguen en su mapa.</li>
+        <li>Cada parte del grupo tiene su propio mapa (hasta 3 abiertos a la vez) y el DM narra a cada parte por turnos.</li>
+        <li>Si la otra parte baja al mismo lugar, se juntan en ese mapa. Si el DM pide una tirada para lograr el paso (Atletismo para bajar), se mueven al acertar.</li>
+        <li>Al volver a un lugar ya visitado, el mapa es el mismo, con sus lugares destacados.</li>
       </ul>
 
       <h3 className="zman-h3">Las tiradas</h3>
@@ -1115,6 +1126,38 @@ export default function ManualMesa() {
           <div className="zman-retro-muestra"><Px k={HEROES.mago} t={56} /><Px k={BICHOS.fantasma} t={56} /><Px k={BICHOS.lobo} t={56} /></div>
         </Capitulo>
 
+        <Capitulo id="musica">
+          <p>La mesa tiene música de 8 bits que se arma en tu navegador: no son grabaciones ni gasta datos. Cada uno la oye en su equipo y elige su volumen con el botón <b>Música</b> de la barra (o la apaga). Si no suena, toca la pantalla una vez: el navegador lo pide.</p>
+          <h3 className="zman-h3">Qué suena en la mesa</h3>
+          <ol className="zman-pasos">
+            <li>Si el DM la apagó para todos, nada.</li>
+            <li>En combate, el tema que el DM eligió en <b>En combate</b>. Si no eligió, <b>Combate</b>, o <b>Combate contra un jefe</b> si pelea un jefe.</li>
+            <li>Fuera de combate, el tema que el DM fijó <b>Para toda la mesa</b>.</li>
+            <li>Si no, el tema del lugar (lo elige quien hizo el mapa) o, automático, el de su ambiente: bosque, taberna, cripta, puerto… De noche, al aire libre, la <b>Noche</b>.</li>
+          </ol>
+          <p>Encima de la música suenan golpes cortos: la fanfarria de victoria o la derrota al terminar un combate, las trompetas al entrar a un salón del trono, el turno de la guarida, y el 20 y el 1 naturales en los ataques.</p>
+          <div className="zman-dos">
+            <div className="zman-caja">
+              <h3><Px k={BICHOS.dragon} t={28} /> Leyendas · ópera</h3>
+              <p>Temas con coro, timbales y una voz solista para el <b>enemigo legendario</b> o el momento que decide la campaña: <i>El último en pie</i>, <i>La última defensa</i>, <i>El golpe que parte el mundo</i>, <i>El ascenso del caído</i>, <i>Coro del Abismo</i>, <i>El trono del liche</i>… El DM los elige en <b>Música › En combate</b> antes de la pelea; al terminarla vuelve la música del lugar.</p>
+            </div>
+            <div className="zman-caja">
+              <h3><Px k={HEROES.barda} t={28} /> Fuera de la mesa: Mundo</h3>
+              <p>En el modo mazo, la sección <b>Mundo</b> tiene toda la discografía para ambientar en casa: búscala por nombre, ritmo, estilo, clase o ambiente. Cada tema trae variaciones (tranquila, oscura, viva, con lluvia, con tormenta…), y hay atajos a las Leyendas y a la música de Meánbhith. Debajo están los golpes y los efectos de sonido.</p>
+            </div>
+          </div>
+          <h3 className="zman-h3">Gratis y con pago</h3>
+          <table className="zman-tabla">
+            <thead><tr><th>Dónde</th><th>Qué suena</th></tr></thead>
+            <tbody>
+              <tr><td>En una mesa</td><td><b>Todo</b>, para todos los que juegan, aunque su cuenta sea gratis.</td></tr>
+              <tr><td>En Mundo, cuenta gratis</td><td>Los 17 temas básicos (pueblo, taberna, bosque, noche, de viaje, campamento, cripta, Infraoscuridad, castillo, puerto, templo, combate, jefe, sigilo, heroico, lamento, descanso). Los demás suenan como su básico más parecido.</td></tr>
+              <tr><td>En Mundo, con algo del Taller</td><td>Todo, con horas del modo narrativo o el pase del mes vigentes, lugares extra o un pase de extras.</td></tr>
+              <tr><td>Prueba gratis</td><td>Toda la discografía por 7 días, una vez por cuenta: el botón está en Mundo y en <b>Planes</b>.</td></tr>
+            </tbody>
+          </table>
+        </Capitulo>
+
         <Capitulo id="glosario">
           <dl className="zman-glosario">
             <dt>CA</dt><dd>Clase de Armadura: lo que hay que igualar o superar para pegarte.</dd>
@@ -1143,6 +1186,10 @@ export default function ManualMesa() {
             <dt>Versión narrativa</dt><dd>La copia de tu personaje que juega en el modo narrativo y guarda lo que gana ahí.</dd>
             <dt>Hito</dt><dd>Un paso de la trama secreta del DM. Al cumplirlo, el grupo gana experiencia.</dd>
             <dt>Llevar la mesa</dt><dd>En el modo narrativo, el navegador que llama al DM y arma las escenas: el de quien creó la partida, o el de otro jugador si no está.</dd>
+            <dt>Leyendas</dt><dd>Temas de música tipo ópera para enemigos legendarios. El DM los pone en <b>Música › En combate</b>.</dd>
+            <dt>Armar automático</dt><dd>En <b>Mis personajes</b> o en el primer paso del editor: eliges especie y clase y el Taller arma un personaje de nivel 1 completo con las reglas 2024. Después lo cambias como quieras.</dd>
+            <dt>Personaje prestado</dt><dd>Una copia que te presta el club por 7 días: lo juegas y lo subes de nivel, pero su especie, clase y trasfondo no cambian. Al vencer se borra; antes puedes quedártelo con <b>Quedármelo</b> (menú ⋯) si tienes un lugar libre.</dd>
+            <dt>Grupo separado</dt><dd>Cuando una parte del grupo va a otro lugar: cada parte tiene su mapa y el DM narra a cada una.</dd>
             <dt>Escenario</dt><dd>Un capítulo de la campaña. Cada uno tiene sus <b>lugares</b> (los mapas).</dd>
           </dl>
           <h3 className="zman-h3">Atajos del editor de mapas</h3>

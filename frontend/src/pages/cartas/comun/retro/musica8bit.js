@@ -3,8 +3,11 @@
 // golpes cortos (victoria, derrota, guarida, entrada al trono, 20 y 1 naturales). Todo se genera en el navegador con
 // Web Audio: no hay archivos de audio ni tráfico. Cada jugador la oye en su equipo; el volumen y el silencio se
 // guardan en este navegador. Fuera de la mesa no suena.
+// Cuentas gratis: los temas básicos (TEMAS_LIBRES). El resto y las variaciones: con algo pagado del Taller, con la
+// prueba de 7 días o dentro de una mesa (ahí suena todo). Las notas de esos temas no vienen en esta página: las
+// entrega el servidor (/api/musica) solo con permiso. Mientras no estén, suena el básico más parecido.
 import { useSyncExternalStore } from 'react';
-import { armarTemas, ritmoDe } from './temasExtra';
+import { armarTemas, ritmoDe, TEMAS_LIBRES_EXTRA, CATALOGO_PAGO } from './temasExtra';
 
 const CLAVE = 'zazu_musica';
 const leerPref = () => { try { const v = JSON.parse(localStorage.getItem(CLAVE)); return { on: v?.on !== false, vol: Number.isFinite(v?.vol) ? v.vol : 0.4 }; } catch { return { on: true, vol: 0.4 }; } };
@@ -40,11 +43,17 @@ function iniciar() {
   }
   return ctx;
 }
-function tono(bus, t, f, dur, { w = 'p25', v = 0.1, att = 0.004, rel = 0.06, slide = 0, conEco = false } = {}) {
+function tono(bus, t, f, dur, { w = 'p25', v = 0.1, att = 0.004, rel = 0.06, slide = 0, conEco = false, vib = 0 } = {}) {
   if (!f) return;
   const o = ctx.createOscillator(); const g = ctx.createGain();
   if (ondas[w]) o.setPeriodicWave(ondas[w]); else o.type = w;
   o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t + dur);
+  // Vibrato de cantante (las voces de ópera): entra tras un instante y solo en notas largas
+  if (vib && dur > 0.3) {
+    const l = ctx.createOscillator(); const lg = ctx.createGain(); l.frequency.value = 5.5;
+    lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.012 * vib, t + Math.min(0.35, dur * 0.4));
+    l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.02);
+  }
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att);
   g.gain.setValueAtTime(v, t + Math.max(att, dur - rel)); g.gain.linearRampToValueAtTime(0, t + dur);
   o.connect(g); g.connect(bus); if (conEco) g.connect(eco);
@@ -121,16 +130,6 @@ const TEMAS_ORIG = {
       { w: 'p25', v: 0.06, n: 'D5 . F#5 A5 . F#5 | G5 . E5 C5 . E5 | D5 . F#5 A5 . D6 | C6 . A5 D5 - .' },
       { w: 'triangle', v: 0.14, n: 'D3 . . A2 . . C3 . . G2 . . D3 . . A2 . . C3 . . D3 . .' },
     ], capas: [['olas', 0.09]], eventos: [['gaviota', 4, 9]] },
-  torre: { nombre: 'Torre arcana', que: 'Arpegios rápidos y extraños con brillos que suben.', grupo: 'escenas', bpm: 120, eco: true,
-    voces: [
-      { w: 'p12', v: 0.05, n: 'C5 E5 F#5 A#5 D6 A#5 F#5 E5 D5 F#5 G#5 C6 E6 C6 G#5 F#5' },
-      { w: 'triangle', v: 0.09, n: 'C4 - - - - - - - D4 - - - - - - - E4 - - - - - - - D4 - - - - - - -' },
-    ], eventos: [['chispa', 0.6, 2]] },
-  volcan: { nombre: 'Volcán o guarida de fuego', que: 'Bajo que late, burbujeo de lava y retumbos.', grupo: 'escenas', bpm: 126,
-    voces: [
-      { w: 'p50', v: 0.07, n: 'E2 E2 E3 E2 F2 F2 F3 F2 E2 E2 E3 E2 D2 D2 D3 F2' },
-      { w: 'p25', v: 0.06, n: 'E4 . . F4 . . G4 . F4 . E4 . . . . . | B4 . . C5 . . B4 . A4 . G4 . F4 . . .' },
-    ], perc: { k: 'x...x...x...x...' }, capas: [['retumbo', 0.1]], eventos: [['burbuja', 2, 5]] },
   noche: { nombre: 'Noche', que: 'Grillos y una melodía lenta y baja.', grupo: 'escenas', bpm: 70,
     voces: [
       { w: 'triangle', v: 0.08, n: 'A4 . C5 . E5 . . . D5 . C5 . A4 . . . | G4 . A4 . C5 . . . A4 - - - . . . .' },
@@ -162,7 +161,37 @@ const TEMAS_ORIG = {
     ], perc: { k: 'x..x..x.x..x..x.', s: '....x.......x.xx', h: 'xxxxxxxxxxxxxxxx' } },
 };
 // Los de siempre + los nuevos (temasExtra.js) + sus variaciones (tranquila, oscura, viva, lluvia…)
-const TEMAS = armarTemas(TEMAS_ORIG);
+// Los que se pueden tocar ya (los básicos y sus variaciones; los de pago se suman al descargarlos) y la ficha de todos
+const TEMAS = armarTemas({ ...TEMAS_ORIG, ...TEMAS_LIBRES_EXTRA });
+const CATALOGO = { ...TEMAS, ...armarTemas(CATALOGO_PAGO, { conNotas: false }) };
+// Avances: dos piezas cortas en el estilo de las Leyendas, gratis, para oír en Planes antes de comprar. No son
+// ninguna de las de pago (esas siguen en el servidor) y no salen en las listas.
+const AVANCES = {
+  avance_batalla: { nombre: 'Avance · batalla legendaria', grupo: 'avance', bpm: 140, tonica: 'D', menor: true,
+    voces: [
+      { w: 'p50', v: 0.06, n: 'D2 D2 D3 D2 D2 D3 D2 D3 | F1 F1 F2 F1 F1 F2 F1 F2 | G1 G1 G2 G1 G1 G2 G1 G2 | A1 A1 A2 A1 A1 A2 A1 A2 | Bb1 Bb1 Bb2 Bb1 Bb1 Bb2 Bb1 Bb2 | G1 G1 G2 G1 G1 G2 G1 G2 | A1 A1 A2 A1 A1 A2 A1 A2 | A1 A1 A2 A1 C#2 C#2 E2 E2' },
+      { w: 'p50', v: 0.02, vib: 1, rel: 0.3, n: 'A4 - - - - - - - | C5 - - - - - - - | Bb4 - - - - - - - | A4 - - - - - - - | D5 - - - - - - - | Bb4 - - - - - - - | C#5 - - - - - - - | E5 - - - - - - -' },
+      { w: 'p50', v: 0.018, vib: 1, rel: 0.3, n: 'F4 - - - - - - - | A4 - - - - - - - | D4 - - - - - - - | E4 - - - - - - - | F4 - - - - - - - | D4 - - - - - - - | E4 - - - - - - - | A4 - - - - - - -' },
+      { w: 'p25', v: 0.06, vib: 1, n: 'D5 - - - F5 - A5 - | C6 - - - A5 - F5 - | G5 - - - Bb5 - D6 - | C#6 - - - - - - - | D6 - - - C6 - Bb5 - | A5 - G5 - F5 - G5 - | A5 - - - E5 - G5 - | A5 - - - - - - -' },
+    ], perc: { t: 'x...x.x.', k: 'x.......x.......', s: '....x...' } },
+  avance_coro: { nombre: 'Avance · coro y órgano', grupo: 'avance', bpm: 64, eco: true, tonica: 'A', menor: true,
+    voces: [
+      { w: 'p50', v: 0.03, vib: 1, rel: 0.4, n: 'E5 - - - - - - - | F5 - - - E5 - - - | D5 - - - - - - - | E5 - - - - - - -' },
+      { w: 'p50', v: 0.025, vib: 1, rel: 0.4, n: 'C5 - - - - - - - | C5 - - - B4 - - - | A4 - - - - - - - | G#4 - - - - - - -' },
+      { w: 'p50', v: 0.025, vib: 1, rel: 0.4, n: 'A4 - - - - - - - | A4 - - - G4 - - - | F4 - - - - - - - | E4 - - - - - - -' },
+      { w: 'p25', v: 0.05, vib: 1, n: 'A5 - - - - - - - | C6 - - - B5 - A5 - | F5 - - - - - - - | G#5 - - - - - - -' },
+      { w: 'triangle', v: 0.13, n: 'A1 - - - - - - - | F1 - - - C2 - - - | D2 - - - - - - - | E2 - - - - - - -' },
+    ], perc: { t: 'x...............' }, eventos: [['campana', 6, 10]] },
+};
+Object.assign(TEMAS, AVANCES);
+let pagoCargado = false;
+/** Las partituras que manda el servidor (/api/musica): desde ahora se pueden tocar */
+export function agregarTemasPago(defs = {}) {
+  Object.assign(TEMAS, armarTemas(defs));
+  pagoCargado = true;
+  aplicar(); avisar();
+}
+export const temasPagoCargados = () => pagoCargado;
 const GOLPES = {
   guarida: { nombre: 'Turno de la guarida', que: 'Retumbo grave y un golpe seco.', dur: 2.4, tocar: (b, t) => {
     soplo(b, t, 1.8, { v: 0.25, tipo: 'lowpass', f: 300, f2: 60 });
@@ -195,12 +224,56 @@ const GOLPES = {
     tono(b, t + 0.4, hz('D4'), 0.7, { w: 'p50', v: 0.1, slide: hz('A2'), rel: 0.3 });
     soplo(b, t + 0.4, 0.3, { v: 0.1, tipo: 'lowpass', f: 600, f2: 120 });
   } },
+  tesoro: { nombre: 'Tesoro', que: 'Un cofre que se abre y monedas que brillan.', dur: 1.6, tocar: (b, t) => {
+    ['G5', 'B5', 'D6', 'G6'].forEach((n, i) => tono(b, t + i * 0.08, hz(n), 0.09, { w: 'p25', v: 0.07 }));
+    for (let i = 0; i < 5; i++) tono(b, t + 0.4 + i * 0.09, hz(['D6', 'G6', 'B6', 'D7', 'G6'][i]), 0.06, { w: 'p12', v: 0.045, conEco: true });
+    tono(b, t + 0.4, hz('G3'), 0.8, { w: 'triangle', v: 0.16, rel: 0.5 });
+  } },
+  sube_nivel: { nombre: 'Subir de nivel', que: 'Escala que sube y un acorde brillante.', dur: 1.8, tocar: (b, t) => {
+    ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6'].forEach((n, i) => tono(b, t + i * 0.06, hz(n), 0.07, { w: 'p25', v: 0.07 }));
+    ['C5', 'E5', 'G5', 'C6'].forEach((n) => tono(b, t + 0.55, hz(n), 1, { w: 'p25', v: 0.045, rel: 0.6 }));
+    tono(b, t + 0.55, hz('C3'), 1, { w: 'triangle', v: 0.18, rel: 0.6 }); soplo(b, t + 0.55, 0.3, { v: 0.08, f: 6000 });
+  } },
+  misterio: { nombre: 'Misterio', que: 'Algo no encaja: dos notas que suspenden el aire.', dur: 2.2, tocar: (b, t) => {
+    tono(b, t, hz('E4'), 0.9, { w: 'p50', v: 0.06, rel: 0.5, conEco: true }); tono(b, t, hz('A#4'), 0.9, { w: 'p50', v: 0.05, rel: 0.5, conEco: true });
+    tono(b, t + 0.9, hz('D#4'), 1.2, { w: 'p50', v: 0.06, rel: 0.9, conEco: true }); tono(b, t + 0.9, hz('A4'), 1.2, { w: 'p50', v: 0.05, rel: 0.9, conEco: true });
+    tono(b, t, hz('E2'), 2, { w: 'triangle', v: 0.14, rel: 1.2 });
+  } },
   derrota: { nombre: 'Derrota', que: 'Notas que bajan despacio, y silencio.', dur: 3.6, tocar: (b, t) => {
     ['A4', 'G#4', 'G4', 'F#4', 'F4', 'E4', 'D#4', 'D4'].forEach((n, i) => tono(b, t + i * 0.36, hz(n), 0.34, { w: 'triangle', v: 0.11 }));
     tono(b, t + 2.9, hz('A2'), 0.7, { w: 'triangle', v: 0.14, rel: 0.6 });
   } },
 };
 
+
+// ---------- Lo que suena gratis y lo que necesita algo pagado
+// Los necesarios para jugar cualquier sesión: lugares de siempre, combate y los momentos básicos
+export const TEMAS_LIBRES = new Set(['pueblo', 'taberna', 'bosque', 'noche', 'viaje', 'campamento', 'cripta', 'subterraneo', 'castillo',
+  'puerto', 'templo', 'combate', 'jefe', 'sigilo', 'heroico', 'lamento', 'nana']);
+// El básico más parecido a uno cerrado: por su ambiente o, en los momentos, por su estilo
+const SUPLENTE_AMB = [['ciudad', 'pueblo'], ['campo', 'viaje'], ['lago', 'bosque'], ['selva', 'bosque'], ['pantano', 'bosque'], ['bosque', 'bosque'],
+  ['cementerio', 'cripta'], ['mazmorra', 'cripta'], ['subterráneo', 'subterraneo'], ['ruinas', 'cripta'], ['mar', 'puerto'], ['nieve', 'noche'],
+  ['montaña', 'viaje'], ['desierto', 'viaje'], ['camino', 'viaje'], ['noche', 'noche'], ['templo', 'templo'], ['castillo', 'castillo'],
+  ['interior', 'taberna'], ['planos', 'cripta']];
+const SUPLENTE_ESTILO = [['triste', 'lamento'], ['oscuro', 'cripta'], ['tenso', 'sigilo'], ['épico', 'heroico'], ['festivo', 'taberna'], ['tranquilo', 'nana'], ['misterioso', 'noche']];
+export function suplenteDe(id) {
+  const tm = CATALOGO[id];
+  if (!tm) return null;
+  if (TEMAS_LIBRES.has(id)) return id;
+  if (tm.base && TEMAS_LIBRES.has(tm.base)) return tm.base;
+  if ((tm.base ? CATALOGO[tm.base] : tm).grupo === 'leyenda') return 'jefe'; // las leyendas, sin pago, suenan como el jefe
+  const base = tm.base ? CATALOGO[tm.base] : tm;
+  const porAmb = tm.grupo === 'escenas' ? SUPLENTE_AMB.find(([a]) => (base.amb || []).includes(a)) : null;
+  const porEstilo = SUPLENTE_ESTILO.find(([e]) => (base.estilo || []).includes(e));
+  return (porAmb || porEstilo || [null, 'pueblo'])[1];
+}
+let completa = false;
+/** Con algo pagado del Taller suenan todos los temas; sin pago, los básicos (y los cerrados, como su básico) */
+export function musicaCompleta(on) { if (completa === !!on) return; completa = !!on; aplicar(); avisar(); }
+export const hayMusicaCompleta = () => completa;
+export const temaLibre = (id) => completa || TEMAS_LIBRES.has(id);
+// Suena el pedido si está abierto y sus notas ya llegaron; si no, su básico
+const resolver = (id) => (!id || !CATALOGO[id] ? null : completa && TEMAS[id] ? id : suplenteDe(id));
 
 // ---------- Reproductor: un bucle a la vez, con fundido; los golpes se montan encima
 // Fuera de la mesa suena solo si el jugador la pidió en «Mundo» (modo mazo)
@@ -236,7 +309,7 @@ function programar() {
       const n = v.notas[s.paso % v.notas.length];
       if (n === '.' || n === '-') return;
       let largo = 1; while (v.notas[(s.paso + largo) % v.notas.length] === '-' && largo < v.notas.length) largo++;
-      tono(s.bus, t, hz(n), dt * largo * 0.95, { w: v.w, v: v.v, rel: v.rel || Math.min(0.08, dt * 0.4), conEco: !!s.tm.eco });
+      tono(s.bus, t, hz(n), dt * largo * 0.95, { w: v.w, v: v.v, rel: v.rel || Math.min(0.08, dt * 0.4), conEco: !!s.tm.eco, vib: v.vib || 0 });
     });
     Object.entries(s.tm.perc || {}).forEach(([k, pat]) => { if (pat[s.paso % pat.length] === 'x') PERC[k](s.bus, t); });
     s.paso++; s.proximo += dt;
@@ -254,7 +327,8 @@ function engancharToque() {
   document.addEventListener('keydown', toque, { capture: true });
 }
 function aplicar() {
-  const id = pref.on && hayMesa() ? pedido : null;
+  if (sonando && AVANCES[sonando.id] && !pedido) return; // un avance sonando en Planes: termina solo
+  const id = pref.on && hayMesa() ? resolver(pedido) : null;
   if (!id) { if (sonando && ctx) { const v = sonando; sonando = null; soltar(v); } return; }
   if (!iniciar()) return;
   if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); if (ctx.state === 'suspended') return; }
@@ -265,7 +339,7 @@ function aplicar() {
 
 // Lo que pide la mesa: un tema (o null para silencio). Se puede llamar en cada render: solo cambia si es otro.
 export function ponerMusica(id) {
-  pedido = id && TEMAS[id] ? id : null;
+  pedido = id && CATALOGO[id] ? id : null;
   engancharToque();
   aplicar();
 }
@@ -278,9 +352,32 @@ export function golpeMusica(id) {
   setTimeout(() => bus.disconnect(), (g.dur + 1) * 1000);
 }
 export function pararMusica() { pedido = null; aplicar(); }
+// Un avance de las Leyendas (Planes): suena unos segundos aunque no haya mesa, y se apaga solo con un fundido
+let finAvance = null;
+export function avanceMusica(id, segundos = 20) {
+  if (!AVANCES[id] || !iniciar()) return false;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (!pref.on) { pref = { ...pref, on: true }; master.gain.setTargetAtTime(pref.vol * 0.6, ctx.currentTime, 0.05); }
+  clearTimeout(finAvance);
+  pedido = null;
+  const viejo = sonando; sonando = arrancar(id); soltar(viejo); asegurarReloj();
+  finAvance = setTimeout(pararAvance, segundos * 1000);
+  avisar();
+  return true;
+}
+export function pararAvance() {
+  clearTimeout(finAvance); finAvance = null;
+  if (sonando && AVANCES[sonando.id]) { const v = sonando; sonando = null; soltar(v); }
+  avisar();
+}
+const avanceAhora = () => (sonando && AVANCES[sonando.id] ? sonando.id : null);
+export const useAvanceMusica = () => useSyncExternalStore((f) => { oyentes.add(f); return () => oyentes.delete(f); }, avanceAhora, avanceAhora);
+export const AVANCES_MUSICA = Object.entries(AVANCES).map(([id, t]) => ({ id, nombre: t.nombre }));
 // La sección «Mundo» del modo mazo deja oír la música fuera de la mesa (y la apaga al cerrar el modo mazo)
 export function musicaLibre(on) { libre = !!on; if (!on) pedido = null; aplicar(); }
-export const temaSonando = () => (sonando ? sonando.id : null);
+// El tema pedido (aunque, sin pago, suene su básico)
+export const temaSonando = () => (sonando ? pedido : null);
+export const temaRealSonando = () => (sonando ? sonando.id : null);
 
 // Preferencias de este navegador: música sí o no y volumen (0 a 1)
 export const prefMusica = () => pref;
@@ -292,12 +389,14 @@ export function ponerPrefMusica(cambio) {
   avisar();
 }
 export const usePrefMusica = () => useSyncExternalStore((f) => { oyentes.add(f); return () => oyentes.delete(f); }, prefMusica, prefMusica);
+export const useMusicaCompleta = () => useSyncExternalStore((f) => { oyentes.add(f); return () => oyentes.delete(f); }, hayMusicaCompleta, hayMusicaCompleta);
 
 // Para elegir en las listas (modo creativo y DM)
 // base: el tema del que sale una variación (las listas de la mesa muestran solo los temas, sin variaciones)
-export const TEMAS_MUSICA = Object.entries(TEMAS).map(([id, t]) => ({
+export const TEMAS_MUSICA = Object.entries(CATALOGO).filter(([id]) => !AVANCES[id]).map(([id, t]) => ({
   id, nombre: t.nombre, grupo: t.grupo, que: t.que || '', base: t.base || null, variante: t.variante || '',
   amb: t.amb || [], estilo: t.estilo || [], clase: t.clase || [], ritmo: ritmoDe(t.bpm), bpm: t.bpm, temporada: t.temporada || '',
+  libre: TEMAS_LIBRES.has(id),
 }));
 export const GOLPES_MUSICA = Object.keys(GOLPES);
 export const GOLPES_INFO = Object.entries(GOLPES).map(([id, g]) => ({ id, nombre: g.nombre || id, que: g.que || '' }));

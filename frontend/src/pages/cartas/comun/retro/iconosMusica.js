@@ -1,6 +1,8 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\comun\retro\iconosMusica.js
 // Íconos de 8×8 en pixel art para cada tema de música y cada momento (sección «Mundo» del modo mazo).
 // Cada letra es un color de PALETA; el punto es transparente.
+import { ICONOS_MAS } from './temasMas';
+
 export const PALETA = {
   k: '#1a1420', w: '#f4efe0', y: '#f2c14e', o: '#e07a2c', r: '#c8382e', g: '#5cbf60', G: '#2e7d32', l: '#b8e986',
   b: '#5b8ff2', B: '#2f4fa8', c: '#7fd8f0', p: '#a06cd5', P: '#5d3a8a', n: '#9a6532', N: '#5a3a1c', s: '#a7b0b8',
@@ -74,4 +76,5 @@ export const ICONOS = {
   critico: ['...y....', '...y....', 'yyyyyyy.', '.yyyyy..', '..yyy...', '.yy.yy..', 'y.....y.', '........'],
   pifia: ['r......r', '.r....r.', '..r..r..', '...rr...', '...rr...', '..r..r..', '.r....r.', 'r......r'],
   derrota: ['......s.', '.....s..', '....s...', '........', '..s.....', '.n......', 'n.n.....', '........'],
+  ...ICONOS_MAS,
 };

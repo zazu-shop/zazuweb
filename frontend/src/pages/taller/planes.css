@@ -68,3 +68,18 @@
 .zz-planes__canje h2, .zz-planes__canje p { flex-basis: 100%; margin: 0; }
 .zz-planes__canje input { flex: 1; min-width: 160px; padding: .55rem .6rem; background: var(--zz-void); color: var(--zz-parchment); border: 1px solid var(--zz-line); font-family: var(--font-mono); letter-spacing: .08em; }
 .zz-planes__pie { font-size: var(--fs-small); color: var(--zz-parchment-dim); }
+
+/* Música de 8 bits: qué suena con cada plan y la prueba de 7 días */
+.zz-planes__musica { margin: var(--space-lg) 0; padding: var(--space-md); border: 1px solid var(--zz-line-soft); border-radius: 14px; background: var(--zz-void-2); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--space-md) var(--space-lg); align-items: start; }
+.zz-planes__musica h2 { margin: .2rem 0 .5rem; }
+.zz-planes__musica p { margin: 0; color: var(--zz-parchment-dim); }
+.zz-planes__tabla { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.zz-planes__tabla th { text-align: left; font: 600 .68rem var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--zz-gold); padding: .35rem .5rem; border-bottom: 1px solid var(--zz-line-soft); }
+.zz-planes__tabla td { padding: .45rem .5rem; border-bottom: 1px solid var(--zz-line-soft); vertical-align: top; }
+.zz-planes__musica-accion { grid-column: 1 / -1; }
+@media (max-width: 760px) { .zz-planes__musica { grid-template-columns: 1fr; } }
+.zz-planes__avances { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .9rem; }
+.zz-planes__avances small { width: 100%; font: .74rem var(--font-mono); color: var(--zz-parchment-dim); }
+.zz-planes__avance { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .9rem; border: 1px solid var(--zz-gold); border-radius: 999px; background: none; color: var(--zz-gold-bright); font: 600 .78rem var(--font-mono); letter-spacing: .04em; cursor: pointer; }
+.zz-planes__avance:hover, .zz-planes__avance:focus-visible { background: rgba(201, 162, 39, .12); }
+.zz-planes__avance.is-on { background: var(--zz-gold); color: var(--zz-void); }

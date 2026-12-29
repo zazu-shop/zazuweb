@@ -2,10 +2,14 @@
 // Música de la mesa: qué tema suena según el lugar, la hora, el combate y lo que elija el DM; qué eventos traen
 // los golpes del 20 y el 1 natural (solo en ataques) y cómo terminó un combate.
 import { temaMusica, golpesDeEventos, finalDeCombate, tieneTrono, MUSICA_DE_AMBIENTE } from '../../src/pages/cartas/mesa/musicaMesa';
-import { TEMAS_MUSICA, GOLPES_MUSICA } from '../../src/pages/cartas/comun/retro/musica8bit';
+import { TEMAS_MUSICA, GOLPES_MUSICA, TEMAS_LIBRES, suplenteDe, AVANCES_MUSICA } from '../../src/pages/cartas/comun/retro/musica8bit';
+import { musicaPagada } from '../../src/lib/tallerReglas';
+import { CATALOGO_PAGO, TEMAS_LIBRES_EXTRA } from '../../src/pages/cartas/comun/retro/temasExtra';
+import { TEMAS_PAGO } from '../../api/_lib/musicaPago';
+import { crearHandlerMusica } from '../../api/musica';
 import { AMBIENTES } from '../../src/pages/cartas/mesa/reglasTablero';
 
-export default function probar() {
+export default async function probar() {
   let total = 0; const problemas = [];
   const igual = (nombre, real, esperado) => { total++; if (JSON.stringify(real) !== JSON.stringify(esperado)) problemas.push(`${nombre}: da ${JSON.stringify(real)}, se esperaba ${JSON.stringify(esperado)}`); };
   const ids = new Set(TEMAS_MUSICA.map((t) => t.id));
@@ -45,5 +49,56 @@ export default function probar() {
   igual('Victoria', finalDeCombate([pj, { ...goblin, datos: { ...goblin.datos, caido: true } }]), 'victoria');
   igual('Derrota', finalDeCombate([{ ...pj, datos: { ...pj.datos, caido: true } }, goblin]), 'derrota');
   igual('Huyeron: ni una ni otra', finalDeCombate([pj, goblin]), null);
+
+  // Gratis y con pago
+  igual('Básicos que existen', [...TEMAS_LIBRES].filter((id) => !ids.has(id)), []);
+  igual('Cada tema cerrado tiene un básico que suena en su lugar', TEMAS_MUSICA.filter((t) => !TEMAS_LIBRES.has(suplenteDe(t.id))).map((t) => t.id), []);
+  igual('Suplentes: variación → su tema; bosque maldito → bosque; mina → subterráneo; traición → cripta',
+    [suplenteDe('bosque~lluvia'), suplenteDe('bosque_maldito'), suplenteDe('mina'), suplenteDe('traicion')], ['bosque', 'bosque', 'subterraneo', 'cripta']);
+  igual('La música automática de cada ambiente suena también gratis', Object.keys(AMBIENTES).map((k) => suplenteDe(MUSICA_DE_AMBIENTE[k] || 'pueblo')).filter((id) => !TEMAS_LIBRES.has(id)), []);
+  igual('Pago: nada, pase, horas, lugares extra, pase de un personaje, admin',
+    [musicaPagada(null), musicaPagada({ minutos: 0 }), musicaPagada({ pase_activo: true }), musicaPagada({ minutos: 30 }), musicaPagada({ cupos_extra: 3 }), musicaPagada({ pases: ['p1'] }), musicaPagada({ admin: true }), musicaPagada({ minutos: -20 })],
+    [false, false, true, true, true, true, true, false]);
+  igual('Más de 80 temas (sin contar variaciones)', TEMAS_MUSICA.filter((t) => !t.base).length >= 80, true);
+  igual('Golpes nuevos', ['tesoro', 'sube_nivel', 'misterio'].filter((g) => !GOLPES_MUSICA.includes(g)), []);
+  // Leyendas (ópera)
+  const leyendas = TEMAS_MUSICA.filter((t) => t.grupo === 'leyenda' && !t.base).map((t) => t.id);
+  igual('Leyendas pedidas', ['ultimo_en_pie', 'viaje_sin_retorno', 'ultimo_suspiro', 'el_que_gana', 'sigo_de_pie', 'ultima_defensa', 'golpe_mundo', 'ascenso_caido', 'zebastion'].filter((id) => !leyendas.includes(id)), []);
+  igual('El DM elige el tema del combate (leyenda)', temaMusica({ estado: { modo: 'combate', musicaCombate: 'ultimo_en_pie' }, participantes: [goblin, jefe], nivel: bosque }), 'ultimo_en_pie');
+  igual('Fuera de combate no suena el de combate', temaMusica({ estado: { musicaCombate: 'ultimo_en_pie' }, nivel: bosque }), 'bosque');
+  igual('Sin pago, una leyenda suena como el jefe', suplenteDe('golpe_mundo'), 'jefe');
+  // Las partituras de pago no vienen en la página: solo su ficha. El servidor las tiene todas.
+  igual('Fichas sin notas en la página', Object.entries(CATALOGO_PAGO).filter(([, t]) => t.voces || t.perc || t.capas || t.eventos).map(([id]) => id), []);
+  igual('Cada ficha tiene su partitura en el servidor y al revés', [Object.keys(CATALOGO_PAGO).filter((id) => !TEMAS_PAGO[id]), Object.keys(TEMAS_PAGO).filter((id) => !CATALOGO_PAGO[id])], [[], []]);
+  igual('Ficha y partitura dicen lo mismo (nombre, grupo, ritmo)', Object.keys(CATALOGO_PAGO).filter((id) => TEMAS_PAGO[id] && ['nombre', 'grupo', 'bpm', 'div'].some((k) => CATALOGO_PAGO[id][k] !== TEMAS_PAGO[id][k])), []);
+  igual('Ningún tema de pago entre los básicos de la página', Object.keys(TEMAS_LIBRES_EXTRA).filter((id) => !TEMAS_LIBRES.has(id)), []);
+  {
+    const usuario = { id: 'aaaaaaaa-0000-0000-0000-000000000001' };
+    const pedir = async ({ token = 'tk', permitido = true, mesa = '' } = {}) => {
+      const llamadas = [];
+      const fetchFn = async (url, op = {}) => {
+        llamadas.push({ url, cuerpo: op.body });
+        if (url.endsWith('/auth/v1/user')) return { ok: token === 'tk', json: async () => usuario, text: async () => '' };
+        if (url.includes('/rpc/taller_musica_permitida')) return { ok: true, text: async () => JSON.stringify(permitido) };
+        return { ok: false, text: async () => '' };
+      };
+      const r = { statusCode: 200, headers: {}, cuerpo: null };
+      r.status = (c) => { r.statusCode = c; return r; }; r.setHeader = (k, v) => { r.headers[k] = v; }; r.json = (j) => { r.cuerpo = j; return r; };
+      await crearHandlerMusica({ fetchFn, env: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_x' } })({ method: 'GET', headers: token ? { authorization: `Bearer ${token}` } : {}, query: { mesa } }, r);
+      return { r, llamadas };
+    };
+    const sin = await pedir({ token: '' });
+    const vencida = await pedir({ token: 'otro' });
+    const gratis = await pedir({ permitido: false });
+    const paga = await pedir();
+    const enMesa = await pedir({ mesa: '11111111-2222-3333-4444-555555555555' });
+    const mesaRara = await pedir({ mesa: "x'; drop" });
+    igual('Servidor: sin sesión 401, sesión vencida 401, cuenta gratis 403, con permiso 200', [sin.r.statusCode, vencida.r.statusCode, gratis.r.statusCode, paga.r.statusCode], [401, 401, 403, 200]);
+    igual('Servidor: la cuenta gratis no recibe ninguna partitura', gratis.r.cuerpo?.temas, undefined);
+    igual('Servidor: con permiso recibe todas', Object.keys(paga.r.cuerpo?.temas || {}).length, Object.keys(TEMAS_PAGO).length);
+    igual('Servidor: sin guardar en caché', paga.r.headers['Cache-Control'], 'private, no-store');
+    igual('Servidor: pregunta por la mesa (y solo si es un id válido)', [JSON.parse(enMesa.llamadas.find((l) => l.url.includes('permitida')).cuerpo).p_mesa, JSON.parse(mesaRara.llamadas.find((l) => l.url.includes('permitida')).cuerpo).p_mesa], ['11111111-2222-3333-4444-555555555555', null]);
+  }
+  igual('Avances: dos, que no son temas de pago ni salen en las listas', [AVANCES_MUSICA.length, AVANCES_MUSICA.filter((a) => TEMAS_PAGO[a.id] || ids.has(a.id)).length], [2, 0]);
   return { nombre: 'Música de la mesa', total, problemas };
 }

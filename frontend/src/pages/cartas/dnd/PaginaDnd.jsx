@@ -49,6 +49,7 @@ import { DosManos, IconoAviso } from '../comun/componentes/Iconos';
 import SelectorPuntos, { ARRAY_ESTANDAR, COSTO_PUNTOS } from './editor/SelectorPuntos';
 import CabeceraFija from './editor/CabeceraFija';
 import MisPersonajes from './editor/MisPersonajes';
+import ArmarAuto from './editor/ArmarAuto';
 import { publicoDePj } from '../mesa/reglasMesa';
 import CargandoCartas from '../comun/componentes/CargandoCartas';
 import { importarSeguro } from '../comun/cargaSegura';
@@ -188,6 +189,8 @@ export default function CartasDnd() {
   const [inicio, setInicio] = useState(() => new URLSearchParams(window.location.search).get('mazo') !== '1' && hayPersonajes(store.characters));
   const [forzarEditor, setForzarEditor] = useState(false); // tocó «Nuevo personaje» sin tener otros: mostrar el editor
   const [listaLista, setListaLista] = useState(false); // ya llegaron los personajes de la cuenta (o no hay cuenta)
+  const [recargarNube, setRecargarNube] = useState(0);
+  const [armarAbierto, setArmarAbierto] = useState(false); // ventana «Armar automáticamente» // volver a traer los personajes (tras quedarse un préstamo)
   const inicioVisto = useRef(inicio); // ya se mostró: al llegar la lista no se vuelve a abrir encima de lo que estés haciendo
   const volverAlInicio = useRef(false); // si jugaste desde el inicio, al cerrar el modo mazo vuelves ahí
   useEffect(() => {
@@ -403,11 +406,22 @@ export default function CartasDnd() {
       })
       .catch((err) => { setListaLista(true); setNotice('No se pudieron cargar tus personajes guardados: ' + err.message); });
     return () => { activo = false; };
-  }, [userId, cargandoAuth]);
+  }, [userId, cargandoAuth, recargarNube]);
 
+  // Un personaje prestado se juega y sube de nivel, pero su especie, linaje, clase y trasfondo quedan como los armó
+  // el admin (la base tampoco deja cambiarlos)
+  const FIJOS_PRESTAMO = ['speciesId', 'lineage', 'classId', 'backgroundId'];
+  const sinFijos = (c, cambio) => {
+    if (!c.prestamo || !cambio) return cambio;
+    const quita = FIJOS_PRESTAMO.filter((k) => k in cambio && cambio[k] !== c[k]);
+    if (!quita.length) return cambio;
+    setNotice('Es un personaje prestado: su especie, linaje, clase y trasfondo no se cambian. Si te lo quedas (menú ⋯ en Mis personajes), lo editas entero.');
+    const limpio = { ...cambio }; quita.forEach((k) => delete limpio[k]);
+    return limpio;
+  };
   const update = (patch) => (bloqueado ? setNotice('El personaje está guardado. Toca «Editar» para hacer cambios.') : setStore((s) => ({
     ...s,
-    characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...marcarElegido(c, typeof patch === 'function' ? patch(c) : patch), dirty: true } : c)),
+    characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...marcarElegido(c, sinFijos(c, typeof patch === 'function' ? patch(c) : patch)), dirty: true } : c)),
   })));
 
   // modo: undefined = revisar nombre · 'reemplazar' = sobrescribir al del mismo nombre · 'otro' = guardar aparte
@@ -1096,8 +1110,11 @@ export default function CartasDnd() {
           onImprimir={(id) => { cambiarA(id); setInicio(false); irAImprimir(); }}
           onEliminar={(pj) => borrarPersonaje(pj)}
           onPasarAlOriginal={pasarAlOriginal}
+          esAdmin={!!esAdmin}
+          onRecargar={() => setRecargarNube((n) => n + 1)}
           onNuevo={() => { createCharacter(); setInicio(false); }}
           onPregenerados={() => setPregenAbierta(true)}
+          onArmarAuto={() => setArmarAbierto(true)}
           onMesa={() => setEntrarMesa('')}
           onElegir={(id) => cambiarA(id)}
           onMesaCon={(id) => { cambiarA(id); setEntrarMesa(entrarMesa || ''); }}
@@ -1131,6 +1148,7 @@ export default function CartasDnd() {
 
             {step === 0 && <PanelLibros ch={ch} d={d} update={update} userId={userId} esAdmin={!!esAdmin} />}
             {step === 0 && <PanelLiga ch={ch} d={d} metodo={metodo} update={update} />}
+            {step === 0 && !ch.prestamo && <p className="zxo-fila"><button type="button" className="zc-btn zc-btn-gold zaa-abrir" onClick={() => setArmarAbierto(true)}>✦ Armar automáticamente</button> <small className="zc-hint">eliges especie y clase y el Taller arma el resto (nivel 1)</small></p>}
             {step === 0 && <p className="zxo-fila"><button type="button" className="zc-link zxo-abrir" onClick={() => setExplorar('especie')}>ⓘ ¿Qué da cada especie y sus linajes?</button></p>}
             {step === 0 && (
               <div className="zc-choice-grid">
@@ -2969,6 +2987,15 @@ export default function CartasDnd() {
             if (subidaEnMazo) { setSubidaEnMazo(false); if (userId && ch.cloudId) setEditando(true); closeMazo(); }
             setInicio(false); setStep(paso); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50);
           }} /></Suspense>
+      )}
+      {armarAbierto && (
+        <ArmarAuto ligaOn={ligaOn} onCerrar={() => setArmarAbierto(false)}
+          onUsar={(nuevo) => {
+            editarAlCambiar.current = true;
+            setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !(c.isExample && !c.dirty) && !vacio(c)), nuevo], currentId: nuevo.id }));
+            setArmarAbierto(false); setStep(0); setInicio(false); setForzarEditor(true);
+            setNotice(`${nuevo.name} quedó armado: revísalo paso a paso, cámbialo a tu gusto y guárdalo en tu cuenta.`);
+          }} />
       )}
       {pregenAbierta && (
         <Suspense fallback={null}>
