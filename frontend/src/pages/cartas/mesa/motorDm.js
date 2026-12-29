@@ -317,4 +317,4 @@ export function frase(tipo, datos = {}, rng = Math.random) {
 export const TIPOS_FRASE = Object.keys(FRASES);
 
 // ---------- Tiempos (milisegundos): lo justo para que los jugadores vean lo que pasa
-export const PAUSA = { turno: 1400, golpe: 900, pasar: 1300, resolver: 900, grupal: 1200, combate: 1500, disparador: 600, iniFaltante: 45000 };
+export const PAUSA = { turno: 1400, golpe: 900, pasar: 1300, resolver: 900, grupal: 1200, combate: 1500, disparador: 600, iniFaltante: 45000, ausente: 8000, ausenteIni: 4000 };

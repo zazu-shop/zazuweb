@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cuenta\CuentaPerfil.jsx
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
@@ -5,6 +6,7 @@ import { useAuth } from "../../lib/AuthContext";
 import { obtenerMiCodigoReferido, contarSellos, reclamarRecompensaTarjeta } from "../../lib/loyaltyService";
 import OrderTimeline from "../../components/OrderTimeline";
 import StampCard from "../../components/StampCard";
+import TallerCuenta, { RegaloDePedido } from "./TallerCuenta";
 import "./cuenta.css";
 
 const ESTADOS_LABEL = {
@@ -134,6 +136,8 @@ export default function CuentaPerfil() {
         </div>
       )}
 
+      <TallerCuenta userId={session.user.id} />
+
       <h2 style={{ marginTop: "2.5rem", marginBottom: "1rem" }}>Mis pedidos</h2>
 
       {estado === "cargando" && <p className="zz-bazar__status">Cargando tus pedidos…</p>}
@@ -177,6 +181,7 @@ export default function CuentaPerfil() {
                   <span>Total</span>
                   <span>S/ {Number(pedido.total).toFixed(2)}</span>
                 </div>
+                <RegaloDePedido pedido={pedido} />
               </div>
             ))}
           </div>

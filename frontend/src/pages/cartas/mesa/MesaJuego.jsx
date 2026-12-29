@@ -15,10 +15,9 @@ import { useRetro } from '../comun/retro/retro';
 import { sonar } from '../comun/retro/sonidos8bit';
 import { abrirManual } from './abrirManual';
 import IconoPixel from '../comun/componentes/IconoPixel';
-import { mesaApi, ESTADO_INICIAL } from '../../../lib/mesaService';
+import { mesaApi, mesaLocal, ESTADO_INICIAL } from '../../../lib/mesaService';
 import CartaMesa, { vidaDe, nombreCondicion, estadosDe, ponerModoSalud } from './CartaMesa';
 import { CaraDado } from '../comun/componentes/Dados';
-import { ICONOS } from './npdGenericos';
 import PanelDM from './PanelDM';
 import MapaTactico from './MapaTactico';
 import FocoDM, { cargarSrd, fichaDeSecreto } from './FocoDM';
@@ -33,7 +32,7 @@ import Retrato, { ponerPixel, ImgArte, RetratoAva } from './retrato';
 import { useVision } from './useVision';
 import { objetivosDe, econDe, ataquesPorAccionNpd, NOMBRE_COSTE } from './reglasCombate';
 import { resisteA, invocacionDe, seguirA, mordiscos, dentroDeInvoca, junto, coberturaInvoca, mejorCobertura } from './invocaciones';
-import { nivelVacio as nivelVacioT, esTrampa, datosTrampa, trampasAlPasar, trampasAlUsar, celdaT, puntoDeLlegada, tacticoVacio, distanciaT, tienePosT, rutasT, alcanzaT, movimientoDelTurno, velocidadEfectiva, coberturaT, claveTurno, flanqueadosT, transitable, temaUiDe, casillasLibresCerca, puertaA, romperCelda, descubrirObjeto, pistaEn, ponerPista, cambiarPista, quitarPista, luzDe, radioLuz, lucesDe, compartirCasilla, muebleQueImpide, tamanoCasillas, OBJETOS as OBJETOS_T, celda as celdaDe, esReja } from './reglasTablero';
+import { nivelVacio as nivelVacioT, esTrampa, datosTrampa, trampasAlPasar, trampasAlUsar, celdaT, puntoDeLlegada, tacticoVacio, distanciaT, tienePosT, rutasT, alcanzaT, movimientoDelTurno, velocidadEfectiva, coberturaT, claveTurno, flanqueadosT, transitable, temaUiDe, casillasLibresCerca, puertaA, romperCelda, descubrirObjeto, pistaEn, ponerPista, cambiarPista, quitarPista, luzDe, radioLuz, compartirCasilla, muebleQueImpide, tamanoCasillas, OBJETOS as OBJETOS_T, celda as celdaDe, esReja } from './reglasTablero';
 import { escuchar, emitir, ultimo } from './busMesa';
 import { textoDistancia, queLlega, salud, tirarD20, ordenIniciativa, hostiles, fuera, numerarRepetidos, entranAlCombate } from './reglasMesa';
 import { tacticoDesdeEscena, CAMPANAS } from './escenasCampana';
@@ -51,6 +50,7 @@ import useMotorDm from './useMotorDm';
 import PanelComposicion from './PanelComposicion';
 import { proponerRecompensa } from './recompensa';
 import BotonMusica from './BotonMusica';
+import GuiaTour, { guiaVista } from './GuiaTour';
 import { ponerMusica, golpeMusica, pararMusica } from '../comun/retro/musica8bit';
 import { temaMusica, golpesDeEventos, finalDeCombate, tieneTrono } from './musicaMesa';
 import { frase } from './motorDm';
@@ -59,6 +59,11 @@ import { nuevaSenal, senalesVigentes, senalValida, ponerIlusion, quitarIlusion, 
 import CrearIlusion from './CrearIlusion';
 import { descubrimientos } from './pasiva';
 import { nuevaDuracion, ponerDuracion, quitarDuracion, avanzarDuraciones, textoDuracion } from './duraciones';
+import PanelDmIa from './dmIa/PanelDmIa';
+import { useAuth } from '../../../lib/AuthContext';
+import { useDmIa } from './dmIa/useDmIa';
+import useSuplente from './dmIa/useSuplente';
+import { estadoDmIa } from './dmIa/clienteDmIa';
 
 const firma = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const ICONO = {
@@ -88,6 +93,20 @@ const GRUPOS_RETRO = {
   pj: [['cartas', 'Cartas', 'cartas', ['cartas']], ['grupo', 'Grupo', 'grupo', ['grupo', 'escena']], ['diario', 'Diario', 'cronica', ['cronica', 'dados', 'notas']]],
 };
 const TITULO_CHIP = { dm: 'Fichas', escena: 'Escena', rol: 'Rol', notas: 'Notas', combate: 'Combate', recompensas: 'Recompensas', dados: 'Dados', cronica: 'Crónica', 'der:mapa': 'Editar mapa', 'der:mundo': 'Luz, visión y movimiento', cartas: 'Cartas', grupo: 'Grupo' };
+// Guía de la pantalla del modo narrativo (la primera vez, y con «Guía» en la conversación). Cada paso señala su zona
+// con data-guia (o el primer selector visible); si la zona no está (sin mapa todavía, otro tamaño), se salta
+const GUIA_NARRATIVO = [
+  { en: ['[data-guia="personaje"]'], titulo: 'Tu personaje', texto: 'Aquí ves tu vida, tu CA y tus estados. Con «Declarar…» anotas sin abrir el mazo si recibiste daño, te curaste o gastaste un recurso.' },
+  { en: ['#zmesa-rail-mazo:not(:empty)', '[data-guia="izq-cartas"]', '[data-guia="grupo-cartas"]'], titulo: 'Tus cartas', texto: 'Tus cartas y tu mazo: conjuros, ataques y rasgos, con sus usos. Úsalas como en el modo mazo; el DM ve lo que juegas.' },
+  { en: ['[data-guia="dm"]'], titulo: 'Aquí habla el DM', texto: 'La IA narra, da voz a los PNJ y pide tiradas. Cuando pide una prueba se abre una ventana con tu bonificador: tira con la mesa o anota lo que salió en tus dados.' },
+  { en: ['[data-guia="hablar"]'], titulo: 'Habla o escribe', texto: 'Mantén pulsado el micrófono y habla (al soltar se envía), o escribe en la caja. Di qué hace tu personaje, en primera persona y con detalle.' },
+  { en: ['[data-guia="voz"]'], titulo: 'La voz del DM', texto: 'Enciende o apaga que el DM lea en voz alta. Cada PNJ tiene su propia voz.' },
+  { en: ['section.zmt'], titulo: 'El mapa', texto: 'Aquí se dibuja la escena: el lugar, los PNJ y las criaturas. Mueve tu ficha arrastrándola; en combate, en tu turno.' },
+  { en: ['[data-guia="musica"]'], titulo: 'Música', texto: 'Aquí subes, bajas o apagas la música y los sonidos de la mesa. Cada uno la controla en su equipo.' },
+  { en: ['.zmesa-rail [data-guia="estilo"]'], titulo: 'Estilo de la pantalla', texto: 'Cambia entre el estilo normal y la pantalla retro de consola.' },
+  { en: ['[data-guia="manual"]'], titulo: 'El manual', texto: 'Las reglas y todo lo de la mesa, en otra ventana. Esta guía la vuelves a ver con «Guía», arriba de la conversación.' },
+];
+
 const TITULO_IZQ = { cartas: 'Mis cartas', grupo: 'El grupo', escena: 'La escena', cronica: 'Crónica', dados: 'Dados', notas: 'Mis notas', dm: 'Fichas en la escena', combate: 'Combate', recompensas: 'Recompensas', rol: 'Rol y exploración' };
 
 // Daño (o curación) de un área: el DM marca quién falla o supera su salvación y lo aplica a todos de una vez
@@ -633,7 +652,7 @@ const enlaceMesa = (codigo) => `${window.location.origin}/bitacora/cartas?mesa=$
 // Íconos en pixel art (la marca del juego)
 const Ico = ({ d }) => <IconoPixel d={d} />;
 
-export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSalir, onSlot, onSlotCartas, onSlotGrande }) {
+export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSalir, onSlot, onSlotCartas, onSlotGrande, onMesaIa = null, copiaIa = '' }) {
   const apiBase = useMemo(() => mesaApi(), []);
   // Cada acción anota qué partes tocó y los cambios de fichas, para avisar a los demás solo eso
   // Varias acciones pueden ir a la vez (el jugador tira iniciativa mientras su mazo publica sus PG): cada una
@@ -719,26 +738,41 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   const estado = { ...ESTADO_INICIAL, ...(mesa?.estado || {}) };
   // Con una campaña cargada, los personajes del DM que se quedaron en otra escena no aparecen en esta
   // (vuelven a verse al regresar a su escena)
-  const participantes = useMemo(() => {
-    // Los ocultos son solo del DM: aunque la base los mande (por ejemplo, a una cuenta de administrador que juega
-    // como jugador), en la pantalla del jugador no existen hasta que el DM los muestra
-    const soyDm = !!mesa && !!uid && mesa.dm_id === uid;
-    const visibles = soyDm ? todosLosParticipantes : todosLosParticipantes.filter((p) => !p.oculto || p.user_id === uid);
+  // Todos los de la escena (también los ocultos): lo que usan el motor del DM y el DM IA
+  const participantesDm = useMemo(() => {
     const camp = campanaDe(estado);
-    if (!camp) return visibles;
+    if (!camp) return todosLosParticipantes;
     const aqui = new Set((estado.tactico?.niveles || []).map((l) => l.id));
     const deLaCampana = new Set(camp.escenas.flatMap((e) => e.niveles.filter(Boolean).map((l) => l.id)));
-    return visibles.filter((p) => p.tipo === 'pj' || !p.pos?.tn || aqui.has(p.pos.tn) || !deLaCampana.has(p.pos.tn));
-  }, [todosLosParticipantes, estado.campana?.id, estado.tactico, mesa?.dm_id, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+    return todosLosParticipantes.filter((p) => p.tipo === 'pj' || !p.pos?.tn || aqui.has(p.pos.tn) || !deLaCampana.has(p.pos.tn));
+  }, [todosLosParticipantes, estado.campana?.id, estado.tactico]); // eslint-disable-line react-hooks/exhaustive-deps
+  const participantes = useMemo(() => {
+    // Los ocultos son solo del DM: aunque la base los mande (por ejemplo, a una cuenta de administrador que juega
+    // como jugador), en la pantalla del jugador no existen hasta que el DM los muestra. En el modo narrativo el
+    // dueño juega como uno más: tampoco los ve (los conocen la IA y el motor, no su mapa)
+    const soyDm = !!mesa && !!uid && mesa.dm_id === uid && !estado.dmIa?.activo;
+    return soyDm ? participantesDm : participantesDm.filter((p) => !p.oculto || p.user_id === uid);
+  }, [participantesDm, mesa?.dm_id, uid, !!estado.dmIa?.activo]); // eslint-disable-line react-hooks/exhaustive-deps
   ponerModoSalud(estado.saludEnemigos);
   ponerPixel(true); // el pixel art de colores es la marca del juego: siempre activo
-  const esDm = !!mesa && !!uid && mesa.dm_id === uid;
+  // Mesa con DM IA: el dueño juega como uno más (la vista de DM no se usa; el DM es la IA)
+  const esDueno = !!mesa && !!uid && mesa.dm_id === uid;
+  const iaMesa = !!estado.dmIa?.activo;
+  const esDm = esDueno && !iaMesa;
+  // Modo narrativo sin el dueño: el jugador que hace de relevo toma el permiso de DM en la base (fase 5)
+  const suplente = useSuplente({ activo: iaMesa && cargado, mesa, uid, presentes, participantes: todosLosParticipantes, api });
+  // Quien lleva la contabilidad del DM (duraciones, iniciativas, trampas, ataques por resolver y el motor): el DM, o
+  // en la mesa con DM IA el navegador del dueño, que juega con su personaje pero también lleva la mesa (y si el
+  // dueño no está, el del relevo)
+  const llevaDm = esDueno || suplente;
   const yo = participantes.find((p) => p.tipo === 'pj' && p.user_id === uid) || null;
   const combate = estado.modo === 'combate';
-  const izqAbierto = izq === 'auto' ? (esDm ? 'dm' : 'cartas') : izq;
+  const izqAbierto = izq === 'auto' ? (esDm ? 'dm' : iaMesa ? null : 'cartas') : izq; // con DM IA la conversación necesita el centro
   const retro = useRetro();
   const ultimaParte = useRef({}); // retro: última parte abierta de cada pestaña
-  const derAbierto = der === 'auto' ? (esDm ? null : 'mazo') : der;
+  // Con DM IA el mazo empieza cerrado: la conversación y el mapa necesitan la pantalla. Las tiradas que pide el DM
+  // igual salen al centro con el bonificador de la ficha (y se pueden anotar con dados físicos); el mazo se abre con su botón
+  const derAbierto = der === 'auto' ? (esDm || iaMesa ? null : 'mazo') : der;
   const editarMapa = esDm && derAbierto === 'mapa';
   // El panel derecho del jugador lo maneja la barra de íconos del modo mazo
   const [tituloMazo, setTituloMazo] = useState('Mi personaje');
@@ -774,6 +808,9 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     clearTimeout(espera.current);
     espera.current = setTimeout(() => { const p = [...pendientes.current].join(''); pendientes.current.clear(); if (p) recargar(p); }, 140);
   }, [recargar]);
+  // Con el permiso de DM recién tomado, se relee todo: las criaturas ocultas, sus fichas y las notas del DM (la CD
+  // oculta de un pedido abierto) que antes no le llegaban. Una sola vez por relevo.
+  useEffect(() => { if (suplente && cargado) recargar('mpes'); }, [suplente]); // eslint-disable-line react-hooks/exhaustive-deps
   const aplicarParches = (parches = []) => {
     if (!parches.length) return;
     setDatos((prev) => ({ ...prev, participantes: prev.participantes.map((x) => { const pa = parches.filter((q) => q.id === x.id); return pa.length ? Object.assign({ ...x }, ...pa.map(({ id, ...r }) => r)) : x; }) }));
@@ -809,6 +846,9 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       onCambio: (aviso) => {
         // Una señal («¡miren aquí!»): solo se muestra, no cambia nada guardado
         if (aviso?.senal) { if (senalValida(aviso.senal)) emitir('senalMesa', aviso.senal); return; }
+        // DM IA: el texto en vivo y quién está hablando solo se muestran, no se guardan ni hacen releer nada
+        if (aviso?.ia) { emitir('iaVivo', aviso.ia); return; }
+        if (aviso?.iaHabla) { emitir('iaHabla', aviso.iaHabla); return; }
         aplicarParches(aviso?.parches); if (aviso?.partes !== '') programar(aviso?.partes || 'mpes');
       },
       onPresencia: setPresentes,
@@ -819,6 +859,11 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     const respaldo = setInterval(() => { if (document.visibilityState === 'visible') recargar(ref.current.mesa?.dm_id === uid ? 'mpse' : 'mpe'); }, 60000);
     return () => { canal.current?.salir(); clearInterval(respaldo); clearTimeout(espera.current); };
   }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Alguien conectado que aún no figura en la mesa (acaba de unirse): se releen las fichas enseguida, sin esperar
+  // al respaldo de cada minuto (el modo narrativo necesita saber cuántos jugadores hay para empezar)
+  const sinFicha = presentes.filter((x) => x?.uid && x.uid !== mesa?.dm_id && !participantes.some((p) => p.user_id === x.uid)).map((x) => x.uid).sort().join(',');
+  useEffect(() => { if (sinFicha && cargado) programar('p'); }, [sinFicha]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La dirección muestra el código de la mesa: se puede compartir y al recargar se vuelve a ella
   useEffect(() => {
@@ -928,6 +973,9 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   const orden = ordenIniciativa(participantes);
   const turno = participantes.find((p) => p.id === estado.turno) || null;
   const turnoIds = new Set(turno ? participantes.filter((p) => p.id === turno.id || (turno.grupo && p.grupo === turno.grupo)).map((p) => p.id) : []);
+  // Para el motor del modo narrativo: también el turno de una criatura oculta (el mapa del jugador no la muestra)
+  const turnoDm = participantesDm.find((p) => p.id === estado.turno) || null;
+  const turnoIdsDm = new Set(turnoDm ? participantesDm.filter((p) => p.id === turnoDm.id || (turnoDm.grupo && p.grupo === turnoDm.grupo)).map((p) => p.id) : []);
   const flanqueados = useMemo(() => (estado.flanqueo ? flanqueadosT(participantes) : new Set()), [participantes, estado.flanqueo]);
   const marcados = participantes.filter((p) => marc.includes(p.id));
   const miTurnoAhora = !!(yo && turnoIds.has(yo.id));
@@ -1158,6 +1206,26 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     setDer('mapa');
   }, [esDm, !!mesa]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Demo de la mesa táctica (cuentas sin la mesa liberada): 30 minutos con un escenario fijo; al terminar, la base no
+  // deja seguir y el DM cierra la mesa. Las partidas narrativas no son demo.
+  const demoHasta = estado.demo?.hasta ? Date.parse(estado.demo.hasta) : 0;
+  const [ahoraDemo, setAhoraDemo] = useState(() => Date.now());
+  useEffect(() => {
+    if (!demoHasta) return undefined;
+    const t = setInterval(() => setAhoraDemo(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, [demoHasta]);
+  const demoQueda = demoHasta ? Math.max(0, demoHasta - ahoraDemo) : null;
+  useEffect(() => {
+    if (!esDm || !demoHasta || !cargado) return undefined;
+    // Después del modo creativo (que arma su campaña en blanco): si no hay campaña, se carga la de la demo
+    const t = setTimeout(() => { if (!ref.current.mesa?.estado?.campana && CAMPANAS[0]) acc.cargarCampana(CAMPANAS[0]); }, 1500);
+    return () => clearTimeout(t);
+  }, [esDm, demoHasta, cargado]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (esDm && demoHasta && demoQueda === 0 && mesa?.activa) hacer(() => api.cerrarMesa(mesaId));
+  }, [demoQueda === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- Acciones del DM
   // Concentración de un NPC que recibe daño: salvación de CON (CD 10 o la mitad del daño); si falla o cae, la pierde
   // y se va el área que la necesitaba. Devuelve lo que cambia en sus datos y el texto para la crónica.
@@ -1257,8 +1325,10 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       await api.evento(mesaId, { tipo: 'turno', texto: `¡Combate! Iniciativa: ${textos.join(' · ') || '—'}.${esperan.length ? ` Esperan su tirada: ${esperan.map((p) => p.datos?.nombre).join(', ')}.` : ''}` });
     }),
     // Si un jugador no tira, el DM puede tirar por él
-    tirarFaltantes: () => hacer(async () => {
-      const faltan = participantes.filter((p) => p.tipo === 'pj' && p.iniciativa == null);
+    // (con ids, solo por esos: los jugadores que no están conectados)
+    tirarFaltantes: (ids = null) => hacer(async () => {
+      const faltan = participantes.filter((p) => p.tipo === 'pj' && p.iniciativa == null && (!ids || ids.includes(p.id)));
+      if (!faltan.length) return;
       const textos = [];
       await Promise.all(faltan.map((p) => {
         const v = tirarD20().usado + (Number(p.datos?.iniMod) || 0);
@@ -1290,7 +1360,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     aplicar: (ef, lista) => hacer(async () => {
       // Duraciones (solo el DM las lleva): poner la condición con su duración, o quitarla junto con su duración
       let durs = null;
-      if (esDm && ef.cond && !ef.sinDuracion) {
+      if (llevaDm && ef.cond && !ef.sinDuracion) {
         durs = ref.current.mesa?.estado?.duraciones || [];
         for (const p of lista) {
           durs = ef.cond.on
@@ -1747,7 +1817,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   const firmaPos = participantes.filter((p) => p.tipo === 'pj').map((p) => `${p.id}:${p.pos?.tn}:${p.pos?.tx},${p.pos?.ty}`).join('|');
   const notados = useRef(new Set());
   useEffect(() => {
-    if (!esDm || !estado.tactico?.niveles?.length) return;
+    if (!llevaDm || !estado.tactico?.niveles?.length) return;
     const pjs = participantes.filter((p) => p.tipo === 'pj');
     for (const nv of estado.tactico.niveles) {
       for (const d of descubrimientos(nv, pjs)) {
@@ -1761,7 +1831,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
         });
       }
     }
-  }, [firmaPos, esDm, JSON.stringify(estado.tactico?.niveles?.map((l) => (l.obj || []).filter((o) => !o.descubierta).map((o) => o.id)))]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [firmaPos, llevaDm, JSON.stringify(estado.tactico?.niveles?.map((l) => (l.obj || []).filter((o) => !o.descubierta).map((o) => o.id)))]); // eslint-disable-line react-hooks/exhaustive-deps
   const turnoDur = useRef(null);
   // Notas que el DM le muestra a este jugador: se abren en pantalla y quedan guardadas en sus notas
   // Por jugador (no solo por mesa): dos personajes en el mismo navegador no se pisan las notas
@@ -1800,7 +1870,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     const ahora = { clave: claveTurno(estado), ids: [...turnoIds] };
     const antes = turnoDur.current;
     turnoDur.current = ahora;
-    if (!esDm || !combate || !antes || antes.clave === ahora.clave) return;
+    if (!llevaDm || !combate || !antes || antes.clave === ahora.clave) return;
     const lista = estado.duraciones || [];
     const { lista: queda, vencen, salvaciones } = avanzarDuraciones(lista, { terminan: antes.ids, empiezan: ahora.ids, claveTermina: antes.clave });
     // Jefes: al empezar su turno recuperan las legendarias y tiran la recarga de lo que gastaron
@@ -1847,7 +1917,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
         }
       } else setLegPend(null);
     })();
-  }, [claveTurno(estado), esDm, combate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [claveTurno(estado), llevaDm, combate]); // eslint-disable-line react-hooks/exhaustive-deps
   // Bendición y otros dados que duran: si quien te los dio pierde la Concentración, se van de tu mazo
   const concAntes = useRef({});
   const firmaConc = participantes.map((p) => `${p.id}:${p.datos?.conc || ''}`).join('|');
@@ -1882,16 +1952,16 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     });
   };
   useEffect(() => {
-    if (!esDm || !combate) return;
+    if (!llevaDm || !combate) return;
     const ms = mordiscos({ participantes: ref.current.participantes, empiezan: [...turnoIds] });
     if (ms.length) morder(ms);
-  }, [claveTurno(estado), esDm, combate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [claveTurno(estado), llevaDm, combate]); // eslint-disable-line react-hooks/exhaustive-deps
   const posAntes = useRef(new Map());
   const firmaTodos = participantes.map((p) => `${p.id}:${p.pos?.tn}:${p.pos?.tx},${p.pos?.ty}`).join('|');
   useEffect(() => {
     const antes = posAntes.current;
     posAntes.current = new Map(participantes.map((p) => [p.id, p]));
-    if (!esDm || !combate || !antes.size) return;
+    if (!llevaDm || !combate || !antes.size) return;
     const conInvoca = participantes.filter((p) => invocacionDe(p)?.dano);
     if (!conInvoca.length) return;
     const entran = participantes.filter((v) => {
@@ -1902,7 +1972,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     if (!entran.length) return;
     const ms = mordiscos({ participantes, entran });
     if (ms.length) morder(ms);
-  }, [firmaTodos, esDm, combate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [firmaTodos, llevaDm, combate]); // eslint-disable-line react-hooks/exhaustive-deps
   // El jugador pide abrir, cerrar o forzar algo: le llega al DM, que decide
   const pedir = (p, it) => {
     if (!p) return;
@@ -1921,7 +1991,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   const [resueltas, setResueltasRaw] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(claveRes) || '[]')); } catch { return new Set(); } });
   const setResueltas = (f) => setResueltasRaw((r) => { const n = f(r); try { localStorage.setItem(claveRes, JSON.stringify([...n].slice(-200))); } catch { /* sin almacenamiento */ } return n; });
   const vigente = (e) => !e.created_at || Date.now() - new Date(e.created_at).getTime() < 30 * 60 * 1000;
-  const peticiones = esDm ? eventos.filter((e) => e.tipo === 'peticion' && !resueltas.has(e.id) && vigente(e)).slice(-3) : [];
+  const peticiones = llevaDm ? eventos.filter((e) => e.tipo === 'peticion' && !resueltas.has(e.id) && vigente(e)).slice(-3) : [];
   const resolver = (e, est) => {
     setResueltas((r) => new Set([...r, e.id]));
     if (est) acc.puerta(e.datos.tn, e.datos.x, e.datos.y, est);
@@ -2008,7 +2078,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   // Combate empezado sin nadie con iniciativa (solo jugadores): cuando el primero tira, el DM le da el turno
   // Al empezar, se espera a que todos los jugadores tiren: entonces empieza quien sacó más
   useEffect(() => {
-    if (!esDm || !combate) return;
+    if (!llevaDm || !combate) return;
     if (estado.esperaIni) {
       if (participantes.some((p) => p.tipo === 'pj' && p.iniciativa == null)) return;
       const primero = ordenIniciativa(participantes)[0];
@@ -2020,7 +2090,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     if (estado.turno) return;
     const primero = ordenIniciativa(participantes)[0];
     if (primero) acc.cambiarEstado({ turno: primero.id });
-  }, [esDm, combate, estado.turno, estado.esperaIni, participantes.map((p) => p.iniciativa).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [llevaDm, combate, estado.turno, estado.esperaIni, participantes.map((p) => p.iniciativa).join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tiradas de ataque de los jugadores: el DM las resuelve contra la CA (que solo él ve) y aplica el daño
   const vistoAtq = useRef(null);
@@ -2036,7 +2106,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     // El dado que salió, grande en pantalla para todos (en combate, solo del que tiene el turno)
     const tiro = [...nuevos].reverse().find((e) => e.datos?.tiro && (!combate || turnoIds.has(e.datos.tiro.deId) || e.datos.tiro.deId === 'dm'));
     if (tiro) setDadoGrande({ id: tiro.id, ...tiro.datos.tiro });
-    if (esDm) {
+    if (llevaDm) {
       const atq = nuevos.filter((e) => e.tipo === 'tirada' && (e.datos?.ataque?.objetivoId || (e.datos?.ataque?.area && e.datos.ataque.fase === 'dano')) && !(e.datos.ataque.cura && participantes.some((p) => p.id === e.datos.ataque.objetivoId && p.tipo === 'pj' && !p.datos?.prueba)));
       // Una tirada repetida (Inspiración Heroica, Afortunado) o una nueva del mismo hilo reemplaza a la anterior
       const mismoPaso = (e, x) => e.datos.ataque.fase === x.datos.ataque.fase && ((e.datos.ataque.hilo && e.datos.ataque.hilo === x.datos.ataque.hilo) || (e.datos.ataque.repite && e.datos.ataque.deId === x.datos.ataque.deId));
@@ -2231,7 +2301,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     if (!p.datos?.vuela && celdas.some(([x, y]) => celdaT(nv, x, y) === '^')) hacer(() => api.evento(mesaId, { tipo: 'trampa', texto: `${p.datos?.nombre} pisa lava o brasas.`, visibilidad: 'dm', datos: { trampa: true, lava: true, quien: p.id, tn } }));
   };
   useEffect(() => {
-    if (!esDm || !cargado) return;
+    if (!llevaDm || !cargado) return;
     const nuevas = eventos.filter((e) => e.tipo === 'trampa' && e.id > (vistoTrampa.current ?? Infinity));
     if (vistoTrampa.current == null) { vistoTrampa.current = Math.max(0, ...eventos.map((e) => e.id)); return; }
     vistoTrampa.current = Math.max(vistoTrampa.current, ...eventos.map((e) => e.id));
@@ -2303,7 +2373,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   };
   // La zona de la guarida dura hasta su próximo turno
   useEffect(() => {
-    if (!esDm || !turno || !esGuarida(turno) || !turno.datos?.apunta?.lanzada) return;
+    if (!llevaDm || !turno || !esGuarida(turno) || !turno.datos?.apunta?.lanzada) return;
     publicarArea(null, turno.id);
   }, [estado.turno]); // eslint-disable-line react-hooks/exhaustive-deps
   const anunciarGolpe = (a, texto, veredicto) => {
@@ -2605,8 +2675,41 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     if (d.revela) await revelarEnemigos(d.revela);
     if (d.combate) { await hacer(() => api.evento(mesaId, { tipo: 'nota', texto: frase('emboscada', { quien: 'el enemigo' }), datos: { narra: true } })); await acc.iniciarCombate(new Set()); }
   };
+  // DM IA: se juega con una copia del personaje para esta campaña (el original no gana ni pierde nada aquí)
+  useEffect(() => {
+    if (iaMesa && cargado && mesa && yo && copiaIa !== mesaId) onMesaIa?.(mesaId, mesa.nombre);
+  }, [iaMesa, cargado, !!yo, copiaIa, mesaId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A quien lleva la mesa (el dueño o el relevo) le llega lo oculto solo para el DM IA y el motor: su mapa y su
+  // crónica siguen como los de cualquier jugador
+  // Guía de la pantalla: sola la primera vez que alguien juega el modo narrativo en este navegador
+  const [guiaAbierta, setGuiaAbierta] = useState(false);
+  useEffect(() => {
+    const abrir = () => setGuiaAbierta(true);
+    window.addEventListener('zazu-guia-narrativo', abrir);
+    return () => window.removeEventListener('zazu-guia-narrativo', abrir);
+  }, []);
+  useEffect(() => {
+    if (!iaMesa || !cargado || !yo || guiaVista('narrativo')) return undefined;
+    const t = setTimeout(() => setGuiaAbierta(true), 1800); // que termine de armarse la pantalla
+    return () => clearTimeout(t);
+  }, [iaMesa, cargado, !!yo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ia = useDmIa({ activo: iaMesa && cargado, mesa, uid, presentes, eventos, participantes: llevaDm ? participantesDm : participantes, secretos, acc, api, hacer, canal, setAviso, suplente });
+  // Probar el DM IA solo (sin un segundo jugador): solo el administrador, o en el modo local de pruebas
+  const { esAdmin } = useAuth() || {};
+  const puedeSolo = !!esAdmin || mesaLocal();
+  const [gastoIa, setGastoIa] = useState(null);
+  useEffect(() => {
+    if (!iaMesa || !esDueno) return undefined;
+    const leer = () => estadoDmIa().then((g) => g?.habilitado && setGastoIa(g));
+    leer();
+    const t = setInterval(leer, 300000);
+    return () => clearInterval(t);
+  }, [iaMesa, esDueno]);
+  // En la mesa con DM IA la crónica no muestra lo oculto (CD ocultas) ni la conversación, que va en su panel
+  const eventosCronica = iaMesa ? eventos.filter((e) => (e.visibilidad !== 'dm' || (e.autor === uid && !e.datos?.pedido)) && !String(e.tipo).startsWith('ia-')) : eventos;
   useMotorDm({
-    activo: esDm && !!estado.autoDm && cargado, estado, participantes, secretos, porResolver, trampas, peticiones, reparto, turnoIds,
+    activo: llevaDm && !!estado.autoDm && cargado, estado, participantes: iaMesa ? participantesDm : participantes, secretos, porResolver, trampas, peticiones, reparto, turnoIds: iaMesa ? turnoIdsDm : turnoIds,
+    presentes: presentes.map((x) => x.uid).filter(Boolean), uid,
     nivelDe, acc, api, mesaId, ref, hacer, actualizarLocal: actualizarParticipanteLocal, campanaDe,
     resultadosGrupal: (g) => resultadosGrupal(g, eventos, participantes), resolverGrupal, resolverAtaqueAuto, dispararTrampaAuto, resolverPeticionAuto, repartirPx, salvacionGuarida, pasoMision, dispararGuion, sumarPozo, guardarPxEnPozo, pedirRecompensa,
   });
@@ -2627,7 +2730,6 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
   const faltan = yo && turno ? (() => { const i = orden.findIndex((p) => p.id === turno.id); const j = orden.findIndex((p) => p.id === yo.id || (yo.grupo && p.grupo === yo.grupo)); return i < 0 || j < 0 ? null : (j - i + orden.length) % orden.length; })() : null;
   const distT = yo && elegido && elegido.id !== yo.id ? distanciaT(yo, elegido) : null;
   const cobElegido = yo && elegido && elegido.id !== yo.id && tienePosT(yo) && tienePosT(elegido) && !estado.sinCobertura ? coberturaT(nivelDe(yo.pos.tn), yo, elegido, participantes) : null;
-  const miMov = yo && combate && miTurno && tienePosT(yo) ? presupuesto(yo) : null;
   const dist = distT && !distT.otroNivel ? distT.pies : null;
   const llegan = dist != null ? queLlega(yo.datos?.alcances, dist) : [];
   const tema = temaUiDe(ambiente);
@@ -2649,7 +2751,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     irAParte(ultimaParte.current[g[0]] || g[3][0]);
   };
   const abrirDer = (k) => setDer(derAbierto === k ? null : k);
-  const recientes = eventos.slice(-5);
+  const recientes = eventosCronica.slice(-5);
   const arrastrarFoco = (e) => {
     const caja = e.currentTarget.parentElement; const esc = caja.parentElement.getBoundingClientRect(); const r = caja.getBoundingClientRect();
     const dx = e.clientX - r.left; const dy = e.clientY - r.top;
@@ -2666,14 +2768,14 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
         <nav className="zmesa-rail is-izq" aria-label="Paneles de la mesa">
           <button className={`zmesa-escudo${combate ? ' is-combate' : ''}`} title={`${mesa.nombre} · ${combate ? `combate, ronda ${estado.ronda || 1}` : 'exploración'}`} onClick={() => abrirIzq(esDm ? 'dm' : 'escena')}>{(mesa.nombre || 'M').slice(0, 1).toUpperCase()}</button>
           {gruposRetro ? gruposRetro.map((g) => (
-            <button key={g[0]} className={`zmesa-rail-btn zr-grupo${grupoAbierto?.[0] === g[0] ? ' is-on' : ''}`} onClick={() => abrirGrupo(g)} title={g[1]} aria-pressed={grupoAbierto?.[0] === g[0]}><Ico d={ICONO[g[2]]} /><span>{g[1]}</span></button>
+            <button key={g[0]} data-guia={`grupo-${g[0]}`} className={`zmesa-rail-btn zr-grupo${grupoAbierto?.[0] === g[0] ? ' is-on' : ''}`} onClick={() => abrirGrupo(g)} title={g[1]} aria-pressed={grupoAbierto?.[0] === g[0]}><Ico d={ICONO[g[2]]} /><span>{g[1]}</span></button>
           )) : pestIzq.map(([k, t, d]) => (
-            <button key={k} className={`zmesa-rail-btn${izqAbierto === k ? ' is-on' : ''}`} onClick={() => abrirIzq(k)} title={t} aria-pressed={izqAbierto === k}><Ico d={d} /><span>{t}</span></button>
+            <button key={k} data-guia={`izq-${k}`} className={`zmesa-rail-btn${izqAbierto === k ? ' is-on' : ''}`} onClick={() => abrirIzq(k)} title={t} aria-pressed={izqAbierto === k}><Ico d={d} /><span>{t}</span></button>
           ))}
           <span className="zmesa-rail-esp" />
           {!esDm && <button className="zmesa-rail-btn is-x" onClick={() => hacer(() => api.cartaX(mesaId)).then(() => setAviso('Carta X enviada al DM, sin tu nombre.'))} title="Carta X: aviso anónimo al DM para cambiar o cortar la escena"><Ico d={ICONO.x} /><span>Carta X</span></button>}
           <button className="zmesa-rail-btn is-codigo" onClick={() => { navigator.clipboard?.writeText(enlaceMesa(mesa.codigo)); setAviso(`Invitación a la mesa ${mesa.codigo} copiada.`); }} title={`Código de la mesa: ${mesa.codigo}. Toca para copiar la invitación.`}><b>{mesa.codigo}</b><span>Invitar</span></button>
-          <button className="zmesa-rail-btn" onClick={() => abrirManual(esDm ? 'dm' : 'jugador')} title="Manual del jugador (se abre en otra ventana)"><Ico d="M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0zM12 5.5V19" /><span>Manual</span></button>
+          <button className="zmesa-rail-btn" data-guia="manual" onClick={() => abrirManual(esDm ? 'dm' : iaMesa ? 'narrativo' : 'jugador')} title="Manual del jugador (se abre en otra ventana)"><Ico d="M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0zM12 5.5V19" /><span>Manual</span></button>
           <BotonMusica esDm={esDm} estado={estado} acc={acc} suena={temaAhora} />
           <BotonRetro className="zmesa-rail-btn" conTexto />
           <button className="zmesa-rail-btn" onClick={onSalir} title="Salir de la mesa"><Ico d={ICONO.salir} /><span>Salir</span></button>
@@ -2727,7 +2829,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               )}{esDm && <PanelCampana estado={estado} acc={acc} participantes={participantes} codigo={mesa?.codigo || ''} />}</div>}
               {pestIzqIds.includes('cronica') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'cronica'}>{(
                 <SeccionMesa activo plano id="mesa-cronica" titulo="Crónica">
-                  <ListaCronica eventos={eventos} />
+                  <ListaCronica eventos={eventosCronica} />
                 </SeccionMesa>
               )}</div>}
               {pestIzqIds.includes('dados') && <div className="zmesa-izq-scroll" hidden={izqAbierto !== 'dados'}>{esDm && <><PanelMundo parte="tiradas" estado={estado} participantes={participantes} acc={acc} /><PanelDM parte="tiradas" estado={estado} participantes={participantes} secretos={secretos} marcados={marcados} acc={acc} editarTerreno={false} setEditarTerreno={() => {}} vista="tactico" onElegir={onElegir} /></>}{<SeccionMesa activo plano id="mesa-dados" titulo="Dados"><PanelDados esDm={esDm} eventos={eventos} onTirar={tirarLibre} /></SeccionMesa>}</div>}
@@ -2736,6 +2838,8 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
         </aside>
 
         <main className={`zmesa-escena${combate ? ' en-combate' : ''}`}>
+          {iaMesa && <GuiaTour id="narrativo" pasos={GUIA_NARRATIVO} abierta={guiaAbierta} onCerrar={() => setGuiaAbierta(false)} />}
+          {iaMesa && <PanelDmIa mesa={mesa} ia={ia} eventos={eventos} yo={yo} canal={canal} esDueno={esDueno} gasto={gastoIa} onSalir={onSalir} puedeSolo={puedeSolo} />}
           {estado.autoDm && <div className="zmesa-autodm-sello" title="La app hace de DM: mueve a los enemigos, resuelve las tiradas y narra">DM automático</div>}
           {sesionVer && <TarjetaSesion s={sesionVer} onCerrar={cerrarSesionVer} />}
           {terminando && esDm && <TerminarSesion api={api} mesaId={mesaId} estado={estado} acc={acc} onCerrar={() => setTerminando(false)} />}
@@ -2926,7 +3030,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
                     </li>
                   ))}
                 </ol>
-                {esDm && participantes.some((p) => p.tipo === 'pj' && p.iniciativa == null) && <button className="zmt2-pasar is-tenue" onClick={acc.tirarFaltantes} title="Tirar la iniciativa de los jugadores que no tiraron">
+                {esDm && participantes.some((p) => p.tipo === 'pj' && p.iniciativa == null) && <button className="zmt2-pasar is-tenue" onClick={() => acc.tirarFaltantes()} title="Tirar la iniciativa de los jugadores que no tiraron">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3zM12 7.5L16.6 15H7.4z" /></svg><span>Tirar faltantes</span>
                 </button>}
                 {(esDm || miTurno) && <button className="zmt2-pasar" onClick={acc.pasarTurno} title={miTurno && !esDm ? 'Terminar mi turno' : 'Siguiente turno'}>
@@ -3124,7 +3228,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
               ))}
             </div>
           )}
-          {peticiones.length > 0 && enPila(
+          {!iaMesa && peticiones.length > 0 && enPila(
             <div className="zmesa-peticiones" aria-live="polite">
               {peticiones.map((e) => (
                 <div key={e.id} className="zmesa-peticion zflot">
@@ -3189,6 +3293,21 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
             </div>
           )}
           <div id="zmesa-fijados" className="zmesa-fijados" />
+          {demoHasta > 0 && demoQueda > 0 && (
+            <div className="zmesa-demo" role="status">Demo de la mesa táctica · <b>en construcción</b>, puede mostrar errores · quedan {Math.max(1, Math.ceil(demoQueda / 60000))} min</div>
+          )}
+          {demoHasta > 0 && demoQueda === 0 && (
+            <div className="zmesa-velo is-fijo">
+              <section className="zmesa-ruta zmesa-demo-fin" role="dialog" aria-label="La demo terminó">
+                <h2>La demo terminó</h2>
+                <p className="zmesa-ayuda">Gracias por probar la mesa táctica. Sigue en construcción: si quieres usarla completa, pide que te la liberen. Mientras, el modo narrativo (la IA como DM) está disponible.</p>
+                <div className="zmesa-fila">
+                  <a className="zmesa-btn is-oro" href="/taller/planes">Ver planes</a>
+                  <button type="button" className="zmesa-btn" onClick={onSalir}>Salir de la mesa</button>
+                </div>
+              </section>
+            </div>
+          )}
           <div className="zmesa-toasts" aria-live="polite">
             {toasts.map((t) => <button key={t.id} className="zmesa-toast" onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))}>{t.texto}</button>)}
           </div>

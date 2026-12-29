@@ -233,7 +233,7 @@ export default function PanelDM({ estado, participantes, secretos, marcados, acc
           </div>
         )}
         {combate && participantes.some((p) => p.tipo === 'pj' && p.iniciativa == null) && (
-          <button className="zmesa-btn is-tenue" onClick={acc.tirarFaltantes}>Tirar la iniciativa de quienes no tiraron</button>
+          <button className="zmesa-btn is-tenue" onClick={() => acc.tirarFaltantes()}>Tirar la iniciativa de quienes no tiraron</button>
         )}
         <p className="zmesa-ayuda">Al empezar, tú tiras por monstruos, NPD y personajes de prueba; a cada jugador se le pide su iniciativa.</p>
       </section>}

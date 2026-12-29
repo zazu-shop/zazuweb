@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\api\_lib\mp.js
 // Utilidades compartidas por las funciones de Mercado Pago (carpeta con "_" = no es un endpoint).
 import crypto from "node:crypto";
 
@@ -37,6 +38,26 @@ export async function rpc(entorno, fetchFn, nombre, args) {
   const texto = await r.text();
   if (!r.ok) throw new Error(`RPC ${nombre} falló (${r.status}): ${texto}`);
   return texto ? JSON.parse(texto) : null;
+}
+
+// Lee o cambia una tabla con la clave secreta de Supabase (PostgREST).
+export async function rest(entorno, fetchFn, ruta, opciones = {}) {
+  const cabeceras = { "Content-Type": "application/json", apikey: entorno.supabaseKey, Prefer: "return=minimal" };
+  if (entorno.supabaseKey.startsWith("eyJ")) cabeceras.Authorization = `Bearer ${entorno.supabaseKey}`;
+  const r = await fetchFn(`${entorno.supabaseUrl}${ruta}`, { ...opciones, headers: { ...cabeceras, ...(opciones.headers || {}) } });
+  const texto = await r.text();
+  if (!r.ok) throw new Error(`Supabase ${ruta.split("?")[0]} falló (${r.status}): ${texto.slice(0, 200)}`);
+  return texto ? JSON.parse(texto) : null;
+}
+
+// Dirección del sitio para las vueltas y avisos de Mercado Pago. Orden: SITE_URL; en producción, el dominio que
+// Vercel da al proyecto (VERCEL_PROJECT_PRODUCTION_URL); y solo en vistas previas o en local, el de la petición.
+// Así nadie puede cambiar a dónde avisa Mercado Pago mandando otra cabecera Host.
+export function sitioDe(entorno, env = {}, req = {}) {
+  if (entorno.siteUrl) return entorno.siteUrl;
+  if (env.VERCEL_ENV === "production" && env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${String(env.VERCEL_PROJECT_PRODUCTION_URL).replace(/^https?:\/\//, "").replace(/\/$/, "")}`;
+  const host = String(req.headers?.["x-forwarded-host"] || req.headers?.host || "").split(",")[0].trim();
+  return /^[a-z0-9.-]+(:\d+)?$/i.test(host) ? `${/^(localhost|127\.)/.test(host) ? "http" : "https"}://${host}` : "";
 }
 
 // Llama a la API de Mercado Pago.

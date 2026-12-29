@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\carrito.css */
 .zz-carrito__vacio {
   text-align: center;
 }
@@ -334,3 +335,8 @@
   color: #7fd68a;
   margin-top: -0.5rem;
 }
+/* Resultado del pago: nota y regalo del Taller */
+.zz-pago__nota { font-family: var(--font-mono); font-size: 0.78rem; color: var(--zz-parchment-dim); }
+.zz-pago__regalo { margin-top: 1.4rem; padding: 1rem 1.2rem; border: 1px dashed var(--zz-gold); max-width: 520px; margin-inline: auto; }
+.zz-pago__regalo p { margin: .3rem 0; }
+.zz-pago__regalo code { display: inline-block; margin: .4rem 0; padding: .35rem .8rem; font: 600 1.15rem var(--font-mono); letter-spacing: .12em; color: var(--zz-gold-bright); border: 1px solid var(--zz-line); }

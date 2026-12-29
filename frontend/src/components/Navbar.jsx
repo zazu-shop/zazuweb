@@ -12,6 +12,7 @@ const LINKS = [
   { to: "/baul", label: "El Baúl" },
   { to: "/pedido-personalizado", label: "A tu medida" },
   { to: "/bitacora/cartas", label: "Cartas" },
+  { to: "/taller/planes", label: "Planes" },
 ];
 
 export default function Navbar() {

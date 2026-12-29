@@ -4,6 +4,7 @@
 // «Editar mapa» y la paleta pasa a la columna derecha: lugares listos y amueblados, construir, objetos, el mueble
 // elegido (moverlo, girarlo, enlazar escaleras) y el mapa (tamaño, guardar, deshacer).
 import { TEMAS_MUSICA } from '../comun/retro/musica8bit';
+import { escuchar as escucharBus } from './busMesa';
 import { MUSICA_DE_AMBIENTE } from './musicaMesa';
 import IconoPixel from '../comun/componentes/IconoPixel';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import {
   OBJETOS, COBERTURA, PIES, nivelVacio, celda, pintar, sala, borrarRect, alternarPuerta, alternarPuertaDoble, alternarVentana, alternarReja, esPuerta, esReja, estadoPuerta,
   redimensionar, objetoEn, ponerObjeto, moverObjeto, girarObjeto, quitarObjeto, enlazarEscalera, escaleraBajo, llegadaEscalera,
   limitesDibujo, recortarAlDibujo, recortar, girarZona, estampar, ZONAS_BASE, TERRENOS, esTrampa, datosTrampa, ACTIVADORES, TAMANOS, tamanoCasillas, tienePosT, AMBIENTES, ambienteDe, TEMATICAS, decorarTematica,
-  interactuableEn, posturaEn, puntoDeLlegada, transitable,
+  puntoDeLlegada, transitable,
   esExteriorNv, luzDe, radioLuz, tinteDe, objetoOculto, lucesDe, descubrirObjeto, pistaEn,
 } from './reglasTablero';
 import { CAMPANAS, tacticoDesdeEscena } from './escenasCampana';
@@ -283,6 +284,13 @@ export default function MapaTactico({
   const [nombreZona, setNombreZona] = useState('');
   const [hover, setHover] = useState(null);
   const [ficha, setFicha] = useState(null);
+  // DM IA: quién está hablando (un jugador por voz o un PNJ que interpreta el DM): su ficha brilla unos segundos
+  const [hablan, setHablan] = useState({});
+  useEffect(() => escucharBus('iaHabla', (h) => {
+    if (!h?.pid) return;
+    setHablan((x) => ({ ...x, [h.pid]: !!h.on }));
+    if (h.on && h.dura) setTimeout(() => setHablan((x) => ({ ...x, [h.pid]: false })), h.dura);
+  }), []);
   const [colocar, setColocar] = useState(null);
   const [objSel, setObjSel] = useState(null);
   const [arrObj, setArrObj] = useState(null); // { id, ox, oy, x, y }
@@ -554,19 +562,6 @@ export default function MapaTactico({
     return o ? { quien, o, destino: borrador.niveles.find((l) => l.id === o.a) } : null;
   }, [participantes, sel, yoId, nv, borrador.niveles, esDm, ultimo]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const accionCerca = useMemo(() => {
-    const quien = participantes.find((p) => p.id === (esDm ? sel || ultimo : yoId));
-    if (!quien || !tienePosT(quien) || quien.pos.tn !== nv.id) return null;
-    const postura = posturaEn(nv, quien.pos.tx, quien.pos.ty);
-    const items = [];
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const it = interactuableEn(nv, quien.pos.tx + dx, quien.pos.ty + dy);
-        if (it && !items.some((x) => (x.x === it.x && x.y === it.y) || x.nombre === it.nombre)) items.push(it);
-      }
-    }
-    return { quien, postura, items };
-  }, [participantes, sel, yoId, nv, esDm, ultimo]);
 
   // Acciones junto a la ficha: aparecen solas al estar cerca de algo (no hace falta tocar al personaje)
   const chipsDe = enEscalera ? { quien: enEscalera.quien } : null; // lo demás se hace con clic derecho
@@ -1390,7 +1385,7 @@ export default function MapaTactico({
                   key={p.id}
                   transform={`translate(${cx} ${cy})`}
                   opacity={p.datos?.postura === 'debajo' ? 0.55 : 1}
-                  className={`zmt-ficha${sel === p.id ? ' is-sel' : ''}${p.datos?.caido ? ' is-caido' : ''}${p.oculto ? ' is-oculto' : ''}`}
+                  className={`zmt-ficha${sel === p.id ? ' is-sel' : ''}${p.datos?.caido ? ' is-caido' : ''}${p.oculto ? ' is-oculto' : ''}${hablan[p.id] ? ' is-habla' : ''}`}
                   style={{ cursor: editor ? 'default' : puedeMover(p) ? 'grab' : 'pointer' }}
                   pointerEvents={editor ? 'none' : undefined}
                   onPointerDown={(e) => { if (editor) return; e.stopPropagation(); if (puedeMover(p)) { setFicha({ id: p.id, x: p.pos.tx, y: p.pos.ty }); svg.current.setPointerCapture?.(e.pointerId); } }}

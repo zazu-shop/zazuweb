@@ -44,7 +44,7 @@ import { usePixelArte } from '../../comun/retro/pixelArte';
 import IconoPixel from '../../comun/componentes/IconoPixel';
 
 import { baulVacio, nivelPorXp, XP_NIVEL, completarSintonias } from '../reglas/baul';
-import { sumarAlBaul, textoBotin } from '../../mesa/botin';
+import { sumarAlBaul, textoBotin, comprarEnBaul, venderDeBaul } from '../../mesa/botin';
 
 // En la mesa, cada bloque del personaje tiene su ícono en la barra derecha (como el panel lateral de Chrome)
 // Retrato del personaje en pixel art de colores (su imagen, en bloques); mientras se calcula, la imagen tal cual
@@ -185,7 +185,7 @@ function TrucoLinaje({ t, onCambio }) {
   );
 }
 
-export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, mochila = null, aMochila = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
+export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, onVenderEquipo = null, mochila = null, aMochila = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   // Escritorio ancho (fuera de la mesa): el personaje a un lado y las cartas al otro, en la misma vista
   const [anchoVent, setAnchoVent] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 0));
@@ -214,6 +214,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   // Espacios de sintonía: 3; el Artífice sube a 4, 5 y 6 (Adepto, Artificio Avanzado y Maestro de Objetos Mágicos)
   const maxSint = cards.some((c) => /magic item master|maestr[oa] de objetos/i.test(c.name || '')) ? 6 : cards.some((c) => /advanced artifice|artificio avanzado/i.test(c.name || '')) ? 5 : cards.some((c) => /magic item adept|adept[oa] (en|de) objetos/i.test(c.name || '')) ? 4 : 3;
   const onBaulRef = useRef(onBaul); onBaulRef.current = onBaul;
+  const venderEquipoRef = useRef(onVenderEquipo); venderEquipoRef.current = onVenderEquipo;
   // En retro, el personaje se ve con su sprite de pixel art (el mismo de la mesa) y las cartas con su diseño propio
   const spriteHeroe = useMemo(() => spriteDeFicha({ icono: ICONO_CLASE[stats?.claseId] || 'humanoide', nombre: title }), [stats?.claseId, title]);
   const rasgoPropio = useMemo(() => cards.find((c) => !c.hidden && RASGO_PROPIO.test(String(c.name || '').trim())) || null, [cards]);
@@ -585,6 +586,75 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       if (o.activar === 'augurio') { setAvisoEstado('El DM te deja preparar tu Augurio: tira los d20 en su carta.'); set({ augurioPermitido: true }); return; }
       if (o.augurio != null) { set({ augurioProx: Number(o.augurio) }); setAvisoEstado(`${o.de || 'Un adivino'} usa su Augurio: tu próxima tirada de d20 será un ${o.augurio}.`); return; }
       if (o.ataque || o.oportunidad || o.prueba) { setAvisoMesa(o); return; }
+      // Compras y ventas con un mercader (modo narrativo): el dinero y el objeto en el Baúl
+      if (o.compra || o.venta) {
+        let r = o.compra ? comprarEnBaul(baulRef.current || baulVacio(), o.compra) : venderDeBaul(baulRef.current || baulVacio(), o.venta);
+        // Lo que se vende no está en el Baúl: quizás es el arma o la armadura que lleva puesta
+        if (o.venta && !r.ok && venderEquipoRef.current) {
+          // (la hoja quita el arma y suma el dinero al Baúl en un solo cambio)
+          const nombre = venderEquipoRef.current(o.venta.objeto, o.venta.precio);
+          if (nombre) r = { ok: true, nombre, yaEnHoja: true };
+        }
+        const msg = r.ok ? (o.compra ? `Compras ${o.compra.objeto} por ${o.compra.precio} po: ya está en tu Baúl.` : `Vendes ${r.nombre} por ${o.venta.precio} po.`) : `No se pudo: ${r.motivo}.`;
+        if (r.ok && !r.yaEnHoja) onBaulRef.current?.(r.baul);
+        setAvisoEstado(msg); emitir('avisoMesa', msg);
+        if (!r.ok) emitir('reporte', `no pudo ${o.compra ? 'comprar' : 'vender'}: ${r.motivo}.`);
+        return;
+      }
+      // Cansancio por marchas, frío o hambre (el DM sube o baja niveles; en 6, muerte)
+      if (o.cansancio) {
+        set((e) => { const nv = Math.max(0, Math.min(6, (Number(e.cansancio) || 0) + Number(o.cansancio))); return { cansancio: nv, ...(nv >= 6 ? { hp: 0, muerte: { ok: 0, mal: 3, ultima: 'Cansancio 6: mueres.' } } : {}) }; });
+        const msg = Number(o.cansancio) > 0 ? `Ganas ${o.cansancio} nivel${Number(o.cansancio) > 1 ? 'es' : ''} de Cansancio.` : 'Se te quita un nivel de Cansancio.';
+        setAvisoEstado(msg); emitir('avisoMesa', msg);
+        return;
+      }
+      // Recurso gastado que declara el jugador sin abrir el mazo: un espacio de conjuro o un uso de un rasgo
+      if (o.gastar) {
+        const g = o.gastar;
+        if (g.espacio) {
+          const L = Math.max(1, Math.min(9, Number(g.espacio) || 1));
+          const { slots: sl = [], pact: pa = null } = refArea.current; // los de ahora (pudo subir de nivel)
+          const libre = (estadoRef.current.used?.[L] || 0) < (sl[L - 1] || 0);
+          const pacto = !libre && pa && pa.lvl === L && (estadoRef.current.pactUsed || 0) < pa.n;
+          if (!libre && !pacto) { const msg = `No te quedan espacios de nivel ${L}.`; setAvisoEstado(msg); emitir('avisoMesa', msg); return; }
+          if (pacto) set((e) => ({ pactUsed: (e.pactUsed || 0) + 1 })); else set((e) => ({ used: { ...e.used, [L]: (e.used?.[L] || 0) + 1 } }));
+          setAvisoEstado(`Gastas un espacio de conjuro de nivel ${L}.`);
+          return;
+        }
+        if (g.rasgo) {
+          const q = sinTildes(g.rasgo).trim();
+          const conUsos = (refArea.current.cards || []).filter((c) => c.uses?.n && !c.hidden);
+          const c = conUsos.find((x) => sinTildes(x.name) === q) || conUsos.find((x) => q && (sinTildes(x.name).includes(q) || q.includes(sinTildes(x.name))));
+          if (!c) { const msg = `No encuentro «${g.rasgo}» entre tus rasgos con usos.`; setAvisoEstado(msg); emitir('avisoMesa', msg); return; }
+          if ((estadoRef.current.uses?.[c.key] || 0) >= c.uses.n) { const msg = `No te quedan usos de ${c.name}.`; setAvisoEstado(msg); emitir('avisoMesa', msg); return; }
+          sumarUso(c, 1);
+          setAvisoEstado(`Usas ${c.name}: te quedan ${c.uses.n - (estadoRef.current.uses?.[c.key] || 0) - 1}.`);
+          return;
+        }
+        return;
+      }
+      // Ataque declarado en el modo narrativo («ataco con el hacha»): se abre esa misma carta y su ventana de
+      // objetivo, igual que al tocarla (mismo bonificador, mismas acciones del turno, mismo veredicto del DM)
+      if (o.atacarCon) {
+        const { cards: cs, rollDe: rd, abrirCarta: ab, vaAlMapa: vm, apuntarArea: aa } = refArea.current;
+        const q = sinTildes(o.atacarCon.nombre).trim();
+        const usables = (cs || []).filter((c) => !c.hidden && (c.kind === 'weapon' || (c.kind === 'spell' && rd?.(c)) || (rd?.(c) && /ataque|attack/i.test(c.kind || ''))));
+        const c = usables.find((x) => sinTildes(x.name) === q) || usables.find((x) => q && (sinTildes(x.name).includes(q) || q.includes(sinTildes(x.name))))
+          || (q.split(/\s+/).filter((w) => w.length > 3).map((w) => usables.find((x) => sinTildes(x.name).includes(w))).find(Boolean));
+        if (!c) {
+          const msg = `No encuentro «${o.atacarCon.nombre}» entre tus cartas. Tienes: ${usables.filter((x) => x.kind === 'weapon').map((x) => x.name).slice(0, 5).join(', ') || 'ninguna arma'}.`;
+          setAvisoEstado(msg); emitir('avisoMesa', msg); return;
+        }
+        ab?.(c.key);
+        // Con el objetivo nombrado y a la vista se declara directo (mismas reglas que al tocarlo); si no, se elige
+        setTimeout(() => {
+          if (vm?.(c)) { aa?.(c); return; }
+          const { objetivosMesa: os, declarar: dec } = refApoyo.current;
+          const ob = o.atacarCon.objetivoId ? (os || []).find((x) => x.id === o.atacarCon.objetivoId) : null;
+          if (ob && dec) dec(c, ob); else setDeclarando(c);
+        }, 350);
+        return;
+      }
       // Descanso para todo el grupo, declarado por el DM
       if (o.descanso === 'largo') { descansoLargo(); if (preparar || trucoLinaje || maestrias) setHojaPreparar(true); emitir('reporte', 'terminó el descanso largo.'); return; }
       if (o.descanso === 'corto') {
@@ -1227,7 +1297,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     // Detectar Magia, Identificar…: se abre el saber arcano para buscar lo que percibes
     else if (daSaber(c)) setTimeout(() => setSaber(c.name), 650);
   };
-  refArea.current = { cards, rollDe, lanzar, abrirTirada, porAccion };
+  refArea.current = { cards, rollDe, lanzar, abrirTirada, porAccion, vaAlMapa, apuntarArea, slots, pact };
 
 
   // ---------- Filtros
@@ -1299,6 +1369,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   // pedidoCarta: avisa que se pidió una carta aunque las cartas ya estén a la vista (escritorio)
   const [pedidoCarta, setPedidoCarta] = useState(0);
   const abrirCarta = (key) => { limpiar(); pendingKey.current = key; setPedidoCarta((n) => n + 1); if (partido) setGrande(true); else { setGrilla(false); setView('cards'); } };
+  refArea.current.abrirCarta = abrirCarta; // para el ataque declarado en el modo narrativo
   useEffect(() => {
     if (!verCarta) return;
     const key = pendingKey.current;

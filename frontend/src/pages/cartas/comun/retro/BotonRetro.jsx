@@ -14,7 +14,7 @@ export default function BotonRetro({ className = '', conTexto = false }) {
   const prox = MODOS_RETRO[(i + 1) % MODOS_RETRO.length];
   return (
     <>
-    <button type="button" className={`zr-boton ${className}`} onClick={siguienteRetro} title={`Pantalla: ${MODOS_RETRO[i].nombre}. Toca para cambiar a ${prox.nombre}.`} aria-label={`Cambiar a ${prox.nombre}`}>
+    <button type="button" data-guia="estilo" className={`zr-boton ${className}`} onClick={siguienteRetro} title={`Pantalla: ${MODOS_RETRO[i].nombre}. Toca para cambiar a ${prox.nombre}.`} aria-label={`Cambiar a ${prox.nombre}`}>
       <IconoPixel d="M3 4h18v13H3zM8 21h8M12 17v4M7 9h2M7 12h5M14 9h3" />
       {conTexto && <span>{MODOS_RETRO[i].nombre}</span>}
     </button>

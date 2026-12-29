@@ -52,6 +52,7 @@ const estadoNuevo = () => ({ ...ESTADO_INICIAL, vista: "tactico", tactico: tacti
 const COLS_MESA = "id, codigo, nombre, dm_id, estado, activa, created_at, updated_at, mapa_ver";
 const mapas = new Map(); // mesaId → { ver, pesado, json }
 let conColumnaMapa = true;
+let sinRelevo = false; // la base no tiene el SQL de la fase 5 del modo narrativo
 // Olvida los mapas guardados en memoria (al salir de una mesa, o para probar como si fuera otro equipo)
 export const olvidarMapas = () => { mapas.clear(); conColumnaMapa = true; };
 
@@ -83,10 +84,11 @@ async function leerMesa(mesaId) {
 
 const remoto = {
   async miUid() { const { data } = await supabase.auth.getUser(); return data?.user?.id || null; },
-  async crearMesa(nombre, { tope = 6 } = {}) {
-    const [resto, pesado] = separar({ ...estadoNuevo(), tope: topeValido(tope) });
+  // dmIa: la partida narrativa nace como tal (la base no la toma por una demo de la mesa táctica)
+  async crearMesa(nombre, { tope = 6, dmIa = null } = {}) {
+    const [resto, pesado] = separar({ ...estadoNuevo(), tope: topeValido(tope), ...(dmIa ? { dmIa } : {}) });
     let r = conColumnaMapa ? await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: resto, mapa: pesado, mapa_ver: 1 }).select(COLS_MESA).single() : null;
-    if (!r || (r.error && /mapa/.test(r.error.message || ""))) { conColumnaMapa = false; r = await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: { ...estadoNuevo(), tope: topeValido(tope) } }).select().single(); lanzar(r.error); return r.data; }
+    if (!r || (r.error && /mapa/.test(r.error.message || ""))) { conColumnaMapa = false; r = await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: { ...estadoNuevo(), tope: topeValido(tope), ...(dmIa ? { dmIa } : {}) } }).select().single(); lanzar(r.error); return r.data; }
     lanzar(r.error);
     mapas.set(r.data.id, { ver: 1, pesado, json: JSON.stringify(pesado) });
     guardarCache(`mapa:${r.data.id}`, { ver: 1, pesado });
@@ -133,6 +135,14 @@ const remoto = {
     const { error } = await supabase.from("mesas").update({ estado, updated_at: ahora }).eq("id", mesaId); lanzar(error);
   },
   async cerrarMesa(mesaId) { const { error } = await supabase.from("mesas").update({ activa: false }).eq("id", mesaId); lanzar(error); await this.quitarMapa(mesaId).catch(() => {}); },
+  // DM IA: las mesas narrativas del dueño (solo la parte dmIa del estado: el mapa no viaja) y reabrir una cerrada
+  async misMesasIa() {
+    const uid = await this.miUid();
+    if (!uid) return [];
+    const { data, error } = await supabase.from("mesas").select("id, codigo, nombre, activa, updated_at, dmIa:estado->dmIa").eq("dm_id", uid).eq("estado->dmIa->>activo", "true").order("updated_at", { ascending: false }).limit(20);
+    lanzar(error); return data || [];
+  },
+  async reabrirMesa(mesaId) { const { error } = await supabase.from("mesas").update({ activa: true }).eq("id", mesaId); lanzar(error); },
   async borrarMesa(mesaId) { await this.quitarMapa(mesaId).catch(() => {}); const { error } = await supabase.from("mesas").delete().eq("id", mesaId); lanzar(error); },
   async cambiarParticipante(id, patch) { const { error } = await supabase.from("mesa_participantes").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id); lanzar(error); },
   async agregarNpd(mesaId, filas) {
@@ -152,6 +162,14 @@ const remoto = {
   async eventoConId(mesaId, ev) { const { data, error } = await supabase.from("mesa_eventos").insert({ mesa_id: mesaId, tipo: ev.tipo || "nota", texto: ev.texto || "", visibilidad: ev.visibilidad || "todos", datos: ev.datos || {} }).select("id").single(); lanzar(error); return data.id; },
   async evento(mesaId, ev) { const { error } = await supabase.from("mesa_eventos").insert({ mesa_id: mesaId, tipo: ev.tipo || "nota", texto: ev.texto || "", visibilidad: ev.visibilidad || "todos", datos: ev.datos || {} }); lanzar(error); },
   async pasarTurno(mesaId) { const { error } = await supabase.rpc("pasar_turno", { p_mesa: mesaId }); lanzar(error); },
+  // Modo narrativo sin el dueño: el relevo toma el lugar del DM en la base por 3 minutos (lo renueva cada minuto).
+  // Devuelve hasta cuándo, o null si lo tiene otro. Sin el SQL de la fase 5 devuelve null y no molesta más.
+  async relevoDm(mesaId, tomar = true) {
+    if (sinRelevo) return null;
+    const { data, error } = await supabase.rpc("dm_ia_relevo", { p_mesa: mesaId, p_tomar: tomar });
+    if (error) { if (error.code === "PGRST202" || error.code === "42883" || /schema cache|does not exist/i.test(error.message || "")) sinRelevo = true; return null; }
+    return data || null;
+  },
   async expulsar(participanteId) { const { error } = await supabase.rpc("expulsar_de_mesa", { p_participante: participanteId }); lanzar(error); },
   // Zonas y mapas guardados del DM
   async plantillas() { const uid = await this.miUid(); const { data, error } = await supabase.from("mesa_plantillas").select("id, tipo, nombre, datos, publica, updated_at").eq("user_id", uid).order("nombre"); lanzar(error); return data || []; },
@@ -196,18 +214,20 @@ const uidLocal = () => {
 };
 const id = () => (crypto.randomUUID ? crypto.randomUUID() : "x" + Date.now() + Math.random().toString(36).slice(2));
 const espera = () => new Promise((r) => setTimeout(r, 20));
+// El DM de la mesa: el dueño, o el relevo vigente (modo narrativo sin el dueño), como es_dm_mesa en la base
+const esDmLocal = (db, m, yo) => !!m && (m.dm_id === yo || (db.relevo?.[m.id]?.user_id === yo && db.relevo[m.id].hasta > Date.now()));
 const local = {
   async miUid() { return uidLocal(); },
-  async crearMesa(nombre, { tope = 6 } = {}) {
+  async crearMesa(nombre, { tope = 6, dmIa = null } = {}) {
     await espera(); const db = leerDb();
-    const m = { id: id(), codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", dm_id: uidLocal(), estado: { ...estadoNuevo(), tope: topeValido(tope) }, activa: true };
+    const m = { id: id(), codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", dm_id: uidLocal(), estado: { ...estadoNuevo(), tope: topeValido(tope), ...(dmIa ? { dmIa } : {}) }, activa: true };
     db.mesas.push(m); guardarDb(db); return m;
   },
   async unirse(codigo, datos) {
     await espera(); const db = leerDb(); const yo = uidLocal();
     const m = db.mesas.find((x) => x.codigo === String(codigo).trim().toUpperCase() && x.activa);
     if (!m) throw new Error("No hay una mesa abierta con ese código");
-    if (m.dm_id === yo) return m.id;
+    if (m.dm_id === yo && !m.estado?.dmIa?.activo) return m.id; // con DM IA el dueño también juega
     if ((db.exp || []).some((x) => x.mesa_id === m.id && x.user_id === yo)) throw new Error("El DM o un administrador te retiró de esta mesa");
     const p = db.part.find((x) => x.mesa_id === m.id && x.user_id === yo);
     const dentro = db.part.filter((x) => x.mesa_id === m.id && x.tipo === "pj" && x.user_id).length;
@@ -218,7 +238,7 @@ const local = {
   async cargar(mesaId) { // en local se lee todo: es instantáneo
     await espera(); const db = leerDb(); const yo = uidLocal();
     const mesa = db.mesas.find((x) => x.id === mesaId) || null;
-    const dm = mesa?.dm_id === yo;
+    const dm = esDmLocal(db, mesa, yo);
     const miembro = dm || db.part.some((x) => x.mesa_id === mesaId && x.user_id === yo);
     if (!miembro) return { mesa: null, participantes: [], eventos: [], secretos: {} };
     const participantes = db.part.filter((x) => x.mesa_id === mesaId && (!x.oculto || dm));
@@ -226,13 +246,26 @@ const local = {
     const secretos = dm ? Object.fromEntries(participantes.filter((p) => db.sec[p.id]).map((p) => [p.id, db.sec[p.id]])) : {};
     return { mesa, participantes, eventos, secretos };
   },
-  async cambiarMesa(mesaId, estado) { const db = leerDb(); const m = db.mesas.find((x) => x.id === mesaId); if (m && m.dm_id === uidLocal()) { m.estado = estado; guardarDb(db); } },
+  async cambiarMesa(mesaId, estado) { const db = leerDb(); const m = db.mesas.find((x) => x.id === mesaId); if (esDmLocal(db, m, uidLocal())) { m.estado = estado; guardarDb(db); } },
+  async relevoDm(mesaId, tomar = true) {
+    const db = leerDb(); const yo = uidLocal(); const m = db.mesas.find((x) => x.id === mesaId);
+    if (!m) return null;
+    db.relevo = db.relevo || {};
+    const r = db.relevo[mesaId];
+    if (!tomar || m.dm_id === yo) { if (r && (r.user_id === yo || m.dm_id === yo)) { delete db.relevo[mesaId]; guardarDb(db); } return null; }
+    if (!m.activa || !m.estado?.dmIa?.activo || !db.part.some((p) => p.mesa_id === mesaId && p.user_id === yo && p.tipo === "pj")) return null;
+    if (r && r.user_id !== yo && r.hasta > Date.now()) return null;
+    db.relevo[mesaId] = { user_id: yo, hasta: Date.now() + 3 * 60000 }; guardarDb(db);
+    return new Date(db.relevo[mesaId].hasta).toISOString();
+  },
   async borrarMesa(mesaId) { const db = leerDb(); db.mesas = db.mesas.filter((x) => x.id !== mesaId); db.part = db.part.filter((x) => x.mesa_id !== mesaId); guardarDb(db); },
   async cerrarMesa(mesaId) { const db = leerDb(); const m = db.mesas.find((x) => x.id === mesaId); if (m) { m.activa = false; guardarDb(db); } },
+  async misMesasIa() { const yo = uidLocal(); return leerDb().mesas.filter((m) => m.dm_id === yo && m.estado?.dmIa?.activo).map((m) => ({ id: m.id, codigo: m.codigo, nombre: m.nombre, activa: m.activa, updated_at: m.updated_at || null, dmIa: m.estado.dmIa })).reverse(); },
+  async reabrirMesa(mesaId) { const db = leerDb(); const m = db.mesas.find((x) => x.id === mesaId && x.dm_id === uidLocal()); if (m) { m.activa = true; guardarDb(db); } },
   async cambiarParticipante(pid, patch) {
     const db = leerDb(); const p = db.part.find((x) => x.id === pid); if (!p) return;
     const m = db.mesas.find((x) => x.id === p.mesa_id);
-    if (m.dm_id !== uidLocal() && p.user_id !== uidLocal()) throw new Error("Sin permiso");
+    if (!esDmLocal(db, m, uidLocal()) && p.user_id !== uidLocal()) throw new Error("Sin permiso");
     Object.assign(p, patch); guardarDb(db);
   },
   async agregarNpd(mesaId, filas) {

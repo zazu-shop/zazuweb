@@ -214,6 +214,30 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null,
     }, 60);
   };
 
+  // Dados físicos: quien juega con sus propios dados escribe lo que sacó y la app suma lo de su ficha.
+  // En el d20 se escribe el dado natural (con ventaja, el que vale); en el daño, el total de los dados.
+  const [fisico, setFisico] = useState('');
+  const anotarFisico = () => {
+    const v = Math.min(999, Math.round(Number(fisico)));
+    if (!Number.isFinite(v) || v < 1) return;
+    clearInterval(timer.current);
+    let r;
+    if (modo === 'golpe') {
+      const n = Math.min(20, v);
+      const g = { dados: [n], usado: n, extras: [], fijo: fijoD20, total: n + (Number(tirada.golpe) || 0) + fijoD20, nat20: n === 20, nat1: n === 1 };
+      r = { tipo: 'golpe', ventaja: 'normal', golpes: [g], ...g, mod: tirada.golpe, fisico: true };
+      setVisto(n);
+    } else if (modo === 'libre') {
+      r = { tipo: 'libre', dados: [v], suma: v, fijo: 0, total: v, caras: tirada.caras, fisico: true };
+      setVisto(v);
+    } else {
+      r = { tipo: 'dano', partes: [], dados: v, fijos: 0, total: v, critico: !!critico, fisico: true };
+      setVisto(v);
+    }
+    setGirando(false); setDosDados(false); setTiros([]); setRes(r); setFisico('');
+    onResultado?.(`${resumenTirada(tirada, r, esCura)} · con dados físicos`, r);
+  };
+
   useEffect(() => () => clearInterval(timer.current), []);
   // Golpe tirado en la mesa: se deja ver el resultado un momento y la ventana se va hasta que el DM decide
   const esperando = esperaDm && !!tirada.dano && modo === 'golpe' && !!res && !girando && !res.nat1;
@@ -499,6 +523,15 @@ export default function Dados({ tirada, onCerrar, extras = [], onAplicar = null,
             {/* En la mesa, un ataque nuevo se declara de nuevo (objetivo y aviso al DM): aquí no se ofrece */}
             {(modo === 'dano' || modo === 'preparar') && tirada.golpe != null && !tirada.mesaAtaque && (
               <button className="zd-btn" onClick={() => { setCritico(false); setModo('golpe'); volverAPreparar(); }}><span><IconoDado /> golpe</span><b>Nuevo ataque</b></button>
+            )}
+            {(preparandoD20 || modo === 'preparar') && (
+              <form className="zd-fisico" onSubmit={(e) => { e.preventDefault(); anotarFisico(); }}>
+                <label>
+                  <span>{modo === 'golpe' ? 'Tiré con mis dados: el d20 salió' : 'Tiré con mis dados: en total'}</span>
+                  <input type="number" inputMode="numeric" min="1" max={modo === 'golpe' ? 20 : 999} value={fisico} onChange={(e) => setFisico(e.target.value)} aria-label={modo === 'golpe' ? 'Lo que salió en el d20' : 'Total de los dados'} />
+                </label>
+                <button type="submit" className="zd-btn" disabled={!fisico}><span>{modo === 'golpe' ? `se suma ${tirada.golpe >= 0 ? '+' : ''}${tirada.golpe ?? 0}` : 'sin sumar nada'}</span><b>Anotar</b></button>
+              </form>
             )}
             <button className="zd-btn zd-btn-ghost" onClick={onCerrar}><span>mesa</span><b>Cerrar</b></button>
           </div>

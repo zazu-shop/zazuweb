@@ -1,5 +1,6 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\admin\AdminLogin.jsx
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/AuthContext";
 import "./admin.css";
 
@@ -10,9 +11,8 @@ export default function AdminLogin() {
   const [error, setError] = useState(null);
   const [cargando, setCargando] = useState(false);
 
-  if (session) {
-    navigate("/admin/pedidos", { replace: true });
-  }
+  // Con sesión ya abierta se va directo al panel (redirigir con <Navigate>, no llamando a navigate mientras se dibuja)
+  if (session) return <Navigate to="/admin/pedidos" replace />;
 
   const handleSubmit = async (e) => {
     e.preventDefault();

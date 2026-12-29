@@ -200,3 +200,17 @@
 .zm-flip { position: absolute; top: 6px; right: 10px; z-index: 3; min-height: 34px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
   font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--zz-parchment, #ECE3CE); background: rgba(18, 11, 24, .9); border: 1px solid var(--gold, #C9A227); }
 .zm-flip.is-on { background: var(--gold, #C9A227); color: #1a0f05; }
+
+/* Pixel art (con pase): esquinas rectas, marco negro y el arte en bloques. Se ve así en pantalla al elegirlo, y así
+   se imprime */
+.zc-print-pixel :is(.zc-deck, .zc-print-dual) .zc-card, .zc-print-pixel :is(.zc-deck, .zc-print-dual) .zc-card *:not(svg):not(svg *) { border-radius: 0 !important; }
+.zc-print-pixel :is(.zc-deck, .zc-print-dual) .zc-card { outline: 3px solid #07050c; outline-offset: 0; }
+.zc-print-pixel :is(.zc-deck, .zc-print-dual) .zc-art-pixel { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block; }
+@media print { .zc-print-pixel .zc-print-dual .zc-card { outline-width: .7mm; } }
+/* Ctrl+P sin pasar por «Imprimir mazo» cuando la cuenta no lo incluye: la hoja sale con un aviso, sin cartas */
+.zc-print-bloqueo { display: none; }
+@media print {
+  html[data-impresion="bloqueada"] .zc-deck-wrap > :not(.zc-print-bloqueo) { display: none !important; }
+  html[data-impresion="bloqueada"] .zc-print-bloqueo { display: block !important; max-width: 140mm; margin: 30mm auto; padding: 8mm; border: 1px solid #333; color: #000; font: 12pt Georgia, serif; text-align: center; }
+  html[data-impresion="bloqueada"] .zc-print-bloqueo b { display: block; font-size: 15pt; margin-bottom: 4mm; }
+}

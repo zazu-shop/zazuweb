@@ -1025,3 +1025,30 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zmo-icono.is-info:hover, .zmo-icono.is-info.is-on { border-color: #8fc3e8; color: #b9dcf5; }
 .zmo-info { grid-column: 1 / -1; margin: 2px 0 4px; padding: 6px 10px; border-left: 2px solid #8fc3e8; background: rgba(143, 195, 232, .07); font: 14px/1.4 'EB Garamond', serif; color: #e6dcc6; }
 .zm-baul-objs .zmo-info { margin: 4px 0 2px; }
+/* Mis personajes: mostrar u ocultar las copias de las campañas narrativas (a la derecha, sutil) */
+.zmp-orden .zmp-campanas { margin-left: auto; opacity: .85; }
+/* Aviso del Taller: algo es de pago (pase de extras o cupos) */
+.zc-notice.zc-pase { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; cursor: default; }
+.zc-notice.zc-pase > span { flex: 1 1 260px; }
+.zc-notice.zc-pase .zc-btn { min-height: 34px; padding: 4px 12px; text-decoration: none; }
+/* Taller: lo que va con pase, dicho en el sitio (impresión y arte propio) */
+.zc-print-cupo { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; color: var(--parch-dim, #c9bfa6); }
+.zc-print-cupo a, .zc-candado a { color: var(--gold-2); }
+.zc-candado { margin: 4px 0; font-size: 13px; line-height: 1.45; color: var(--parch-dim, #c9bfa6); }
+.zc-candado-box { padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; background: rgba(201, 162, 39, .06); }
+.zc-candado-box b { color: var(--gold-2); }
+.zc-con-pase { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+@media print { .zc-print-cupo, .zc-candado { display: none !important; } }
+/* Panel de impresión: opciones, botón y los límites de la cuenta a la vista */
+.zc-print-panel { display: grid; gap: 8px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .22); transition: box-shadow .3s, border-color .3s; }
+.zc-print-panel.is-resaltado { border-color: var(--gold-2); box-shadow: 0 0 0 2px var(--gold-2), 0 0 24px rgba(232, 196, 104, .35); }
+.zc-print-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.zc-print-ops .zc-btn { margin-left: auto; }
+.zc-print-limites { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.zc-print-limites li { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--parch-dim, #c9bfa6); }
+.zc-print-limites li.is-ok { border-color: rgba(110, 231, 183, .55); color: #b9f0d6; }
+.zc-print-limites li.is-no { border-color: rgba(232, 196, 104, .45); }
+.zc-print-limites li b { color: var(--parch, #ece3ce); }
+.zc-print-limites li.zc-print-planes { border-style: dashed; }
+.zc-print-limites a { color: var(--gold-2); }
+@media (max-width: 640px) { .zc-print-ops .zc-btn { margin-left: 0; width: 100%; } .zc-print-ops .zc-print-sel { flex: 1 1 100%; } .zc-print-ops select { width: 100%; } }

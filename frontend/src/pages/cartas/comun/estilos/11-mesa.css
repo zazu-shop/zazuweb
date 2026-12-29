@@ -1843,3 +1843,164 @@ html:not([data-retro]) :is(.zmesa, .zm-overlay.zm-incrustado) .zm-roll .zm-roll-
 @keyframes zmt-bichos { 0% { transform: translate(0, 0); } 50% { transform: translate(1px, -1px); } 100% { transform: translate(0, 0); } }
 @media (prefers-reduced-motion: reduce) { .zmt-invoca-bichos { animation: none; } }
 .zmesa-quitar-area.is-invoca { border-color: #c79a5a; }
+
+/* ---------- Mesa narrativa con DM IA: la conversación ocupa el centro de la mesa */
+.zsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.zdmia { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; gap: 8px; padding: 14px clamp(10px, 3vw, 28px) 12px;
+  background: color-mix(in srgb, var(--t-fondo) 92%, #000); color: var(--t-texto); }
+.zdmia-cab { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 14px; padding-bottom: 8px; border-bottom: 1px solid var(--t-borde); }
+.zdmia-cab small { font: 11px 'JetBrains Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--t-acento); }
+.zdmia-cab h2 { margin: 2px 0 0; font: 600 22px/1.15 'EB Garamond', serif; }
+.zdmia-cab p { margin: 2px 0 0; font: 12px 'JetBrains Mono', monospace; opacity: .75; }
+.zdmia-cab-der { display: flex; flex-wrap: wrap; gap: 6px; }
+.zdmia-chip { min-height: 32px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--t-borde); background: transparent; color: inherit; font: 12px 'JetBrains Mono', monospace; cursor: pointer; display: inline-flex; align-items: center; }
+.zdmia-chip.is-on { border-color: var(--t-acento); color: var(--t-acento); }
+.zdmia-chip.is-tenue { cursor: default; opacity: .8; }
+.zdmia-lista { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 4px 2px; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.zdmia-vacio { margin: auto 0; text-align: center; font: italic 17px/1.4 'EB Garamond', serif; opacity: .75; }
+.zdmia-msg { max-width: min(760px, 100%); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--t-borde); background: rgba(255, 255, 255, .03); }
+.zdmia-msg small { display: block; font: 11px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--t-acento); }
+.zdmia-msg p { margin: 4px 0 0; font: 18px/1.45 'EB Garamond', serif; white-space: pre-line; }
+.zdmia-msg.is-jug { align-self: flex-end; background: rgba(120, 170, 110, .10); border-color: rgba(140, 190, 120, .35); }
+.zdmia-msg.is-jug small { color: #9fd49a; }
+.zdmia-msg.is-jug p { font-size: 17px; }
+.zdmia-msg.is-pnj { background: rgba(232, 196, 104, .08); }
+.zdmia-msg.is-pedido, .zdmia-msg.is-res { align-self: center; padding: 6px 12px; border-style: dashed; }
+.zdmia-msg.is-pedido p, .zdmia-msg.is-res p { font: 13px/1.4 'JetBrains Mono', monospace; }
+.zdmia-msg.is-res small { color: #9fd49a; }
+.zdmia-cursor { color: var(--t-acento); margin-left: 2px; }
+.zdmia-pensando { opacity: .7; font-style: italic; }
+.zdmia-pedido { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--t-acento); background: rgba(232, 196, 104, .08); font: 13px 'JetBrains Mono', monospace; }
+.zdmia-pedido small { flex-basis: 100%; font-size: 12px; opacity: .85; }
+.zdmia-quienes { display: flex; flex-wrap: wrap; gap: 8px; }
+.zdmia-quienes .is-pasa { color: #9fd49a; } .zdmia-quienes .is-falla { color: #f0b7aa; } .zdmia-quienes .is-falta { opacity: .65; }
+.zdmia-hablan { margin: 0; font: 12px 'JetBrains Mono', monospace; color: #b9dcf5; }
+.zdmia-entrada { display: flex; gap: 8px; align-items: center; }
+.zdmia-campo { flex: 1; min-width: 0; display: flex; }
+.zdmia-campo input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--t-borde); background: rgba(0, 0, 0, .25); color: inherit; font: 17px 'EB Garamond', serif; }
+.zdmia-mic { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--t-acento); background: rgba(232, 196, 104, .12); color: var(--t-acento); display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none; }
+.zdmia-mic svg { width: 22px; height: 22px; }
+.zdmia-mic.is-on { background: var(--t-acento); color: #1a1406; box-shadow: 0 0 0 5px rgba(232, 196, 104, .25); }
+.zdmia-ayuda { margin: 0; font: 12px 'JetBrains Mono', monospace; opacity: .7; }
+/* Crear la partida con DM IA */
+.zmesa-ia-crear { margin-top: 12px; padding: 12px; border: 1px solid var(--t-acento, #e8c468); border-radius: 10px; display: flex; flex-direction: column; gap: 8px; }
+.zmesa-ia-crear h3 { margin: 0; }
+.zmesa-ia-op small { display: block; font: 11px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-bottom: 4px; }
+.zmesa-ia-op span { display: flex; flex-wrap: wrap; gap: 6px; }
+.zmesa-ia-op button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(232, 196, 104, .34); background: transparent; color: inherit; font: 12px 'JetBrains Mono', monospace; cursor: pointer; }
+.zmesa-ia-op button.is-on { border-color: #e8c468; background: rgba(232, 196, 104, .16); color: #f3d88f; }
+/* Los paneles laterales flotan sobre el centro: la conversación deja su lugar cuando están abiertos */
+@media (min-width: 1101px) {
+  .zmesa-cuerpo:has(> .zmesa-panel.is-izq:not(.is-cerrado)) .zdmia { padding-left: 400px; }
+  .zmesa-cuerpo:has(> .zmesa-panel.is-der:not(.is-cerrado)) .zdmia { padding-right: 400px; }
+}
+.zdmia { z-index: 7; }
+/* El botón «Agarrar cartas» queda abajo al centro: la caja para escribir sube sobre él */
+.zdmia { padding-bottom: 62px; }
+/* DM IA: la ficha de quien habla brilla (jugador por voz o PNJ que interpreta el DM) */
+.zmt-ficha.is-habla { filter: drop-shadow(0 0 4px #ffe28a) drop-shadow(0 0 10px rgba(255, 226, 138, .8)); animation: zmt-habla 1.2s ease-in-out infinite alternate; }
+@keyframes zmt-habla { from { filter: drop-shadow(0 0 3px #ffe28a); } to { filter: drop-shadow(0 0 6px #ffe28a) drop-shadow(0 0 14px rgba(255, 226, 138, .85)); } }
+@media (prefers-reduced-motion: reduce) { .zmt-ficha.is-habla { animation: none; } }
+/* DM IA con mapa: la conversación se acopla a la derecha (abajo en el celular) y deja ver el tablero */
+.zdmia.is-dock { inset: 12px 12px 62px auto; width: min(430px, 44vw); padding: 10px 12px; gap: 6px; border: 1px solid var(--t-borde); border-radius: 12px;
+  background: color-mix(in srgb, var(--t-fondo) 94%, #000); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+.zdmia.is-dock .zdmia-cab { padding-bottom: 6px; }
+.zdmia.is-dock .zdmia-cab h2, .zdmia.is-dock .zdmia-cab p { display: none; }
+.zdmia.is-dock .zdmia-msg { padding: 8px 11px; }
+.zdmia.is-dock .zdmia-msg p { font-size: 16px; }
+.zdmia.is-dock .zdmia-entrada input { min-height: 42px; font-size: 16px; }
+.zdmia.is-dock .zdmia-mic { width: 44px; height: 44px; }
+.zdmia.is-dock .zdmia-vacio { font-size: 15px; }
+/* Plegada: solo el último mensaje, el pedido de tirada y la caja para escribir */
+.zdmia.is-dock.is-plegado { top: auto; }
+.zdmia.is-dock.is-plegado .zdmia-lista { flex: none; max-height: 28vh; }
+.zdmia.is-dock.is-plegado .zdmia-msg:not(:last-child), .zdmia.is-dock.is-plegado .zdmia-vacio { display: none; }
+@media (min-width: 1101px) {
+  .zmesa-cuerpo:has(> .zmesa-panel.is-izq:not(.is-cerrado)) .zdmia.is-dock { padding-left: 12px; }
+  .zmesa-cuerpo:has(> .zmesa-panel.is-der:not(.is-cerrado)) .zdmia.is-dock { padding-right: 12px; right: 412px; }
+}
+@media (max-width: 900px) {
+  .zdmia.is-dock { inset: auto 0 56px 0; width: auto; max-height: 50vh; border-radius: 12px 12px 0 0; }
+  .zdmia.is-dock.is-plegado { max-height: 34vh; }
+}
+/* DM IA: lo que pasó en la campaña (resumen, pistas, conocidos y sesiones) */
+.zdmia-resumen { max-height: 40vh; overflow-y: auto; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--t-acento); background: rgba(232, 196, 104, .06); display: flex; flex-direction: column; gap: 4px; }
+.zdmia-resumen small { font: 11px 'JetBrains Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--t-acento); }
+.zdmia-resumen p { margin: 2px 0 4px; font: 16px/1.45 'EB Garamond', serif; }
+.zdmia-resumen b { font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-top: 4px; }
+.zdmia-resumen ul { margin: 0; padding-left: 18px; font: 15px/1.35 'EB Garamond', serif; }
+.zdmia-resumen p b { font: inherit; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 1; }
+.zdmia-resumen li i { font-style: normal; opacity: .75; }
+.zdmia-diario .zdmia-bajar { align-self: flex-start; margin-top: 6px; }
+.zmesa-ia-tarjeta .zdmia-diario { max-height: 50vh; }
+.zdmia-sesiones { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.zdmia-sesiones li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--t-borde); border-radius: 8px; font: 12px 'JetBrains Mono', monospace; }
+.zdmia-chip:disabled { opacity: .6; cursor: wait; }
+/* Campañas con DM IA para retomar */
+.zmesa-ia-camp { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.zmesa-ia-camp h3 { margin: 0; }
+.zmesa-ia-tarjeta { padding: 10px 12px; border: 1px solid rgba(232, 196, 104, .34); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.zmesa-ia-tarjeta header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.zmesa-ia-tarjeta header b { font: 600 18px 'EB Garamond', serif; }
+.zmesa-ia-tarjeta header small, .zmesa-ia-tarjeta > small { font: 11px 'JetBrains Mono', monospace; opacity: .75; }
+.zmesa-ia-tarjeta p { margin: 0; font: 15px/1.4 'EB Garamond', serif; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.zmesa-ia-tarjeta ul { margin: 0; padding-left: 16px; font: 14px/1.3 'EB Garamond', serif; opacity: .9; }
+/* DM IA fase 4: tu personaje en una línea, avisos (faltan jugadores, fin de la aventura) y la trama */
+.zdmia-yo { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font: 12px 'JetBrains Mono', monospace; opacity: .9; }
+.zdmia-yo b { font: 600 15px 'EB Garamond', serif; }
+.zdmia-yo .is-cond { color: #f0b7aa; }
+.zdmia-aviso { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--t-acento); font: 13px/1.4 'JetBrains Mono', monospace; }
+.zdmia-aviso.is-tenue { opacity: .75; border-style: dotted; }
+.zdmia-trama { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.zdmia-trama small { font: 11px 'JetBrains Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--t-acento); }
+.zdmia-trama b { font: 600 20px 'EB Garamond', serif; }
+/* Modo narrativo no disponible: aviso para el admin con lo que falta configurar */
+.zmesa-ia-crear.is-falta { border-style: dashed; opacity: .92; }
+/* Micrófono de mantener pulsado: sin menú ni selección al apretar largo en el celular */
+.zdmia-mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.zdmia-vacio .zmesa-btn { display: block; margin-top: 10px; }
+/* Modo narrativo: tu personaje y lo que declaras sin abrir el mazo */
+.zdmia-mipj { display: flex; flex-direction: column; gap: 6px; }
+.zdmia-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.zdmia-acciones .zdmia-chip { min-height: 34px; }
+.zdmia-accion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px dashed var(--t-borde); border-radius: 10px; font: 13px/1.4 'JetBrains Mono', monospace; }
+.zdmia-accion input, .zdmia-accion select { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--t-borde); background: rgba(0, 0, 0, .25); color: inherit; font: 15px 'EB Garamond', serif; }
+.zdmia-accion input[type=number] { width: 84px; font: 600 16px 'JetBrains Mono', monospace; }
+.zdmia-accion input:not([type=number]) { flex: 1; min-width: 160px; }
+.zdmia.is-dock.is-plegado .zdmia-acciones, .zdmia.is-dock.is-plegado .zdmia-mipj > small { display: none; }
+/* Acoplada: los botones del encabezado y de tu personaje, compactos (dejan sitio a la conversación) */
+.zdmia.is-dock .zdmia-cab-der { gap: 4px; }
+.zdmia.is-dock .zdmia-cab-der .zdmia-chip, .zdmia.is-dock .zdmia-acciones .zdmia-chip { font-size: 12px; min-height: 30px; padding: 3px 9px; line-height: 1.2; }
+.zdmia.is-dock .zdmia-accion .zmesa-btn { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+/* (el tema RPG sube todos los botones de la mesa a 17 px: en la conversación acoplada, los chips quedan en 15 px) */
+html:not([data-retro]) .zmesa .zdmia.is-dock :is(.zdmia-cab-der, .zdmia-acciones) .zdmia-chip { font-size: 15px !important; min-height: 32px; padding: 3px 10px; }
+/* Celular: los chips de la conversación más chicos (caben dos o tres por fila) y las acciones plegadas tras «Declarar…» */
+@media (max-width: 560px) {
+  html:not([data-retro]) .zmesa .zdmia.zdmia.zdmia :is(.zdmia-cab-der, .zdmia-acciones) .zdmia-chip { font-size: 13px !important; min-height: 30px; padding: 2px 8px; }
+  html:not([data-retro]) .zmesa .zdmia.zdmia.zdmia .zdmia-yo .zdmia-declarar { font-size: 13px !important; min-height: 28px; padding: 2px 8px; }
+}
+.zdmia-yo .zdmia-declarar { margin-left: auto; align-self: center; }
+/* Voz del narrador */
+.zdmia-voz { max-width: 220px; min-height: 30px; padding: 2px 6px; border: 1px solid var(--t-borde); border-radius: 8px; background: transparent; color: inherit; font: 12px 'JetBrains Mono', monospace; }
+@media (max-width: 560px) { .zdmia-voz { max-width: 150px; } }
+/* Mi mensaje recién enviado (todavía no volvió de la base) y el aviso de tope de gasto */
+.zdmia-msg.is-enviando { opacity: .7; }
+.zdmia-aviso.is-tope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Demo de la mesa táctica */
+.zmesa-demo { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 40; padding: 4px 12px; border: 1px solid var(--t-acento, #e8c468); background: rgba(10, 6, 16, .86); color: inherit; font: 12px 'JetBrains Mono', monospace; letter-spacing: .04em; pointer-events: none; max-width: calc(100% - 24px); text-align: center; }
+.zmesa-demo-fin { max-width: 460px; }
+.zmesa-demo-aviso { border-left: 3px solid var(--t-acento, #e8c468); padding-left: 8px; }
+
+/* Guía de la pantalla (GuiaTour): fondo oscuro con un hueco dorado sobre la zona y la explicación al lado */
+.zguia { position: fixed; inset: 0; z-index: 5000; pointer-events: none; }
+.zguia-velo { position: absolute; inset: 0; pointer-events: auto; }
+.zguia-hueco { position: absolute; border: 3px solid #e8c468; border-radius: 6px; box-shadow: 0 0 0 9999px rgba(6, 4, 12, .72), 0 0 18px 2px rgba(232, 196, 104, .55); transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; pointer-events: none; }
+.zguia-tarjeta { position: absolute; width: min(340px, calc(100vw - 24px)); padding: 14px 16px 12px; background: #15101c; color: #f3ead2; border: 3px solid #e8c468; box-shadow: 0 0 0 3px #07050c, 0 12px 30px rgba(0, 0, 0, .6); pointer-events: auto; transition: top .25s ease, left .25s ease; }
+.zguia-tarjeta.is-abajo { left: 12px; right: 12px; bottom: 12px; width: auto; }
+.zguia-tarjeta h3 { margin: 2px 0 6px; font: 600 19px/1.2 'Cinzel', serif; color: #e8c468; }
+.zguia-tarjeta p { margin: 0 0 12px; font: 16px/1.45 'EB Garamond', Georgia, serif; }
+.zguia-n { font: 13px 'VT323', ui-monospace, monospace; letter-spacing: .08em; color: #c9bfa6; text-transform: uppercase; }
+.zguia-botones { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.zguia-botones > span { display: flex; gap: 6px; margin-left: auto; }
+.zguia-saltar { background: none; border: 0; padding: 4px 0; color: #c9bfa6; text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .zguia-hueco, .zguia-tarjeta { transition: none; } }

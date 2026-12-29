@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cuenta\cuenta.css */
 .zz-cuenta {
   max-width: 640px;
 }
@@ -130,3 +131,19 @@
   font-size: 0.68rem;
   color: var(--zz-parchment-dim);
 }
+/* Taller de cartas en «Mi cuenta» */
+.zz-cuenta__taller { margin-top: 2.5rem; display: flex; flex-direction: column; gap: .8rem; }
+.zz-cuenta__taller-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.zz-cuenta__taller-cab h2 { margin: 0; }
+.zz-cuenta__taller-saldo { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; }
+.zz-cuenta__taller-saldo li { display: flex; flex-direction: column; gap: .1rem; }
+.zz-cuenta__taller-saldo small { font: 600 var(--fs-eyebrow) var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--zz-gold); }
+.zz-cuenta__taller-saldo b { font: 600 1.25rem var(--font-display); }
+.zz-cuenta__taller-saldo span { font-size: var(--fs-small); color: var(--zz-parchment-dim); }
+.zz-cuenta__taller-alerta { margin: 0; padding: .6rem .8rem; border-left: 3px solid var(--zz-gold-bright); background: rgba(201, 162, 39, .08); }
+.zz-cuenta__taller-renovar { display: flex; gap: .5rem; align-items: center; font-size: var(--fs-small); }
+.zz-cuenta__taller-hist summary { cursor: pointer; color: var(--zz-gold); }
+.zz-cuenta__taller-hist ul { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-direction: column; gap: .3rem; }
+.zz-cuenta__taller-hist li { display: grid; grid-template-columns: 8.5rem 1fr auto; gap: .6rem; font-size: var(--fs-small); }
+@media (max-width: 560px) { .zz-cuenta__taller-hist li { grid-template-columns: 1fr; } }
+.zz-cuenta__taller .zz-pago__nota, .zz-cuenta__pedido .zz-pago__nota { font-family: var(--font-mono); font-size: 0.78rem; color: var(--zz-parchment-dim); }

@@ -232,3 +232,8 @@
 .zd-espera-ya { margin-top: 4px; background: none; border: 0; padding: 2px 4px; color: #c9bfa6; font: italic 13px 'EB Garamond', serif; text-decoration: underline; cursor: pointer; }
 @keyframes zd-espera-pulso { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .zd-espera b { animation: none; } }
+/* Dados físicos: escribir lo que salió en la mesa de verdad (la app suma lo de la ficha) */
+.zd-fisico { grid-column: 1 / -1; flex-basis: 100%; display: flex; align-items: flex-end; gap: 8px; padding-top: 6px; border-top: 1px dashed rgba(232, 196, 104, .25); }
+.zd-fisico label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font: 11px 'JetBrains Mono', monospace; letter-spacing: .06em; opacity: .85; }
+.zd-fisico input { min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(232, 196, 104, .4); background: rgba(0, 0, 0, .25); color: inherit; font: 600 20px 'JetBrains Mono', monospace; width: 100%; }
+.zd-fisico .zd-btn { flex: 0 0 auto; min-width: 120px; }

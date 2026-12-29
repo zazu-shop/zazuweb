@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\admin\admin.css */
 .zz-admin-login {
   max-width: 400px;
   text-align: center;
@@ -515,3 +516,24 @@ a.zz-admin__pedido-header {
   color: #d67a6a;
   margin-bottom: 0.3rem;
 }
+/* Cobros del Taller y mesas en vivo */
+.zz-taller-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin: .5rem 0 .75rem; }
+.zz-taller-kpis > div { display: grid; gap: .15rem; padding: .75rem .9rem; border: 1px solid var(--color-borde, rgba(255,255,255,.14)); border-radius: 8px; background: rgba(255,255,255,.03); }
+.zz-taller-kpis small { font-size: .75rem; opacity: .75; text-transform: uppercase; letter-spacing: .04em; }
+.zz-taller-kpis b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.zz-taller-kpis span { font-size: .78rem; opacity: .7; }
+.zz-taller-kpis .is-mal b { color: #e2705a; }
+.zz-taller-kpis.is-chico b { font-size: 1.1rem; }
+.zz-form.zz-taller-regalo { display: grid; grid-template-columns: 2fr repeat(3, minmax(80px, 1fr)) 1.2fr auto; gap: .6rem; align-items: end; }
+.zz-form.zz-taller-regalo label { display: flex; gap: .25rem; font-size: .75rem; min-width: 0; }
+.zz-form.zz-taller-regalo input, .zz-form.zz-taller-regalo select { width: 100%; min-width: 0; padding: .55rem .7rem; }
+.zz-form.zz-taller-regalo .btn { align-self: end; }
+@media (max-width: 760px) { .zz-form.zz-taller-regalo { grid-template-columns: 1fr 1fr; } .zz-form.zz-taller-regalo label:first-child { grid-column: 1 / -1; } }
+.zz-taller-liberados { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.zz-taller-liberados li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.zz-mesa-tipo { display: inline-block; padding: .1rem .45rem; border-radius: 999px; font-size: .75rem; border: 1px solid currentColor; }
+.zz-mesa-tipo.is-narrativa { color: #b89cf0; }
+.zz-mesa-tipo.is-demo { color: #e8c468; }
+.zz-mesa-tipo.is-tactica { color: #7cc4a0; }
+.zz-taller-mini { justify-self: start; margin-top: .2rem; padding: 0; border: 0; background: none; color: var(--zz-gold, #e8c468); font-size: .75rem; text-decoration: underline; cursor: pointer; }
+.zz-taller-kpis span b.zz-taller-fino { font-size: inherit; font-weight: 600; color: var(--zz-parchment, #ece3ce); }

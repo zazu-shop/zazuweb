@@ -107,6 +107,25 @@ export default function useMotorDm(ctx) {
   // ---------- 6. Turnos en combate: los del DM (enemigos, aliados y la guarida)
   const combate = estado.modo === 'combate';
   const kTurno = claveTurno(estado);
+  // Jugadores que no están conectados (se fueron o se les cortó): su turno no traba la pelea. Solo se sabe cuando
+  // la presencia ya llegó (este navegador se ve a sí mismo en la lista)
+  const conectados = ctx.presentes || [];
+  const presenciaLista = conectados.length > 0 && (!ctx.uid || conectados.includes(ctx.uid));
+  const ausente = (p) => presenciaLista && p?.tipo === 'pj' && !!p.user_id && !conectados.includes(p.user_id);
+  const actoresAhora = combate && estado.turno ? participantes.filter((p) => ctx.turnoIds?.has(p.id)) : [];
+  const turnoAusente = actoresAhora.length > 0 && actoresAhora.every((p) => p.tipo === 'pj') && actoresAhora.every(ausente);
+  useEffect(() => {
+    if (!activo || !combate || estado.esperaIni || !turnoAusente) return undefined;
+    // Se le da un momento por si vuelve; si no, esquiva y pasa (en el modo narrativo el DM lo cuenta)
+    const t = setTimeout(() => encolar(`aus:${kTurno}`, async () => {
+      if (claveTurno(r.current.ref.current.mesa.estado) !== kTurno) return;
+      const ps = r.current.participantes.filter((p) => r.current.turnoIds.has(p.id));
+      if (!ps.length || !ps.every((p) => ausente(p))) return;
+      await nota(`${ps.map((p) => p.datos?.nombre).join(' y ')} no está${ps.length > 1 ? 'n' : ''} en la mesa: toma${ps.length > 1 ? 'n' : ''} la acción de Esquivar y pasa${ps.length > 1 ? 'n' : ''} el turno.`);
+      await r.current.acc.pasarTurno();
+    }), PAUSA.ausente);
+    return () => clearTimeout(t);
+  }, [activo, combate, kTurno, estado.esperaIni, turnoAusente]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!activo || !combate || estado.esperaIni || !estado.turno) return;
     const { participantes: ps, turnoIds } = r.current;
@@ -124,9 +143,12 @@ export default function useMotorDm(ctx) {
   // Jugadores que no tiran iniciativa: tras un rato, el DM tira por ellos
   useEffect(() => {
     if (!activo || !combate || !estado.esperaIni) return undefined;
+    // A los jugadores desconectados no se los espera: el DM tira por ellos enseguida; a los demás, tras un rato
+    const aus = participantes.filter((p) => p.tipo === 'pj' && p.iniciativa == null && ausente(p)).map((p) => p.id);
+    const t1 = aus.length ? setTimeout(() => encolar(`ini-aus:${aus.join()}`, async () => { if (r.current.ref.current.mesa?.estado?.esperaIni) await r.current.acc.tirarFaltantes(aus); }), PAUSA.ausenteIni) : 0;
     const t = setTimeout(() => encolar('ini', async () => { if (r.current.ref.current.mesa?.estado?.esperaIni) await r.current.acc.tirarFaltantes(); }), PAUSA.iniFaltante);
-    return () => clearTimeout(t);
-  }, [activo, combate, estado.esperaIni]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { clearTimeout(t); clearTimeout(t1); };
+  }, [activo, combate, estado.esperaIni, participantes.filter((p) => p.tipo === 'pj' && p.iniciativa == null && ausente(p)).map((p) => p.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function jugarNpd(id) {
     const { participantes: ps, secretos, nivelDe, acc, api, mesaId, actualizarLocal } = r.current;

@@ -1,7 +1,8 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\api\mp-crear-pago.js
 // POST /api/mp-crear-pago   { "order_number": "ZZ-XXXXXXXX" }
 // Crea la preferencia de pago en Mercado Pago (Checkout Pro) y devuelve la dirección a la que
 // hay que enviar al cliente. El MONTO sale de la base de datos, nunca de lo que mande el navegador.
-import { leerEntorno, rpc, mp } from "./_lib/mp.js";
+import { leerEntorno, rpc, mp, sitioDe } from "./_lib/mp.js";
 
 export function crearHandlerCrearPago({ fetchFn = globalThis.fetch, env = process.env } = {}) {
   return async function handler(req, res) {
@@ -33,7 +34,7 @@ export function crearHandlerCrearPago({ fetchFn = globalThis.fetch, env = proces
         return res.status(409).json({ error: "Este pedido ya no está pendiente de pago" });
       }
 
-      const sitio = entorno.siteUrl || `https://${req.headers["x-forwarded-host"] || req.headers.host}`;
+      const sitio = sitioDe(entorno, env, req);
       const ref = encodeURIComponent(pedido.order_number);
 
       const preferencia = await mp(entorno, fetchFn, "/checkout/preferences", {
@@ -51,14 +52,15 @@ export function crearHandlerCrearPago({ fetchFn = globalThis.fetch, env = proces
           ],
           payer: { email: pedido.customer_email, name: pedido.customer_name },
           external_reference: pedido.order_number,
-          notification_url: `${sitio}/api/mp-webhook`,
+          // En local (http://localhost) Mercado Pago no puede llegar al aviso ni acepta volver solo: se omiten
+          ...(sitio.startsWith("https://") ? { notification_url: `${sitio}/api/mp-webhook` } : {}),
           back_urls: {
             // /carrito ya existe en el sitio; con ?pedido= el carrito muestra el resultado del pago
             success: `${sitio}/carrito?pedido=${ref}${sufijo}`,
             pending: `${sitio}/carrito?pedido=${ref}${sufijo}`,
             failure: `${sitio}/carrito?pedido=${ref}${sufijo}`,
           },
-          auto_return: "approved",
+          ...(sitio.startsWith("https://") ? { auto_return: "approved" } : {}),
           statement_descriptor: "ZAZU SHOP",
         }),
       });

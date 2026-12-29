@@ -9,19 +9,16 @@ const SECCIONES = [
   { to: "/admin/cupones", label: "Cupones" },
   { to: "/admin/visitas", label: "Visitas" },
   { to: "/admin/festines", label: "Festines" },
-  { to: "/bitacora/editar", label: "Bitácora" }, // Nota: esta ruta no empieza con /admin
-  { to: "/admin/editores", label: "Editores" },
   { to: "/admin/mesas", label: "Mesas" },
+  { to: "/admin/dm-ia", label: "Narrativo" },
 ];
 
 export default function AdminBar() {
   const { pathname } = useLocation();
   const { esAdmin, logout } = useAuth();
 
-  // Ampliamos la condición para que incluya las rutas de bitácora
-  const enAreaPrivada = (pathname.startsWith("/admin") || pathname.startsWith("/bitacora")) 
-                        && !pathname.startsWith("/admin/login")
-                        && !pathname.startsWith("/bitacora/cartas"); // el taller de cartas es público
+  // La barra se ve en el área de administración (la bitácora vieja se retiró; el Taller de cartas es público)
+  const enAreaPrivada = pathname.startsWith("/admin") && !pathname.startsWith("/admin/login");
 
   // Si no es admin, o no está en el área privada, no renderiza nada
   if (!esAdmin || !enAreaPrivada) return null;

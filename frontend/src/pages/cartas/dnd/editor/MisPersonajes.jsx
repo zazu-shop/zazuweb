@@ -37,10 +37,15 @@ const ORDENES = [['fecha', 'Recientes'], ['nombre', 'Nombre'], ['clase', 'Clase'
 const leerOrden = () => { try { return localStorage.getItem('zazu_mis_pj_orden') || 'fecha'; } catch { return 'fecha'; } };
 const alfa = (a, b) => String(a || '').localeCompare(String(b || ''), 'es', { sensitivity: 'base' });
 
-export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false }) {
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onFicha, onResumen, onImprimir, onEliminar, onPasarAlOriginal = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
   const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
+  const [pasar, setPasar] = useState(null); // versión narrativa que espera el segundo toque para pasar su progreso
   const [orden, setOrdenRaw] = useState(leerOrden);
   const setOrden = (o) => { setOrdenRaw(o); try { localStorage.setItem('zazu_mis_pj_orden', o); } catch { /* sin almacenamiento */ } };
+  // Las versiones narrativas (copias que juegan en el modo narrativo) se ocultan salvo que se pidan
+  const [verCampanas, setVerCampanasRaw] = useState(() => { try { return localStorage.getItem('zazu_mis_pj_campanas') === '1'; } catch { return false; } });
+  const setVerCampanas = (v) => { setVerCampanasRaw(v); try { localStorage.setItem('zazu_mis_pj_campanas', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
+  const nCampanas = personajes.filter((c) => c.campana).length;
   const base = useMemo(() => personajes.map((c) => {
     let d = null;
     try { d = buildDeck(c).d; } catch { /* personaje a medio armar: se muestra igual */ }
@@ -68,8 +73,8 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
       clase: (a, b) => alfa(a.claseNom, b.claseNom) || porNombre(a, b),
       tipo: (a, b) => Number(b.liga) - Number(a.liga) || porNombre(a, b),
     }[orden] || porNombre;
-    return [...base].sort(cmp);
-  }, [base, orden]);
+    return base.filter((x) => verCampanas || !x.c.campana).sort(cmp);
+  }, [base, orden, verCampanas]);
 
   return (
     <section className="zmp no-print" aria-label="Mis personajes">
@@ -81,13 +86,22 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             ? 'Elige con quién juegas hoy: «Jugar en una mesa» te une a la partida de tu DM con su código; «Su mazo» abre sus cartas para jugar en persona o solo. La partida de cada uno sigue donde la dejaste.'
             : 'Todavía no tienes personajes. Arma uno desde cero o elige un pregenerado: en un minuto estás jugando.'}</p>
           {visitante && <p className="zc-hint zmp-visitante">Sin cuenta, tus personajes quedan solo en este navegador. <Link to="/cuenta/login?volver=/bitacora/cartas">Inicia sesión</Link> para guardarlos y jugarlos en cualquier dispositivo.</p>}
+          {taller && !taller.admin && !taller.pase_activo && (
+            <p className="zc-hint zmp-cupos">En la nube: <b>{Number(taller.personajes_nube) || 0} de {(Number(taller.cupos_base) || 5) + (Number(taller.cupos_extra) || 0)}</b> personajes. <Link to="/taller/planes">Más cupos o extras</Link></p>
+          )}
         </div>
         {club && <div className="zmp-club">{club}</div>}
       </header>
-      {lista.length > 1 && (
+      {(lista.length > 1 || nCampanas > 0) && (
         <div className="zmp-orden" role="group" aria-label="Ordenar personajes">
           <span>Ordenar</span>
           {ORDENES.map(([id, t]) => <button key={id} type="button" className={orden === id ? 'is-on' : ''} aria-pressed={orden === id} onClick={() => setOrden(id)}>{t}</button>)}
+          {nCampanas > 0 && (
+            <button type="button" className={`zmp-campanas${verCampanas ? ' is-on' : ''}`} aria-pressed={verCampanas} onClick={() => setVerCampanas(!verCampanas)}
+              title="La versión narrativa de cada personaje: guarda lo que gana en todas sus campañas narrativas, sin cambiar el original">
+              {verCampanas ? 'Ocultar' : 'Ver'} versiones narrativas ({nCampanas})
+            </button>
+          )}
         </div>
       )}
       <ul className="zpg-lista zmp-lista">
@@ -101,19 +115,25 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             </button>
             <div className="zpg-txt">
               <h5>{x.c.name || 'Sin nombre'}</h5>
-              <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}<small className="zmp-tipo"> · {x.liga ? 'Liga T3' : 'D&D 2024'}</small></p>
+              <p className="zpg-linea">{x.especie}{x.clases ? ` · ${x.clases}` : ''}{x.sub ? <small> · {x.sub}</small> : null}<small className="zmp-tipo"> · {x.c.campana ? `Modo narrativo${(x.c.campana.mesas || []).length > 1 ? ` · ${x.c.campana.mesas.length} campañas` : x.c.campana.nombre ? ` · ${x.c.campana.nombre}` : ''}` : x.liga ? 'Liga T3' : 'D&D 2024'}</small></p>
               {x.partida && <p className={`zmp-partida${x.partida.herido ? ' is-herido' : ''}`}>{x.partida.texto}</p>}
               {x.xp && <p className="zmp-partida is-herido" role="note">{x.xp}</p>}
               <div className="zmp-botones">
                 {onMesaCon && <button className="zc-btn zc-btn-gold zmp-mesa" onClick={() => onMesaCon(x.c.id)} title="Unirte a la mesa de tu DM con este personaje">Jugar en una mesa</button>}
                 <button className={`zc-btn ${onMesaCon ? 'zc-btn-ghost' : 'zc-btn-gold'}`} onClick={() => onJugar(x.c.id)} title="Abrir su mazo de cartas">{onMesaCon ? 'Su mazo' : 'Jugar'}</button>
                 <button className="zc-btn zc-btn-ghost" onClick={() => onEditar(x.c.id)}>Editar</button>
-                <details className="zc-more zmp-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setBorrar(null); } }}>
+                <details className="zc-more zmp-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setBorrar(null); setPasar(null); } }}>
                   <summary className="zc-btn zc-btn-ghost" aria-label={`Más acciones de ${x.c.name}`} title="Más acciones">⋯</summary>
                   <div className="zc-more-menu">
                     {[['Imprimir mazo (3×3)', () => onImprimir(x.c.id)], ['Exportar ficha (PDF A4)', () => onFicha(x.c, false)], ['Ficha + descripción de conjuros', () => onFicha(x.c, true)], ['Exportar resumen (.txt)', () => onResumen(x.c)]].map(([t, f]) => (
                       <button key={t} onClick={(e) => { e.currentTarget.closest('details').open = false; f(); }}>{t}</button>
                     ))}
+                    {x.c.campana && onPasarAlOriginal && (
+                      <button onClick={(e) => { if (pasar !== x.c.id) { setPasar(x.c.id); return; } e.currentTarget.closest('details').open = false; setPasar(null); onPasarAlOriginal(x.c); }}
+                        title={`El original (${x.c.campana.deNombre || 'tu personaje'}) queda con el nivel, la experiencia, las elecciones y el baúl de esta versión`}>
+                        {pasar === x.c.id ? `¿Reemplazar a ${x.c.campana.deNombre || 'el original'} con este progreso? Toca otra vez` : 'Pasar su progreso al original'}
+                      </button>
+                    )}
                     <button className="zc-more-danger" onClick={(e) => { if (borrar !== x.c.id) { setBorrar(x.c.id); return; } e.currentTarget.closest('details').open = false; setBorrar(null); onEliminar(x.c); }}>
                       {borrar === x.c.id ? `¿Eliminar a ${x.c.name}? Toca otra vez` : 'Eliminar personaje'}
                     </button>

@@ -1,6 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\vite.config.js
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import apiLocal from "./viteApiLocal.js";
 
 // Datos de D&D (clases, conjuros, dotes…) y dibujos de las cartas en archivos aparte: se descargan en paralelo
 // con la página y, como cambian poco, el navegador los reutiliza de una publicación a otra.
@@ -11,7 +12,8 @@ const PARTES = [
 ];
 
 export default defineConfig({
-  plugins: [react()],
+  // apiLocal: en «npm run dev» atiende /api/* (DM IA, pagos) como lo hace Vercel; no afecta a la compilación
+  plugins: [react(), apiLocal()],
   server: {
     port: 5173,
   },

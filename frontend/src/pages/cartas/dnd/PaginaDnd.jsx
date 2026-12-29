@@ -36,6 +36,8 @@ import { vectorArt, dibujo, esVectorial, valorVectorial, CATALOGO } from '../com
 import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo, leerPartida, guardarPartida } from '../../../lib/cartasService';
+import { useTaller, registrarImpresion, esFaltaDeCupo, textoError, comprar } from '../../../lib/tallerService';
+import { quePuede, MAZOS_GRATIS } from '../../../lib/tallerReglas';
 import { IDIOMAS_ESTANDAR, IDIOMAS_RAROS, IDIOMAS_WOW, IDIOMAS_FAERUN, SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, ORIGEN_EN_MEJORA, TIPOS_ADEPTO, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
 import { buildDeck, fill, slug, masteryOptions, newCharacter, fmt, masteryCount, masteredIds, duplicatedCustoms } from './reglas/dndCalc';
 import { ventajasEnSalvaciones } from './reglas/ventajas';
@@ -135,7 +137,6 @@ export default function CartasDnd() {
   const [showHidden, setShowHidden] = useState(false);
   const [editing, setEditing] = useState(null); // { key, name, cost, tag, desc, left, right }
   const [wDraft, setWDraft] = useState(null);
-  const [sDraft, setSDraft] = useState(null);
   const [mazoStart, setMazoStart] = useState(null);
   const [params, setParams] = useSearchParams();
   const mazoOpen = params.get('mazo') === '1';
@@ -193,6 +194,10 @@ export default function CartasDnd() {
     if (!mazoOpen && volverAlInicio.current) { volverAlInicio.current = false; setInicio(true); }
   }, [mazoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const userId = session?.user?.id || null;
+  // Lo que es de pago en el Taller (ver lib/tallerReglas.js). Sin cuenta: lo gratis. Con cuenta pero sin el SQL de
+  // cobros (la base no responde el estado): no se frena nada.
+  const taller = useTaller(userId);
+  const [pedirPase, setPedirPase] = useState(null); // { texto, extras }: aviso con el enlace a los planes
 
   const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
   // «Mis personajes» se ve al entrar con personajes guardados, al pedirlo, o siempre que no haya ninguno propio
@@ -209,7 +214,20 @@ export default function CartasDnd() {
   const fondoReverso = ch.art?.reverso || null; // arte propio para el dorso de las cartas
   const completaFor = (c) => ch.art?.[`full_${c.key}`] || null; // carta especial: arte en toda la carta
   const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
-  const usarImagen = (key, src) => { update((x) => ({ art: { ...x.art, [key]: src } })); setMisImg(null); };
+  // Arte propio: el retrato del héroe es libre; el de las demás cartas, la carta especial y el reverso van con el
+  // pase de extras de ese personaje (o el pase del mes). Lo que ya tenía se conserva; los dibujos del Taller, libres.
+  const reglasTaller = userId ? (taller ? quePuede(taller, ch.cloudId) : null) : quePuede({}, '');
+  const permiteArte = (key) => {
+    if (!reglasTaller || key === 'hero') return true;
+    if (key === 'reverso') return reglasTaller.reversos;
+    if (String(key).startsWith('full_')) return reglasTaller.especial;
+    return reglasTaller.arte;
+  };
+  const avisoPase = (que) => setPedirPase({ texto: `${que} es parte del pase de extras de este personaje (S/ 10) o del pase del mes.`, extras: true });
+  const usarImagen = (key, src) => {
+    if (!permiteArte(key)) { avisoPase(key === 'reverso' ? 'El arte propio del reverso' : String(key).startsWith('full_') ? 'La carta especial' : 'El arte propio en las cartas'); setMisImg(null); return; }
+    update((x) => ({ art: { ...x.art, [key]: src } })); setMisImg(null);
+  };
   // Blindado: si algún dato raro rompe el cálculo (un nivel o una elección imposibles), se arma sin lo dudoso
   // en vez de dejar la página en blanco, y se avisa
   const mazoCalc = useMemo(() => {
@@ -237,8 +255,56 @@ export default function CartasDnd() {
     setMesaId(id);
     try { sessionStorage.setItem('zazu_mesa_abierta', id); } catch { /* sin almacenamiento */ }
   };
+  // Modo narrativo: cada personaje tiene UNA versión narrativa (una copia) que se usa en todas sus campañas
+  // narrativas. Lo que gana ahí (PX, niveles, objetos) sigue de una campaña a la siguiente, pero el personaje
+  // original de tu mazo no cambia. campana = { de, deNombre, mesaId (la última campaña), nombre, mesas: [ids] }.
+  const copiaEnCurso = useRef('');
+  const anotarCampana = (c, mid, nombreMesa) => ({
+    ...c.campana, mesaId: mid, nombre: String(nombreMesa || c.campana?.nombre || '').slice(0, 60),
+    mesas: [...new Set([...(c.campana?.mesas || (c.campana?.mesaId ? [c.campana.mesaId] : [])), mid])].slice(-50),
+  });
+  const copiaParaCampana = async (mid, nombreMesa = '') => {
+    if (!mid || ch.campana?.mesaId === mid || copiaEnCurso.current === mid) return;
+    // Ya es la versión narrativa: solo se anota esta campaña
+    // (sin marcarla «con cambios»: es solo la lista de campañas, no un cambio del personaje)
+    if (ch.campana) { setStore((st) => ({ ...st, characters: st.characters.map((c) => (c.id === ch.id ? { ...c, campana: anotarCampana(c, mid, nombreMesa) } : c)) })); return; }
+    // Es el original: se usa su versión narrativa si ya existe (la de más experiencia, si quedaron varias de antes)
+    const idOrigen = ch.cloudId || ch.id;
+    const ya = store.characters.filter((c) => c.campana && (c.campana.de === idOrigen || c.campana.de === ch.id))
+      .sort((a, b) => (Number(b.baul?.xp) || 0) - (Number(a.baul?.xp) || 0))[0];
+    if (ya) {
+      setStore((st) => ({ ...st, currentId: ya.id, characters: st.characters.map((c) => (c.id === ya.id ? { ...c, campana: anotarCampana(ya, mid, nombreMesa) } : c)) }));
+      setNotice(`Juegas con la versión narrativa de ${ch.name}: trae lo que ganó en sus campañas narrativas anteriores.`);
+      return;
+    }
+    copiaEnCurso.current = mid;
+    const { cloudId: _c, savedAt: _s, ownerId: _o, campana: _k, ...resto } = ch;
+    const base = { ...resto, id: `pj_${Date.now()}`, creadoEn: new Date().toISOString(), isExample: false, dirty: true,
+      campana: { de: idOrigen, deNombre: ch.name, mesaId: mid, nombre: String(nombreMesa).slice(0, 60), mesas: [mid] } };
+    let nuevo = base;
+    if (userId) {
+      try { const g = await guardarMazo(base, userId); nuevo = { ...g, id: g.cloudId, dirty: false }; } catch (err) { setNotice('La versión narrativa quedó solo en este navegador: ' + err.message); }
+    }
+    setStore((st) => ({ ...st, characters: [...st.characters, nuevo], currentId: nuevo.id }));
+    copiaEnCurso.current = '';
+    setNotice(`En el modo narrativo juegas con la versión narrativa de ${ch.name}: lo que gane aquí lo conserva en sus próximas campañas narrativas, y tu personaje original no cambia.`);
+  };
+  // La versión narrativa le pasa su progreso al original (nivel, experiencia, elecciones, baúl): el original
+  // conserva su nombre, su id y su fecha; la versión narrativa sigue existiendo para las próximas campañas
+  const pasarAlOriginal = (copia) => {
+    const de = copia?.campana?.de;
+    const orig = de ? store.characters.find((c) => !c.campana && (c.id === de || c.cloudId === de)) : null;
+    if (!orig) { setNotice(`No encuentro el personaje original de ${copia?.name || 'esta versión'} en tu lista: quizás lo eliminaste.`); return; }
+    const { id: _i, cloudId: _c, savedAt: _s, ownerId: _o, campana: _k, creadoEn: _f, name: _n, isExample: _e, dirty: _d, ...progreso } = copia;
+    setStore((st) => ({ ...st, characters: st.characters.map((c) => (c.id === orig.id ? { ...c, ...progreso, dirty: true } : c)) }));
+    setNotice(`${orig.name} ahora tiene el progreso de su versión narrativa (nivel, experiencia y baúl). Guárdalo para subirlo a tu cuenta.`);
+  };
   const salirMesa = () => {
     setMesaId(null); setSlotMesa(null);
+    // Al salir del modo narrativo se vuelve al personaje original (la versión narrativa queda guardada aparte)
+    const de = ch.campana?.de;
+    const orig = de ? store.characters.find((c) => !c.campana && (c.id === de || c.cloudId === de)) : null;
+    if (orig) setStore((st) => ({ ...st, currentId: orig.id }));
     try { sessionStorage.removeItem('zazu_mesa_abierta'); } catch { /* sin almacenamiento */ }
     if (params.get('mesa') != null) setParams((p) => { p.delete('mesa'); return p; }, { replace: true });
   };
@@ -347,7 +413,8 @@ export default function CartasDnd() {
   // modo: undefined = revisar nombre · 'reemplazar' = sobrescribir al del mismo nombre · 'otro' = guardar aparte
   const saveToAccount = async (modo) => {
     if (!userId) return;
-    const mismoNombre = store.characters.find((c) => c.cloudId && c.id !== ch.id && c.cloudId !== ch.cloudId
+    // Las copias de campaña del DM IA llevan el mismo nombre que su original a propósito: no cuentan como repetidas
+    const mismoNombre = !ch.campana && store.characters.find((c) => c.cloudId && c.id !== ch.id && c.cloudId !== ch.cloudId && !c.campana
       && c.name.trim().toLowerCase() === String(ch.name).trim().toLowerCase());
     if (mismoNombre && !modo) { setDupGuardar(mismoNombre); return; }
     setDupGuardar(null);
@@ -374,7 +441,10 @@ export default function CartasDnd() {
       setEditando(false);
       setNotice('');
     } catch (err) {
-      setNotice('No se pudo guardar: ' + err.message);
+      if (esFaltaDeCupo(err.message)) {
+        setNotice('');
+        setPedirPase({ texto: `${textoError(err.message)} El personaje sigue guardado en este navegador.`, extras: false });
+      } else setNotice('No se pudo guardar: ' + err.message);
     } finally {
       setGuardando(false);
     }
@@ -423,6 +493,26 @@ export default function CartasDnd() {
     equipoTimer.current = setTimeout(() => {
       guardarMazo(pj, userId).catch((err) => setNotice('No se pudo guardar la mochila: ' + err.message));
     }, 1200);
+  };
+  // Vender algo de lo equipado en la hoja (modo narrativo: un mercader compra el arma o la armadura). Devuelve el
+  // nombre de lo que se quitó, o '' si no lo lleva. Quita una sola arma igual (si lleva dos dagas, queda una).
+  const venderEquipo = (nombre, precio = 0) => {
+    const st = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const q = st(nombre);
+    if (!q) return '';
+    const igual = (n) => st(n) === q || (q.length > 3 && (st(n).includes(q) || q.includes(st(n))));
+    // El dinero entra al Baúl en el mismo cambio que quita el equipo (un solo guardado)
+    const pc = Math.round(Math.max(0, Number(precio) || 0) * 100);
+    const b = ch.baul || {}; const m = b.monedas || {};
+    const baul = { ...b, monedas: { ...m, po: (Number(m.po) || 0) + Math.floor(pc / 100), pa: (Number(m.pa) || 0) + Math.floor((pc % 100) / 10), pc: (Number(m.pc) || 0) + (pc % 10) } };
+    const iw = (ch.weapons || []).findIndex((id) => igual(WEAPONS.find((w) => w.id === id)?.name || id));
+    if (iw >= 0) { equipoEnMesa({ weapons: ch.weapons.filter((_, i) => i !== iw), baul }); return WEAPONS.find((w) => w.id === ch.weapons[iw])?.name || ch.weapons[iw]; }
+    const ic = (ch.customWeapons || []).findIndex((w) => igual(w.name));
+    if (ic >= 0) { equipoEnMesa({ customWeapons: ch.customWeapons.filter((_, i) => i !== ic), baul }); return ch.customWeapons[ic].name; }
+    if (ch.shield && /escudo|shield/.test(q)) { equipoEnMesa({ shield: false, baul }); return 'Escudo'; }
+    const ar = ARMORS[ch.armorId];
+    if (ch.armorId && ch.armorId !== 'ninguna' && ar && (igual(ar.name) || /armadura|armor/.test(q))) { equipoEnMesa({ armorId: 'ninguna', baul }); return ar.name; }
+    return '';
   };
   const baulEnMesa = (baul) => {
     const yaGuardado = userId && ch.cloudId && !ch.dirty;
@@ -517,6 +607,7 @@ export default function CartasDnd() {
 
   const uploadArt = async (key, file) => {
     if (!file) return;
+    if (!permiteArte(key)) { avisoPase(key === 'reverso' ? 'El arte propio del reverso' : String(key).startsWith('full_') ? 'La carta especial' : 'El arte propio en las cartas'); return; }
     if (!FORMATOS.includes(file.type)) {
       setNotice('Formato no admitido. Usa JPG, PNG, WebP, GIF o AVIF (las fotos HEIC del iPhone: expórtalas como JPG).');
       return;
@@ -766,11 +857,73 @@ export default function CartasDnd() {
   // Celular: el mazo en vivo no se dibuja hasta pedirlo (ni al imprimir se pierde: se fuerza antes)
   const esCelular = useCelular();
   const [verMazoCel, setVerMazoCel] = useState(false);
-  const imprimir = () => { flushSync(() => setVerMazoCel(true)); window.print(); };
+  // Estilo de la impresión: normal (los dibujos del Taller, gratis) o pixel art (con pase): esquinas rectas, marco
+  // negro y el arte en bloques, como las cartas del juego
+  const [imprimirPixel, setImprimirPixel] = useState(false);
+  const idImpresion = ch.cloudId || ch.id;
+  // Límites de impresión de esta cuenta, para mostrarlos junto a las opciones (null: sin datos todavía)
+  const limitesImpresion = (() => {
+    if (!userId) return { visitante: true };
+    if (!taller || !reglasTaller) return null;
+    if (taller.admin) return { todo: 'Cuenta de administrador: todo incluido' };
+    if (reglasTaller.reversos) return { todo: taller.pase_activo ? 'Pase del mes: todo incluido' : 'Pase de extras de este personaje: todo incluido' };
+    const usados = (taller.impresos || []).length;
+    return { usados, yaCuenta: (taller.impresos || []).includes(idImpresion), agotado: usados >= MAZOS_GRATIS && !(taller.impresos || []).includes(idImpresion) };
+  })();
+  // «Imprimir» desde la lista de personajes o el menú «…»: no imprime de una vez; lleva a las opciones de impresión
+  // (con los límites a la vista) y las resalta un momento
+  const panelImpresion = useRef(null);
+  const [resaltarImpresion, setResaltarImpresion] = useState(false);
+  const irAImprimir = () => {
+    setVerMazoCel(true);
+    setTimeout(() => {
+      panelImpresion.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setResaltarImpresion(true);
+      setTimeout(() => setResaltarImpresion(false), 2600);
+    }, 450);
+  };
+  // ¿Qué se puede imprimir ahora mismo? null = todo bien; si no, el motivo (mismas reglas para el botón y para Ctrl+P)
+  const motivoSinImprimir = () => {
+    if (!userId) return imprimirReverso || imprimirPixel ? 'cuenta' : null;
+    if (!reglasTaller) return null; // sin el SQL de cobros (o cargando): no se frena nada
+    if (imprimirReverso && !reglasTaller.reversos) return 'reversos';
+    if (imprimirPixel && !reglasTaller.pixel) return 'pixel';
+    if (!(reglasTaller.imprimir || (taller?.impresos || []).includes(idImpresion))) return 'cupo';
+    return null;
+  };
+  const avisoSinImprimir = (m) => {
+    if (m === 'cuenta') setPedirPase({ texto: `${imprimirReverso ? 'Imprimir con reversos' : 'Imprimir en pixel art'} es parte del pase de extras, y para eso necesitas una cuenta. Sin cuenta puedes imprimir los frentes en el estilo normal.`, extras: false });
+    else if (m === 'reversos') avisoPase('Imprimir con reversos');
+    else if (m === 'pixel') avisoPase('Imprimir en pixel art');
+    else setPedirPase({ texto: `Ya imprimiste el mazo de ${MAZOS_GRATIS} personajes gratis. Para imprimir el de este, consigue su pase de extras (S/ 10) o el pase del mes.`, extras: true });
+  };
+  const imprimir = async () => {
+    // Gratis: el mazo de 3 personajes con los dibujos del Taller. Reversos y pixel art: con el pase de extras
+    const m = motivoSinImprimir();
+    if (m) { avisoSinImprimir(m); return; }
+    if (userId && reglasTaller && !(await registrarImpresion(idImpresion))) { avisoSinImprimir('cupo'); return; }
+    if (imprimirPixel) await new Promise((r) => setTimeout(r, 900)); // que terminen de armarse los dibujos en pixel
+    document.documentElement.dataset.impresion = 'ok'; // ya se revisó: el aviso de Ctrl+P no hace falta
+    flushSync(() => setVerMazoCel(true)); window.print();
+  };
+  // Ctrl+P (o el menú del navegador) sin pasar por «Imprimir mazo»: mismas reglas. Si no se puede, la hoja sale con
+  // un aviso en lugar de las cartas; si se puede y es un mazo gratis nuevo, se anota igual
+  const reglasPrint = useRef(null);
+  reglasPrint.current = { motivo: motivoSinImprimir, id: idImpresion, anotar: !!(userId && reglasTaller && !reglasTaller.reversos) };
   useEffect(() => {
-    const antes = () => flushSync(() => setVerMazoCel(true));
+    const raiz = document.documentElement;
+    const antes = () => {
+      flushSync(() => setVerMazoCel(true));
+      if (raiz.dataset.impresion === 'ok') return;
+      const r = reglasPrint.current;
+      const m = r.motivo();
+      raiz.dataset.impresion = m ? 'bloqueada' : 'ok';
+      if (!m && r.anotar) registrarImpresion(r.id).catch(() => {});
+    };
+    const despues = () => { delete raiz.dataset.impresion; };
     window.addEventListener('beforeprint', antes);
-    return () => window.removeEventListener('beforeprint', antes);
+    window.addEventListener('afterprint', despues);
+    return () => { window.removeEventListener('beforeprint', antes); window.removeEventListener('afterprint', despues); delete raiz.dataset.impresion; };
   }, []);
   const availableSpells = SPELLS.filter((s) => {
     if (ligaOn && LIGA.conjurosProhibidos.includes(s.id)) return false;
@@ -886,7 +1039,7 @@ export default function CartasDnd() {
             <details className="zc-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setConfirmDel(false); } }}>
               <summary className="zc-btn zc-btn-ghost" aria-label="Más acciones" title="Más acciones">⋯</summary>
               <div className="zc-more-menu">
-                <button onClick={(e) => { e.currentTarget.closest('details').open = false; imprimir(); }}>Imprimir mazo (3×3)</button>
+                <button onClick={(e) => { e.currentTarget.closest('details').open = false; irAImprimir(); }}>Imprimir mazo (3×3)…</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarFicha(); }}>Exportar ficha (PDF A4)</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarFicha(true); }}>Exportar ficha + descripción de conjuros</button>
                 <button onClick={(e) => { e.currentTarget.closest('details').open = false; exportarResumen(); }}>Exportar resumen (.txt)</button>
@@ -909,6 +1062,16 @@ export default function CartasDnd() {
           <button className="zc-btn zc-btn-ghost" onClick={() => setDupGuardar(null)}>Cancelar</button>
         </div>
       )}
+      {pedirPase && (
+        <div className="zc-notice zc-pase no-print" role="status">
+          <span>{pedirPase.texto}</span>
+          {pedirPase.extras && ch.cloudId && taller && !taller.admin && (
+            <button type="button" className="zc-btn zc-btn-gold" onClick={async () => { try { const r = await comprar('extras', { id: ch.cloudId, nombre: ch.name }); window.location.assign(r.init_point); } catch (e) { setPedirPase({ texto: e.message, extras: false }); } }}>Pase de extras · S/ 10</button>
+          )}
+          <Link className="zc-btn zc-btn-ghost" to="/taller/planes">Ver planes</Link>
+          <button type="button" className="zc-link" onClick={() => setPedirPase(null)} aria-label="Cerrar">×</button>
+        </div>
+      )}
       {notice && notice !== '__rep__' && (
         <div className="zc-notice no-print" onClick={() => setNotice('')}>{notice} <span>×</span></div>
       )}
@@ -919,14 +1082,16 @@ export default function CartasDnd() {
       {esperandoLista && <p className="zc-cargando-lista no-print" role="status">Cargando tus personajes…</p>}
       {mostrarInicio && (
         <MisPersonajes
+          taller={taller}
           personajes={store.characters.filter((c) => !c.isExample && !vacio(c))}
           actualId={ch.id}
           onJugar={(id) => { cambiarA(id); setInicio(false); volverAlInicio.current = true; setStep(0); openMazo(); }}
           onEditar={(id) => { cambiarA(id, { editar: true }); if (id === ch.id) setEditando(true); setInicio(false); setStep(0); window.scrollTo({ top: 0 }); }}
           onFicha={(pj, detalle) => exportarFicha(detalle, pj)}
           onResumen={(pj) => exportarResumen(pj)}
-          onImprimir={(id) => { cambiarA(id); setInicio(false); setTimeout(imprimir, 400); }}
+          onImprimir={(id) => { cambiarA(id); setInicio(false); irAImprimir(); }}
           onEliminar={(pj) => borrarPersonaje(pj)}
+          onPasarAlOriginal={pasarAlOriginal}
           onNuevo={() => { createCharacter(); setInicio(false); }}
           onPregenerados={() => setPregenAbierta(true)}
           onMesa={() => setEntrarMesa('')}
@@ -2340,11 +2505,15 @@ export default function CartasDnd() {
                       <Carta card={{ key: 'muestra', theme: 'spell', name: 'Muestra' }} reverso fondoReverso={fondoReverso} modoReverso="arte" />
                     </div>
                     <div className="zc-reverso-ops">
-                      <label className="zc-btn zc-btn-gold zc-file">
-                        {fondoReverso ? 'Cambiar imagen del reverso' : 'Cargar imagen para el reverso'}
-                        <input type="file" hidden accept={FORMATOS.join(',')} onChange={(e) => { uploadArt('reverso', e.target.files?.[0]); e.target.value = ''; }} />
-                      </label>
-                      <button className="zc-link" style={{ justifySelf: 'start' }} onClick={() => setMisImg(misImg === 'reverso' ? null : 'reverso')}>Usar una de mis imágenes</button>
+                      {permiteArte('reverso') ? (<>
+                        <label className="zc-btn zc-btn-gold zc-file">
+                          {fondoReverso ? 'Cambiar imagen del reverso' : 'Cargar imagen para el reverso'}
+                          <input type="file" hidden accept={FORMATOS.join(',')} onChange={(e) => { uploadArt('reverso', e.target.files?.[0]); e.target.value = ''; }} />
+                        </label>
+                        <button className="zc-link" style={{ justifySelf: 'start' }} onClick={() => setMisImg(misImg === 'reverso' ? null : 'reverso')}>Usar una de mis imágenes</button>
+                      </>) : (
+                        <p className="zc-candado">Tu propio dorso va con el pase de extras de este personaje o el pase del mes. Mientras, se usa el reverso de Zazu. <button className="zc-link" onClick={() => avisoPase('El arte propio del reverso')}>Ver cómo</button></p>
+                      )}
                       {misImg === 'reverso' && <Suspense fallback={null}><MisImagenes clave="reverso" actual={fondoReverso} onElegir={(src) => usarImagen('reverso', src)} onCerrar={() => setMisImg(null)} /></Suspense>}
                       {fondoReverso && (
                         <div className="zc-row-end">
@@ -2373,6 +2542,15 @@ export default function CartasDnd() {
                   </p>
                   <p className="zc-hint">Cada carta trae una descripción lista para pegar en tu generador de imágenes. Con <b>Mis imágenes</b> reusas una que ya subiste en otro personaje o banda (la de «Mano de Mago» de tu pícaro sirve para tu mago) sin volver a cargarla.</p>
                 </div>
+                {!permiteArte('arte') && (
+                  <p className="zc-candado zc-candado-box">
+                    <b>Arte propio en las cartas: con pase.</b> Gratis, tus cartas llevan los dibujos del Taller (puedes elegir otro con «Elegir dibujo») y el retrato del héroe es tuyo.
+                    {' '}Para subir tu propia imagen en cada carta, la carta legendaria del héroe y el reverso: pase de extras de este personaje (S/ 10) o pase del mes.
+                    {userId && !ch.cloudId ? ' Primero guarda el personaje en tu cuenta: el pase es para ese personaje.' : ''}
+                    {!userId ? ' Necesitas una cuenta.' : ''}
+                    {' '}<Link to="/taller/planes">Ver planes</Link>
+                  </p>
+                )}
                 <div className="zc-art-list">
                   {cards.map((c) => (
                     <div key={c.key} className="zc-art-row">
@@ -2380,12 +2558,14 @@ export default function CartasDnd() {
                       <div className="zc-art-info">
                         <b>{c.kind === 'hero' ? `Retrato · ${c.name}` : c.name}{esVectorial(ch.art[c.key]) ? <small className="zc-muted"> · dibujo elegido, 0 KB</small> : ch.art[c.key]?.startsWith('data:') ? <small className="zc-muted"> · {pesoKB(ch.art[c.key])} KB, sin subir</small> : ch.art[c.key] ? <small className="zc-muted"> · en tu cuenta</small> : null}</b>
                         <div className="zc-art-actions">
-                          <label className="zc-link">
-                            Subir imagen
-                            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => uploadArt(c.key, e.target.files[0])} />
-                          </label>
+                          {permiteArte(c.key) ? (
+                            <label className="zc-link">
+                              Subir imagen
+                              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => { uploadArt(c.key, e.target.files[0]); e.target.value = ''; }} />
+                            </label>
+                          ) : <span className="zc-muted zc-con-pase" title="Arte propio en esta carta: con el pase de extras o el pase del mes">Imagen propia: con pase</span>}
                           <button className="zc-link" onClick={() => setGaleria(galeria === c.key ? null : c.key)}>{galeria === c.key ? 'Cerrar dibujos' : 'Elegir dibujo'}</button>
-                          <button className="zc-link" onClick={() => setMisImg(misImg === c.key ? null : c.key)}>Mis imágenes</button>
+                          {permiteArte(c.key) && <button className="zc-link" onClick={() => setMisImg(misImg === c.key ? null : c.key)}>Mis imágenes</button>}
                           <button className="zc-link" onClick={() => copyPrompt(c.prompt)}>Copiar descripción</button>
                           {ch.art[c.key] && !esVectorial(ch.art[c.key]) && (
                             <button className="zc-link" onClick={() => setEncuadre({ key: c.key, src: ch.art[c.key], titulo: c.kind === 'hero' ? 'Retrato' : c.name })}>Ajustar</button>
@@ -2398,12 +2578,16 @@ export default function CartasDnd() {
                           <div className="zc-especial">
                             <b>Carta especial · arte en toda la carta{ch.art[`full_${c.key}`] ? ' ✓' : ''}</b>
                             <p className="zc-hint">Una imagen vertical que cubre toda la carta del personaje, con brillo holográfico y destellos. Reemplaza al retrato en esta carta.</p>
+                            {!permiteArte(`full_${c.key}`) ? (
+                              <p className="zc-candado">La carta legendaria va con el pase de extras de este personaje o el pase del mes. <button className="zc-link" onClick={() => avisoPase('La carta especial')}>Ver cómo</button></p>
+                            ) : (
                             <div className="zc-art-actions">
                               <label className="zc-link">{ch.art[`full_${c.key}`] ? 'Cambiar imagen' : 'Subir imagen'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => { uploadArt(`full_${c.key}`, e.target.files[0]); e.target.value = ''; }} /></label>
                               <button className="zc-link" onClick={() => setMisImg(misImg === `full_${c.key}` ? null : `full_${c.key}`)}>Mis imágenes</button>
                               {ch.art[`full_${c.key}`] && <button className="zc-link" onClick={() => setEncuadre({ key: `full_${c.key}`, src: ch.art[`full_${c.key}`], titulo: 'Carta especial (arte completo)', alto: 896 })}>Ajustar</button>}
                               {ch.art[`full_${c.key}`] && <button className="zc-link zc-danger" onClick={() => update((x) => { const art = { ...x.art }; delete art[`full_${c.key}`]; return { art }; })}>Quitar</button>}
                             </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -2441,7 +2625,7 @@ export default function CartasDnd() {
               <button className="zc-btn zc-btn-ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>← Anterior</button>
               {step < STEPS.length - 1
                 ? <button className="zc-btn zc-btn-gold" onClick={() => setStep(step + 1)}>Siguiente →</button>
-                : <button className="zc-btn zc-btn-gold" onClick={imprimir}>Imprimir mazo</button>}
+                : <button className="zc-btn zc-btn-gold" onClick={irAImprimir}>Imprimir mazo…</button>}
             </div>
           </div>
           </>)}
@@ -2456,7 +2640,11 @@ export default function CartasDnd() {
             <button className="zc-btn zc-btn-deck" onClick={() => openMazo()}>Modo mazo</button>
           </div>
         ) : (
-        <main className={`zc-deck-wrap ${imprimirReverso ? 'zc-print-on' : ''}`}>
+        <main className={`zc-deck-wrap ${imprimirReverso || imprimirPixel ? 'zc-print-on' : ''} ${imprimirPixel ? 'zc-print-pixel' : ''}`}>
+          <div className="zc-print-bloqueo" aria-hidden="true">
+            <b>Este mazo no se puede imprimir así.</b>
+            <p>Usa el botón «Imprimir mazo» del Taller: ahí ves qué incluye tu cuenta. Los reversos, el pixel art y los mazos de más de {MAZOS_GRATIS} personajes van con el pase de extras o el pase del mes.</p>
+          </div>
           {esCelular && <button className="zc-link no-print zc-deck-ocultar" onClick={() => setVerMazoCel(false)}>Ocultar cartas</button>}
           <div className="zc-deck-head no-print">
             <h2>{ch.name}</h2>
@@ -2467,16 +2655,44 @@ export default function CartasDnd() {
             <button className={`zc-btn zc-btn-ghost zc-flip-toggle ${verReversos ? 'is-on' : ''}`} onClick={() => setVerReversos((v) => !v)}>
               {verReversos ? 'Ver frentes' : 'Ver reversos'}
             </button>
-            <label className="zc-print-sel" title="Con reverso: una hoja de frentes y otra de reversos, en espejo, para imprimir a doble cara (volteo por el borde largo)">
-              <span>Imprimir</span>
-              <select value={imprimirReverso} onChange={(e) => setImprimirReverso(e.target.value)}>
-                <option value="">Solo frentes</option>
-                <option value="mixto">Con reverso: arte y cuadrícula</option>
-                <option value="arte">Con reverso: solo arte</option>
-                <option value="cuadricula">Con reverso: solo cuadrícula</option>
-              </select>
-            </label>
           </div>
+          <section ref={panelImpresion} className={`zc-print-panel no-print${resaltarImpresion ? ' is-resaltado' : ''}`} aria-label="Imprimir el mazo">
+            <div className="zc-print-ops">
+              <label className="zc-print-sel" title="Con reverso: una hoja de frentes y otra de reversos, en espejo, para imprimir a doble cara (volteo por el borde largo)">
+                <span>Imprimir</span>
+                <select value={imprimirReverso} onChange={(e) => setImprimirReverso(e.target.value)}>
+                  <option value="">Solo frentes</option>
+                  <option value="mixto">Con reverso: arte y cuadrícula{reglasTaller && !reglasTaller.reversos ? ' · con pase' : ''}</option>
+                  <option value="arte">Con reverso: solo arte{reglasTaller && !reglasTaller.reversos ? ' · con pase' : ''}</option>
+                  <option value="cuadricula">Con reverso: solo cuadrícula{reglasTaller && !reglasTaller.reversos ? ' · con pase' : ''}</option>
+                </select>
+              </label>
+              <label className="zc-print-sel" title="Pixel art: esquinas rectas, marco negro y el arte en bloques, como las cartas del juego. Al elegirlo, el mazo se ve así.">
+                <span>Estilo</span>
+                <select value={imprimirPixel ? 'pixel' : 'normal'} onChange={(e) => setImprimirPixel(e.target.value === 'pixel')}>
+                  <option value="normal">Normal</option>
+                  <option value="pixel">Pixel art{reglasTaller && !reglasTaller.pixel ? ' · con pase' : ''}</option>
+                </select>
+              </label>
+              <button type="button" className="zc-btn zc-btn-gold" onClick={imprimir}>Imprimir mazo</button>
+            </div>
+            {limitesImpresion && (
+              <ul className="zc-print-limites">
+                {limitesImpresion.visitante ? (
+                  <li>Sin cuenta: frentes en estilo normal. Reversos y pixel art van con el pase de extras.</li>
+                ) : limitesImpresion.todo ? (
+                  <li className="is-ok">{limitesImpresion.todo}: mazos sin límite, reversos y pixel art.</li>
+                ) : (<>
+                  <li className={limitesImpresion.agotado ? 'is-no' : 'is-ok'}>
+                    Mazos gratis: <b>{Math.min(limitesImpresion.usados, MAZOS_GRATIS)} de {MAZOS_GRATIS}</b> usados{limitesImpresion.yaCuenta ? ' · este ya es uno de ellos (puedes reimprimirlo)' : limitesImpresion.agotado ? ' · este necesita su pase' : ''}
+                  </li>
+                  <li className="is-no">Reversos: con pase</li>
+                  <li className="is-no">Pixel art: con pase</li>
+                  <li className="zc-print-planes"><Link to="/taller/planes">Pase de extras S/ 10 · ver planes</Link></li>
+                </>)}
+              </ul>
+            )}
+          </section>
           {nRepetidas > 0 && (
             <div className="zc-dup-banner no-print">
               <span>
@@ -2493,7 +2709,7 @@ export default function CartasDnd() {
           <div className="zc-deck">
             {(faltaEsp || faltaClase ? [] : shownCards).map((c) => (
               <div key={c.key} className={`zc-cut ${c.hidden ? 'is-hidden no-print' : ''}`}>
-                <Carta card={c} art={artFor(c)} completa={completaFor(c)} reverso={verReversos} fondoReverso={fondoReverso} modoReverso={ch.reversoModo || 'mixto'} onClick={() => !c.hidden && openMazo(c.key)} />
+                <Carta card={c} art={artFor(c)} completa={completaFor(c)} pixel={imprimirPixel} reverso={verReversos} fondoReverso={fondoReverso} modoReverso={ch.reversoModo || 'mixto'} onClick={() => !c.hidden && openMazo(c.key)} />
                 <button className="zc-edit no-print" onClick={() => openEdit(c)} aria-label={`Editar ${c.name}`} title="Editar texto de la carta">{c.edited ? 'Editada' : 'Editar'}</button>
                 <button
                   className="zc-hide no-print"
@@ -2504,7 +2720,7 @@ export default function CartasDnd() {
               </div>
             ))}
           </div>
-          {imprimirReverso && (() => {
+          {(imprimirReverso || imprimirPixel) && (() => {
             // Hojas de 9: frentes y luego reversos con las columnas invertidas (así coinciden al voltear la hoja)
             const visibles = cards.filter((c) => !c.hidden);
             const hojas = [];
@@ -2516,11 +2732,13 @@ export default function CartasDnd() {
                 {hojas.map((hoja, h) => (
                   <div key={h}>
                     <div className="zc-print-page">
-                      {llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} art={artFor(c)} completa={completaFor(c)} />}</div>)}
+                      {llenar(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} art={artFor(c)} completa={completaFor(c)} pixel={imprimirPixel} />}</div>)}
                     </div>
-                    <div className="zc-print-page">
-                      {espejo(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} reverso fondoReverso={fondoReverso} modoReverso={imprimirReverso} />}</div>)}
-                    </div>
+                    {imprimirReverso && (
+                      <div className="zc-print-page">
+                        {espejo(hoja).map((c, i) => <div key={i} className={`zc-cut ${c ? '' : 'zc-print-vacia'}`}>{c && <Carta card={c} reverso fondoReverso={fondoReverso} modoReverso={imprimirReverso} />}</div>)}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -2641,6 +2859,7 @@ export default function CartasDnd() {
               onTrucoLinaje={(id) => cambiarEnMesa({ lineageCantrip: id })}
               baul={ch.baul || null}
               onBaul={baulEnMesa}
+              onVenderEquipo={venderEquipo}
               mochila={<Mochila ch={ch} d={d} onCambio={equipoEnMesa} />}
               aMochila={(o) => {
                 // Del baúl a la mochila: con el peso anotado al guardarlo, o el del objeto del catálogo con ese nombre
@@ -2697,7 +2916,7 @@ export default function CartasDnd() {
       )}
       {mesaId && (
         <Suspense fallback={<div className="zm-overlay"><CargandoCartas texto="Abriendo la mesa…" /></div>}>
-          <MesaJuego key={mesaId} mesaId={mesaId} publico={publicoMesa} arteLocal={arteReal(ch)} onSalir={salirMesa} onSlot={setSlotMesa} onSlotCartas={setSlotCartas} onSlotGrande={setSlotGrande} />
+          <MesaJuego key={mesaId} mesaId={mesaId} publico={publicoMesa} arteLocal={arteReal(ch)} onSalir={salirMesa} onMesaIa={copiaParaCampana} copiaIa={ch.campana?.mesaId || ''} onSlot={setSlotMesa} onSlotCartas={setSlotCartas} onSlotGrande={setSlotGrande} />
         </Suspense>
       )}
       {definitivo && <Suspense fallback={null}><MazoDefinitivo onCerrar={() => setDefinitivo(false)} /></Suspense>}

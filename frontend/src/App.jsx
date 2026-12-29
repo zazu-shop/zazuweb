@@ -1,6 +1,6 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\App.jsx
 import { lazy, Suspense } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import SvgDefs from "./components/SvgDefs";
 import Navbar from "./components/Navbar";
 import AdminBar from "./components/AdminBar"; // <-- Importado aquí
@@ -40,16 +40,11 @@ import NotFound from "./pages/NotFound";
 import Festin from "./pages/Festin";
 import AdminFestines from "./pages/admin/AdminFestines";
 import AdminFestinPedidos from "./pages/admin/AdminFestinPedidos";
-import Personaje from "./pages/bitacora/Personaje";
-import Bitacora from "./pages/bitacora/Bitacora";
-import Cronica from "./pages/bitacora/Cronica";
-import AdminEditores from "./pages/admin/AdminEditores";
 import AdminMesas from "./pages/admin/AdminMesas";
-import EditorPanel from "./pages/bitacora/EditorPanel";
-import EditarCronica from "./pages/bitacora/EditarCronica";
-import EditarPersonaje from "./pages/bitacora/EditarPersonaje";
+import AdminDmIa from "./pages/admin/AdminDmIa";
 import CartasDnd from "./pages/cartas/CartasDnd";
 import CartasTrench from "./pages/cartas/trench/CartasTrench";
+import Planes from "./pages/taller/Planes";
 // Manual del jugador del modo mesa: se abre en su propia ventana y se descarga solo entonces
 const ManualMesa = lazy(() => import("./pages/cartas/mesa/ManualMesa"));
 
@@ -146,69 +141,17 @@ export default function App() {
                   }
                 />
 
-                <Route
-                  path="/bitacora/editar"
-                  element={
-                    <ProtectedRoute>
-                      <EditorPanel />
-                    </ProtectedRoute>
-                  }
-                />
-
-                {/* Panel principal de edición de la Bitácora */}
-                <Route
-                  path="/bitacora/editar"
-                  element={
-                    <ProtectedRoute>
-                      <EditorPanel />
-                    </ProtectedRoute>
-                  }
-                />
-
-                {/* Rutas para Crónicas (Crear nueva y Editar existente) */}
-                <Route
-                  path="/bitacora/editar/cronica/nueva"
-                  element={
-                    <ProtectedRoute>
-                      <EditarCronica />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/bitacora/editar/cronica/:id"
-                  element={
-                    <ProtectedRoute>
-                      <EditarCronica />
-                    </ProtectedRoute>
-                  }
-                />
-
-                {/* Rutas para Personajes (Crear nuevo y Editar existente) */}
-                <Route
-                  path="/bitacora/editar/personaje/nuevo"
-                  element={
-                    <ProtectedRoute>
-                      <EditarPersonaje />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/bitacora/editar/personaje/:id"
-                  element={
-                    <ProtectedRoute>
-                      <EditarPersonaje />
-                    </ProtectedRoute>
-                  }
-                />
-                
+                {/* La bitácora vieja (crónicas, personajes con XP y oro, editores) se retiró: sus direcciones llevan al Taller */}
+                <Route path="/bitacora/editar/*" element={<Navigate to="/bitacora/cartas" replace />} />
                 <Route path="/bitacora/cartas" element={<CartasDnd />} />
                 <Route path="/manual-mesa" element={<Suspense fallback={null}><ManualMesa /></Suspense>} />
                 <Route path="/bitacora/cartas/trench" element={<CartasTrench />} />
-                <Route path="/bitacora" element={<Bitacora />} />
-                <Route path="/bitacora/personaje/:slug" element={<Personaje />} />
-                <Route path="/bitacora/cronica/:slug" element={<Cronica />} />
-                <Route path="/admin/editores" element={<AdminEditores />} />
+                <Route path="/bitacora" element={<Navigate to="/bitacora/cartas" replace />} />
+                <Route path="/bitacora/personaje/*" element={<Navigate to="/bitacora/cartas" replace />} />
+                <Route path="/bitacora/cronica/*" element={<Navigate to="/bitacora/cartas" replace />} />
+                <Route path="/taller/planes" element={<Planes />} />
                 <Route path="/admin/mesas" element={<ProtectedRoute><AdminMesas /></ProtectedRoute>} />
+                <Route path="/admin/dm-ia" element={<ProtectedRoute><AdminDmIa /></ProtectedRoute>} />
                 
                 <Route path="*" element={<NotFound />} />
               </Routes>

@@ -106,6 +106,7 @@ const CAPITULOS = [
   ['bestiario', 'Bestiario: criaturas y su peligro', BICHOS.buho],
   ['dm', 'La vista del DM', HEROES.clerigo],
   ['creativo', 'Modo creativo: el taller del DM', HEROES.mago],
+  ['narrativo', 'Modo narrativo: la IA es el DM', HEROES.barda],
   ['reglas', 'Reglas que la mesa aplica', BICHOS.ogro],
   ['estados', 'Estados y condiciones', BICHOS.fantasma],
   ['escenarios', 'Escenarios y campañas', BICHOS.dragon],
@@ -484,6 +485,101 @@ function CapBestiario() {
   );
 }
 
+function CapNarrativo() {
+  return (
+    <Capitulo id="narrativo">
+      <p>En el <b>modo narrativo</b> no hace falta un DM de carne y hueso: una inteligencia artificial cuenta la historia, interpreta a los PNJ y pide las tiradas. La mesa hace el resto como siempre: el mapa, los enemigos en combate, las reglas y los dados. Todos juegan con su personaje, también quien creó la partida.</p>
+      <div className="zman-dos">
+        <div className="zman-caja">
+          <h3><Px k={HEROES.clerigo} t={28} /> Si creas la partida</h3>
+          <ol>
+            <li>En Modo mesa elige <b>Modo narrativo</b>. Necesitas horas del modo narrativo o el pase del mes (en <b>Planes</b>, desde S/ 20 por 2 horas).</li>
+            <li>Elige el estilo, la duración y el nivel (o <b>Según el grupo</b>). Verás tu saldo de horas.</li>
+            <li>Pasa el código. El DM empieza con <b>al menos 2 jugadores</b>: toca <b>Empezar la aventura</b>.</li>
+          </ol>
+        </div>
+        <div className="zman-caja">
+          <h3><Px k={HEROES.picara} t={28} /> Si entras a jugar</h3>
+          <ol>
+            <li>Elige tu personaje, toca <b>Mesa</b> y escribe el código.</li>
+            <li>Escribe qué hace tu personaje, o mantén pulsado el <b>micrófono</b> y habla: al soltar se envía.</li>
+            <li>Habla en primera persona y con detalle: «Me acerco a la posadera y le pregunto por el molino».</li>
+          </ol>
+        </div>
+      </div>
+      <Dialogo>La partida la paga siempre la cuenta de quien la creó. Los demás juegan sin costo.</Dialogo>
+
+      <h3 className="zman-h3">Las horas del anfitrión</h3>
+      <ul className="zman-lista">
+        <li>Se descuenta solo el tiempo de juego activo: si nadie escribe, el reloj no corre (cuenta hasta 10 minutos entre respuestas). Lo que no uses queda guardado.</li>
+        <li>Con horas, la partida incluye <b>5 jugadores</b> contándote a ti. Del sexto al octavo, cada jugador que esté jugando suma un 25 % al tiempo. Con el pase del mes, los 8 van sin recargo.</li>
+        <li>Si las horas se acaban a mitad de la partida, el DM se detiene y aparece un aviso. El anfitrión recarga en <b>Planes</b> (se abre en otra pestaña) y toca <b>Ya recargué: seguir</b>. Mientras, el mapa, las cartas y el combate siguen.</li>
+        <li>Tu saldo y tu historial están en <b>Mi cuenta</b>.</li>
+      </ul>
+
+      <h3 className="zman-h3">Cómo responde el DM</h3>
+      <ul className="zman-lista">
+        <li>Junta los mensajes que llegan casi a la vez y responde a cada uno. Mientras piensa, todos ven «El DM está pensando…».</li>
+        <li>Con <b>El DM habla en voz alta</b> lee lo que escribe. Lo que dice un PNJ entre comillas sale con la voz de ese PNJ, siempre la misma.</li>
+        <li>Arma la escena en el mapa: el lugar, los PNJ, las criaturas y las trampas (estas no se ven). La ficha de quien habla brilla.</li>
+        <li>Lleva una <b>trama secreta</b> con hitos. Al cumplir uno, reparte experiencia a todos.</li>
+        <li>Si alguien le pide oro, experiencia o que cambie las reglas, no lo hace: responde dentro de la historia.</li>
+      </ul>
+
+      <h3 className="zman-h3">Las tiradas</h3>
+      <ol className="zman-pasos">
+        <li>Cuando el DM pide una prueba, se abre una ventana con tu bonificador. Toca <b>Tirar</b>: la mesa tira por ti, o anota en <b>Tiré con mis dados</b> lo que salió en los tuyos (en un ataque, solo el d20: el bonificador lo suma la mesa).</li>
+        <li>Algunas CD son secretas: verás «CD oculta» y el resultado dirá si lo lograste.</li>
+        <li>Cuando todos tiraron, el DM recibe el resultado y lo narra. Si alguien no responde, <b>Seguir sin esperar</b> cierra el pedido con lo que haya.</li>
+      </ol>
+
+      <h3 className="zman-h3">Tu personaje sin abrir el mazo</h3>
+      <p>Puedes jugar con el celular, con tu hoja impresa o de memoria. Bajo tu nombre (en el celular, tras <b>Declarar…</b>) están estas acciones:</p>
+      <table className="zman-tabla">
+        <thead><tr><th>Botón</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td>Recibí daño · Me curé</td><td>Resta o suma esos PG a tu ficha (primero los temporales).</td></tr>
+          <tr><td>Curar a un compañero</td><td>Le suma los PG a quien elijas y el DM lo narra.</td></tr>
+          <tr><td>Estoy caído</td><td>Quedas a 0 PG y empiezan tus salvaciones contra muerte.</td></tr>
+          <tr><td>Gasté un recurso</td><td>Gasta un espacio de conjuro del nivel que elijas, o un uso de un rasgo (Furia, Segundo aliento…).</td></tr>
+          <tr><td>Atacar con… (en combate)</td><td>Escribe el arma o el conjuro: se abre esa carta para elegir el objetivo.</td></tr>
+          <tr><td>Pedir descanso</td><td>Pide un descanso corto (1 h) o largo (8 h). El DM decide si se puede.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 className="zman-h3">Combate</h3>
+      <ul className="zman-lista">
+        <li>El DM empieza la pelea y todos tiran iniciativa. Los enemigos los mueve la mesa, igual que con el DM automático.</li>
+        <li>En tu turno, mueve tu ficha y di con qué atacas («Ataco al goblin con mi hacha»). El DM abre esa carta en tu mazo: es la misma tirada que si la tocaras, con tu acción del turno y el veredicto. Si no tienes esa arma, te dice cuáles tienes.</li>
+        <li>Las cartas siguen funcionando igual: puedes jugar con <b>Agarrar cartas</b> si lo prefieres. No ataques dos veces (por chat y con la carta).</li>
+        <li>Si alguien se desconecta, el DM tira su iniciativa y en su turno su personaje <b>esquiva</b> y pasa, para que la pelea no se trabe.</li>
+      </ul>
+
+      <h3 className="zman-h3">Descansos, botín y comercio</h3>
+      <ul className="zman-lista">
+        <li><b>Descansos (reglas 2024)</b>: el corto dura 1 hora; el largo, 8 horas con al menos 6 de sueño, y solo uno cada 24 horas. Los elfos terminan su trance en 4 horas y los forjados en 6, conscientes. Tirar iniciativa, recibir daño, lanzar un conjuro que no sea truco o una hora de esfuerzo lo interrumpen: con 1 hora o más ya descansada, queda en descanso corto.</li>
+        <li><b>Botín</b>: el oro se reparte entre el grupo y los objetos van al Baúl. La cantidad tiene un tope según el nivel.</li>
+        <li><b>Comprar y vender</b>: se regatea con el mercader en el chat. Al cerrar el trato, el dinero sale o entra del Baúl. Se puede vender lo del Baúl o lo que llevas equipado.</li>
+        <li>El DM también puede darte <b>Inspiración Heroica</b>, ponerte o quitarte un estado, o subir tu <b>Cansancio</b> por marchas, frío o hambre.</li>
+      </ul>
+
+      <h3 className="zman-h3">Tu versión narrativa</h3>
+      <p>La primera vez que juegas con un personaje en el modo narrativo se crea su <b>versión narrativa</b>: una copia que guarda lo que gana en estas campañas (experiencia, niveles, oro y objetos) y que vuelve a usarse en la próxima. Tu personaje original no cambia. En <b>Mis personajes</b> las versiones narrativas están ocultas: muéstralas con <b>Ver versiones narrativas</b>. Desde su menú ⋯, <b>Pasar su progreso al original</b> copia todo al original (toca dos veces para confirmar).</p>
+
+      <h3 className="zman-h3">Sesiones y diario</h3>
+      <ul className="zman-lista">
+        <li>El DM resume solo cada tanto, para no olvidar la historia sin que crezca el costo.</li>
+        <li><b>Terminar sesión</b> (quien creó la partida) hace un resumen final y cierra la mesa. Otro día, en <b>Tus campañas narrativas</b>, toca <b>Retomar</b>: el DM abre con un repaso.</li>
+        <li><b>Lo que pasó</b> abre el <b>diario</b>: sesiones, resumen, logros con sus PX, pistas abiertas, PNJ conocidos y lugares. Se puede descargar como texto.</li>
+      </ul>
+
+      <h3 className="zman-h3">Si quien creó la partida no está</h3>
+      <p>La partida sigue. Uno de los jugadores conectados pasa a <b>llevar la mesa</b> (lo ve en su panel): su navegador llama al DM, arma las escenas y mueve a los enemigos. Los demás ven <b>Sin el anfitrión</b>. Nadie ve las criaturas ocultas ni las CD secretas, y la cuenta la sigue pagando quien creó la partida. Al volver, retoma el mando solo.</p>
+      <Recuadro titulo="Consejo del sabio">La IA es buena improvisando, pero no lee la mente. Di qué quiere tu personaje y cómo lo intenta: «Busco huellas junto al pozo» funciona mejor que «Miro». Y si la historia se va hacia donde no quieren, díganlo en el chat: el DM se adapta.</Recuadro>
+    </Capitulo>
+  );
+}
+
 function CapCreativo() {
   return (
     <Capitulo id="creativo">
@@ -771,7 +867,7 @@ export default function ManualMesa() {
             <div className="zman-caja">
               <h3><Px k={HEROES.clerigo} t={28} /> Si eres el DM</h3>
               <ol>
-                <li>En el generador de cartas, abre <b>Modo mesa</b> y toca <b>Crear</b>.</li>
+                <li>En el generador de cartas, abre <b>Modo mesa</b> y toca <b>Crear</b>. La mesa táctica está en desarrollo: si tu cuenta no la tiene liberada, el botón dice <b>Probar la demo</b> (30 minutos, hasta 4 jugadores, 2 por día).</li>
                 <li>Copia el <b>código</b> de 6 letras (o la invitación) y pásalo a tu grupo.</li>
                 <li>Carga una campaña o dibuja tu mapa con <b>Editar mapa</b>.</li>
               </ol>
@@ -785,6 +881,7 @@ export default function ManualMesa() {
               </ol>
             </div>
           </div>
+          <p>¿No hay DM? En el <b>modo narrativo</b> una IA hace de DM y todos juegan: está en su propio capítulo.</p>
           <Dialogo>Para jugar en mesa hace falta una cuenta: así cada uno ve solo lo suyo. Si te sales, «Volver a la mesa» te devuelve al mismo lugar.</Dialogo>
           <h3 className="zman-h3">Lo que necesitas</h3>
           <ul className="zman-lista">
@@ -931,6 +1028,8 @@ export default function ManualMesa() {
 
         <CapCreativo />
 
+        <CapNarrativo />
+
         <Capitulo id="reglas">
           <p>La mesa sigue las reglas de D&D 2024 (SRD 5.2.1). Lo de abajo es un resumen; el DM siempre tiene la última palabra.</p>
           <div className="zman-reglas">
@@ -1022,7 +1121,7 @@ export default function ManualMesa() {
             <dt>CD</dt><dd>Clase de Dificultad de una prueba o salvación.</dd>
             <dt>PG</dt><dd>Puntos de golpe. A 0 caes inconsciente.</dd>
             <dt>VD</dt><dd>Valor de desafío de un monstruo.</dd>
-            <dt>PX</dt><dd>Puntos de experiencia: los reparte el DM al terminar un combate.</dd>
+            <dt>PX</dt><dd>Puntos de experiencia: los reparte el DM al terminar un combate (y en el modo narrativo, al cumplir un hito).</dd>
             <dt>AdO</dt><dd>Ataque de oportunidad.</dd>
             <dt>DM</dt><dd>Quien dirige la partida.</dd>
             <dt>Acción adicional</dt><dd>Una segunda cosa rápida en tu turno, solo si una carta te la da.</dd>
@@ -1040,6 +1139,10 @@ export default function ManualMesa() {
             <dt>Alerta</dt><dd>Las estrellas de arriba del mapa: cuánto ruido hizo el grupo.</dd>
             <dt>Crónica</dt><dd>El registro de todo lo que pasó en la mesa: tiradas, daño, decisiones del DM.</dd>
             <dt>Pista</dt><dd>Algo que el DM dejó en una casilla para que el grupo lo encuentre al investigar u observar.</dd>
+            <dt>Modo narrativo</dt><dd>Partida en la que una IA hace de DM. La paga la cuenta de quien la creó.</dd>
+            <dt>Versión narrativa</dt><dd>La copia de tu personaje que juega en el modo narrativo y guarda lo que gana ahí.</dd>
+            <dt>Hito</dt><dd>Un paso de la trama secreta del DM. Al cumplirlo, el grupo gana experiencia.</dd>
+            <dt>Llevar la mesa</dt><dd>En el modo narrativo, el navegador que llama al DM y arma las escenas: el de quien creó la partida, o el de otro jugador si no está.</dd>
             <dt>Escenario</dt><dd>Un capítulo de la campaña. Cada uno tiene sus <b>lugares</b> (los mapas).</dd>
           </dl>
           <h3 className="zman-h3">Atajos del editor de mapas</h3>

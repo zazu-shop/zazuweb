@@ -19,7 +19,7 @@ export default function BotonMusica({ esDm = false, estado = {}, acc, suena = nu
   const eleccion = estado.musica || '';
   return (
     <>
-      <button type="button" className={`zmesa-rail-btn zmesa-musica-btn${pref.on ? '' : ' is-off'}`} onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} title={pref.on ? `Música: ${suena ? nombre(suena) : 'en silencio'}` : 'Música apagada en tu equipo'}>
+      <button type="button" data-guia="musica" className={`zmesa-rail-btn zmesa-musica-btn${pref.on ? '' : ' is-off'}`} onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} title={pref.on ? `Música: ${suena ? nombre(suena) : 'en silencio'}` : 'Música apagada en tu equipo'}>
         <IconoPixel d={pref.on ? 'M9 17V5l10-2v12M9 17a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM19 15a3 3 0 1 1-3-3 3 3 0 0 1 3 3z' : 'M9 17V5l10-2v12M9 17a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM3 3l18 18'} />
         <span>Música</span>
       </button>
