@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\Carrito.jsx
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCart } from "../lib/CartContext";
@@ -9,6 +10,7 @@ import { validarCodigoReferido } from "../lib/loyaltyService";
 import ChispasDoradas from "../components/ChispasDoradas";
 import PagoResultado from "./PagoResultado";
 import "./carrito.css";
+import { abrirPestana } from "../lib/abrirPestana";
 
 const WHATSAPP_NUMERO = import.meta.env.VITE_WHATSAPP_NUMERO || "";
 const REFERIDO_DESCUENTO_PORCENTAJE = 10;
@@ -20,8 +22,8 @@ const MP_ACTIVO = import.meta.env.VITE_MERCADOPAGO_ACTIVO === "true";
 // Abre una pestaña en blanco al instante (dentro del clic del cliente, para que el navegador no la
 // bloquee); después se le pone la dirección de Mercado Pago. Así la tienda queda en esta pestaña.
 function abrirVentanaPago() {
-  const ventana = window.open("about:blank", "_blank");
-  if (ventana) ventana.opener = null;
+  const ventana = abrirPestana("about:blank", "_blank");
+  try { if (ventana) ventana.opener = null; } catch { /* algunos navegadores no lo dejan cambiar */ }
   return ventana;
 }
 

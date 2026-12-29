@@ -70,6 +70,7 @@ const SubirNivel = lazy(importarSeguro(() => import('./editor/SubirNivel')));
 const MazoDefinitivo = lazy(importarSeguro(() => import('./admin/MazoDefinitivo')));
 const ExplorarOpciones = lazy(importarSeguro(() => import('./editor/ExplorarOpciones')));
 import { NOMBRE_CAR } from './datos/caracteristicas';
+import { abrirPestana } from '../../../lib/abrirPestana';
 
 const STORE_KEY = 'zazu_cartas_dnd_v1';
 const STEPS = ['Especie y trasfondo', 'Clase y subclase', 'Características', 'Conjuros', 'Equipo', 'Resumen', 'Arte de las cartas'];
@@ -650,7 +651,7 @@ export default function CartasDnd() {
   // Ficha A4 con el estilo del Taller, en una pestaña lista para guardar como PDF
   const exportarFicha = (detalle = false, pj = ch) => {
     // La pestaña se abre en el mismo clic (si no, el navegador la bloquea) y se llena cuando llega el código de la ficha
-    const w = window.open('', '_blank');
+    const w = abrirPestana('', '_blank');
     if (!w) { setNotice('Tu navegador bloqueó la ventana de la ficha. Permite ventanas emergentes para este sitio y vuelve a intentarlo.'); return; }
     w.document.write('<p style="font:italic 20px Georgia,serif;color:#6b5d73;padding:40px">Preparando la ficha…</p>');
     import('./exportar/fichaDnd')

@@ -1,3 +1,5 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\lib\boletaPrint.js
+import { abrirPestana } from "./abrirPestana";
 const ETIQUETAS_ENVIO = {
   delivery: "Delivery a domicilio",
   recojo_tienda: "Recojo en tienda",
@@ -10,7 +12,7 @@ const ETIQUETAS_ENVIO = {
  * comparte los estilos del sitio) para que la impresión salga limpia.
  */
 export function imprimirBoleta(pedido) {
-  const ventana = window.open("", "_blank", "width=650,height=850");
+  const ventana = abrirPestana("", "_blank", "width=650,height=850");
   if (!ventana) return;
 
   const filasItems = pedido.order_items

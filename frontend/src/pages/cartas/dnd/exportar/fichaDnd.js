@@ -8,6 +8,7 @@ import { dotesDelPersonaje, conjurosSinPreparar } from './resumen';
 import { baulTexto } from '../reglas/baul';
 import { mochilaTexto } from '../reglas/mochila';
 import { LIGA, faccionLiga, libroDe, librosUsadosTexto } from '../datos/liga';
+import { abrirPestana } from '../../../../lib/abrirPestana';
 
 
 const ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
@@ -245,7 +246,7 @@ export function fichaHtml(ch, opciones = {}) {
 
 // Abre la ficha en una pestaña nueva. Devuelve false si el navegador bloqueó la ventana.
 export function abrirFicha(ch, opciones = {}) {
-  const w = window.open('', '_blank');
+  const w = abrirPestana('', '_blank');
   if (!w) return false;
   w.document.open();
   w.document.write(fichaHtml(ch, opciones));
