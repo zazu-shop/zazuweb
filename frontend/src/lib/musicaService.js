@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabaseClient';
 import { agregarTemasPago, temasPagoCargados } from '../pages/cartas/comun/retro/musica8bit';
 
-let cache = null; let cacheEn = 0;
+let cache = null; let cacheEn = 0; let cacheDe = null;
 const oyentes = new Set();
 const avisar = () => oyentes.forEach((f) => f(cache));
 
@@ -22,6 +22,9 @@ export async function estadoMusica({ fresco = false } = {}) {
   return cache;
 }
 
+/** Lo que la cuenta oye fuera de una mesa (según el último estado conocido) */
+export const musicaDeLaCuenta = () => !!cache?.completa;
+
 /** Empieza la prueba gratis de 7 días (una por cuenta) */
 export async function probarMusica() {
   const { data, error } = await supabase.rpc('taller_probar_musica');
@@ -35,7 +38,10 @@ export function useMusicaCuenta(userId) {
   const [estado, setEstado] = useState(cache);
   useEffect(() => {
     oyentes.add(setEstado);
-    if (userId) estadoMusica().then(setEstado); else setEstado(null);
+    const otra = userId !== cacheDe; // cambió la cuenta (salir y entrar con otra): no usar lo guardado de la anterior
+    cacheDe = userId;
+    if (!userId) { cache = null; setEstado(null); return () => oyentes.delete(setEstado); }
+    estadoMusica({ fresco: otra }).then(setEstado);
     return () => oyentes.delete(setEstado);
   }, [userId]);
   return estado;

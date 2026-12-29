@@ -6,6 +6,7 @@ import { buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCalc';
 import { SPECIES } from '../../src/pages/cartas/dnd/datos/dndData';
 import { CLASSES } from '../../src/pages/cartas/dnd/datos/dndClases';
 import { avisosLiga } from '../../src/pages/cartas/dnd/datos/liga';
+import { puedeArmarAuto, armadoAuto } from '../../src/lib/tallerReglas';
 
 const COSTO = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const PRINCIPAL = { barbaro: 'FUE', bardo: 'CAR', clerigo: 'SAB', druida: 'SAB', explorador: 'DES', guerrero: 'FUE', monje: 'DES', paladin: 'FUE', picaro: 'DES', hechicero: 'CAR', brujo: 'CAR', mago: 'INT' };
@@ -42,5 +43,11 @@ export default function probar() {
     const { ch } = armarAutomatico({ speciesId: 'elfo', classId: 'mago', backgroundId: 'sabio', lineage: 'silvano', nombre: 'Lirael' });
     if (ch.backgroundId !== 'sabio' || ch.lineage !== 'silvano' || ch.name !== 'Lirael') fallo('elegidos', `${ch.backgroundId} ${ch.lineage} ${ch.name}`);
   }
+  total++;
+  const quien = [puedeArmarAuto(null, false), puedeArmarAuto({ armados: 0 }), puedeArmarAuto({ armados: 1, minutos: 300 }), puedeArmarAuto({ armados: 2, cupos_extra: 3 }), puedeArmarAuto({ armados: 9, pase_activo: true }), puedeArmarAuto({ armados: 2, admin: true }), puedeArmarAuto(null, true)];
+  if (quien.join() !== 'false,true,true,false,true,true,true') fallo('quién puede', `${quien.join()} (2 gratis por cuenta; sin límite con pase o admin; sin sesión no)`);
+  total++;
+  const q = [armadoAuto({ armados: 0 }).quedan, armadoAuto({ armados: 1 }).quedan, armadoAuto(null, false, true).quedan, armadoAuto({ armados: 5 }).quedan];
+  if (q.join() !== '2,1,2,0') fallo('cuántos quedan', q.join());
   return { nombre: 'Armar automáticamente', total, problemas };
 }

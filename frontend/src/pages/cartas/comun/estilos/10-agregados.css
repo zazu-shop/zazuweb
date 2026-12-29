@@ -1116,5 +1116,14 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zaa-stats b, .zaa-datos b { font-size: 18px; color: #f4efe0; }
 .zaa-stats span { font: 12px 'JetBrains Mono', monospace; color: #c9bfa6; }
 .zaa-error { margin: 0; color: #e07a6a; font-size: 13px; }
-.zaa-pie { display: flex; justify-content: flex-end; gap: 8px; }
+.zaa-pie { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
+.zaa-quedan { margin-right: auto; color: #c9bfa6; font-size: 13px; }
 @media (max-width: 560px) { .zaa-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .zaa-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Armar automático sin pase: tarjeta cerrada que lleva a Planes */
+.zmp-extra .zmp-extra-enlace { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6px; min-height: 200px; padding: 20px; color: var(--gold-2); text-align: center; text-decoration: none; opacity: .75; }
+.zmp-extra .zmp-extra-enlace:hover, .zmp-extra .zmp-extra-enlace:focus-visible { opacity: 1; }
+.zmp-extra .zmp-extra-enlace svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.zmp-extra .zmp-extra-enlace small { color: #c9bfa6; }
+.zaa-abrir.is-cerrado { text-decoration: none; opacity: .8; }
+@media (max-width: 560px) { .zmp-extra .zmp-extra-enlace { min-height: 150px; } }
+.zmp-dialogo-si-no { gap: 8px; }

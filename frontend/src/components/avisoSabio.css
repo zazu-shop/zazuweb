@@ -1,0 +1,7 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\components\avisoSabio.css */
+.zz-sabio { display: flex; gap: 12px; align-items: flex-start; margin: 16px 0; padding: 12px 14px; border: 1px dashed var(--zz-gold, #c9a227); border-radius: 12px; background: rgba(201, 162, 39, .06); color: inherit; }
+.zz-sabio__icono { flex: none; width: 28px; height: 28px; fill: var(--zz-gold, #c9a227); image-rendering: pixelated; }
+.zz-sabio b { display: block; margin-bottom: 2px; font-family: 'Cinzel', serif; color: var(--zz-gold-bright, #e8c468); }
+.zz-sabio p { margin: 0; line-height: 1.5; }
+.zz-sabio a { color: var(--zz-gold-bright, #e8c468); text-decoration: underline; text-underline-offset: 2px; }
+.zz-sabio.is-linea { display: block; margin: 8px 0; padding: 0; border: 0; background: none; font-size: 13px; opacity: .85; }

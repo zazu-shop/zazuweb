@@ -1,13 +1,11 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\admin\AdminVisitas.jsx
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
-import { useAuth } from "../../lib/AuthContext";
 import "./admin.css";
 
 const POR_PAGINA = 20;
 
 export default function AdminVisitas() {
-  const { logout } = useAuth();
   const [visitas, setVisitas] = useState([]);
   const [estado, setEstado] = useState("cargando");
   const [pagina, setPagina] = useState(1);

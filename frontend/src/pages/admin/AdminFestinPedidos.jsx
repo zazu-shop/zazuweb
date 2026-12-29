@@ -1,7 +1,8 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\admin\AdminFestinPedidos.jsx
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
-import { useAuth } from "../../lib/AuthContext";
+import { useDialogo } from "../../components/DialogoZazu";
 import { exportarPedidosFestinExcel } from "../../lib/festinExcel";
 import "./admin.css";
 import "./adminFestines.css";
@@ -24,8 +25,8 @@ function fechaCorta(iso) {
 }
 
 export default function AdminFestinPedidos() {
+  const { preguntar, avisar, dialogo } = useDialogo();
   const { id } = useParams();
-  const { logout } = useAuth();
   const [festin, setFestin] = useState(null);
   const [pedidos, setPedidos] = useState([]);
   const [estado, setEstado] = useState("cargando");
@@ -94,7 +95,7 @@ export default function AdminFestinPedidos() {
     if (nuevo === pedido.status) return;
     if (
       nuevo === "cancelado" &&
-      !confirm("Al cancelar, las piezas vuelven al stock y no se puede deshacer. ¿Continuar?")
+      !(await preguntar("Al cancelar, las piezas vuelven al stock y no se puede deshacer. ¿Continuar?", { si: "Cancelar pedido", no: "Volver", peligro: true }))
     )
       return;
 
@@ -103,7 +104,7 @@ export default function AdminFestinPedidos() {
       p_status: nuevo,
     });
     if (error) {
-      alert(error.message);
+      avisar(error.message);
       return;
     }
     setPedidos((prev) => prev.map((p) => (p.id === pedido.id ? { ...p, status: nuevo } : p)));
@@ -114,12 +115,13 @@ export default function AdminFestinPedidos() {
     try {
       exportarPedidosFestinExcel(festin, pedidos);
     } catch (err) {
-      alert("No se pudo generar el Excel: " + err.message);
+      avisar("No se pudo generar el Excel: " + err.message);
     }
   };
 
   return (
     <section className="section container">
+      {dialogo}
       <div className="zz-admin__header">
         <div>
           <p className="eyebrow">Pedidos del festín</p>
@@ -127,7 +129,6 @@ export default function AdminFestinPedidos() {
         </div>
         <div className="zz-admin__header-acciones">
           <Link to="/admin/festines" className="btn btn-ghost">← Festines</Link>
-          <button className="btn btn-ghost" onClick={logout}>Cerrar sesión</button>
         </div>
       </div>
 

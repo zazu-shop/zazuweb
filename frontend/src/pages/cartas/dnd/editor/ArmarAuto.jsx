@@ -14,13 +14,14 @@ const CLASES = Object.entries(CLASSES).filter(([id]) => id !== 'propia').sort(al
 const TRASFONDOS = Object.entries(BACKGROUNDS).sort(alfa);
 const firma = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
-export default function ArmarAuto({ ligaOn = false, onUsar, onCerrar }) {
+export default function ArmarAuto({ ligaOn = false, quedan = Infinity, onUsar, onCerrar }) {
   const [especie, setEspecie] = useState('humano');
   const [linaje, setLinaje] = useState('');
   const [clase, setClase] = useState('guerrero');
   const [trasfondo, setTrasfondo] = useState('');
   const [nombre, setNombre] = useState(() => nombreAlAzar());
   const [error, setError] = useState('');
+  const [usando, setUsando] = useState(false);
   const linajes = SPECIES[especie]?.lineages ? Object.entries(SPECIES[especie].lineages) : [];
 
   // Se arma de nuevo con cada cambio: así se ve cómo queda antes de usarlo
@@ -32,11 +33,13 @@ export default function ArmarAuto({ ligaOn = false, onUsar, onCerrar }) {
     } catch (e) { return { error: e.message }; }
   }, [especie, clase, trasfondo, linaje, nombre]);
 
-  const usar = () => {
+  const usar = async () => {
     if (!res?.ch) { setError(res?.error || 'No se pudo armar.'); return; }
     const ch = { ...res.ch, id: `pj_${Date.now()}`, isExample: false, dirty: true };
     if (ligaOn) ch.liga = { ...ch.liga, activa: true, temporada: LIGA.id };
-    onUsar(ch);
+    setUsando(true); setError('');
+    const fallo = await onUsar(ch); // devuelve el motivo si la cuenta ya no tiene armados
+    if (fallo) { setError(fallo); setUsando(false); }
   };
   const d = res?.d;
   const nombreDe = (lista, id) => lista.find((x) => x.id === id)?.name || id;
@@ -82,7 +85,7 @@ export default function ArmarAuto({ ligaOn = false, onUsar, onCerrar }) {
           <label className="zaa-nombre">Nombre
             <span>
               <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={40} />
-              <button type="button" className="zc-btn zc-btn-ghost" onClick={() => setNombre(nombreAlAzar())} title="Otro nombre al azar">🎲</button>
+              <button type="button" className="zc-btn zc-btn-ghost" onClick={() => setNombre(nombreAlAzar())} title="Otro nombre al azar">Otro</button>
             </span>
           </label>
         </div>
@@ -108,7 +111,8 @@ export default function ArmarAuto({ ligaOn = false, onUsar, onCerrar }) {
         {error && <p className="zaa-error" role="alert">{error}</p>}
         <div className="zaa-pie">
           <button type="button" className="zc-btn zc-btn-ghost" onClick={onCerrar}>Cancelar</button>
-          <button type="button" className="zc-btn zc-btn-gold" onClick={usar} disabled={!res?.ch}>Usar este personaje</button>
+          {Number.isFinite(quedan) && <small className="zaa-quedan">{quedan === 1 ? 'Te queda 1 armado gratis' : `Te quedan ${quedan} armados gratis`} · sin límite con el pase del mes</small>}
+          <button type="button" className="zc-btn zc-btn-gold" onClick={usar} disabled={!res?.ch || usando}>{usando ? 'Armando…' : 'Usar este personaje'}</button>
         </div>
       </div>
     </div>

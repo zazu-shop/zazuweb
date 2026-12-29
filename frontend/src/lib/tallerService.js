@@ -53,6 +53,17 @@ export async function canjearCodigo(codigo) {
   await estadoTaller({ fresco: true });
   return data;
 }
+/** Gasta uno de los 2 armados automáticos gratis (con pase o admin no gasta). Lanza un error con el motivo si no quedan. */
+export async function usarArmado() {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('taller_usar_armado');
+  if (error) {
+    if (/taller_usar_armado|PGRST202|42883/i.test(`${error.code} ${error.message}`) && !/TALLER_ARMADO/.test(error.message)) return null; // sin el SQL todavía: no se bloquea
+    throw new Error(String(error.message || 'No se pudo armar.').replace(/^TALLER_ARMADO:\s*/, ''));
+  }
+  await estadoTaller({ fresco: true });
+  return data;
+}
 /** Imprimir el mazo de un personaje: anota el uso gratis (3 personajes) o confirma el pase. true si se puede. */
 export async function registrarImpresion(personajeId) {
   if (!supabase || !personajeId) return false;

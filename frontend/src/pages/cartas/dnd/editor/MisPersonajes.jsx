@@ -8,6 +8,7 @@ import { SELLO_CLASE } from '../../comun/componentes/Carta';
 import { leerEstado } from '../mazo/estadoPartida';
 import { nivelPorXp } from '../reglas/baul';
 import { prestarMazo, prestamosDe, terminarPrestamo, quedarmePrestamo } from '../../../../lib/cartasService';
+import AvisoSabio from '../../../../components/AvisoSabio';
 
 const diasHasta = (h) => Math.max(0, Math.ceil((new Date(h).getTime() - Date.now()) / 86400000));
 const fechaCorta = (h) => new Date(h).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' });
@@ -88,7 +89,7 @@ const ORDENES = [['fecha', 'Recientes'], ['nombre', 'Nombre'], ['clase', 'Clase'
 const leerOrden = () => { try { return localStorage.getItem('zazu_mis_pj_orden') || 'fecha'; } catch { return 'fecha'; } };
 const alfa = (a, b) => String(a || '').localeCompare(String(b || ''), 'es', { sensitivity: 'base' });
 
-export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onArmarAuto = null, onFicha, onResumen, onImprimir, onEliminar, onPasarAlOriginal = null, esAdmin = false, onRecargar = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onArmarAuto = null, armado = null, onFicha, onResumen, onImprimir, onEliminar, onPasarAlOriginal = null, esAdmin = false, onRecargar = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
   const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
   const [pasar, setPasar] = useState(null); // versión narrativa que espera el segundo toque para pasar su progreso
   const [prestar, setPrestar] = useState(null); // admin: el personaje que va a prestar
@@ -150,6 +151,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
           {taller && !taller.admin && !taller.pase_activo && (
             <p className="zc-hint zmp-cupos">En la nube: <b>{Number(taller.personajes_nube) || 0} de {(Number(taller.cupos_base) || 5) + (Number(taller.cupos_extra) || 0)}</b> personajes. <Link to="/taller/planes">Más cupos o extras</Link></p>
           )}
+          {taller && !taller.admin && <AvisoSabio linea tema="mis personajes" />}
         </div>
         {club && <div className="zmp-club">{club}</div>}
       </header>
@@ -223,11 +225,18 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
           </button>
         </li>
         {onArmarAuto && (
-          <li className="zpg-carta zmp-extra">
-            <button onClick={onArmarAuto}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z" /></svg>
-              <b>Armar automático</b><small>eliges especie y clase, el resto lo hace el Taller</small>
-            </button>
+          <li className={`zpg-carta zmp-extra${armado?.puede ? '' : ' is-cerrado'}`}>
+            {armado?.puede ? (
+              <button onClick={onArmarAuto}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z" /></svg>
+                <b>Armar automático</b><small>eliges especie y clase, el resto lo hace el Taller{armado.ilimitado ? '' : ` · ${armado.quedan === 1 ? 'te queda 1 gratis' : `te quedan ${armado.quedan} gratis`}`}</small>
+              </button>
+            ) : (
+              <Link to={armado?.sesion ? '/taller/planes' : '/cuenta/login?volver=/bitacora/cartas'} className="zmp-extra-enlace">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                <b>Armar automático</b><small>{armado?.sesion ? 'ya usaste tus 2 gratis · sin límite con el pase del mes' : 'inicia sesión: 2 gratis por cuenta'}</small>
+              </Link>
+            )}
           </li>
         )}
         <li className="zpg-carta zmp-extra">

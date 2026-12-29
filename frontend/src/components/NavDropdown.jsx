@@ -1,5 +1,6 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\components\NavDropdown.jsx
 import { useState, useRef, useEffect } from "react";
-import { NavLink, Link } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { useWishlist } from "../lib/WishlistContext";
 import "./navDropdown.css";
 

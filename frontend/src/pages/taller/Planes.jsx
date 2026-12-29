@@ -10,6 +10,7 @@ import { precioTexto, horasTexto, CUPOS_GRATIS, MAZOS_GRATIS } from "../../lib/t
 import { useMusicaCuenta, probarMusica } from "../../lib/musicaService";
 import { TEMAS_MUSICA, TEMAS_LIBRES, AVANCES_MUSICA, avanceMusica, pararAvance, useAvanceMusica } from "../cartas/comun/retro/musica8bit";
 import "./planes.css";
+import AvisoSabio from "../../components/AvisoSabio";
 
 // Las muestras traen los datos de D&D (cartas de verdad): se cargan aparte
 const MuestrasTaller = lazy(() => import("./MuestrasTaller"));
@@ -19,6 +20,7 @@ const GRATIS = [
   `Guardar ${CUPOS_GRATIS} personajes en tu cuenta (mazo, sincronización y mesa en línea)`,
   `Imprimir el mazo de ${MAZOS_GRATIS} personajes, con los dibujos del Taller`,
   "Unirte a cualquier mesa con tu personaje",
+  "Armar automáticamente 2 personajes: eliges especie y clase y el Taller hace el resto",
   "Toda la música de 8 bits dentro de las mesas, y los temas básicos fuera de ellas",
 ];
 // La discografía: temas (sin contar variaciones), variaciones y leyendas de ópera
@@ -210,7 +212,7 @@ export default function Planes() {
             <p className="zz-planes__precio">{precioTexto(p.precio)}{p.tipo === "pase" && <small> por 30 días</small>}{p.tipo === "horas" && <small> · {precioTexto(Math.round((p.precio / (p.minutos / 60)) * 100) / 100)} la hora</small>}</p>
             <p>{p.detalle}</p>
             {p.tipo === "horas" && <ul><li>Paga solo quien crea la partida: tus amigos juegan gratis</li><li>5 jugadores incluidos; del 6.º al 8.º, +25 % por jugador</li><li>Se descuenta el tiempo de juego activo: el silencio no cuenta</li><li>{p.minutos <= 120 ? "Ideal para aventuras de una sesión, dificultad fácil a media" : "Para campañas con trama secreta y varias sesiones, dificultad media a difícil"}</li><li>Toda la música de 8 bits mientras te queden horas</li></ul>}
-            {p.tipo === "pase" && <ul><li>Modo narrativo hasta 30 horas en el mes, hasta 8 jugadores sin recargo</li><li>Extras para todos tus personajes</li><li>Personajes sin límite en tu cuenta</li><li>Toda la música de 8 bits, con las leyendas de ópera</li><li>Avisamos en tu cuenta antes de que venza</li></ul>}
+            {p.tipo === "pase" && <ul><li>Modo narrativo hasta 30 horas en el mes, hasta 8 jugadores sin recargo</li><li>Extras para todos tus personajes</li><li>Personajes sin límite en tu cuenta</li><li>Armar automáticamente personajes sin límite (gratis son 2 por cuenta)</li><li>Toda la música de 8 bits, con las leyendas de ópera</li><li>Avisamos en tu cuenta antes de que venza</li></ul>}
             {(p.tipo === "cupos" || p.tipo === "extras") && <ul><li>{p.tipo === "cupos" ? "Los lugares son tuyos para siempre" : "El pase queda en ese personaje para siempre"}</li><li>Abre toda la música de 8 bits en tu cuenta</li></ul>}
             {p.tipo === "extras" && (uid ? (
               sinExtras.length ? (
@@ -292,6 +294,7 @@ export default function Planes() {
           </form>
         )}
       </div>
+      <AvisoSabio planes={false} tema="los planes del Taller" />
       <p className="zz-planes__pie">Precios en soles. Pagos con Mercado Pago (tarjeta u otros medios que ofrezca). Lee los <Link to="/terminos">términos</Link>: el arte que subes debe ser tuyo o tener permiso.</p>
     </section>
   );

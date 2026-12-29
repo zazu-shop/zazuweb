@@ -1,7 +1,7 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\admin\AdminProductos.jsx
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
-import { useAuth } from "../../lib/AuthContext";
+import { useDialogo } from "../../components/DialogoZazu";
 import "./admin.css";
 
 const PRODUCTO_VACIO = {
@@ -23,7 +23,7 @@ const PRODUCTO_VACIO = {
 };
 
 export default function AdminProductos() {
-  const { logout } = useAuth();
+  const { preguntar, avisar, dialogo } = useDialogo();
   const [productos, setProductos] = useState([]);
   const [estado, setEstado] = useState("cargando");
   const [form, setForm] = useState(PRODUCTO_VACIO);
@@ -80,10 +80,10 @@ export default function AdminProductos() {
   };
 
   const handleEliminar = async (id) => {
-    if (!confirm("¿Eliminar este producto permanentemente? Si prefieres solo ocultarlo del Bazar sin perder el historial de pedidos, usa \"Marcar no disponible\" en vez de esto.")) return;
+    if (!(await preguntar("¿Eliminar este producto para siempre? Si solo quieres ocultarlo del Bazar sin perder el historial de pedidos, usa «Marcar no disponible».", { si: "Eliminar", peligro: true }))) return;
     const { error } = await supabase.from("products").delete().eq("id", id);
     if (!error) setProductos((prev) => prev.filter((p) => p.id !== id));
-    else alert("No se pudo eliminar: " + error.message);
+    else avisar("No se pudo eliminar: " + error.message);
   };
 
   const alternarDisponibilidad = async (producto) => {
@@ -140,6 +140,7 @@ export default function AdminProductos() {
 
   return (
     <section className="section container">
+      {dialogo}
       <div className="zz-admin__header">
         <div>
           <p className="eyebrow">Panel de administración</p>

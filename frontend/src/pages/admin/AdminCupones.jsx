@@ -1,14 +1,14 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\admin\AdminCupones.jsx
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
-import { useAuth } from "../../lib/AuthContext";
+import { useDialogo } from "../../components/DialogoZazu";
 import { descargarImagenCupon } from "../../lib/cuponImageGenerator";
 import "./admin.css";
 
 const CUPON_VACIO = { id: null, code: "", discount_percent: "", active: true, expires_at: "" };
 
 export default function AdminCupones() {
-  const { logout } = useAuth();
+  const { preguntar, avisar, dialogo } = useDialogo();
   const [cupones, setCupones] = useState([]);
   const [estado, setEstado] = useState("cargando");
   const [form, setForm] = useState(CUPON_VACIO);
@@ -52,9 +52,10 @@ export default function AdminCupones() {
   };
 
   const handleEliminar = async (id) => {
-    if (!confirm("¿Eliminar este cupón?")) return;
+    if (!(await preguntar("¿Eliminar este cupón?", { si: "Eliminar", peligro: true }))) return;
     const { error } = await supabase.from("coupons").delete().eq("id", id);
     if (!error) setCupones((prev) => prev.filter((c) => c.id !== id));
+    else avisar("No se pudo eliminar: " + error.message);
   };
 
   const handleSubmit = async (e) => {
@@ -98,6 +99,7 @@ export default function AdminCupones() {
 
   return (
     <section className="section container">
+      {dialogo}
       <div className="zz-admin__header">
         <div>
           <p className="eyebrow">Panel de administración</p>

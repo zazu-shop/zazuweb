@@ -3,7 +3,6 @@
 // los golpes del 20 y el 1 natural (solo en ataques) y cómo terminó un combate.
 import { temaMusica, golpesDeEventos, finalDeCombate, tieneTrono, MUSICA_DE_AMBIENTE } from '../../src/pages/cartas/mesa/musicaMesa';
 import { TEMAS_MUSICA, GOLPES_MUSICA, TEMAS_LIBRES, suplenteDe, AVANCES_MUSICA } from '../../src/pages/cartas/comun/retro/musica8bit';
-import { musicaPagada } from '../../src/lib/tallerReglas';
 import { CATALOGO_PAGO, TEMAS_LIBRES_EXTRA } from '../../src/pages/cartas/comun/retro/temasExtra';
 import { TEMAS_PAGO } from '../../api/_lib/musicaPago';
 import { crearHandlerMusica } from '../../api/musica';
@@ -56,9 +55,6 @@ export default async function probar() {
   igual('Suplentes: variación → su tema; bosque maldito → bosque; mina → subterráneo; traición → cripta',
     [suplenteDe('bosque~lluvia'), suplenteDe('bosque_maldito'), suplenteDe('mina'), suplenteDe('traicion')], ['bosque', 'bosque', 'subterraneo', 'cripta']);
   igual('La música automática de cada ambiente suena también gratis', Object.keys(AMBIENTES).map((k) => suplenteDe(MUSICA_DE_AMBIENTE[k] || 'pueblo')).filter((id) => !TEMAS_LIBRES.has(id)), []);
-  igual('Pago: nada, pase, horas, lugares extra, pase de un personaje, admin',
-    [musicaPagada(null), musicaPagada({ minutos: 0 }), musicaPagada({ pase_activo: true }), musicaPagada({ minutos: 30 }), musicaPagada({ cupos_extra: 3 }), musicaPagada({ pases: ['p1'] }), musicaPagada({ admin: true }), musicaPagada({ minutos: -20 })],
-    [false, false, true, true, true, true, true, false]);
   igual('Más de 80 temas (sin contar variaciones)', TEMAS_MUSICA.filter((t) => !t.base).length >= 80, true);
   igual('Golpes nuevos', ['tesoro', 'sube_nivel', 'misterio'].filter((g) => !GOLPES_MUSICA.includes(g)), []);
   // Leyendas (ópera)

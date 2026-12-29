@@ -11,6 +11,7 @@ import { useMusicaCuenta, probarMusica, cargarMusicaPago } from '../../../../lib
 import { ICONOS, PALETA } from '../../comun/retro/iconosMusica';
 import { SONIDOS, sonar } from '../../comun/retro/sonidos8bit';
 import { LIGA } from '../datos/liga';
+import AvisoSabio from '../../../../components/AvisoSabio';
 
 const NOMBRE_SONIDO = { tecla: 'Tecla', carta: 'Carta', dado: 'Dados', golpe: 'Golpe', curar: 'Curación', turno: 'Tu turno', aviso: 'Aviso', nivel: 'Subir de nivel', error: 'Error', paso: 'Paso',
   ataque: 'Ataque', fallo: 'Fallo', critico: 'Crítico', muerte: 'Caída', puerta: 'Puerta', ping: 'Señal', ilusion: 'Ilusión' };
@@ -167,6 +168,7 @@ export default function Mundo({ enMesa = false, liga = null, claseId = '' }) {
                   </button>
                 ) : cuentaMusica?.prueba_usada ? <p>Tu prueba gratis de 7 días ya terminó.</p> : null}
                 {errorPrueba && <p className="zmu-error" role="alert">{errorPrueba}</p>}
+                <AvisoSabio linea tema="la música de 8 bits" />
               </div>
             )}
             {completa && diasPrueba > 0 && !enMesa && (

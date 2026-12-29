@@ -14,6 +14,7 @@ import { useTaller, textoError, esFaltaDeSaldo } from '../../../lib/tallerServic
 import { horasTexto } from '../../../lib/tallerReglas';
 import '../comun/estilos/11-mesa.css';
 import '../comun/estilos/13-rpg.css';
+import AvisoSabio from '../../../components/AvisoSabio';
 
 const RECIENTE = 'zazu_mesa_reciente';
 export const leerReciente = () => { try { return JSON.parse(localStorage.getItem(RECIENTE)); } catch { return null; } };
@@ -164,6 +165,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
                   <h3>Modo narrativo</h3>
                   <p className="zmesa-ayuda">La IA hace de DM: narra, interpreta a los PNJ y pide las tiradas, y tú juegas con tu personaje. Paga solo quien crea la partida; los demás entran gratis.</p>
                   <Link className="zmesa-btn is-oro" to="/taller/planes">Ver planes · desde S/ 20 por 2 horas</Link>
+                  <AvisoSabio linea planes={false} tema="el modo narrativo" />
                 </div>
               )}
               {!ia.habilitado && esAdmin && ia.motivo && ia.motivo !== 'sin_saldo' && (

@@ -1,7 +1,8 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\admin\AdminFestines.jsx
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
-import { useAuth } from "../../lib/AuthContext";
+import { useDialogo } from "../../components/DialogoZazu";
 import "./admin.css";
 import "./adminFestines.css";
 
@@ -28,7 +29,7 @@ function slugify(texto) {
 }
 
 export default function AdminFestines() {
-  const { logout } = useAuth();
+  const { preguntar, avisar, dialogo } = useDialogo();
   const [festines, setFestines] = useState([]);
   const [estado, setEstado] = useState("cargando");
   const [form, setForm] = useState(FESTIN_VACIO);
@@ -131,14 +132,15 @@ export default function AdminFestines() {
 
   const eliminar = async (festin) => {
     if (
-      !confirm(
-        `¿Eliminar «${festin.title}»? También se borrarán sus platos y TODOS sus pedidos. Si solo quieres cerrarlo, usa «Ocultar».`
-      )
+      !(await preguntar(
+        `¿Eliminar «${festin.title}»? También se borrarán sus platos y todos sus pedidos. Si solo quieres cerrarlo, usa «Ocultar».`,
+        { si: "Eliminar", peligro: true }
+      ))
     )
       return;
     const { error } = await supabase.from("feasts").delete().eq("id", festin.id);
     if (error) {
-      alert("No se pudo eliminar: " + error.message);
+      avisar("No se pudo eliminar: " + error.message);
       return;
     }
     if (festinAbierto?.id === festin.id) setFestinAbierto(null);
@@ -210,7 +212,7 @@ export default function AdminFestines() {
   };
 
   const eliminarItem = async (item) => {
-    if (!confirm(`¿Quitar «${item.name}»? Los pedidos que ya lo incluyen conservan su registro.`)) return;
+    if (!(await preguntar(`¿Quitar «${item.name}»? Los pedidos que ya lo incluyen conservan su registro.`, { si: "Quitar", peligro: true }))) return;
     const { error } = await supabase.from("feast_items").delete().eq("id", item.id);
     if (error) setErrorItems(error.message);
     else cargarItems(festinAbierto.id);
@@ -218,6 +220,7 @@ export default function AdminFestines() {
 
   return (
     <section className="section container">
+      {dialogo}
       <div className="zz-admin__header">
         <div>
           <p className="eyebrow">Panel de administración</p>

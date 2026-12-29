@@ -1,7 +1,7 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\admin\AdminPedidos.jsx
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
-import { useAuth } from "../../lib/AuthContext";
 import "./admin.css";
 
 const ESTADOS = [
@@ -12,7 +12,6 @@ const ESTADOS = [
 ];
 
 export default function AdminPedidos() {
-  const { logout } = useAuth();
   const [pedidos, setPedidos] = useState([]);
   const [estado, setEstado] = useState("cargando"); // cargando | listo | error
 

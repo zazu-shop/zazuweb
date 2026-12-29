@@ -271,7 +271,6 @@ let completa = false;
 /** Con algo pagado del Taller suenan todos los temas; sin pago, los básicos (y los cerrados, como su básico) */
 export function musicaCompleta(on) { if (completa === !!on) return; completa = !!on; aplicar(); avisar(); }
 export const hayMusicaCompleta = () => completa;
-export const temaLibre = (id) => completa || TEMAS_LIBRES.has(id);
 // Suena el pedido si está abierto y sus notas ya llegaron; si no, su básico
 const resolver = (id) => (!id || !CATALOGO[id] ? null : completa && TEMAS[id] ? id : suplenteDe(id));
 
@@ -377,7 +376,6 @@ export const AVANCES_MUSICA = Object.entries(AVANCES).map(([id, t]) => ({ id, no
 export function musicaLibre(on) { libre = !!on; if (!on) pedido = null; aplicar(); }
 // El tema pedido (aunque, sin pago, suene su básico)
 export const temaSonando = () => (sonando ? pedido : null);
-export const temaRealSonando = () => (sonando ? sonando.id : null);
 
 // Preferencias de este navegador: música sí o no y volumen (0 a 1)
 export const prefMusica = () => pref;

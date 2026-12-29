@@ -11,6 +11,7 @@ import { SENALES, ORDEN_SENALES } from './senalesMesa';
 import IconoPixel from '../comun/componentes/IconoPixel';
 import '../comun/retro/retro'; // pone data-retro en la página: el manual se ve como la pantalla de quien lo abre
 import './manualMesa.css';
+import AvisoSabio from '../../../components/AvisoSabio';
 
 // ------------------------------------------------------------ piezas de pixel art
 const HEROES = {
@@ -908,6 +909,7 @@ export default function ManualMesa() {
             <li>En combate, lee <b>Tu turno en combate</b> y <b>Las acciones</b>. Lo demás se aprende jugando.</li>
             <li>Si te pierdes, pregunta. Nadie nació sabiendo qué es una salvación de Constitución.</li>
           </ol>
+          <AvisoSabio tema="la mesa y los planes del Taller" />
         </Capitulo>
 
         <Capitulo id="jugador">
@@ -1187,7 +1189,8 @@ export default function ManualMesa() {
             <dt>Hito</dt><dd>Un paso de la trama secreta del DM. Al cumplirlo, el grupo gana experiencia.</dd>
             <dt>Llevar la mesa</dt><dd>En el modo narrativo, el navegador que llama al DM y arma las escenas: el de quien creó la partida, o el de otro jugador si no está.</dd>
             <dt>Leyendas</dt><dd>Temas de música tipo ópera para enemigos legendarios. El DM los pone en <b>Música › En combate</b>.</dd>
-            <dt>Armar automático</dt><dd>En <b>Mis personajes</b> o en el primer paso del editor: eliges especie y clase y el Taller arma un personaje de nivel 1 completo con las reglas 2024. Después lo cambias como quieras.</dd>
+            <dt>Funciones de pago</dt><dd>El modo narrativo con DM, la música completa fuera de las mesas, el armado automático (después de los 2 gratis), el pixel art y los lugares extra se abren con los planes del Taller. Para cualquier consulta, escribe al <b>Sabio de la página</b>.</dd>
+            <dt>Armar automático</dt><dd>Cada cuenta tiene 2 gratis; con el pase del mes, sin límite. En <b>Mis personajes</b> o en el primer paso del editor: eliges especie y clase y el Taller arma un personaje de nivel 1 completo con las reglas 2024. Después lo cambias como quieras.</dd>
             <dt>Personaje prestado</dt><dd>Una copia que te presta el club por 7 días: lo juegas y lo subes de nivel, pero su especie, clase y trasfondo no cambian. Al vencer se borra; antes puedes quedártelo con <b>Quedármelo</b> (menú ⋯) si tienes un lugar libre.</dd>
             <dt>Grupo separado</dt><dd>Cuando una parte del grupo va a otro lugar: cada parte tiene su mapa y el DM narra a cada una.</dd>
             <dt>Escenario</dt><dd>Un capítulo de la campaña. Cada uno tiene sus <b>lugares</b> (los mapas).</dd>

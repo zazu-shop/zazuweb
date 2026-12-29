@@ -2,7 +2,6 @@
 // Carta de un participante en la mesa: arte (o el ícono de su clase o criatura), iniciativa, CA, estados,
 // barra de vida y PG. Los jugadores ven la salud de los NPD en palabras; el DM ve los números.
 import Retrato from './retrato';
-import { ICONOS } from './npdGenericos';
 import { pctSalud } from './reglasMesa';
 
 const ABREV = {

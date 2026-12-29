@@ -33,9 +33,13 @@ export function quePuede(estado = {}, personajeId = '', origenId = '') {
   };
 }
 
-/** Música de 8 bits completa (todos los temas y sus variaciones): con cualquier cosa pagada del Taller que siga
- *  vigente (pase del mes, horas, lugares extra o pases de extras de un personaje). Sin eso, los temas básicos. */
-export function musicaPagada(estado = null) {
-  if (!estado) return false;
-  return !!(estado.admin || estado.pase_activo || Number(estado.minutos) > 0 || Number(estado.cupos_extra) > 0 || (estado.pases || []).length > 0);
+/** «Armar automáticamente» un personaje: 2 veces gratis por cuenta (la base lleva la cuenta, ver
+ *  supabase/migrations_armado.sql); sin límite con el pase del mes o siendo admin. Sin sesión no se puede. */
+export const ARMADOS_GRATIS = 2;
+export function armadoAuto(estado = null, esAdmin = false, conSesion = !!estado) {
+  const ilimitado = !!(esAdmin || estado?.admin || estado?.pase_activo);
+  // Con sesión pero sin estado todavía (cargando): se muestra abierto y la base decide al usarlo
+  const quedan = ilimitado ? Infinity : !conSesion ? 0 : Math.max(0, ARMADOS_GRATIS - (Number(estado?.armados) || 0));
+  return { ilimitado, quedan, puede: ilimitado || quedan > 0, sesion: !!(conSesion || esAdmin) };
 }
+export const puedeArmarAuto = (estado = null, esAdmin = false) => armadoAuto(estado, esAdmin).puede;

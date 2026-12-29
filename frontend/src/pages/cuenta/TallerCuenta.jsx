@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTaller, historialTaller, renovarPase, estadoTaller, codigoDePedido } from "../../lib/tallerService";
 import { horasTexto, precioTexto, CUPOS_GRATIS } from "../../lib/tallerReglas";
+import AvisoSabio from "../../components/AvisoSabio";
 
 const fecha = (x) => (x ? new Date(x).toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" }) : "");
 const TIPO = { compra: "Compra", regalo: "Regalo", canje: "Canje", reembolso: "Reembolso" };
@@ -28,6 +29,7 @@ export default function TallerCuenta({ userId }) {
         <div><p className="eyebrow">Taller de cartas</p><h2>Tu saldo</h2></div>
         <Link to="/taller/planes" className="btn btn-ghost">Ver planes</Link>
       </div>
+      {!estado.admin && <AvisoSabio linea planes={false} tema="mi saldo del Taller" />}
       {estado.admin ? <p>Cuenta de administrador: todo libre.</p> : (
         <ul className="zz-cuenta__taller-saldo">
           <li><small>Modo narrativo</small><b>{horasTexto(estado.minutos)}</b>{estado.pase_activo && <span>+ {horasTexto(estado.pase_min_restantes)} del pase</span>}</li>

@@ -36,7 +36,7 @@ import { vectorArt, dibujo, esVectorial, valorVectorial, CATALOGO } from '../com
 import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo, leerPartida, guardarPartida } from '../../../lib/cartasService';
-import { useTaller, registrarImpresion, esFaltaDeCupo, textoError, comprar } from '../../../lib/tallerService';
+import { useTaller, usarArmado, registrarImpresion, esFaltaDeCupo, textoError, comprar } from '../../../lib/tallerService';
 import { quePuede, MAZOS_GRATIS } from '../../../lib/tallerReglas';
 import { IDIOMAS_ESTANDAR, IDIOMAS_RAROS, IDIOMAS_WOW, IDIOMAS_FAERUN, SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, ORIGEN_EN_MEJORA, TIPOS_ADEPTO, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
 import { buildDeck, fill, slug, masteryOptions, newCharacter, fmt, masteryCount, masteredIds, duplicatedCustoms } from './reglas/dndCalc';
@@ -50,6 +50,7 @@ import SelectorPuntos, { ARRAY_ESTANDAR, COSTO_PUNTOS } from './editor/SelectorP
 import CabeceraFija from './editor/CabeceraFija';
 import MisPersonajes from './editor/MisPersonajes';
 import ArmarAuto from './editor/ArmarAuto';
+import { armadoAuto, ARMADOS_GRATIS } from '../../../lib/tallerReglas';
 import { publicoDePj } from '../mesa/reglasMesa';
 import CargandoCartas from '../comun/componentes/CargandoCartas';
 import { importarSeguro } from '../comun/cargaSegura';
@@ -189,8 +190,11 @@ export default function CartasDnd() {
   const [inicio, setInicio] = useState(() => new URLSearchParams(window.location.search).get('mazo') !== '1' && hayPersonajes(store.characters));
   const [forzarEditor, setForzarEditor] = useState(false); // tocó «Nuevo personaje» sin tener otros: mostrar el editor
   const [listaLista, setListaLista] = useState(false); // ya llegaron los personajes de la cuenta (o no hay cuenta)
-  const [recargarNube, setRecargarNube] = useState(0);
-  const [armarAbierto, setArmarAbierto] = useState(false); // ventana «Armar automáticamente» // volver a traer los personajes (tras quedarse un préstamo)
+  const [recargarNube, setRecargarNube] = useState(0); // volver a traer los personajes (tras quedarse un préstamo)
+  const [armarAbierto, setArmarAbierto] = useState(false); // ventana «Armar automáticamente»
+  const [pregunta, setPregunta] = useState(null); // confirmación con la estética de la página (en vez de window.confirm)
+  const preguntar = (texto, si = 'Reemplazar') => new Promise((resolve) => setPregunta({ texto, si, resolve }));
+  const responder = (ok) => { pregunta?.resolve(ok); setPregunta(null); };
   const inicioVisto = useRef(inicio); // ya se mostró: al llegar la lista no se vuelve a abrir encima de lo que estés haciendo
   const volverAlInicio = useRef(false); // si jugaste desde el inicio, al cerrar el modo mazo vuelves ahí
   useEffect(() => {
@@ -200,6 +204,8 @@ export default function CartasDnd() {
   // Lo que es de pago en el Taller (ver lib/tallerReglas.js). Sin cuenta: lo gratis. Con cuenta pero sin el SQL de
   // cobros (la base no responde el estado): no se frena nada.
   const taller = useTaller(userId);
+  const armado = armadoAuto(taller, esAdmin, !!userId); // «Armar automáticamente»: 2 gratis por cuenta; sin límite con pase o admin
+  const armarLibre = armado.puede;
   const [pedirPase, setPedirPase] = useState(null); // { texto, extras }: aviso con el enlace a los planes
 
   const ch = store.characters.find((c) => c.id === store.currentId) || store.characters[0];
@@ -818,16 +824,16 @@ export default function CartasDnd() {
       setNotice('No se pudo traer eso de la biblioteca. Prueba de nuevo.');
     }
   };
-  const reemplazaPropia = (actual, nuevoId, que) => !actual?.name || actual.bib?.id === nuevoId || !((actual.rasgos || []).length)
-    || window.confirm(`Tu ${que} propia «${actual.name}» se reemplaza. ¿Seguir?`);
-  const usarClaseClub = (x) => {
+  const reemplazaPropia = async (actual, nuevoId, que) => !actual?.name || actual.bib?.id === nuevoId || !((actual.rasgos || []).length)
+    || preguntar(`Tu ${que} propia «${actual.name}» se reemplaza. ¿Seguir?`);
+  const usarClaseClub = async (x) => {
     if (ch.clasePropia?.bib?.id === x.id) { update({ classId: 'propia', spells: [], subclassId: '' }); return; }
-    if (!reemplazaPropia(ch.clasePropia, x.id, 'clase')) return;
+    if (!(await reemplazaPropia(ch.clasePropia, x.id, 'clase'))) return;
     traerDelClub(x.id, (item) => update({ classId: 'propia', spells: [], subclassId: '', clasePropia: TIPO_CLASE.importar(item) }));
   };
-  const usarEspecieClub = (x) => {
+  const usarEspecieClub = async (x) => {
     if (ch.especiePropia?.bib?.id === x.id) { update({ speciesId: 'propia' }); return; }
-    if (!reemplazaPropia(ch.especiePropia, x.id, 'especie')) return;
+    if (!(await reemplazaPropia(ch.especiePropia, x.id, 'especie'))) return;
     traerDelClub(x.id, (item) => update({ speciesId: 'propia', especiePropia: TIPO_ESPECIE.importar(item) }));
   };
   // Subclase del club para una clase de la multiclase (se guarda dentro de esa entrada como subPropia)
@@ -1115,6 +1121,7 @@ export default function CartasDnd() {
           onNuevo={() => { createCharacter(); setInicio(false); }}
           onPregenerados={() => setPregenAbierta(true)}
           onArmarAuto={() => setArmarAbierto(true)}
+          armado={armado}
           onMesa={() => setEntrarMesa('')}
           onElegir={(id) => cambiarA(id)}
           onMesaCon={(id) => { cambiarA(id); setEntrarMesa(entrarMesa || ''); }}
@@ -1148,7 +1155,11 @@ export default function CartasDnd() {
 
             {step === 0 && <PanelLibros ch={ch} d={d} update={update} userId={userId} esAdmin={!!esAdmin} />}
             {step === 0 && <PanelLiga ch={ch} d={d} metodo={metodo} update={update} />}
-            {step === 0 && !ch.prestamo && <p className="zxo-fila"><button type="button" className="zc-btn zc-btn-gold zaa-abrir" onClick={() => setArmarAbierto(true)}>✦ Armar automáticamente</button> <small className="zc-hint">eliges especie y clase y el Taller arma el resto (nivel 1)</small></p>}
+            {step === 0 && !ch.prestamo && (armarLibre
+              ? <p className="zxo-fila"><button type="button" className="zc-btn zc-btn-gold zaa-abrir" onClick={() => setArmarAbierto(true)}>✦ Armar automáticamente</button> <small className="zc-hint">eliges especie y clase y el Taller arma el resto (nivel 1){armado.ilimitado ? '' : ` · ${armado.quedan === 1 ? 'te queda 1 gratis' : `te quedan ${armado.quedan} gratis`}`}</small></p>
+              : armado.sesion
+                ? <p className="zxo-fila"><Link className="zc-btn zc-btn-ghost zaa-abrir is-cerrado" to="/taller/planes">✦ Armar automáticamente · con pase</Link> <small className="zc-hint">ya usaste tus {ARMADOS_GRATIS} armados gratis; con el pase del mes son sin límite</small></p>
+                : <p className="zxo-fila"><Link className="zc-btn zc-btn-ghost zaa-abrir is-cerrado" to="/cuenta/login?volver=/bitacora/cartas">✦ Armar automáticamente</Link> <small className="zc-hint">inicia sesión: cada cuenta tiene {ARMADOS_GRATIS} armados gratis</small></p>)}
             {step === 0 && <p className="zxo-fila"><button type="button" className="zc-link zxo-abrir" onClick={() => setExplorar('especie')}>ⓘ ¿Qué da cada especie y sus linajes?</button></p>}
             {step === 0 && (
               <div className="zc-choice-grid">
@@ -1157,7 +1168,7 @@ export default function CartasDnd() {
                   const enlazada = id === 'propia' && ch.especiePropia?.bib && especiesClub.some((x) => x.id === ch.especiePropia.bib.id);
                   if (enlazada) {
                     return (
-                      <button key={id} className="zc-choice" onClick={() => { if (window.confirm(`Tu especie «${s.name}» del club se reemplaza por una en blanco. ¿Seguir?`)) update({ speciesId: 'propia', especiePropia: { ...ESPECIE_PROPIA_VACIA } }); }}>
+                      <button key={id} className="zc-choice" onClick={async () => { if (await preguntar(`Tu especie «${s.name}» del club se reemplaza por una en blanco. ¿Seguir?`)) update({ speciesId: 'propia', especiePropia: { ...ESPECIE_PROPIA_VACIA } }); }}>
                         <b>Escribir otra especie</b><small className="zc-muted">De un libro que aún no está en la biblioteca</small>
                       </button>
                     );
@@ -1457,7 +1468,7 @@ export default function CartasDnd() {
                     const enlazada = id === 'propia' && ch.clasePropia?.bib && clasesClub.some((x) => x.id === ch.clasePropia.bib.id);
                     if (enlazada) {
                       return (
-                        <button key={id} className="zc-choice" onClick={() => { if (window.confirm(`Tu clase «${c.name}» del club se reemplaza por una en blanco. ¿Seguir?`)) update({ classId: 'propia', spells: [], subclassId: '', clasePropia: { ...CLASE_PROPIA_VACIA } }); }}>
+                        <button key={id} className="zc-choice" onClick={async () => { if (await preguntar(`Tu clase «${c.name}» del club se reemplaza por una en blanco. ¿Seguir?`)) update({ classId: 'propia', spells: [], subclassId: '', clasePropia: { ...CLASE_PROPIA_VACIA } }); }}>
                           <b>Escribir otra clase</b><small className="zc-muted">De un libro que aún no está en la biblioteca</small>
                         </button>
                       );
@@ -2988,9 +2999,22 @@ export default function CartasDnd() {
             setInicio(false); setStep(paso); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50);
           }} /></Suspense>
       )}
-      {armarAbierto && (
-        <ArmarAuto ligaOn={ligaOn} onCerrar={() => setArmarAbierto(false)}
-          onUsar={(nuevo) => {
+      {pregunta && (
+        <div className="zmp-dialogo" role="alertdialog" aria-modal="true" aria-label={pregunta.texto}
+          onClick={(e) => { if (e.target === e.currentTarget) responder(false); }} onKeyDown={(e) => { if (e.key === 'Escape') responder(false); }}>
+          <div className="zmp-dialogo-caja">
+            <p>{pregunta.texto}</p>
+            <div className="zmp-dialogo-pie zmp-dialogo-si-no">
+              <button type="button" className="zc-btn zc-btn-ghost" onClick={() => responder(false)} autoFocus>Cancelar</button>
+              <button type="button" className="zc-btn" onClick={() => responder(true)}>{pregunta.si}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {armarAbierto && armarLibre && (
+        <ArmarAuto ligaOn={ligaOn} quedan={armado.quedan} onCerrar={() => setArmarAbierto(false)}
+          onUsar={async (nuevo) => {
+            if (!armado.ilimitado) { try { await usarArmado(); } catch (e) { return e.message; } }
             editarAlCambiar.current = true;
             setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !(c.isExample && !c.dirty) && !vacio(c)), nuevo], currentId: nuevo.id }));
             setArmarAbierto(false); setStep(0); setInicio(false); setForzarEditor(true);

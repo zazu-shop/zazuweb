@@ -61,7 +61,7 @@ import { descubrimientos } from './pasiva';
 import { nuevaDuracion, ponerDuracion, quitarDuracion, avanzarDuraciones, textoDuracion } from './duraciones';
 import PanelDmIa from './dmIa/PanelDmIa';
 import { useAuth } from '../../../lib/AuthContext';
-import { cargarMusicaPago } from '../../../lib/musicaService';
+import { cargarMusicaPago, musicaDeLaCuenta } from '../../../lib/musicaService';
 import { useDmIa } from './dmIa/useDmIa';
 import useSuplente from './dmIa/useSuplente';
 import { estadoDmIa } from './dmIa/clienteDmIa';
@@ -1816,7 +1816,11 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
 
   // En las mesas suena toda la música, para todos: las partituras de pago se piden al servidor una vez (con el
   // permiso de esta mesa) y mientras llegan suena el básico más parecido
-  useEffect(() => { musicaCompleta(true); if (uid) cargarMusicaPago({ mesa: mesaId }); }, [uid, mesaId]);
+  useEffect(() => {
+    musicaCompleta(true);
+    if (uid) cargarMusicaPago({ mesa: mesaId });
+    return () => musicaCompleta(musicaDeLaCuenta()); // al salir de la mesa, vuelve a lo que oye la cuenta
+  }, [uid, mesaId]);
 
   // Duraciones: al cambiar el turno, el DM descuenta lo que toca, quita lo que venció y tira (o pide) las
   // salvaciones «al final de cada uno de sus turnos». Solo corre en la pantalla del DM.
