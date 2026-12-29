@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\index.css */
 @import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,500;1,500;0,600&family=EB+Garamond:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Pirata+One&display=swap");
 @import "./styles/variables.css";
 
@@ -90,6 +91,12 @@ h1, h2, h3 {
 .section {
   padding: var(--space-xl) 0;
   position: relative;
+}
+/* .section va después de .container y su «padding» le quitaba los márgenes laterales: en celular el texto
+   quedaba pegado al borde en todas las páginas con «section container». */
+.section.container {
+  padding-left: var(--space-md);
+  padding-right: var(--space-md);
 }
 
 /* ---- Botones ---- */

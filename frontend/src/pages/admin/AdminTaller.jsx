@@ -117,7 +117,7 @@ export default function AdminTaller() {
             <option value="no">Volver a la demo</option>
           </select>
         </label>
-        <button className="btn btn-primary" disabled={ocupado}>{ocupado ? "Guardando…" : "Aplicar"}</button>
+        <button className="btn" disabled={ocupado}>{ocupado ? "Guardando…" : "Aplicar"}</button>
       </form>
       <p className="zz-admin__tabla-dim" style={{ fontSize: "0.8rem" }}>Un número negativo quita (por ejemplo, para corregir un error). Cada regalo queda en el historial de la cuenta.</p>
       {error && <p className="zz-form__status zz-form__status--error">{error}</p>}

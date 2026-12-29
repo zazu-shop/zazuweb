@@ -126,3 +126,13 @@
   .zlt-carr.is-gente .zlt-carr-pista { grid-auto-columns: 62%; }
   .zlt-carr.is-religiones .zlt-carr-pista, .zlt-carr.is-baneos .zlt-carr-pista { grid-auto-columns: 86%; }
 }
+
+/* La temporada: todo el texto a la izquierda y el mapa completo a la derecha */
+.zlt-con-mapa { grid-template-columns: minmax(0, 1.25fr) minmax(260px, 1fr); align-items: start; gap: 6px 32px; }
+.zlt-mapa-col { margin: 0; }
+.zlt-con-mapa .zlt-mapa { width: 100%; max-width: none; margin: 4px 0 0; }
+.zlt-mapa-col figcaption { margin-top: 6px; text-align: center; font: 600 12px 'Cinzel', serif; letter-spacing: .12em; color: var(--zlt-tenue); }
+@media (max-width: 820px) {
+  .zlt-con-mapa { grid-template-columns: 1fr; }
+  .zlt-con-mapa .zlt-mapa { max-width: 440px; margin: 10px auto 0; }
+}

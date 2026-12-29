@@ -23,7 +23,7 @@ export function useDialogo() {
         <p>{d.texto}</p>
         <div className="zz-dialogo__botones">
           {d.no && <button type="button" className="btn btn-ghost" onClick={() => cerrar(false)} autoFocus>{d.no}</button>}
-          <button type="button" className={`btn ${d.peligro ? "zz-dialogo__peligro" : "btn-primary"}`} onClick={() => cerrar(true)} autoFocus={!d.no}>{d.si}</button>
+          <button type="button" className={`btn${d.peligro ? " zz-dialogo__peligro" : ""}`} onClick={() => cerrar(true)} autoFocus={!d.no}>{d.si}</button>
         </div>
       </div>
     </div>

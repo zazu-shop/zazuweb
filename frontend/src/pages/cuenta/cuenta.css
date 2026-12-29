@@ -3,11 +3,6 @@
   max-width: 960px;
 }
 
-.section.zz-cuenta {
-  padding-left: var(--space-md);
-  padding-right: var(--space-md);
-}
-
 .zz-cuenta--angosta {
   max-width: 640px;
 }

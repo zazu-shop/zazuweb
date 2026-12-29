@@ -103,17 +103,19 @@ export default function TemporadaLiga() {
       <main className="zlt-cuerpo zlt-ancho">
         <section id="temporada" className="zlt-sec">
           <h2>La temporada</h2>
-          <div className="zlt-dos">
+          {/* Todo el texto a la izquierda; el mapa entero a la derecha */}
+          <div className="zlt-dos zlt-con-mapa">
             <div>
               <h4>Sinopsis</h4>{LIGA.historia.sinopsis.map((t) => <p key={t}>{t}</p>)}
               <h4>La campaña</h4>{LIGA.historia.campana.map((t) => <p key={t}>{t}</p>)}
               {LIGA.premisa && (<><h4>Inspiración</h4><p>{LIGA.premisa.inspiracion}</p><p><b>{LIGA.premisa.mision}</b></p><p className="zlt-tenue">{LIGA.premisa.ambientacion}</p></>)}
-            </div>
-            <div>
               <h4>{LIGA.mundo}</h4>{LIGA.historia.mundo.map((t) => <p key={t}>{t}</p>)}
               <ul className="zlt-lista">{LIGA.facciones.map((x) => <li key={x.id}><a href={`#faccion-${x.id}`} onClick={() => elegir(x.id)}><b>{x.name}</b></a>{x.ubicacion ? `, en ${x.ubicacion}` : ''}.</li>)}</ul>
-              <img className="zlt-mapa" src={FONDO_MAPA} alt={`Mapa de ${LIGA.mundo}`} loading="lazy" />
             </div>
+            <figure className="zlt-mapa-col">
+              <img className="zlt-mapa" src={FONDO_MAPA} alt={`Mapa de ${LIGA.mundo}`} loading="lazy" />
+              <figcaption>{LIGA.mundo}</figcaption>
+            </figure>
           </div>
         </section>
 

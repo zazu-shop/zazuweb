@@ -2,7 +2,7 @@
 .zz-dialogo { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; background: rgba(5, 3, 8, .72); backdrop-filter: blur(3px); }
 .zz-dialogo__caja { width: min(460px, 100%); padding: 20px 22px; border: 1px solid var(--zz-gold, #c9a227); border-radius: 14px; background: #15101c; color: #ece3cc; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
 .zz-dialogo__caja.is-peligro { border-color: #b91c1c; }
-.zz-dialogo__caja p { margin: 0 0 16px; font-size: 16px; line-height: 1.5; }
+.zz-dialogo__caja p { margin: 0 0 16px; font-size: 16px; line-height: 1.5; color: #ece3cc; }
 .zz-dialogo__botones { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.zz-dialogo__peligro { background: #b91c1c; color: #fff; border: 0; }
-.zz-dialogo__peligro:hover, .zz-dialogo__peligro:focus-visible { background: #dc2626; }
+.zz-dialogo .btn.zz-dialogo__peligro { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.zz-dialogo .btn.zz-dialogo__peligro:hover, .zz-dialogo .btn.zz-dialogo__peligro:focus-visible { background: #dc2626; border-color: #dc2626; color: #fff; }

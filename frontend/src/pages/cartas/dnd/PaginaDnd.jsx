@@ -3005,7 +3005,7 @@ export default function CartasDnd() {
           onClick={(e) => { if (e.target === e.currentTarget) responder(false); }} onKeyDown={(e) => { if (e.key === 'Escape') responder(false); }}>
           <div className="zmp-dialogo-caja">
             <p>{pregunta.texto}</p>
-            <div className="zmp-dialogo-pie zmp-dialogo-si-no">
+            <div className="zmp-dialogo-pie">
               <button type="button" className="zc-btn zc-btn-ghost" onClick={() => responder(false)} autoFocus>Cancelar</button>
               <button type="button" className="zc-btn" onClick={() => responder(true)}>{pregunta.si}</button>
             </div>
