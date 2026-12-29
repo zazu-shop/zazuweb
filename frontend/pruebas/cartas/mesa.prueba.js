@@ -22,7 +22,7 @@ import { areaDeTexto } from '../../src/pages/cartas/mesa/FocoDM';
 import { TODOS_NPD, filasNpd as filasNpd2 } from '../../src/pages/cartas/mesa/npdGenericos';
 import { fichaDeFormulario } from '../../src/pages/cartas/mesa/CrearCriatura';
 import { conjuroPorNombre } from '../../src/pages/cartas/mesa/FichaMonstruo';
-import { spriteDe, haySprite, spriteDeFicha, PLANTILLAS, SPRITES, SPRITE_DE_OBJETO } from '../../src/pages/cartas/mesa/sprites';
+import { spriteDe, haySprite, spriteDeFicha, PLANTILLAS, SPRITES, SPRITE_DE_OBJETO, GRANDES } from '../../src/pages/cartas/mesa/sprites';
 import { casillasVisiblesT as visiblesLuz, lucesDe, OBJETOS as OBJ_T } from '../../src/pages/cartas/mesa/reglasTablero';
 import { pedidoVision, calcularVision, calcularPedido, firmaNivel, leerVision, olvidarVision } from '../../src/pages/cartas/mesa/visionMesa';
 import { GLIFOS, REGLAS, NOMBRE_CONJURO, NOMBRE_CONJURO_DESPUES } from '../../src/pages/cartas/comun/arte/iconosExtra';
@@ -592,7 +592,8 @@ export default function probar() {
   igual('Dos magos distintos tienen sprite distinto', spriteDeFicha({ icono: 'mago', nombre: 'Ziziphus' }) !== spriteDeFicha({ icono: 'mago', nombre: 'Elowen' }), true);
   igual('El mismo personaje siempre igual', spriteDeFicha({ icono: 'mago', nombre: 'Ziziphus' }), spriteDeFicha({ icono: 'mago', nombre: 'Ziziphus' }));
   // Objetos en pixel art: el dibujo mide 16 píxeles por casilla
-  const malos = Object.entries(SPRITE_DE_OBJETO).filter(([k, id]) => { const sp = SPRITES[id]; const o = OBJ_T[k]; return !sp || (o && !['cofre', 'bote', 'huesos'].includes(k) && (sp.f.length !== o.h * 16 || sp.f.some((r) => r.length !== o.w * 16))); }).map(([k]) => k);
+  // (los lugares destacados usan a propósito el dibujo de su objeto chico, agrandado)
+  const malos = Object.entries(SPRITE_DE_OBJETO).filter(([k]) => !GRANDES[k]).filter(([k, id]) => { const sp = SPRITES[id]; const o = OBJ_T[k]; return !sp || (o && !['cofre', 'bote', 'huesos'].includes(k) && (sp.f.length !== o.h * 16 || sp.f.some((r) => r.length !== o.w * 16))); }).map(([k]) => k);
   igual('Cada sprite de objeto mide lo que el objeto', malos, []);
   igual('La mayoría de los objetos tiene pixel art propio', Object.keys(OBJ_T).filter((k) => SPRITE_DE_OBJETO[k]).length >= 65, true);
   // Tráfico: lo pesado (mapa y campaña propia) va aparte y se vuelve a juntar igual
@@ -658,7 +659,7 @@ export default function probar() {
   igual('Lo baneado tiene sus grupos', LIGA_T3.baneados.map((g) => g.que), ['Conjuros', 'Clases y subclases', 'Dotes', 'Trasfondos', 'Libros', 'Personaje', 'Objetos', 'Objetos de inicio (personajes del reset)', 'Libro de WoW']);
   igual('Objetos baneados por nombre', ['Enspelled Armor', 'Goblin Jumper Ropes', 'Repeating Shot', 'Spiked Shield', 'Cloak of Protection'].map((n) => !!prohibidoLigaT({ name: n }, 'carta')), [true, true, true, true, false]);
   igual('Rango II: la opción elegida es una carta con 2 usos por temporada; Rango IV trae la Píldora de Babel', [cartasLiga({ liga: { activa: true, rango: 2, pildoraII: 'heroico' } }).find((c) => c.key === 'liga_pildora2')?.name, cartasLiga({ liga: { activa: true, rango: 2, pildoraII: 'heroico' } }).find((c) => c.key === 'liga_pildora2')?.uses, cartasLiga({ liga: { activa: true, rango: 4 } }).some((c) => c.key === 'liga_babel')], ['Píldora del Soldado Heroico', { n: 2, rest: 'T' }, true]);
-  igual('Netheril’s Fall se puede marcar como libro', LIBROS_T.some((l) => l.id === 'nf'), true);
+  igual('Netheril’s Fall es solo para el DM (no se marca)', LIBROS_T.some((l) => l.id === 'nf'), false);
   // Linajes élficos de otros libros: con su libro marcado
   igual('Linajes élficos de Lorwyn, con su libro (los de WoW están en el club)', Object.entries(ESPECIES.elfo.lineages).filter(([, l]) => l.libro).map(([k, l]) => `${k}:${l.libro}`), ['lorwyn:lfl', 'shadowmoor:lfl']);
   igual('Sus conjuros existen en la lista', Object.values(ESPECIES.elfo.lineages).flatMap((l) => (l.spells || []).map(([id]) => id)).filter((id) => !SPELLS_T.some((x) => x.id === id)), []);

@@ -155,6 +155,10 @@ export default async function probar() {
   mundo.rpc = [];
   r = await aviso('payment', 'z1');
   igual('Webhook: pedido de la tienda y su código de regalo', mundo.rpc.map((x) => x[0]), ['marcar_pedido_pagado_mp', 'taller_codigo_pedido']);
+  mundo.pagos.z2 = { id: 'z2', status: 'refunded', external_reference: 'ZZ-00012', transaction_amount: 120, currency_id: 'PEN' };
+  mundo.rpc = [];
+  await aviso('payment', 'z2');
+  igual('Webhook: pedido reembolsado anula su código de regalo', mundo.rpc[0], ['taller_anular_codigo_pedido', { p_order_number: 'ZZ-00012' }]);
   mundo.pagos.s1 = { id: 's1', status: 'approved', external_reference: `TS-${USUARIO}`, transaction_amount: 95 };
   mundo.rpc = [];
   r = await aviso('payment', 's1');

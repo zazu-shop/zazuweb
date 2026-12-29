@@ -216,7 +216,7 @@ export default function CartasDnd() {
   const [misImg, setMisImg] = useState(null); // clave de arte con «Mis imágenes» abierto
   // Arte propio: el retrato del héroe es libre; el de las demás cartas, la carta especial y el reverso van con el
   // pase de extras de ese personaje (o el pase del mes). Lo que ya tenía se conserva; los dibujos del Taller, libres.
-  const reglasTaller = userId ? (taller ? quePuede(taller, ch.cloudId) : null) : quePuede({}, '');
+  const reglasTaller = userId ? (taller ? quePuede(taller, ch.cloudId, ch.campana?.de) : null) : quePuede({}, '');
   const permiteArte = (key) => {
     if (!reglasTaller || key === 'hero') return true;
     if (key === 'reverso') return reglasTaller.reversos;

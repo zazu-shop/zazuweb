@@ -46,6 +46,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
   const [verCampanas, setVerCampanasRaw] = useState(() => { try { return localStorage.getItem('zazu_mis_pj_campanas') === '1'; } catch { return false; } });
   const setVerCampanas = (v) => { setVerCampanasRaw(v); try { localStorage.setItem('zazu_mis_pj_campanas', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
   const nCampanas = personajes.filter((c) => c.campana).length;
+  const soloNarrativas = verCampanas && nCampanas > 0;
   const base = useMemo(() => personajes.map((c) => {
     let d = null;
     try { d = buildDeck(c).d; } catch { /* personaje a medio armar: se muestra igual */ }
@@ -73,8 +74,9 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
       clase: (a, b) => alfa(a.claseNom, b.claseNom) || porNombre(a, b),
       tipo: (a, b) => Number(b.liga) - Number(a.liga) || porNombre(a, b),
     }[orden] || porNombre;
-    return base.filter((x) => verCampanas || !x.c.campana).sort(cmp);
-  }, [base, orden, verCampanas]);
+    // Dos listas aparte: tus personajes, o solo sus versiones narrativas
+    return base.filter((x) => (soloNarrativas ? !!x.c.campana : !x.c.campana)).sort(cmp);
+  }, [base, orden, soloNarrativas]);
 
   return (
     <section className="zmp no-print" aria-label="Mis personajes">
@@ -97,9 +99,9 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
           <span>Ordenar</span>
           {ORDENES.map(([id, t]) => <button key={id} type="button" className={orden === id ? 'is-on' : ''} aria-pressed={orden === id} onClick={() => setOrden(id)}>{t}</button>)}
           {nCampanas > 0 && (
-            <button type="button" className={`zmp-campanas${verCampanas ? ' is-on' : ''}`} aria-pressed={verCampanas} onClick={() => setVerCampanas(!verCampanas)}
+            <button type="button" className={`zmp-campanas${soloNarrativas ? ' is-on' : ''}`} aria-pressed={soloNarrativas} onClick={() => setVerCampanas(!soloNarrativas)}
               title="La versión narrativa de cada personaje: guarda lo que gana en todas sus campañas narrativas, sin cambiar el original">
-              {verCampanas ? 'Ocultar' : 'Ver'} versiones narrativas ({nCampanas})
+              {soloNarrativas ? '← Mis personajes' : `Versiones narrativas (${nCampanas})`}
             </button>
           )}
         </div>

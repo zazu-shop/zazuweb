@@ -3,7 +3,7 @@
 // entrada, decidir dónde va cada PNJ, criatura o trampa («en la Herrería», «cerca de Juanita»), y contarle al DM
 // en pocas líneas dónde está cada personaje y quién tiene al lado (10 pies = 2 casillas).
 import { generarLugar, lugarEn, libresCerca, nuevaSemilla, TIPOS_LUGAR, tipoDeLugar } from './generador';
-import { ponerObjeto, OBJETOS } from '../reglasTablero';
+import { ponerObjeto, OBJETOS, celda, PISABLE } from '../reglasTablero';
 import { TODOS_NPD } from '../npdGenericos';
 import { pxDe, presupuestoGrupo, nivelPj } from '../encuentros';
 
@@ -24,6 +24,30 @@ const SRD_ES = {
   oso: 'Brown Bear', jabali: 'Boar', caballero: 'Knight', mago: 'Mage', sacerdote: 'Priest', acolito: 'Priest Acolyte', espia: 'Spy',
   explorador: 'Scout', pirata: 'Pirate', berserker: 'Berserker', harpia: 'Harpy', gargola: 'Gargoyle', tumulario: 'Wight', estirge: 'Stirge',
 };
+
+// Respaldo cuando el DM narra enemigos pero se olvida de ponerlos (@pon): se buscan en su texto los nombres de
+// criaturas conocidas («tres lobos espectrales», «un goblin», «dos esqueletos») y su cantidad
+const NUMEROS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, varios: 3, varias: 3, unos: 2, unas: 2, par: 2 };
+const NO_ENEMIGOS = new Set(['aldeano', 'posadero', 'guardia', 'mercader', 'campesino', 'nino', 'sacerdote', 'acolito', 'explorador', 'caballero', 'mago']);
+/** [{ criatura, cantidad, enemigo: true, donde: '', nombre: '', oculto: false }] (como los @pon) · como mucho 3 grupos */
+export function enemigosDeNarracion(texto = '') {
+  const t = ` ${sinTildes(texto).replace(/[^a-z0-9ñ ]+/g, ' ')} `;
+  const nombres = [...new Set([...Object.keys(SRD_ES), ...TODOS_NPD.map((x) => sinTildes(x.n))])]
+    .filter((n) => n.length > 2 && !NO_ENEMIGOS.has(n))
+    .sort((a, b) => b.length - a.length); // «jefe goblin» antes que «goblin»
+  const vistos = []; const usados = [];
+  for (const n of nombres) {
+    const plural = n.endsWith('z') ? `${n.slice(0, -1)}ces` : /[aeiou]$/.test(n) ? `${n}s` : `${n}es`;
+    const re = new RegExp(`(?:\\b(\\d+|${Object.keys(NUMEROS).join('|')})\\s+(?:[a-zñ]+\\s+)?)?\\b(${n.replace(/ /g, '\\s+')}|${plural.replace(/ /g, '\\s+')})\\b`);
+    const m = re.exec(t);
+    if (!m || usados.some((u) => u.includes(n))) continue;
+    usados.push(n);
+    const cant = m[1] ? (Number(m[1]) || NUMEROS[m[1]] || 1) : (m[2] === plural ? 2 : 1);
+    vistos.push({ criatura: n, cantidad: Math.max(1, Math.min(6, cant)), enemigo: true, donde: '', nombre: '', oculto: false });
+    if (vistos.length >= 3) break;
+  }
+  return vistos;
+}
 
 /** Busca la criatura por su nombre: primero los PNJ en español, luego el SRD. srd = lista SRD_MONSTRUOS (puede faltar). */
 export function buscarCriatura(nombre, { enemigo = false, srd = [] } = {}) {
@@ -169,6 +193,59 @@ export function ponerTrampas(nv, pedidos = [], participantes = []) {
   return out;
 }
 
+// Lugares destacados: qué objeto grande corresponde a lo que nombra el DM («el gran sauce» → un sauce de 5×5)
+const MARCAS = [
+  [/sauce/, 'sauce'], [/arbol muerto|arbol seco|arbol marchit/, 'arbolmuerto'], [/arbol|roble|fresno|tejo|ceiba|haya|olmo|pino/, 'arbolgrande'],
+  [/estatua|coloso/, 'estatuagrande'], [/monolito|menhir|obelisco|piedra erguida|megalito/, 'monolito'], [/altar/, 'altarmayor'],
+  [/fuente/, 'fuentegrande'], [/portal|arco de piedra/, 'portalgrande'], [/pozo/, 'pozoantiguo'], [/ruina|derruid/, 'ruinas'],
+  [/cristal/, 'cristalgrande'], [/hoguera|pira/, 'fogatagrande'], [/penasco|roca|piedra/, 'penasco'],
+];
+const RELLENO = new Set(['arbol', 'arbusto', 'roca', 'tronco', 'seto', 'hongos', 'escombros', 'palmera', 'heno']);
+/** El objeto para un lugar destacado, por su tipo o por su nombre; '' si no se reconoce */
+export function objetoDeMarca(tipo = '', nombre = '') {
+  for (const t of [sinTildes(tipo), sinTildes(nombre)]) {
+    if (!t) continue;
+    const m = MARCAS.find(([re]) => re.test(t));
+    if (m) return m[1];
+  }
+  return '';
+}
+/**
+ * Pone lugares destacados en el mapa (como mucho 3): un objeto grande con su nombre en una cinta. Si ya hay uno con
+ * ese nombre, no se repite. Va en la zona pedida (o la más lejana de la entrada) sin tapar a nadie.
+ */
+export function ponerMarcas(nv, marcas = [], participantes = []) {
+  let out = nv;
+  for (const mq of marcas.slice(0, 3)) {
+    const k = objetoDeMarca(mq.tipo, mq.nombre);
+    if (!k || !OBJETOS[k]) continue;
+    if ((out.obj || []).some((o) => o.nombre && sinTildes(o.nombre) === sinTildes(mq.nombre))) continue;
+    const { w, h } = OBJETOS[k];
+    const { x, y } = puntoDe(out, mq.donde, participantes);
+    const fichas = participantes.filter((p) => enNivel(p, out));
+    const cabe = (x0, y0) => x0 >= 1 && y0 >= 1 && x0 + w < out.w && y0 + h < out.h
+      && !fichas.some((p) => p.pos.tx >= x0 - 1 && p.pos.tx <= x0 + w && p.pos.ty >= y0 - 1 && p.pos.ty <= y0 + h)
+      && !(out.entrada && out.entrada.x >= x0 - 1 && out.entrada.x <= x0 + w && out.entrada.y >= y0 - 1 && out.entrada.y <= y0 + h)
+      && Array.from({ length: w * h }, (_, i) => celda(out, x0 + (i % w), y0 + Math.floor(i / w))).every((c) => c === ' ' || PISABLE.has(c))
+      // solo tapa vegetación y piedras sueltas; no otro lugar destacado, ni cofres, puertas o fogatas
+      && !(out.obj || []).some((o) => !RELLENO.has(o.k) && !OBJETOS[o.k]?.suelo && o.x < x0 + w && x0 < o.x + o.w && o.y < y0 + h && y0 < o.y + o.h);
+    let sitio = null;
+    for (let r = 0; r <= 8 && !sitio; r++) {
+      for (let dy = -r; dy <= r && !sitio; dy++) for (let dx = -r; dx <= r && !sitio; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x0 = x - Math.floor(w / 2) + dx; const y0 = y - Math.floor(h / 2) + dy;
+        if (cabe(x0, y0)) sitio = { x: x0, y: y0 };
+      }
+    }
+    if (!sitio) continue;
+    out = ponerObjeto(out, k, sitio.x, sitio.y);
+    out = { ...out, obj: out.obj.map((o) => (o.k === k && o.x === sitio.x && o.y === sitio.y && !o.nombre ? { ...o, nombre: mq.nombre } : o)) };
+  }
+  return out;
+}
+
+const marcasDe = (nv) => (nv.obj || []).filter((o) => o.nombre).map((o) => { const l = lugarEn(nv, o.x, o.y); return `${o.nombre}${l ? ` (en ${l.nombre})` : ''}`; });
+
 /** Nivel donde está la mayoría del grupo */
 export function nivelDelGrupoIa(tactico, pjs = []) {
   const niveles = tactico?.niveles || [];
@@ -201,6 +278,7 @@ export function contextoMapa(tactico, participantes = [], secretos = {}) {
     lineas.length ? `Dónde está cada uno:\n${lineas.join('\n')}` : '',
     visibles.length ? `A la vista: ${visibles.join(' · ')}` : '',
     ocultos.length ? `Escondidos (los jugadores no los ven aún): ${ocultos.join(' · ')}` : '',
+    marcasDe(nv).length ? `Lugares destacados en el mapa: ${marcasDe(nv).join(' · ')}` : 'Lugares destacados en el mapa: ninguno (si la escena tiene uno importante, ponlo con @marca).',
   ].filter(Boolean).join('\n');
 }
 

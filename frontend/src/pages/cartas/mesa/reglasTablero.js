@@ -77,6 +77,21 @@ export const OBJETOS = {
   carreta:    { nombre: 'Carreta', grupo: 'Exterior y taller', w: 2, h: 3, cobertura: 'tres', paso: 'bloquea', color: '#6b4a26', encima: true, revisar: true },
   heno:       { nombre: 'Heno', grupo: 'Exterior y taller', w: 2, h: 1, cobertura: 'media', paso: 'dificil', color: '#a8892f', revisar: true },
   yunque:     { nombre: 'Yunque', grupo: 'Exterior y taller', w: 1, h: 1, cobertura: 'media', paso: 'dificil', color: '#2f2c2a' },
+  // Lugares destacados: grandes, con nombre propio en el mapa («El gran sauce»). Los pone el DM IA con @marca o el DM
+  // desde el editor; se pueden revisar (pistas)
+  arbolgrande:  { nombre: 'Árbol enorme', grupo: 'Lugares destacados', w: 5, h: 5, cobertura: 'tres', paso: 'bloquea', color: '#2f4a24', revisar: true },
+  sauce:        { nombre: 'Sauce enorme', grupo: 'Lugares destacados', w: 5, h: 5, cobertura: 'tres', paso: 'bloquea', color: '#4a6a2a', revisar: true },
+  arbolmuerto:  { nombre: 'Árbol muerto enorme', grupo: 'Lugares destacados', w: 4, h: 4, cobertura: 'media', paso: 'bloquea', color: '#4a3a30', revisar: true },
+  penasco:      { nombre: 'Peñasco', grupo: 'Lugares destacados', w: 3, h: 3, cobertura: 'tres', paso: 'bloquea', color: '#5d5853', revisar: true },
+  estatuagrande:{ nombre: 'Estatua colosal', grupo: 'Lugares destacados', w: 3, h: 3, cobertura: 'tres', paso: 'bloquea', color: '#8a8580', revisar: true },
+  monolito:     { nombre: 'Monolito', grupo: 'Lugares destacados', w: 2, h: 2, cobertura: 'tres', paso: 'bloquea', color: '#4a4550', revisar: true },
+  altarmayor:   { nombre: 'Altar mayor', grupo: 'Lugares destacados', w: 3, h: 2, cobertura: 'media', paso: 'bloquea', color: '#6f6a62', revisar: true },
+  fuentegrande: { nombre: 'Fuente grande', grupo: 'Lugares destacados', w: 3, h: 3, cobertura: 'media', paso: 'bloquea', color: '#5a6a7a', revisar: true },
+  portalgrande: { nombre: 'Portal', grupo: 'Lugares destacados', w: 3, h: 3, cobertura: '', paso: 'dificil', color: '#4b2170', luz: 4, revisar: true },
+  pozoantiguo:  { nombre: 'Pozo antiguo', grupo: 'Lugares destacados', w: 2, h: 2, cobertura: 'media', paso: 'bloquea', color: '#55504a', revisar: true },
+  ruinas:       { nombre: 'Ruinas', grupo: 'Lugares destacados', w: 4, h: 3, cobertura: 'media', paso: 'dificil', color: '#6a6560', revisar: true },
+  cristalgrande:{ nombre: 'Cristal enorme', grupo: 'Lugares destacados', w: 2, h: 3, cobertura: 'tres', paso: 'bloquea', color: '#7c4dbe', luz: 4, revisar: true },
+  fogatagrande: { nombre: 'Hoguera', grupo: 'Lugares destacados', w: 2, h: 2, cobertura: '', paso: 'dificil', color: '#3a2a1c', luz: 10 },
   // Ciudad y exteriores
   antorcha:   { nombre: 'Antorcha', grupo: 'Luces', w: 1, h: 1, cobertura: '', paso: 'libre', color: '#5e3a1e', luz: 8 },
   candelabro: { nombre: 'Candelabro', grupo: 'Luces', w: 1, h: 1, cobertura: '', paso: 'dificil', color: '#c9a14a', luz: 5 },

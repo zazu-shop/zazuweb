@@ -848,6 +848,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
         if (aviso?.senal) { if (senalValida(aviso.senal)) emitir('senalMesa', aviso.senal); return; }
         // DM IA: el texto en vivo y quién está hablando solo se muestran, no se guardan ni hacen releer nada
         if (aviso?.ia) { emitir('iaVivo', aviso.ia); return; }
+        if (aviso?.iaReintentar) { emitir('iaReintentar'); return; }
         if (aviso?.iaHabla) { emitir('iaHabla', aviso.iaHabla); return; }
         aplicarParches(aviso?.parches); if (aviso?.partes !== '') programar(aviso?.partes || 'mpes');
       },
@@ -2567,6 +2568,13 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     const nombre = quien[0]?.datos?.nombre || 'Alguien';
     const ocupado = !!ref.current.mesa?.estado?.grupal;
     const listo = () => setResueltas((r) => new Set([...r, e.id]));
+    // Modo narrativo: si la mesa no tiene nada escondido ahí, no se contesta «no encuentra nada»: se le pasa al DM IA
+    // como lo que hace el personaje, y él lo narra (el lugar puede tener algo que solo está en la historia)
+    const alDmIa = async (verbo) => {
+      const lugar = d.nombre || (o && (o.nombre || OBJETOS_T[o.k]?.nombre?.toLowerCase())) || 'la zona';
+      listo();
+      await api.evento(mesaId, { tipo: 'ia-jug', texto: `${verbo} ${lugar}.`, datos: { de: nombre, deId: d.quien } });
+    };
     const conPrueba = (prueba, ex, fa) => { if (ocupado) return false; listo(); pruebaMotor({ ...prueba }, quien, { titulo: e.texto.replace(/\.$/, ''), exito: ex, fallo: fa }); return true; };
     if (d.accion === 'activar') { await api.evento(mesaId, { tipo: 'orden', texto: `El DM permite a ${nombre} preparar su ${d.que}.`, datos: { objetivo: d.quien, activar: d.clave } }); listo(); return; }
     if (d.accion === 'abrir-obj') {
@@ -2579,12 +2587,18 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     if (d.accion === 'desactivar') { conPrueba({ que: 'h:Juego de Manos', cd: o?.cd || 13 }, { objeto: { tn: d.tn, id: d.objId, patch: { desactivada: true }, texto: `${nombre} desactiva la trampa.` } }, o ? { trampa: { tn: d.tn, o: datosTrampa(o) } } : { nota: 'Algo hace clic… pero no pasa nada.' }); return; }
     if (d.accion === 'investigar' || d.accion === 'percibir') {
       const q = pistaEn(nv, d.x, d.y, d.accion === 'percibir' ? 2 : 1);
-      if (!q || q.descubierta) { listo(); await api.evento(mesaId, { tipo: 'nota', texto: `${nombre} no encuentra nada.` }); return; }
+      if (!q || q.descubierta) {
+        if (iaMesa) { await alDmIa(d.accion === 'percibir' ? 'Observo con atención' : 'Investigo'); return; }
+        listo(); await api.evento(mesaId, { tipo: 'nota', texto: `${nombre} no encuentra nada.` }); return;
+      }
       conPrueba({ que: `h:${q.hab || (d.accion === 'percibir' ? 'Percepción' : 'Investigación')}`, cd: q.cd || 12, oculta: true }, { pista: { tn: d.tn, que: q.objeto && !q.entregado ? 'entregar' : 'revelar', id: q.id } }, { nota: `${nombre} no encuentra nada.` });
       return;
     }
     if (d.accion === 'buscar') {
-      if (!o) { listo(); await api.evento(mesaId, { tipo: 'nota', texto: `${nombre} no encuentra nada.` }); return; }
+      if (!o) {
+        if (iaMesa) { await alDmIa('Busco algo escondido en'); return; }
+        listo(); await api.evento(mesaId, { tipo: 'nota', texto: `${nombre} no encuentra nada.` }); return;
+      }
       conPrueba({ que: esTrampa(o) ? 'h:Investigación' : 'h:Percepción', cd: datosTrampa(o).cd || 13, oculta: true }, { objeto: { tn: d.tn, id: o.id, patch: { descubierta: true }, texto: `${nombre} encuentra ${esTrampa(o) ? 'una trampa' : 'una puerta secreta'}.` } }, { nota: `${nombre} no encuentra nada.` });
       return;
     }
@@ -2596,7 +2610,8 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     }
     if (d.accion === 'abrir-secreta' || d.accion === 'cerrar-secreta') { listo(); await acc.objeto(d.tn, d.objId, { abierta: d.accion === 'abrir-secreta' }, d.accion === 'abrir-secreta' ? 'Se abre la puerta secreta.' : 'Se cierra la puerta secreta.'); return; }
     if (d.accion === 'cerrar') { resolver(e, 'D'); return; }
-    // Abrir: si tiene llave (o la fuerzan) hace falta una prueba
+    // Abrir: si tiene llave (o la fuerzan) hace falta una prueba. Si el piso ya no existe (cambió la escena), se descarta
+    if (!nv) { listo(); return; }
     const conLlave = celdaDe(nv, d.x, d.y) === 'L';
     if (conLlave || d.accion === 'forzar') { conPrueba({ que: 'c:FUE', cd: 15 }, { puerta: { tn: d.tn, x: d.x, y: d.y, est: 'd' }, nota: `${nombre} la abre a la fuerza.` }, { nota: `${nombre} no consigue abrirla.` }); return; }
     resolver(e, 'd');
@@ -3200,7 +3215,7 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
           <div className={`zmesa-pila${pilaMin ? ' is-min' : ''}${nPendientes ? ' con-pendientes' : ''}`} ref={setPila}>
             {esDm && nPendientes > 0 && <button className="zmesa-pila-cab" onClick={() => setPilaMin((v) => !v)} aria-expanded={!pilaMin}><b>Pendientes</b><i>{nPendientes}</i><span>{pilaMin ? 'mostrar' : 'plegar'}</span></button>}
           </div>
-          {izqAbierto !== 'cronica' && (
+          {izqAbierto !== 'cronica' && !iaMesa && (
             <section className={`zmesa-cronica-flotante zflot${cronicaMin ? ' is-minimizada' : ''}`} aria-label="Crónica reciente">
               <button className="zmesa-cronica-cab" onClick={() => setCronicaMin((v) => !v)} aria-expanded={!cronicaMin}>
                 <h2>Crónica</h2><span>{cronicaMin ? 'mostrar' : 'ocultar'}</span>

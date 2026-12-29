@@ -87,6 +87,21 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
       onEntrar(m.id);
     } catch (e) { setErrorIa(textoError(e.message)); if (esFaltaDeSaldo(e.message)) setIa({ habilitado: false, motivo: 'sin_saldo' }); } finally { setOcupado(false); }
   };
+  // Pestaña abierta (se recuerda): si hay una mesa reciente, «Unirme»
+  const [pestana, setPestana] = useState(() => { try { return localStorage.getItem('zazu_mesa_pestana') || 'unirme'; } catch { return 'unirme'; } });
+  const elegirPestana = (k) => { setPestana(k); setError(''); try { localStorage.setItem('zazu_mesa_pestana', k); } catch { /* sin almacenamiento */ } };
+  const [nuevaIa, setNuevaIa] = useState(false);
+  // Nombre de la mesa y tope de jugadores (los usan la partida con IA y la mesa con DM)
+  const nombreYTope = (
+    <div className="zmesa-fila zmesa-nombre-tope">
+      <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre: La Cripta del Ogro" aria-label="Nombre de la mesa" />
+      <label className="zmesa-num zmesa-tope">Jugadores
+        <select value={tope} onChange={(e) => setTope(Number(e.target.value))} aria-label="Jugadores como máximo">
+          {[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+    </div>
+  );
   const Opciones = ({ titulo, k, lista }) => (
     <div className="zmesa-ia-op" role="radiogroup" aria-label={titulo}>
       <small>{titulo}</small>
@@ -107,44 +122,43 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
           <p>Para jugar en mesa necesitas una cuenta: así cada uno ve solo lo que le toca. <Link to={`/cuenta/login?volver=${encodeURIComponent(`/bitacora/cartas${codigo ? `?mesa=${codigo}` : ''}`)}`}>Inicia sesión</Link>{codigo ? ' y vuelves directo a esta mesa' : ''}.</p>
         ) : (
           <>
-            {reciente && (
-              <button className="zmesa-op" disabled={ocupado} onClick={() => (reciente.rol === 'dm' ? onEntrar(reciente.id) : (setCodigo(reciente.codigo), api.unirse(reciente.codigo, publico).then((id) => onEntrar(id)).catch((e) => setError(e.message))))}>
-                <b>Volver a la mesa {reciente.codigo}</b>
-                <span>{reciente.rol === 'dm' ? 'Eres el DM' : `Como ${personaje || 'tu personaje'}`}</span>
-              </button>
-            )}
-            <div className="zmesa-entrar-col">
-              <h3>Unirme como jugador</h3>
-              {personajes.length > 0 && onElegir && (
-                <div className="zmesa-elegir-pj" role="radiogroup" aria-label="Con qué personaje entras">
-                  {personajes.map((x) => (
-                    <button key={x.id} role="radio" aria-checked={x.id === actualId} className={x.id === actualId ? 'is-on' : ''} onClick={() => onElegir(x.id)}>
-                      {x.arte ? <img src={x.arte} alt="" /> : <span aria-hidden="true">{(x.nombre || '?').slice(0, 1)}</span>}
-                      <small>{x.nombre || 'Sin nombre'}</small>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {personaje ? <p className="zmesa-ayuda">Entras con <b>{personaje}</b>. Tus PG, CA y estados se verán en la mesa.</p>
-                : <p className="zmesa-ayuda">Todavía no tienes personaje: crea uno o {onPregenerados ? <button className="zmesa-enlace" onClick={onPregenerados}>elige un pregenerado</button> : 'elige un pregenerado'} y vuelve a entrar.</p>}
-              <div className="zmesa-fila">
-                <input value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase().slice(0, 6))} placeholder="Código de 6 letras" aria-label="Código de la mesa" autoCapitalize="characters" />
-                <button className="zmesa-btn is-oro" disabled={ocupado || !personaje || codigo.trim().length < 6} onClick={unirse}>Entrar</button>
-              </div>
+            {/* Tres caminos en pestañas (antes iba todo en una columna larga y uno se perdía) */}
+            <div className="zmesa-pestanas" role="tablist" aria-label="Qué quieres hacer">
+              {[['unirme', 'Unirme'], ['narrativo', 'Partida con IA'], ['dm', 'Mesa con DM']].map(([k, t]) => (
+                <button key={k} type="button" role="tab" aria-selected={pestana === k} className={pestana === k ? 'is-on' : ''} onClick={() => elegirPestana(k)}>{t}</button>
+              ))}
             </div>
-            <div className="zmesa-entrar-col">
-              <h3>Crear una mesa (serás el DM)</h3>
-              <div className="zmesa-fila">
-                <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="La Cripta del Ogro" aria-label="Nombre de la mesa" />
-                <button className="zmesa-btn" disabled={ocupado} onClick={() => crear(false)}>{demoTactica ? 'Probar la demo' : 'Crear'}</button>
+
+            {pestana === 'unirme' && (
+              <div className="zmesa-entrar-col" role="tabpanel">
+              {reciente && (
+                <button className="zmesa-op" disabled={ocupado} onClick={() => (reciente.rol === 'dm' ? onEntrar(reciente.id) : (setCodigo(reciente.codigo), api.unirse(reciente.codigo, publico).then((id) => onEntrar(id)).catch((e) => setError(e.message))))}>
+                  <b>Volver a la mesa {reciente.codigo}</b>
+                  <span>{reciente.rol === 'dm' ? 'Eres el DM' : `Como ${personaje || 'tu personaje'}`}</span>
+                </button>
+              )}
+                <p className="zmesa-ayuda">Entra a la mesa de tu DM, o a una partida con IA, con el código de 6 letras que te pasaron.</p>
+                {personajes.length > 0 && onElegir && (
+                  <div className="zmesa-elegir-pj" role="radiogroup" aria-label="Con qué personaje entras">
+                    {personajes.map((x) => (
+                      <button key={x.id} role="radio" aria-checked={x.id === actualId} className={x.id === actualId ? 'is-on' : ''} onClick={() => onElegir(x.id)}>
+                        {x.arte ? <img src={x.arte} alt="" /> : <span aria-hidden="true">{(x.nombre || '?').slice(0, 1)}</span>}
+                        <small>{x.nombre || 'Sin nombre'}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {personaje ? <p className="zmesa-ayuda">Entras con <b>{personaje}</b>. Tus PG, CA y estados se verán en la mesa.</p>
+                  : <p className="zmesa-ayuda">Todavía no tienes personaje: crea uno o {onPregenerados ? <button className="zmesa-enlace" onClick={onPregenerados}>elige un pregenerado</button> : 'elige un pregenerado'} y vuelve a entrar.</p>}
+                <div className="zmesa-fila">
+                  <input value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase().slice(0, 6))} placeholder="Código de 6 letras" aria-label="Código de la mesa" autoCapitalize="characters" />
+                  <button className="zmesa-btn is-oro" disabled={ocupado || !personaje || codigo.trim().length < 6} onClick={unirse}>Entrar</button>
+                </div>
               </div>
-              {demoTactica && <p className="zmesa-ayuda zmesa-demo-aviso"><b>En construcción:</b> la mesa táctica con DM es una demo de 30 minutos (hasta 2 por día, hasta 4 jugadores) con un escenario fijo, y puede mostrar errores. Para usarla completa, pide que te la liberen.</p>}
-              <label className="zmesa-num zmesa-tope">Jugadores como máximo
-                <select value={tope} onChange={(e) => setTope(Number(e.target.value))} aria-label="Jugadores como máximo">
-                  {[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-              </label>
-              <p className="zmesa-ayuda">Te dará un código para dictar a tus jugadores. Lo habitual son 4 o 5; con más de 6 los combates se alargan.</p>
+            )}
+
+            {pestana === 'narrativo' && (
+              <div className="zmesa-entrar-col" role="tabpanel">
               {!ia.habilitado && ia.motivo === 'sin_saldo' && (
                 <div className="zmesa-ia-crear is-falta" role="status">
                   <h3>Modo narrativo</h3>
@@ -158,26 +172,11 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
                   <p className="zmesa-ayuda">No está disponible todavía (este aviso solo lo ves tú, como admin): {MOTIVOS_DM_IA[ia.motivo] || MOTIVOS_DM_IA.error}{ia.detalle ? <><br /><small>Detalle: {ia.detalle}</small></> : null}</p>
                 </div>
               )}
-              {ia.habilitado && (
-                <div className="zmesa-ia-crear">
-                  <h3>Modo narrativo</h3>
-                  <p className="zmesa-ayuda">La IA narra, hace de PNJ y pide tiradas; tú juegas con {personaje ? <b>{personaje}</b> : 'tu personaje'} como los demás. Usa el nombre y el tope de arriba. <b>Solo tu cuenta paga</b>: tus amigos entran gratis con el código.</p>
-                  {ia.pago && !ia.taller?.pase && !ia.taller?.admin && (
-                    <small className="zmesa-ayuda">Tus horas incluyen hasta 5 jugadores contándote a ti. Del 6.º al 8.º, cada jugador que entre suma 25 % al tiempo que se descuenta{tope > 5 ? ` (con ${tope} serían ${(1 + 0.25 * (tope - 5)).toFixed(2).replace(/\.?0+$/, '')} minutos por cada minuto de juego)` : ''}. Con el pase del mes los 8 van sin recargo.</small>
-                  )}
-                  <Opciones titulo="Nivel" k="nivel" lista={NIVELES_DM} />
-                  <Opciones titulo="Estilo" k="estilo" lista={ESTILOS_DM} />
-                  <Opciones titulo="Duración" k="duracion" lista={DURACIONES_DM} />
-                  {motores.length > 1 && <Opciones titulo="Motor de IA" k="motor" lista={motores} />}
-                  {ia.pago && ia.taller?.admin ? <small className="zmesa-ayuda">Cuenta de administrador: sin cobro.</small> : ia.pago ? (
-                    <small className="zmesa-ayuda">Tu saldo: <b>{horasTexto(ia.taller?.minutos || 0)}</b>{ia.taller?.pase ? ' + tu pase del mes' : ''}. Se descuenta solo el tiempo de juego activo. <Link to="/taller/planes">Recargar</Link></small>
-                  ) : <small className="zmesa-ayuda">Costo estimado: {textoCosto(iaCfg.duracion, iaCfg.motor || motores[0]?.[0], (ia.motores || []).find((m) => m.id === (iaCfg.motor || motores[0]?.[0]))?.precio)}.</small>}
-                  <button className="zmesa-btn is-oro" disabled={ocupado || !personaje} onClick={crearIa}>Crear partida narrativa</button>
-                  {errorIa && <p className="zmesa-error" role="alert">{errorIa}</p>}
-                  {!ia.pago && ia.mes != null && <small className="zmesa-ayuda">Gastado este mes: {Number(ia.mes).toFixed(2)} de {ia.topeMes} US$.</small>}
-                  {campanas.length > 0 && (
-                    <div className="zmesa-ia-camp">
-                      <h3>Tus campañas narrativas</h3>
+                {!ia.habilitado && !ia.motivo && <p className="zmesa-ayuda">Revisando tu cuenta…</p>}
+                {!ia.habilitado && ia.motivo && ia.motivo !== 'sin_saldo' && !esAdmin && <p className="zmesa-ayuda">La partida con IA no está disponible en este momento. Puedes unirte a la de un amigo con su código en «Unirme».</p>}
+                {ia.habilitado && campanas.length > 0 && (
+                  <div className="zmesa-ia-camp">
+                    <h3>Tus campañas</h3>
                       {campanas.map((m) => {
                         const c = m.dmIa || {};
                         const jugadas = c.sesiones || [];
@@ -198,15 +197,48 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
                           </div>
                         );
                       })}
-                    </div>
+                  </div>
+                )}
+                {ia.habilitado && (campanas.length > 0 && !nuevaIa ? (
+                  <button type="button" className="zmesa-op" onClick={() => setNuevaIa(true)}>
+                    <b>Nueva partida con IA</b>
+                    <span>Otra aventura desde cero, con otro código</span>
+                  </button>
+                ) : (
+                  <div className="zmesa-ia-crear">
+                    <h3>Nueva partida con IA</h3>
+                    <p className="zmesa-ayuda">La IA narra, hace de PNJ y pide tiradas; tú juegas con {personaje ? <b>{personaje}</b> : 'tu personaje'} como los demás. <b>Solo tu cuenta paga</b>: tus amigos entran gratis con el código.</p>
+                    {nombreYTope}
+                  {ia.pago && !ia.taller?.pase && !ia.taller?.admin && (
+                    <small className="zmesa-ayuda">Tus horas incluyen hasta 5 jugadores contándote a ti. Del 6.º al 8.º, cada jugador que entre suma 25 % al tiempo que se descuenta{tope > 5 ? ` (con ${tope} serían ${(1 + 0.25 * (tope - 5)).toFixed(2).replace(/\.?0+$/, '')} minutos por cada minuto de juego)` : ''}. Con el pase del mes los 8 van sin recargo.</small>
                   )}
-                </div>
-              )}
+                  <Opciones titulo="Nivel" k="nivel" lista={NIVELES_DM} />
+                  <Opciones titulo="Estilo" k="estilo" lista={ESTILOS_DM} />
+                  <Opciones titulo="Duración" k="duracion" lista={DURACIONES_DM} />
+                  {motores.length > 1 && <Opciones titulo="Motor de IA" k="motor" lista={motores} />}
+                  {ia.pago && ia.taller?.admin ? <small className="zmesa-ayuda">Cuenta de administrador: sin cobro.</small> : ia.pago ? (
+                    <small className="zmesa-ayuda">Tu saldo: <b>{horasTexto(ia.taller?.minutos || 0)}</b>{ia.taller?.pase ? ' + tu pase del mes' : ''}. Se descuenta solo el tiempo de juego activo. <Link to="/taller/planes">Recargar</Link></small>
+                  ) : <small className="zmesa-ayuda">Costo estimado: {textoCosto(iaCfg.duracion, iaCfg.motor || motores[0]?.[0], (ia.motores || []).find((m) => m.id === (iaCfg.motor || motores[0]?.[0]))?.precio)}.</small>}
+                  <button className="zmesa-btn is-oro" disabled={ocupado || !personaje} onClick={crearIa}>Crear partida narrativa</button>
+                  {errorIa && <p className="zmesa-error" role="alert">{errorIa}</p>}
+                  {!ia.pago && ia.mes != null && <small className="zmesa-ayuda">Gastado este mes: {Number(ia.mes).toFixed(2)} de {ia.topeMes} US$.</small>}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {pestana === 'dm' && (
+              <div className="zmesa-entrar-col" role="tabpanel">
+                <p className="zmesa-ayuda">Tú eres el DM: pones el mapa y los enemigos, y aplicas el daño. Te dará un código para tus jugadores.</p>
+                {nombreYTope}
+                <button className="zmesa-btn is-oro" disabled={ocupado} onClick={() => crear(false)}>{demoTactica ? 'Probar la demo' : 'Crear la mesa'}</button>
+              {demoTactica && <p className="zmesa-ayuda zmesa-demo-aviso"><b>En construcción:</b> la mesa táctica con DM es una demo de 30 minutos (hasta 2 por día, hasta 4 jugadores) con un escenario fijo, y puede mostrar errores. Para usarla completa, pide que te la liberen.</p>}
               <button className="zmesa-op is-creativo" disabled={ocupado} onClick={() => crear(true)}>
                 <b>Preparar una campaña (modo creativo)</b>
                 <span>Solo tú: dibuja escenas, pon NPC y monstruos, y guárdala en tu cuenta, privada o pública. El día del juego la cargas en tu mesa.</span>
               </button>
-            </div>
+              </div>
+            )}
           </>
         )}
         {error && <p className="zmesa-error" role="alert">{error}</p>}

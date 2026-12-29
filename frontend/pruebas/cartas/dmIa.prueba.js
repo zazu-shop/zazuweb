@@ -5,7 +5,7 @@ import { descansoDe, dadosDe, tirarDados, condicionDe, topeOro, protagonismo, si
 import { configDmIa, costoPorHora, textoCosto, NIVELES_DM } from '../../src/pages/cartas/mesa/dmIa/opcionesDmIa';
 import { eventosDesde, necesitaResumen, aplicarResumen, cerrarSesion, abrirSesion, memoriaParaDm, textoInicioSesion, duracionTexto, fechaCorta, faltanJugadores, contextoGrupo, pxHito, hitosNuevos } from '../../src/pages/cartas/mesa/dmIa/campana';
 import { generarLugar, calidad, TIPOS_LUGAR, tipoDeLugar, lugarEn } from '../../src/pages/cartas/mesa/dmIa/generador';
-import { mismaEscena, crearEscena, colocarCriaturas, ponerTrampas, contextoMapa, pnjCercano, buscarCriatura, puntoDe, participanteDe, resumenRonda, trampaDe, pasivaDe, limitarPorDificultad } from '../../src/pages/cartas/mesa/dmIa/escena';
+import { mismaEscena, crearEscena, colocarCriaturas, ponerTrampas, contextoMapa, pnjCercano, buscarCriatura, puntoDe, participanteDe, resumenRonda, trampaDe, pasivaDe, limitarPorDificultad, enemigosDeNarracion, ponerMarcas, objetoDeMarca } from '../../src/pages/cartas/mesa/dmIa/escena';
 import { comprarEnBaul, venderDeBaul, pagarDelBaul, totalPc } from '../../src/pages/cartas/mesa/botin';
 import { filasNpd } from '../../src/pages/cartas/mesa/npdGenericos';
 import { SRD_MONSTRUOS } from '../../src/pages/cartas/mesa/srdMonstruos';
@@ -634,5 +634,21 @@ export default async function probar() {
   r = await pedir();
   igual('Muchas respuestas en un minuto: espera', r.statusCode, 429);
   mundo.recientes = 0;
+  // Respaldo: enemigos que el DM narró sin ponerlos en el mapa
+  igual('Enemigos de la narración: «tres lobos espectrales»', enemigosDeNarracion('De la niebla aparecen tres lobos espectrales').map((x) => [x.criatura, x.cantidad, x.enemigo]), [['lobo', 3, true]]);
+  igual('Enemigos de la narración: varios tipos', enemigosDeNarracion('Un goblin salta con dos esqueletos detrás').map((x) => [x.criatura, x.cantidad]), [['esqueleto', 2], ['goblin', 1]]);
+  igual('Enemigos de la narración: PNJ comunes no cuentan', enemigosDeNarracion('La posadera sonríe y el guardia saluda'), []);
+  // Lugares destacados
+  igual('Marca: el objeto según el nombre', [objetoDeMarca('', 'El gran sauce'), objetoDeMarca('pozo', 'Pozo de los deseos'), objetoDeMarca('', 'La taberna')], ['sauce', 'pozoantiguo', '']);
+  {
+    const pj2 = [{ id: 'a', tipo: 'pj', datos: { nombre: 'Arthen' } }, { id: 'b', tipo: 'pj', datos: { nombre: 'Zizi' } }];
+    const { nv: b0, posiciones: pos0 } = crearEscena({ tipo: 'bosque', nombre: 'Bosque del Sauce' }, pj2);
+    const ps2 = pj2.map((p) => ({ ...p, pos: pos0.find((x) => x.id === p.id)?.pos }));
+    const b1 = ponerMarcas(b0, [{ nombre: 'El gran sauce', tipo: '', donde: '' }, { nombre: 'Pozo de los deseos', tipo: 'pozo', donde: '' }], ps2);
+    const con = b1.obj.filter((o) => o.nombre);
+    igual('Marca: dos lugares, con su nombre y su tamaño, sin taparse', con.map((o) => [o.nombre, o.w]).sort(), [['El gran sauce', 5], ['Pozo de los deseos', 2]]);
+    ok('Marca: no tapa a ningún personaje', !ps2.some((p) => con.some((o) => p.pos.tx >= o.x && p.pos.tx < o.x + o.w && p.pos.ty >= o.y && p.pos.ty < o.y + o.h)));
+    igual('Marca: no se repite', ponerMarcas(b1, [{ nombre: 'El gran sauce' }], ps2).obj.filter((o) => o.nombre).length, 2);
+  }
   return { nombre: 'DM IA', total, problemas };
 }

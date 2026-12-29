@@ -9,6 +9,7 @@ import { confirmar } from '../dialogoMesa';
 import DiarioCampana from './DiarioCampana';
 import { partesParaLeer, vozNarrador, vozDePnj, vocesEnEspanol, frasesCortas } from './voces';
 
+const SISTEMA = ['tirada', 'nota', 'turno', 'declara'];
 const Reconocimiento = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const VOZ_KEY = 'zazu_dmia_voz';
 const PLEGADO_KEY = 'zazu_dmia_plegado';
@@ -108,7 +109,9 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
   const cfg = mesa.estado?.dmIa || {};
 
   // (una respuesta del DM que solo traía órdenes no se muestra: lo que se ve es lo que esas órdenes hicieron)
-  const mensajes = useMemo(() => eventos.filter((e) => e.visibilidad !== 'dm' && ['ia-dm', 'ia-jug', 'ia-pedido', 'ia-res'].includes(e.tipo) && !(e.tipo === 'ia-dm' && e.datos?.soloOrdenes)), [eventos]);
+  // Una sola crónica: la conversación con el DM lleva también, en una línea gris, lo que pasa en la mesa (tiradas,
+  // iniciativas, turnos, avisos); la crónica flotante de la mesa no se muestra en el modo narrativo
+  const mensajes = useMemo(() => eventos.filter((e) => e.visibilidad !== 'dm' && (['ia-dm', 'ia-jug', 'ia-pedido', 'ia-res'].includes(e.tipo) || SISTEMA.includes(e.tipo)) && !(e.tipo === 'ia-dm' && e.datos?.soloOrdenes)), [eventos]);
 
   // Leer en voz alta lo nuevo del DM (solo lo que llega con la mesa abierta)
   useEffect(() => {
@@ -130,6 +133,26 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
     setHablan((x) => ({ ...x, [h.nombre]: h.on ? Date.now() : 0 }));
   }), []);
 
+  // Registro de la partida en un .txt (para guardarlo o mandarlo si algo salió mal): todo lo que este navegador ve,
+  // con la hora. Para el anfitrión incluye las órdenes que el DM dio al programa (@pon, @combate…)
+  const descargarRegistro = () => {
+    const hora = (f) => (f ? new Date(f).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'medium' }) : '');
+    const lineas = [
+      `Mesa ${mesa.nombre || ''} · código ${mesa.codigo || ''} · motor ${cfg.motor || 'por defecto'} · ${new Date().toLocaleString('es-PE')}`,
+      '',
+      ...[...eventos].sort((a, b) => (a.id || 0) - (b.id || 0)).map((e) => {
+        const quien = e.tipo === 'ia-dm' ? 'DM' : e.tipo === 'ia-jug' ? (e.datos?.de || 'Jugador') : e.tipo;
+        const crudo = esDueno && e.tipo === 'ia-dm' && e.datos?.crudo && e.datos.crudo !== e.texto ? `\n    [órdenes del DM] ${String(e.datos.crudo).split('\n').filter((l) => l.trim().startsWith('@')).join(' | ') || '(ninguna)'}` : '';
+        return `[${hora(e.created_at)}] ${quien}${e.visibilidad === 'dm' ? ' (solo DM)' : ''}: ${String(e.texto || '').replace(/\s+\n/g, '\n')}${crudo}`;
+      }),
+    ];
+    const blob = new Blob([lineas.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `registro-${mesa.codigo || 'mesa'}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   const enviar = (t = texto) => {
     const v = String(t || '').trim();
     if (!v) return;
@@ -144,6 +167,21 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
   // Hablar con el micrófono (mantener pulsado). Algunos navegadores (sobre todo en el celular) cortan la escucha
   // tras una pausa aunque sigas apretando: se reanuda sola y lo dicho se va juntando hasta que sueltas.
   const dicho = useRef('');
+  const parcialRef = useRef('');
+  const reanudadas = useRef(0); // reanudaciones seguidas sin oír nada (si el navegador corta y corta, se deja de insistir)
+  const relojVoz = useRef({ tope: null, cierre: null });
+  // Cierra la escucha pase lo que pase (el navegador a veces no avisa que terminó y el botón quedaba trabado):
+  // suelta el micrófono, devuelve la caja de texto y envía lo que se alcanzó a oír
+  const terminarVoz = (enviarLoDicho = true) => {
+    clearTimeout(relojVoz.current.tope); clearTimeout(relojVoz.current.cierre);
+    sosteniendo.current = false;
+    const r = rec.current; rec.current = null;
+    if (r) { r.onend = null; r.onresult = null; r.onerror = null; try { r.abort(); } catch { /* ya paró */ } }
+    setEscuchando(false); avisarHabla(false);
+    const t = (parcialRef.current || dicho.current || '').trim(); // lo último que se vio en la caja
+    dicho.current = ''; setParcial(''); parcialRef.current = '';
+    if (enviarLoDicho && t) enviar(t);
+  };
   const escucharUnaVez = () => {
     const r = new Reconocimiento();
     r.lang = 'es-419';
@@ -156,14 +194,18 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         if (ev.results[i].isFinal) final += `${ev.results[i][0].transcript} `; else inter += ev.results[i][0].transcript;
       }
-      setParcial(`${dicho.current}${final}${inter}`.trim());
+      const p = `${dicho.current}${final}${inter}`.trim();
+      parcialRef.current = p; setParcial(p);
+      reanudadas.current = 0;
     };
     r.onend = () => {
       // Lo que quedó a medias (sin confirmar) también cuenta: al soltar rápido suele quedar así
       dicho.current = `${dicho.current}${final}${inter ? `${inter} ` : ''}`;
       rec.current = null;
-      if (sosteniendo.current) { try { escucharUnaVez(); return; } catch { /* no se pudo reanudar */ } }
-      setEscuchando(false); avisarHabla(false); setParcial('');
+      if (sosteniendo.current && reanudadas.current < 4) { reanudadas.current += 1; try { escucharUnaVez(); return; } catch { /* no se pudo reanudar */ } }
+      clearTimeout(relojVoz.current.tope); clearTimeout(relojVoz.current.cierre);
+      sosteniendo.current = false;
+      setEscuchando(false); avisarHabla(false); setParcial(''); parcialRef.current = '';
       const t = dicho.current.trim(); dicho.current = '';
       if (t) enviar(t);
     };
@@ -176,14 +218,36 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
     r.start();
   };
   const empezarVoz = () => {
-    if (!Reconocimiento || rec.current) return;
+    if (!Reconocimiento) return;
+    if (rec.current) terminarVoz(false); // una escucha vieja que quedó colgada: se descarta y se empieza de nuevo
     try { window.speechSynthesis?.cancel(); } catch { /* nada que callar */ }
-    setErrorVoz(''); dicho.current = ''; sosteniendo.current = true;
-    try { escucharUnaVez(); } catch { sosteniendo.current = false; setErrorVoz('No se pudo encender el micrófono.'); return; }
+    setErrorVoz(''); dicho.current = ''; parcialRef.current = ''; reanudadas.current = 0; sosteniendo.current = true;
+    try { escucharUnaVez(); } catch { rec.current = null; sosteniendo.current = false; setErrorVoz('No se pudo encender el micrófono.'); return; }
     setEscuchando(true);
     avisarHabla(true);
+    // Tope de un minuto por mensaje (si el botón quedó «apretado» por un fallo, no escucha para siempre)
+    clearTimeout(relojVoz.current.tope);
+    relojVoz.current.tope = setTimeout(() => terminarVoz(true), 60000);
   };
-  const pararVoz = () => { sosteniendo.current = false; try { rec.current?.stop(); } catch { /* ya paró */ } };
+  const pararVoz = () => {
+    if (!sosteniendo.current && !rec.current) return;
+    sosteniendo.current = false;
+    try { rec.current?.stop(); } catch { /* ya paró */ }
+    // Si el navegador no avisa que terminó en 2,5 s, se cierra igual
+    clearTimeout(relojVoz.current.cierre);
+    relojVoz.current.cierre = setTimeout(() => { if (rec.current || sosteniendo.current) terminarVoz(true); else setEscuchando(false); }, 2500);
+  };
+  // Soltar fuera del botón, cambiar de pestaña o de ventana también corta la escucha
+  useEffect(() => {
+    if (!escuchando) return undefined;
+    const soltar = () => pararVoz();
+    const oculto = () => { if (document.hidden) pararVoz(); };
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('blur', soltar);
+    document.addEventListener('visibilitychange', oculto);
+    return () => { window.removeEventListener('pointerup', soltar); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
+  }, [escuchando]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { clearTimeout(relojVoz.current.tope); clearTimeout(relojVoz.current.cierre); try { rec.current?.abort(); } catch { /* nada */ } }, []);
   const cambiarVoz = () => { const v = !voz; setVoz(v); try { localStorage.setItem(VOZ_KEY, v ? '1' : '0'); } catch { /* sin almacenamiento */ } if (!v) window.speechSynthesis?.cancel(); };
 
   // Tras una pelea (el último resumen de ronda fue el de «fin»), se sugiere pedir un descanso corto
@@ -210,6 +274,7 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
         </div>
         <div className="zdmia-cab-der">
           <button type="button" className="zdmia-chip" onClick={() => window.dispatchEvent(new Event('zazu-guia-narrativo'))} title="Volver a ver la guía de la pantalla">Guía</button>
+          <button type="button" className="zdmia-chip" onClick={descargarRegistro} title="Descarga en un .txt todo lo que pasó en esta mesa (para guardarlo o enviarlo si algo salió mal)">Registro</button>
           {hayMapa && <button type="button" className="zdmia-chip" onClick={cambiarPlegado} aria-expanded={!plegado}>{plegado ? 'Ver la conversación' : 'Ver más mapa'}</button>}
           <button type="button" data-guia="voz" className={`zdmia-chip${voz ? ' is-on' : ''}`} onClick={cambiarVoz} aria-pressed={voz}>{voz ? 'El DM habla en voz alta' : 'DM sin voz'}</button>
           {voz && <ElegirVoz />}
@@ -270,6 +335,7 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
               <p>{e.texto}</p>
             </li>
           );
+          if (SISTEMA.includes(e.tipo)) return <li key={e.id} className="zdmia-msg is-sistema"><p>{e.texto}</p></li>;
           if (e.tipo === 'ia-pedido') return <li key={e.id} className="zdmia-msg is-pedido"><small>El DM pide</small><p>{e.texto}</p></li>;
           return <li key={e.id} className="zdmia-msg is-res"><small>Resultado</small><p>{e.texto}</p></li>;
         })}
@@ -280,6 +346,12 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
         {!ia.vivo?.t && ia.escribiendo && <li className="zdmia-msg is-dm is-vivo"><small>DM</small><p className="zdmia-pensando">El DM está pensando…</p></li>}
       </ol>
 
+      {ia.fallo && !ia.escribiendo && (
+        <div className="zdmia-aviso" role="alert">
+          El DM no pudo responder: {ia.fallo}{' '}
+          <button type="button" className="zdmia-chip" onClick={ia.reintentarDm}>Reintentar</button>
+        </div>
+      )}
       {pedido && (
         <div className="zdmia-pedido" role="status">
           <b>{pedido.texto}</b>
@@ -291,7 +363,8 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
             ))}
           </span>
           {meToca && <small>Te toca: la ventana para tirar ya está abierta, con tu bonificador (o anota lo que salió en tus dados).</small>}
-          {(ia.soyRelevo || esDueno) && ia.resultado && !ia.resultado.listo && ia.resultado.tiraron > 0 && (
+          <small>El DM espera esta tirada antes de seguir: lo que escriban ahora lo responde después.{!meToca && ' Si nadie tira, sigue solo en un minuto.'}</small>
+          {(ia.soyRelevo || esDueno) && ia.resultado && !ia.resultado.listo && (
             <button type="button" className="zdmia-chip" onClick={ia.cerrarPedido} title="El DM sigue con las tiradas que ya llegaron; quien no tiró, cuenta como que no lo intentó">Seguir sin esperar</button>
           )}
         </div>

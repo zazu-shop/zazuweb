@@ -652,8 +652,10 @@ export default function MapaTactico({
     }
     if (!esDm && quien && ch !== ' ') {
       const dist = tienePosT(quien) && quien.pos.tn === nv.id ? Math.max(Math.abs(quien.pos.tx - x), Math.abs(quien.pos.ty - y)) : 99;
-      lista.push({ t: 'Investigar aquí', d: 'Investigación: revisar a fondo', no: dist > 2 ? 'acércate primero' : '', f: () => onPedir?.(quien, { accion: 'investigar', nombre: 'esta zona', tn: nv.id, x, y }) });
-      lista.push({ t: 'Observar con atención', d: 'Percepción: notar algo', no: dist > 8 ? 'muy lejos' : '', f: () => onPedir?.(quien, { accion: 'percibir', nombre: 'esta zona', tn: nv.id, x, y }) });
+      // Qué se investiga, dicho para el DM: el lugar con nombre («El gran sauce»), el objeto o la zona
+      const queEs = o && !OBJETOS[o.k]?.suelo ? (o.nombre || `el ${String(OBJETOS[o.k]?.nombre || 'objeto').toLowerCase()}`) : 'esta zona';
+      lista.push({ t: 'Investigar aquí', d: 'Investigación: revisar a fondo', no: dist > 2 ? 'acércate primero' : '', f: () => onPedir?.(quien, { accion: 'investigar', nombre: queEs, tn: nv.id, x, y }) });
+      lista.push({ t: 'Observar con atención', d: 'Percepción: notar algo', no: dist > 8 ? 'muy lejos' : '', f: () => onPedir?.(quien, { accion: 'percibir', nombre: queEs, tn: nv.id, x, y }) });
     }
     // Romper: el DM deja lo roto (muro roto, agujero en el piso…); luego, si quiere, le elige a dónde lleva
     if (esDm && onRomper && titulo === 'Muro') lista.push({ t: 'Romper el muro', d: 'queda un muro roto: se pasa', f: () => onRomper(nv.id, x, y) });
@@ -1281,6 +1283,17 @@ export default function MapaTactico({
             {objetosValidos.filter((o) => OBJETOS[o.k]?.escalera).map((o, i) => {
               const dest = borrador.niveles.find((l) => l.id === o.a);
               return <text key={`e${o.id || `${o.k}-${o.x}-${o.y}-${i}`}`} x={(o.x + o.w / 2) * C} y={o.y * C - 4} textAnchor="middle" className="zmt-txt" pointerEvents="none">{dest ? `→ ${dest.nombre}` : esDm && !OBJETOS[o.k]?.opcional ? '→ ?' : ''}</text>;
+            })}
+            {/* Lugares con nombre propio («El gran sauce»): su nombre en una cinta bajo el objeto */}
+            {objetosValidos.filter((o) => o.nombre).map((o, i) => {
+              const x = (o.x + o.w / 2) * C; const y = (o.y + o.h) * C + 4;
+              const ancho = Math.max(C * 2, String(o.nombre).length * 7.2 + 14);
+              return (
+                <g key={`n${o.id || i}`} pointerEvents="none" className="zmt-lugar">
+                  <rect x={x - ancho / 2} y={y} width={ancho} height="18" rx="2" />
+                  <text x={x} y={y + 13} textAnchor="middle">{o.nombre}</text>
+                </g>
+              );
             })}
             {previa && <rect x={previa.x0 * C} y={previa.y0 * C} width={previa.w * C} height={previa.h * C} fill="rgba(232,196,104,.12)" stroke="#e8c468" strokeDasharray="5 4" pointerEvents="none" />}
             {herr === 'zona' && zonaSel && hover && dibuja && (

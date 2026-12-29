@@ -16,7 +16,7 @@ import { mesaLocal } from '../../../../lib/mesaService';
 import { eventosDesde, necesitaResumen, aplicarResumen, cerrarSesion, abrirSesion, memoriaParaDm, textoInicioSesion, faltanJugadores, contextoGrupo, pxHito, hitosNuevos, jugadoresDe } from './campana';
 import { nivelPj } from '../encuentros';
 import { bloqueoDe, leerDirectivas, crudoSeguro, sinOrdenes, destinatarios, protagonismo, tirarDados, textoDados, topeOro, contextoMesa, historialDe, hayPendiente, quienRelevo, temasAmbiente, temaDeAmbiente, pedidoAbierto, resolverPedido, textoResultado } from './directivas';
-import { mismaEscena, crearEscena, colocarCriaturas, ponerTrampas, nivelDelGrupoIa, contextoMapa, pnjCercano, participanteDe, resumenRonda, limitarPorDificultad } from './escena';
+import { mismaEscena, crearEscena, colocarCriaturas, ponerTrampas, nivelDelGrupoIa, contextoMapa, pnjCercano, participanteDe, resumenRonda, limitarPorDificultad, enemigosDeNarracion, ponerMarcas, objetoDeMarca } from './escena';
 import { filasNpd } from '../npdGenericos';
 import { cargarSrd } from '../FocoDM';
 
@@ -41,16 +41,23 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
   const pjs = participantes.filter((p) => p.tipo === 'pj');
   const relevo = activo && mesa ? quienRelevo(mesa.dm_id, presentes, participantes) : null;
   const soyRelevo = !!uid && relevo === uid;
+  ref.current.soyRelevo = soyRelevo;
 
   // Lo que escribe el DM en vivo llega por el canal a todos (también al relevo, que lo pone él mismo)
-  useEffect(() => (activo ? escuchar('iaVivo', (v) => { setVivo(v?.t ? v : null); setEscribiendo(!!v?.t || !!v?.pensando); }) : undefined), [activo]);
+  // Si el DM no pudo responder, todos lo ven (no solo el navegador que lo llamó) y cualquiera puede reintentar
+  const [fallo, setFallo] = useState('');
+  useEffect(() => (activo ? escuchar('iaVivo', (v) => {
+    setVivo(v?.t ? v : null); setEscribiendo(!!v?.t || !!v?.pensando);
+    if (v?.fallo) setFallo(v.fallo); else if (v?.t || v?.pensando) setFallo('');
+  }) : undefined), [activo]);
+  const avisarFallo = (texto) => { setFallo(texto); canal.current?.avisar({ ia: { t: '', fallo: texto } }); };
 
   const llamar = async () => {
     if (ocupado.current) return;
     const { mesa: m, eventos: evs, participantes: ps } = ref.current;
     if (!hayPendiente(evs) || pedidoAbierto(evs)) return;
     if (faltanJugadores(ps, m.estado?.dmIa)) return; // el DM empieza cuando hay grupo (mínimo 2)
-    ocupado.current = true; setEscribiendo(true);
+    ocupado.current = true; setEscribiendo(true); setFallo('');
     canal.current?.avisar({ ia: { t: '', pensando: true } }); // los demás ven «el DM está pensando…» enseguida
     let ultimoEnvio = 0;
     const cfg = m.estado?.dmIa || {};
@@ -109,6 +116,20 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
           estadoNuevo = { ...e0, tactico, autoDm: true, motor: e0.motor || { hechos: [] }, modo: 'exploracion', ronda: 0, turno: null, dmIa: { ...c0, escena: esc, escenas: [...(c0.escenas || []).slice(-19), esc] } };
           psAhora = pjsL.map((p) => { const x = posiciones.find((q) => q.id === p.id); return x ? { ...p, pos: x.pos } : p; });
         }
+        // Lugares destacados («El gran sauce»): los que pide el DM con @marca y, si el lugar nuevo se llama como uno
+        // (@escena nombre="El Sauce Lúgubre"), ese también: así el mapa muestra lo importante y no solo árboles chicos
+        const marcas = [...(dir.marcas || [])];
+        if (dir.escena?.nombre && objetoDeMarca('', dir.escena.nombre) && !marcas.length) marcas.push({ nombre: dir.escena.nombre, tipo: '', donde: '' });
+        if (soyDueno && tactico && marcas.length) {
+          const nv = nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
+          if (nv) {
+            const nv2 = ponerMarcas(nv, marcas, psAhora);
+            if (nv2 !== nv) {
+              tactico = { ...tactico, niveles: tactico.niveles.map((l) => (l.id === nv.id ? nv2 : l)) };
+              estadoNuevo = { ...(estadoNuevo || ref.current.mesa?.estado || m.estado), tactico };
+            }
+          }
+        }
         if (soyDueno && tactico && dir.trampas.length) {
           const nv = nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
           if (nv) {
@@ -124,6 +145,13 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
           await api.cambiarMesa(m.id, estadoNuevo);
         }
         let nuevasNpd = 0;
+        // El DM a veces narra enemigos y empieza el combate sin ponerlos en el mapa (@pon): se sacan de su texto
+        const pideCombate = dir.combate || dir.tiradas.some((t) => t.tipo === 'iniciativa');
+        const hayEnemigos = psAhora.some((p) => p.tipo !== 'pj' && p.lado === 'enemigo' && !p.datos?.caido);
+        if (soyDueno && tactico && pideCombate && !dir.pon.some((q) => q.enemigo) && !hayEnemigos) {
+          const inferidos = enemigosDeNarracion(dir.narracion);
+          if (inferidos.length) dir.pon.push(...inferidos);
+        }
         if (soyDueno && tactico && dir.pon.length) {
           const nv = nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
           const srd = (await cargarSrd().catch(() => null))?.SRD_MONSTRUOS || [];
@@ -276,11 +304,28 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
       } else {
         reintentos.current = 0;
         setAviso?.(e.message);
+        avisarFallo(e.message || 'El DM no pudo responder');
       }
     } finally {
       ocupado.current = false; setEscribiendo(false);
     }
   };
+
+  // «Reintentar»: lo pide cualquiera; lo hace el navegador que lleva la mesa
+  const reintentarDm = () => {
+    setFallo('');
+    if (soyRelevo) { reintentos.current = 0; llamar(); } else canal.current?.avisar({ iaReintentar: true });
+  };
+  useEffect(() => (activo ? escuchar('iaReintentar', () => { if (ref.current.soyRelevo) { reintentos.current = 0; llamar(); } }) : undefined), [activo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Una tirada pedida que nadie hace frena al DM: si después del pedido alguien ya escribió, a los 60 s el relevo
+  // sigue sin esperar (los que no tiraron cuentan como que no lo intentaron) y el DM responde
+  useEffect(() => {
+    if (!activo || !soyRelevo || !mesa) return undefined;
+    const ab = pedidoAbierto(eventos);
+    if (!ab || !eventos.some((e) => e.tipo === 'ia-jug' && e.id > ab.id)) return undefined;
+    const t = setTimeout(() => { if (pedidoAbierto(ref.current.eventos)?.id === ab.id) cerrarPedido(); }, 60000);
+    return () => clearTimeout(t);
+  }, [activo, soyRelevo, eventos.at(-1)?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // El relevo decide cuándo llamar: hay algo nuevo sin responder y no se esperan tiradas
   const ultimoId = eventos.at(-1)?.id || 0;
@@ -310,6 +355,7 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
   const esDueno = !!uid && mesa?.dm_id === uid;
   const llevaMesa = esDueno || suplente; // el dueño, o el relevo con permiso de DM
   const nNpd = participantes.filter((p) => p.tipo !== 'pj').length;
+  const avisoSinEnemigos = useRef(0);
   const tieneNivel = (id) => !id || (mesa?.estado?.tactico?.niveles || []).some((l) => l.id === id);
   useEffect(() => {
     const c = combatePend.current;
@@ -317,6 +363,16 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
     const ir = () => {
       combatePend.current = null;
       if (ref.current.mesa?.estado?.modo === 'combate') return;
+      // Sin enemigos en el mapa no hay combate (solo se tiraría iniciativa entre los jugadores): se le avisa al DM,
+      // que en su próxima respuesta los pone (como mucho un aviso cada 2 minutos)
+      const ps = ref.current.participantes || [];
+      if (!ps.some((p) => p.tipo !== 'pj' && p.lado === 'enemigo' && !p.datos?.caido)) {
+        if (Date.now() - (avisoSinEnemigos.current || 0) > 120000 && ref.current.mesa) {
+          avisoSinEnemigos.current = Date.now();
+          hacer(() => api.evento(ref.current.mesa.id, { tipo: 'ia-res', texto: 'Aviso del programa: el combate no empezó porque no hay enemigos en el mapa. Ponlos con @pon (tipo=enemigo, donde="cerca de" un personaje) y luego usa @combate.' }));
+        }
+        return;
+      }
       ref.current.acc?.iniciarCombate?.(new Set());
     };
     if (tieneNivel(c.nivel) && nNpd >= c.npd) { const t = setTimeout(ir, 300); return () => clearTimeout(t); }
@@ -525,5 +581,5 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
     setEnviados((l) => (l.some((x) => llegados.has(`${x.datos.deId}|${x.texto}`)) ? l.filter((x) => !llegados.has(`${x.datos.deId}|${x.texto}`)) : l));
   }, [eventos.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { vivo, escribiendo, soyRelevo, relevo, suplente, tope, ampliarTope, reintentarTope, enviados, decir, pedido: abierto, resultado, pjs, resumiendo, terminarSesion, faltan, probarSolo, cambiarMotor, cerrarPedido, empezarAventura, empezada, curarA };
+  return { fallo, reintentarDm, vivo, escribiendo, soyRelevo, relevo, suplente, tope, ampliarTope, reintentarTope, enviados, decir, pedido: abierto, resultado, pjs, resumiendo, terminarSesion, faltan, probarSolo, cambiarMotor, cerrarPedido, empezarAventura, empezada, curarA };
 }

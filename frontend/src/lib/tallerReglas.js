@@ -18,9 +18,10 @@ export const horasTexto = (min = 0) => {
 };
 
 /** Qué puede hacer esta cuenta con este personaje (id del mazo en la nube; vacío si no está guardado) */
-export function quePuede(estado = {}, personajeId = '') {
+// origenId: si es una versión narrativa, el id de su original (el pase del original vale para ella, como en la base)
+export function quePuede(estado = {}, personajeId = '', origenId = '') {
   const todo = !!(estado.admin || estado.pase_activo);
-  const conPase = todo || (!!personajeId && (estado.pases || []).includes(personajeId));
+  const conPase = todo || (!!personajeId && (estado.pases || []).includes(personajeId)) || (!!origenId && (estado.pases || []).includes(origenId));
   const impresos = estado.impresos || [];
   return {
     arte: conPase,

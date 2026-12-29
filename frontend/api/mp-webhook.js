@@ -124,8 +124,8 @@ export function crearHandlerWebhook({ fetchFn = globalThis.fetch, env = process.
       // ---------- Pedidos de la tienda
       if (["refunded", "charged_back"].includes(pago.status)) {
         console.error(`[mp-webhook] ATENCIÓN: el pago ${pago.id} del pedido ${ref} quedó ${pago.status}: revísalo en el panel de pedidos`);
-        // El código de regalo de ese pedido, si no se usó, deja de valer
-        try { await rest(entorno, fetchFn, `/rest/v1/taller_codigos?origen=eq.${encodeURIComponent(`pedido:${ref}`)}&usado_por=is.null`, { method: "PATCH", body: JSON.stringify({ vence: new Date().toISOString() }) }); } catch (err) { console.error("[mp-webhook] código de regalo:", err.message); }
+        // El código de regalo de ese pedido deja de valer; si ya se canjeó, se quita el lugar que dio
+        try { await rpc(entorno, fetchFn, "taller_anular_codigo_pedido", { p_order_number: ref }); } catch (err) { console.error("[mp-webhook] código de regalo:", err.message); }
         return res.status(200).json({ estado: pago.status });
       }
       if (pago.status !== "approved") return res.status(200).json({ estado: pago.status });

@@ -36,7 +36,7 @@ function pares(resto) {
   return out;
 }
 
-const ORDENES = 'tirada|grupo|ambiente|pnj|escena|pon|trampa|combate|hostil|hito|fin|dano|daño|cura|estado|descanso|botin|botín|ataque|inspiracion|inspiración|cansancio|compra|venta';
+const ORDENES = 'tirada|grupo|ambiente|pnj|escena|pon|trampa|marca|combate|hostil|hito|fin|dano|daño|cura|estado|descanso|botin|botín|ataque|inspiracion|inspiración|cansancio|compra|venta';
 // Una orden puede venir con adornos de formato («- @tirada …», «`@tirada …`», «**@pnj …**») o al final de una frase
 const RE_ORDEN = new RegExp(`(^|\\s)[-*>\`_\\s]*@(${ORDENES})\\b(.*)$`, 'i');
 /** Separa una línea en la parte de narración y la orden que trae (si trae) */
@@ -69,6 +69,7 @@ export function leerDirectivas(texto = '') {
   let combate = false;
   const pon = [];
   const trampas = [];
+  const marcas = []; // lugares destacados del mapa («El gran sauce»)
   const hostiles = [];
   const hitos = [];
   let fin = null;
@@ -120,6 +121,9 @@ export function leerDirectivas(texto = '') {
           oculto: ['si', 'sí', 'true', '1'].includes(sinTildes(p.oculto)),
         });
       }
+    } else if (cmd === 'marca') {
+      const nombre = String(p.nombre || '').replace(/"/g, '').trim().slice(0, 40);
+      if (nombre && marcas.length < 3) marcas.push({ nombre, tipo: sinTildes(p.tipo || '').slice(0, 20), donde: String(p.donde || '').trim().slice(0, 50) });
     } else if (cmd === 'trampa') {
       if (trampas.length < 4) trampas.push({ tipo: sinTildes(p.tipo || 'trampa').slice(0, 20), donde: String(p.donde || '').trim().slice(0, 50) });
     } else if (cmd === 'combate') {
@@ -165,7 +169,7 @@ export function leerDirectivas(texto = '') {
       if (p.quien && objeto && tratos.length < 4) tratos.push({ tipo: cmd, quien: String(p.quien).slice(0, 80), objeto, precio: Math.round(precio * 100) / 100, cant: Math.max(1, Math.min(50, Math.round(Number(p.cantidad) || 1))) });
     }
   }
-  return { narracion: limpiarFormato(narr.join('\n')).replace(/\n{3,}/g, '\n\n').trim(), tiradas, grupos, ambiente, pnj, escena, pon, trampas, combate, hostiles, hitos, fin, danos, curas, estados, descanso, descansoQuien, ataques, inspiraciones, cansancios, tratos, botines };
+  return { narracion: limpiarFormato(narr.join('\n')).replace(/\n{3,}/g, '\n\n').trim(), tiradas, grupos, ambiente, pnj, escena, pon, trampas, marcas, combate, hostiles, hitos, fin, danos, curas, estados, descanso, descansoQuien, ataques, inspiraciones, cansancios, tratos, botines };
 }
 
 /** Quiénes deben tirar: «todos», «voluntarios» (los que se sumen) o nombres separados por comas */

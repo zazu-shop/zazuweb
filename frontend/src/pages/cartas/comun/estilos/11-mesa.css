@@ -2005,3 +2005,18 @@ html:not([data-retro]) .zmesa .zdmia.is-dock :is(.zdmia-cab-der, .zdmia-acciones
 .zguia-saltar { background: none; border: 0; padding: 4px 0; color: #c9bfa6; text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .zguia-hueco, .zguia-tarjeta { transition: none; } }
 .zguia-tarjeta.is-arriba { left: 12px; right: 12px; top: 12px; width: auto; }
+/* Modo narrativo: lo que pasa en la mesa (tiradas, iniciativas, turnos) en una línea gris dentro de la conversación */
+.zdmia-msg.is-sistema { align-self: stretch; padding: 2px 8px; border: 0; background: none; box-shadow: none; }
+.zdmia-msg.is-sistema p { margin: 0; font: 12px/1.35 'JetBrains Mono', monospace; color: var(--t-texto, #c9bfa6); opacity: .72; text-align: center; }
+/* Modo mesa: tres pestañas (Unirme · Partida con IA · Mesa con DM) en vez de una columna larga */
+.zmesa-pestanas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0 10px; }
+.zmesa-pestanas button { padding: 9px 6px; border: 2px solid var(--t-borde, #4a3a6a); background: rgba(0, 0, 0, .25); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.zmesa-pestanas button.is-on { border-color: var(--t-acento, #e8c468); background: rgba(232, 196, 104, .14); color: var(--t-acento, #e8c468); }
+.zmesa-entrar .zmesa-entrar-col { display: flex; flex-direction: column; gap: 10px; }
+.zmesa-nombre-tope { display: flex; gap: 8px; align-items: flex-end; }
+.zmesa-nombre-tope input { flex: 1; min-width: 0; }
+.zmesa-nombre-tope .zmesa-tope { flex: none; width: 92px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.zmesa-ia-camp .zmesa-ia-tarjeta + .zmesa-ia-tarjeta { margin-top: 8px; }
+/* Lugar destacado del mapa («El gran sauce»): cinta con su nombre */
+.zmt-lugar rect { fill: rgba(10, 6, 16, .82); stroke: #e8c468; stroke-width: 1.5; }
+.zmt-lugar text { fill: #f3d98b; font: 600 12px 'Cinzel', Georgia, serif; letter-spacing: .03em; }

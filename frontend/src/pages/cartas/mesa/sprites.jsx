@@ -58,7 +58,11 @@ export const SPRITE_DE_NPD = {
 // Objetos del mapa que tienen sprite
 // Objetos con sprite propio: los hechos a mano (cofre, bote, huesos) y todos los de spritesObjetos.js
 Object.entries(SPRITES_OBJ).forEach(([k, v]) => { if (!SPRITES[k]) SPRITES[`obj-${k}`] = v; });
-export const SPRITE_DE_OBJETO = { ...Object.fromEntries(Object.keys(SPRITES_OBJ).map((k) => [k, `obj-${k}`])), cofre: 'cofre', bote: 'bote', huesos: 'huesos' };
+// Sauce: el mismo árbol con hojas de verde amarillento y ramas que caen (otra paleta)
+if (SPRITES_OBJ.arbol) SPRITES['obj-sauce'] = { ...SPRITES_OBJ.arbol, p: { ...SPRITES_OBJ.arbol.p, v: '#7a9a3a', V: '#a8c45e', u: '#4a6a22' } };
+// Los lugares destacados usan el dibujo de su objeto chico, más grande (16 px por casilla siguen siendo pixel art)
+export const GRANDES = { arbolgrande: 'obj-arbol', sauce: 'obj-sauce', arbolmuerto: 'obj-arbolseco', penasco: 'obj-roca', estatuagrande: 'obj-estatua', monolito: 'obj-obelisco', altarmayor: 'obj-altar', fuentegrande: 'obj-fuente', portalgrande: 'obj-portal', pozoantiguo: 'obj-pozo', ruinas: 'obj-escombros', cristalgrande: 'obj-cristal', fogatagrande: 'obj-fogata' };
+export const SPRITE_DE_OBJETO = { ...Object.fromEntries(Object.keys(SPRITES_OBJ).map((k) => [k, `obj-${k}`])), cofre: 'cofre', bote: 'bote', huesos: 'huesos', ...Object.fromEntries(Object.entries(GRANDES).filter(([, v]) => SPRITES[v])) };
 
 
 // Plantillas por tipo de criatura (16×16). Letras: k contorno, a color principal, b secundario, c detalle,
