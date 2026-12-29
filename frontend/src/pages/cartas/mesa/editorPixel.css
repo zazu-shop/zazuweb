@@ -1,0 +1,45 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\mesa\editorPixel.css */
+/* Editor de pixel art de objetos propios: lienzo y paleta a la izquierda, datos y vista previa a la derecha */
+.zpx-velo { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; padding: 14px; background: rgba(5, 3, 8, .74); backdrop-filter: blur(3px); }
+.zpx { width: min(980px, 100%); max-height: calc(100vh - 28px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #c9a227; border-radius: 14px; background: #15101c; color: #ece3cc; box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
+.zpx-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 18px 10px; border-bottom: 1px solid rgba(201, 162, 39, .25); }
+.zpx-cab h2 { margin: 0; font: 700 22px 'Cinzel', serif; color: #e8c468; }
+.zpx-eyebrow { margin: 0; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: #b9ae98; }
+.zpx-x { width: 36px; height: 36px; border: 1px solid rgba(233, 223, 198, .25); border-radius: 8px; background: transparent; color: #ece3cc; font-size: 22px; line-height: 1; cursor: pointer; }
+.zpx-cuerpo { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 18px; padding: 14px 18px; overflow-y: auto; }
+.zpx-izq, .zpx-der { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.zpx-herr, .zpx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.zpx-herr button, .zpx-chips button { padding: 6px 10px; border: 1px solid rgba(233, 223, 198, .22); border-radius: 8px; background: rgba(255, 255, 255, .03); color: #ece3cc; font-size: 13px; cursor: pointer; }
+.zpx-herr button.is-on, .zpx-chips button.is-on { border-color: #e8c468; background: rgba(232, 196, 104, .16); color: #fff3cf; }
+.zpx-herr button:disabled { opacity: .45; cursor: not-allowed; }
+.zpx-lienzo { display: block; width: 100%; max-height: 56vh; border: 1px solid rgba(233, 223, 198, .25); border-radius: 6px; cursor: crosshair; touch-action: none; user-select: none; image-rendering: pixelated; }
+.zpx-paleta { display: flex; flex-wrap: wrap; gap: 4px; }
+.zpx-paleta button { width: 26px; height: 26px; padding: 0; border: 2px solid rgba(255, 255, 255, .12); border-radius: 5px; cursor: pointer; }
+.zpx-paleta button.is-on { border-color: #fff; box-shadow: 0 0 0 2px #e8c468; }
+.zpx-otro { position: relative; width: 26px; height: 26px; border-radius: 5px; overflow: hidden; border: 2px dashed rgba(233, 223, 198, .4); cursor: pointer; }
+.zpx-otro input { position: absolute; inset: -6px; width: 40px; height: 40px; padding: 0; border: 0; cursor: pointer; }
+.zpx-campo { display: flex; flex-direction: column; gap: 4px; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: #b9ae98; }
+.zpx-campo input, .zpx-campo select { padding: 8px 10px; border: 1px solid rgba(233, 223, 198, .25); border-radius: 8px; background: #0e0a14; color: #f4efe0; font: 14px Georgia, serif; text-transform: none; letter-spacing: 0; }
+.zpx-grupo { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; }
+.zpx-grupo legend { margin-bottom: 4px; padding: 0; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: #e8c468; }
+.zpx-grupo > small { font-size: 12px; color: #b9ae98; }
+.zpx-radio { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; cursor: pointer; }
+.zpx-radio span { display: grid; }
+.zpx-radio small { font-size: 12px; color: #b9ae98; }
+.zpx-previa { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; padding: 10px; border: 1px solid rgba(233, 223, 198, .12); border-radius: 10px; background: #0d0a12; }
+.zpx-previa > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.zpx-previa svg { display: block; max-width: 100%; height: auto; }
+.zpx-previa small { font-size: 12px; color: #b9ae98; }
+.zpx-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px 14px; border-top: 1px solid rgba(201, 162, 39, .25); }
+.zpx-btn { min-height: 38px; padding: 0 16px; border: 1px solid rgba(233, 223, 198, .25); border-radius: 10px; background: rgba(255, 255, 255, .07); color: #ece3cc; font: 600 13px 'Cinzel', serif; cursor: pointer; }
+.zpx-btn.is-oro { border-color: #e8c468; background: rgba(232, 196, 104, .24); }
+.zpx-btn:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 820px) {
+  .zpx-cuerpo { grid-template-columns: 1fr; }
+  .zpx-lienzo { max-height: 46vh; }
+}
+@media (max-width: 480px) {
+  .zpx-velo { padding: 0; }
+  .zpx { max-height: 100vh; height: 100%; border-radius: 0; }
+  .zpx-pie .zpx-btn { flex: 1; }
+}

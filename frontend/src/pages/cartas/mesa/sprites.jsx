@@ -263,6 +263,9 @@ function datosSprite(k) {
   return { f: PLANTILLAS[t], p: paletaCompleta({ ...(PALETA_TIPO[t] || {}), ...p }) };
 }
 
+/** Los píxeles de un sprite: { f: filas de letras ('.' = vacío), p: letra → color }, o null (para imprimir siluetas) */
+export const pixelesSprite = (k) => (haySprite(k) ? datosSprite(k) : null);
+
 // Rectángulos por fila (une los píxeles seguidos del mismo color): menos elementos en el mapa
 const cache = new Map();
 function rects(k) {

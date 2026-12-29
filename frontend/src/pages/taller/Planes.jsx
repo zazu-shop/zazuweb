@@ -14,6 +14,8 @@ import AvisoSabio from "../../components/AvisoSabio";
 
 // Las muestras traen los datos de D&D (cartas de verdad): se cargan aparte
 const MuestrasTaller = lazy(() => import("./MuestrasTaller"));
+// Los ejemplos de mapas traen las campañas del Taller: también se cargan solo al abrirlos
+const ModalMapas = lazy(() => import("./ModalMapas"));
 
 const GRATIS = [
   "Crear todos los personajes que quieras, con su ficha y su resumen",
@@ -21,13 +23,14 @@ const GRATIS = [
   `Imprimir el mazo de ${MAZOS_GRATIS} personajes, con los dibujos del Taller`,
   "Unirte a cualquier mesa con tu personaje",
   "Armar automáticamente 2 personajes: eliges especie y clase y el Taller hace el resto",
+  "Crear mapas en el modo creativo e imprimirlos en A4, con marca de agua",
   "Toda la música de 8 bits dentro de las mesas, y los temas básicos fuera de ellas",
 ];
 // La discografía: temas (sin contar variaciones), variaciones y leyendas de ópera
 const N_TEMAS = TEMAS_MUSICA.filter((t) => !t.base).length;
 const N_VARIACIONES = TEMAS_MUSICA.filter((t) => t.base).length;
 const N_LEYENDAS = TEMAS_MUSICA.filter((t) => !t.base && t.grupo === "leyenda").length;
-const ICONO = { horas: "⌛", pase: "★", cupos: "＋", extras: "✦" };
+const ICONO = { horas: "⌛", pase: "★", cupos: "＋", extras: "✦", mapas: "▦" };
 const fecha = (x) => (x ? new Date(x).toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" }) : "");
 
 export default function Planes() {
@@ -40,6 +43,7 @@ export default function Planes() {
   const [enviando, setEnviando] = useState("");
   const [mazos, setMazos] = useState([]);
   const [paraExtras, setParaExtras] = useState("");
+  const [verMapas, setVerMapas] = useState(false); // ventana «Mapas para imprimir»
   const [codigo, setCodigo] = useState("");
   const [aviso, setAviso] = useState("");
   const [vuelta, setVuelta] = useState(null); // { ref, estado: 'esperando' | 'pagado' | 'pendiente' }
@@ -212,7 +216,8 @@ export default function Planes() {
             <p className="zz-planes__precio">{precioTexto(p.precio)}{p.tipo === "pase" && <small> por 30 días</small>}{p.tipo === "horas" && <small> · {precioTexto(Math.round((p.precio / (p.minutos / 60)) * 100) / 100)} la hora</small>}</p>
             <p>{p.detalle}</p>
             {p.tipo === "horas" && <ul><li>Paga solo quien crea la partida: tus amigos juegan gratis</li><li>5 jugadores incluidos; del 6.º al 8.º, +25 % por jugador</li><li>Se descuenta el tiempo de juego activo: el silencio no cuenta</li><li>{p.minutos <= 120 ? "Ideal para aventuras de una sesión, dificultad fácil a media" : "Para campañas con trama secreta y varias sesiones, dificultad media a difícil"}</li><li>Toda la música de 8 bits mientras te queden horas</li></ul>}
-            {p.tipo === "pase" && <ul><li>Modo narrativo hasta 30 horas en el mes, hasta 8 jugadores sin recargo</li><li>Extras para todos tus personajes</li><li>Personajes sin límite en tu cuenta</li><li>Armar automáticamente personajes sin límite (gratis son 2 por cuenta)</li><li>Toda la música de 8 bits, con las leyendas de ópera</li><li>Avisamos en tu cuenta antes de que venza</li></ul>}
+            {p.tipo === "pase" && <ul><li>Modo narrativo hasta 30 horas en el mes, hasta 8 jugadores sin recargo</li><li>Extras para todos tus personajes</li><li>Personajes sin límite en tu cuenta</li><li>Armar automáticamente personajes sin límite (gratis son 2 por cuenta)</li><li>Mapas para imprimir en alta calidad: A3 y A2, versión del DM y fichas de PNJ y monstruos</li><li>Toda la música de 8 bits, con las leyendas de ópera</li><li>Avisamos en tu cuenta antes de que venza</li></ul>}
+            {p.tipo === "mapas" && <><ul><li>Cada token desbloquea un mapa para siempre, aunque lo edites</li><li>A4, A3 y A2 sin marca, en una pieza o en hojas</li><li>Versión del DM y fichas de PNJ y monstruos para recortar</li><li>Abre toda la música de 8 bits en tu cuenta</li></ul><button type="button" className="zmesa-enlace zz-planes__vermapas" onClick={() => setVerMapas(true)}>Ver ejemplos y tamaños</button></>}
             {(p.tipo === "cupos" || p.tipo === "extras") && <ul><li>{p.tipo === "cupos" ? "Los lugares son tuyos para siempre" : "El pase queda en ese personaje para siempre"}</li><li>Abre toda la música de 8 bits en tu cuenta</li></ul>}
             {p.tipo === "extras" && (uid ? (
               sinExtras.length ? (
@@ -244,6 +249,18 @@ export default function Planes() {
       )}
       {productos === null && <p className="zz-bazar__status">Cargando planes…</p>}
       {productos && productos.length === 0 && <p className="zz-bazar__status">Los planes todavía no están disponibles.</p>}
+
+      <div className="zz-planes__musica zz-planes__mapas">
+        <div>
+          <p className="eyebrow">Modo creativo</p>
+          <h2>Mapas para imprimir</h2>
+          <p>Arma tus mapas y llévalos a la mesa a tamaño real: casillas de 2, 2,54 o 3 cm, en A4, A3 o A2, con las fichas de tus PNJ y monstruos. Gratis en A4 con marca; en alta calidad con un token de mapa o el pase del mes.</p>
+        </div>
+        <div className="zz-planes__musica-accion">
+          <button type="button" className="btn" onClick={() => setVerMapas(true)}>Ver escenarios de ejemplo</button>
+        </div>
+      </div>
+      {verMapas && <Suspense fallback={null}><ModalMapas onCerrar={() => setVerMapas(false)} /></Suspense>}
 
       <div className="zz-planes__musica">
         <div>

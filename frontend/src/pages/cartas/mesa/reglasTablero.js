@@ -92,6 +92,13 @@ export const OBJETOS = {
   ruinas:       { nombre: 'Ruinas', grupo: 'Lugares destacados', w: 4, h: 3, cobertura: 'media', paso: 'dificil', color: '#6a6560', revisar: true },
   cristalgrande:{ nombre: 'Cristal enorme', grupo: 'Lugares destacados', w: 2, h: 3, cobertura: 'tres', paso: 'bloquea', color: '#7c4dbe', luz: 4, revisar: true },
   fogatagrande: { nombre: 'Hoguera', grupo: 'Lugares destacados', w: 2, h: 2, cobertura: '', paso: 'dificil', color: '#3a2a1c', luz: 10 },
+  // Objetos propios (dibujados por el DM en el editor de pixel art): el dibujo va en el objeto (o.px) y su tamaño en
+  // o.bw × o.bh; estas tres claves solo dicen cómo se cruzan. No salen en la paleta común (van en «Mis objetos»).
+  propio:        { nombre: 'Objeto propio', grupo: 'Mis objetos', w: 1, h: 1, cobertura: 'media', paso: 'dificil', color: '#8b6a3e', propio: true, revisar: true },
+  propiobloquea: { nombre: 'Objeto propio', grupo: 'Mis objetos', w: 1, h: 1, cobertura: 'tres', paso: 'bloquea', color: '#5d5853', propio: true, revisar: true },
+  propiosuelo:   { nombre: 'Objeto propio', grupo: 'Mis objetos', w: 1, h: 1, cobertura: '', paso: 'libre', color: '#6d2230', propio: true, suelo: true },
+  // Etiqueta: solo un texto en el mapa («Camino al pueblo», «Aquí cayó el meteorito»); no ocupa ni tapa nada
+  etiqueta:     { nombre: 'Etiqueta (texto)', grupo: 'Lugares destacados', w: 1, h: 1, cobertura: '', paso: 'libre', color: '#e8c468', suelo: true, etiqueta: true },
   // Ciudad y exteriores
   antorcha:   { nombre: 'Antorcha', grupo: 'Luces', w: 1, h: 1, cobertura: '', paso: 'libre', color: '#5e3a1e', luz: 8 },
   candelabro: { nombre: 'Candelabro', grupo: 'Luces', w: 1, h: 1, cobertura: '', paso: 'dificil', color: '#c9a14a', luz: 5 },
@@ -414,7 +421,7 @@ export function ponerObjeto(nv, k, x, y, girado = false, destino = '') {
   if (x + w > nv.w || y + h > nv.h) return nv;
   const o = { id: nuevoId(), k, x, y, w, h, ...(rot ? { rot } : {}), ...(def.escalera ? { a: destino } : {}) };
   // Lo que queda debajo se quita, salvo una alfombra bajo un mueble (o un mueble sobre la alfombra)
-  const pisa = (p) => p.x < x + w && x < p.x + p.w && p.y < y + h && y < p.y + p.h && !!OBJETOS[p.k]?.suelo === !!def.suelo;
+  const pisa = (p) => !def.etiqueta && !OBJETOS[p.k]?.etiqueta && p.x < x + w && x < p.x + p.w && p.y < y + h && y < p.y + p.h && !!OBJETOS[p.k]?.suelo === !!def.suelo; // las etiquetas no se pisan
   const obj = [...nv.obj.filter((p) => !pisa(p)), o];
   if (def.abre) nv = pintar(nv, ocupaRect(x, y, w, h).filter(([cx, cy]) => !PISABLE.has(celda(nv, cx, cy)) || esPuerta(celda(nv, cx, cy))), '.');
   return { ...nv, obj: [...obj.filter((p) => OBJETOS[p.k]?.suelo), ...obj.filter((p) => !OBJETOS[p.k]?.suelo)] };
@@ -426,6 +433,38 @@ export function moverObjeto(nv, id, x, y) {
   const o = nv.obj.find((p) => p.id === id);
   if (!o || x < 0 || y < 0 || x + o.w > nv.w || y + o.h > nv.h || choca(nv, o, x, y, o.w, o.h)) return nv;
   return { ...nv, obj: nv.obj.map((p) => (p.id === id ? { ...p, x, y } : p)) };
+}
+// Poner un objeto propio ({ id, nombre, w, h, paso: 'bloquea'|'dificil'|'libre', f, p }) con su dibujo
+export const CLAVE_PROPIO = { bloquea: 'propiobloquea', dificil: 'propio', libre: 'propiosuelo' };
+export function ponerPropio(nv, item, x, y) {
+  const k = CLAVE_PROPIO[item?.paso] || 'propio';
+  const w = Math.max(1, Math.min(4, Number(item?.w) || 1)); const h = Math.max(1, Math.min(4, Number(item?.h) || 1));
+  if (!item?.f?.length || x < 0 || y < 0 || x + w > nv.w || y + h > nv.h) return nv;
+  const suelo = !!OBJETOS[k].suelo;
+  const pisa = (p) => !OBJETOS[p.k]?.etiqueta && p.x < x + w && x < p.x + p.w && p.y < y + h && y < p.y + p.h && !!OBJETOS[p.k]?.suelo === suelo;
+  const o = { id: nuevoId(), k, x, y, w, h, bw: w, bh: h, px: { f: item.f, p: item.p }, pid: item.id, ...(item.nombre ? { titulo: item.nombre } : {}) };
+  const obj = [...nv.obj.filter((p) => !pisa(p)), o];
+  return { ...nv, obj: [...obj.filter((p) => OBJETOS[p.k]?.suelo), ...obj.filter((p) => !OBJETOS[p.k]?.suelo)] };
+}
+
+// Agrandar o achicar un objeto: su tamaño base por 1, 2, 3 o 4 (un árbol de 2×2 pasa a ser un árbol enorme de 6×6).
+// Crece desde su centro; si no cabe ahí, prueba pegado a sus esquinas. No baja de su tamaño base.
+export const ESCALA_MAX = 4;
+export function escalarObjeto(nv, id, paso = 1) {
+  const o = nv.obj.find((p) => p.id === id);
+  const def = OBJETOS[o?.k];
+  if (!o || !def) return nv;
+  const esc = Math.max(1, Math.min(ESCALA_MAX, (o.esc || 1) + paso));
+  if (esc === (o.esc || 1)) return nv;
+  const de = (o.rot || 0) % 180 === 90;
+  const bw = o.bw || def.w; const bh = o.bh || def.h; // los objetos propios guardan su tamaño base
+  const w = (de ? bh : bw) * esc; const h = (de ? bw : bh) * esc;
+  const cx = o.x + o.w / 2; const cy = o.y + o.h / 2;
+  const base = [Math.round(cx - w / 2), Math.round(cy - h / 2)];
+  const intentos = [base, [o.x, o.y], [o.x + o.w - w, o.y], [o.x, o.y + o.h - h], [o.x + o.w - w, o.y + o.h - h]];
+  const ok = intentos.find(([x, y]) => x >= 0 && y >= 0 && x + w <= nv.w && y + h <= nv.h && !choca(nv, o, x, y, w, h));
+  if (!ok) return nv;
+  return { ...nv, obj: nv.obj.map((p) => (p.id === id ? { ...p, x: ok[0], y: ok[1], w, h, ...(esc > 1 ? { esc } : { esc: undefined }) } : p)) };
 }
 // Girar 90° a la derecha manteniendo el centro; si no cabe ahí, prueba corrido una casilla. Los cuadrados
 // también giran (cambia hacia dónde miran).

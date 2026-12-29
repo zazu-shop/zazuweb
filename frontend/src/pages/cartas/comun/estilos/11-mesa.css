@@ -2039,3 +2039,9 @@ html:not([data-retro]) .zmesa .zdmia.is-dock :is(.zdmia-cab-der, .zdmia-acciones
 .zdmia .zdmia-msg.is-pedido small { color: #7fb8ff; text-align: center; }
 .zdmia .zdmia-msg.is-sistema p { font: 12px/1.35 'JetBrains Mono', ui-monospace, monospace; }
 .zdmia .zdmia-msg.is-sistema.is-combate p { color: #f0a35e; opacity: .95; }
+/* Mis objetos (pixel art propio) en la paleta del editor */
+.zmt-propio { position: relative; display: inline-flex; }
+.zmt-propio-acc { position: absolute; top: 2px; right: 2px; display: flex; gap: 2px; opacity: .85; }
+.zmt-propio-acc button { width: 20px; height: 20px; min-height: 0; padding: 0; border: 1px solid var(--t-borde); border-radius: 5px; background: rgba(0, 0, 0, .55); color: var(--t-texto); font-size: 12px; line-height: 1; cursor: pointer; }
+.zmt-propio-nuevo svg { border: 1px dashed var(--t-acento); border-radius: 6px; }
+.zmt-propio > button:first-child { width: 100%; }

@@ -613,6 +613,18 @@ function CapCreativo() {
           <tr><td><b>Mapa</b></td><td>El ambiente del nivel (colores y luz), una imagen de fondo propia con su tamaño y opacidad, y la regla de diagonales. Los niveles se agregan y se enlazan con escaleras o trampillas.</td></tr>
         </tbody>
       </table>
+      <h3 className="zman-h3">Imprimir el mapa</h3>
+      <p>En la pestaña <b>Mapa</b> del editor (o en las herramientas del DM, con el botón <b>⋯</b>) toca <b>Imprimir mapa</b>. Cada casilla son 5 pies y sale a tamaño real:</p>
+      <table className="zman-tabla">
+        <thead><tr><th>Tamaño</th><th>Casilla</th><th>Para qué</th></tr></thead>
+        <tbody>
+          <tr><td><b>Compacto</b></td><td>2 cm</td><td>Menos papel; fichas de cartón o bases de 20 mm.</td></tr>
+          <tr><td><b>Estándar</b></td><td>2,54 cm (una pulgada)</td><td>Miniaturas de 28–32 mm con base de 25 mm.</td></tr>
+          <tr><td><b>Grande</b></td><td>3 cm</td><td>Más fácil de ver y de mover fichas.</td></tr>
+        </tbody>
+      </table>
+      <p>Si el mapa no entra en una hoja, sale partido: la primera hoja es un índice con el número de cada parte, y cada hoja trae marcas en las esquinas para recortar el margen y unirlas. La versión <b>para los jugadores</b> no muestra trampas, puertas secretas ni criaturas escondidas; la <b>del DM</b> sí. En el cuadro de impresión elige <b>Tamaño real</b> (100 %); para una imprenta, <b>Guardar como PDF</b>.</p>
+      <Recuadro titulo="Gratis y alta calidad">Gratis se imprime en A4, partido en hojas, en calidad de pantalla y con la marca de Zazu. Con el <b>pase del mes</b>, o con un <b>token de mapa</b> que desbloquea ese mapa para siempre, sale nítido en A4, A3 o A2 sin marca, con la versión del DM y una hoja de fichas de PNJ y monstruos para recortar.</Recuadro>
       <Recuadro titulo="Pistas y objetos del lugar">Clic derecho en una casilla → <b>Poner una pista aquí…</b> Elige <b>Aquí hay algo</b> (lo que encuentran, con su prueba y CD, y si quieres un objeto que se llevan) o <b>Falta algo aquí</b> (lo que el lugar necesita: «el altar se activa con un objeto de oro»). Solo tú ves la marca: al pasar el mouse lees lo que pusiste. Cuando un jugador investiga u observa cerca, su tarjeta te muestra la pista y el botón para dársela. Todas quedan en <b>Recompensas → Objetos y pistas de este lugar</b>, para revelarlas o entregar su objeto sin buscar la casilla. Las campañas del juego ya traen las pistas de sus secretos.</Recuadro>
       <Recuadro titulo="Romper cosas">En el grupo <b>Roto y destruido</b> están el muro roto, la puerta rota, la reja rota, la ventana rota, los escombros, el piso agrietado y los agujeros en el piso y en el techo. Dejan pasar; si en «Lleva a» eliges otro lugar, funcionan como una trampilla (el agujero del piso deja, allá, un agujero en el techo para volver). En pleno juego no hace falta abrir el editor: clic derecho sobre un muro, una puerta, una ventana o el suelo → <b>Romper</b>. Hace ruido (+1 de alerta). Los jugadores también pueden pedirlo; tú decides si pides una prueba de Atletismo, una salvación al caer o el daño.</Recuadro>
       <Recuadro>¿Un calabozo? Dibuja las celdas con <b>Barrotes</b> (arrastrando, como un muro) y toca un barrote con <b>Reja</b> para poner la puerta: cerrada, abierta o con llave. Los barrotes no se cruzan, pero dejan ver y atacar (media cobertura): los presos ven el pasillo y el pasillo los ve a ellos.</Recuadro>
@@ -1189,7 +1201,8 @@ export default function ManualMesa() {
             <dt>Hito</dt><dd>Un paso de la trama secreta del DM. Al cumplirlo, el grupo gana experiencia.</dd>
             <dt>Llevar la mesa</dt><dd>En el modo narrativo, el navegador que llama al DM y arma las escenas: el de quien creó la partida, o el de otro jugador si no está.</dd>
             <dt>Leyendas</dt><dd>Temas de música tipo ópera para enemigos legendarios. El DM los pone en <b>Música › En combate</b>.</dd>
-            <dt>Funciones de pago</dt><dd>El modo narrativo con DM, la música completa fuera de las mesas, el armado automático (después de los 2 gratis), el pixel art y los lugares extra se abren con los planes del Taller. Para cualquier consulta, escribe al <b>Sabio de la página</b>.</dd>
+            <dt>Funciones de pago</dt><dd>El modo narrativo con DM, la música completa fuera de las mesas, el armado automático (después de los 2 gratis), la impresión de mapas en alta calidad, el pixel art y los lugares extra se abren con los planes del Taller. Para cualquier consulta, escribe al <b>Sabio de la página</b>.</dd>
+            <dt>Imprimir mapas</dt><dd>En <b>Editar mapa › Imprimir mapa</b> (o en las herramientas del DM): casillas de 2, 2,54 o 3 cm en A4, A3 o A2, partido en hojas con un índice si no entra en una. Gratis en A4 con marca; en alta calidad (sin marca, versión del DM y fichas para recortar) con el pase del mes o un token de mapa. Imprime siempre al 100 % (tamaño real).</dd>
             <dt>Armar automático</dt><dd>Cada cuenta tiene 2 gratis; con el pase del mes, sin límite. En <b>Mis personajes</b> o en el primer paso del editor: eliges especie y clase y el Taller arma un personaje de nivel 1 completo con las reglas 2024. Después lo cambias como quieras.</dd>
             <dt>Personaje prestado</dt><dd>Una copia que te presta el club por 7 días: lo juegas y lo subes de nivel, pero su especie, clase y trasfondo no cambian. Al vencer se borra; antes puedes quedártelo con <b>Quedármelo</b> (menú ⋯) si tienes un lugar libre.</dd>
             <dt>Grupo separado</dt><dd>Cuando una parte del grupo va a otro lugar: cada parte tiene su mapa y el DM narra a cada una.</dd>

@@ -216,3 +216,9 @@ h1.zz-cuenta__correo { font-size: clamp(1.4rem, 4vw, 2.2rem); margin: 0; }
 .zz-cuenta__admin { margin-bottom: var(--space-md); padding: var(--space-md); border: 1px solid var(--zz-gold); border-radius: 12px; background: rgba(201, 162, 39, 0.06); }
 .zz-cuenta__admin .zz-cuenta__accesos { margin-bottom: 0; }
 .zz-cuenta__acceso.is-admin { background: var(--zz-void-3); }
+
+/* ID corto de la cuenta (para préstamos del club) */
+.zz-cuenta__id { margin: .35rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; font-size: var(--fs-small); color: var(--zz-parchment-dim); }
+.zz-cuenta__id b { font-family: var(--font-mono); letter-spacing: .08em; color: var(--zz-gold-bright, #e8c468); }
+.zz-cuenta__id small { flex-basis: 100%; opacity: .8; }
+.zz-cuenta__id-copiar { padding: .15rem .55rem; border: 1px solid var(--zz-line-soft); border-radius: 6px; background: transparent; color: var(--zz-gold); font-size: .75rem; cursor: pointer; }

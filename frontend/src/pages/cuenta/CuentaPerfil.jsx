@@ -11,6 +11,7 @@ import OrderTimeline from "../../components/OrderTimeline";
 import StampCard from "../../components/StampCard";
 import TallerCuenta, { RegaloDePedido } from "./TallerCuenta";
 import "./cuenta.css";
+import { idCuenta } from "../../lib/idCuenta";
 
 const ESTADOS_LABEL = {
   pendiente_verificacion: "Pendiente de verificación",
@@ -190,6 +191,10 @@ export default function CuentaPerfil() {
           <p className="eyebrow">Mi cuenta{esAdmin ? " · administrador" : ""}</p>
           <h1 className="zz-cuenta__correo">{session.user.email}</h1>
           {desde > 0 && <p className="zz-cuenta__desde">Con nosotros desde {desde}</p>}
+          {idCuenta(session.user.id) && (
+            <p className="zz-cuenta__id">Tu ID: <b>{idCuenta(session.user.id).replace(/^ID /, '')}</b> <BotonCopiar texto={idCuenta(session.user.id)} etiqueta="Copiar" className="zz-cuenta__id-copiar" />
+              <small>Compártelo para recibir un personaje prestado del club, sin dar tu correo.</small></p>
+          )}
         </div>
         <button className="btn btn-ghost" onClick={() => logout()}>Cerrar sesión</button>
       </header>

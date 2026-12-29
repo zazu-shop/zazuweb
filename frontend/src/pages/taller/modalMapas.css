@@ -1,0 +1,56 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\taller\modalMapas.css */
+/* Planes › «Mapas para imprimir»: ventana flotante con desplazamiento propio (la página no crece) */
+.zmm-velo { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px; background: rgba(5, 3, 8, .74); backdrop-filter: blur(3px); }
+.zmm { width: min(1000px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--zz-gold, #c9a227); border-radius: 16px; background: #120d18; color: #ece3cc; box-shadow: 0 24px 70px rgba(0, 0, 0, .6); }
+.zmm-cab { display: flex; justify-content: space-between; gap: 14px; padding: 18px 22px 14px; background: #120d18; border-bottom: 1px solid rgba(201, 162, 39, .25); }
+.zmm-cab h2 { margin: 2px 0 6px; font: 700 26px 'Cinzel', serif; color: var(--zz-gold-bright, #e8c468); }
+.zmm-lead { margin: 0; max-width: 62ch; line-height: 1.5; color: #d6ccb4; }
+.zmm-x { flex: none; width: 38px; height: 38px; border: 1px solid rgba(233, 223, 198, .25); border-radius: 8px; background: transparent; color: #ece3cc; font-size: 24px; line-height: 1; cursor: pointer; }
+.zmm-sec { padding: 16px 22px; border-bottom: 1px solid rgba(233, 223, 198, .08); }
+.zmm-sec h3 { margin: 0 0 10px; font: 700 18px 'Cinzel', serif; color: var(--zz-gold-bright, #e8c468); }
+.zmm-sec p { margin: 0 0 10px; line-height: 1.5; }
+.zmm-nota { font-size: 13px; color: #b9ae98; }
+.zmm-tabs, .zmm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.zmm-tabs button, .zmm-chips button { padding: 7px 12px; border: 1px solid rgba(233, 223, 198, .22); border-radius: 999px; background: rgba(255, 255, 255, .03); color: #ece3cc; font-size: 13px; cursor: pointer; }
+.zmm-tabs button.is-on, .zmm-chips button.is-on { border-color: #e8c468; background: rgba(232, 196, 104, .14); color: #fff3cf; }
+.zmm-ejemplo { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+.zmm-figura { margin: 0; }
+.zmm-mapa { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid rgba(233, 223, 198, .2); }
+.zmm-figura figcaption { margin-top: 6px; font-size: 13px; color: #b9ae98; }
+.zmm-medidas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
+.zmm-medidas div { padding: 8px; border: 1px solid rgba(233, 223, 198, .12); border-radius: 8px; }
+.zmm-medidas dt { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #b9ae98; }
+.zmm-medidas dd { margin: 2px 0 0; font-weight: 700; }
+.zmm-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
+.zmm-tabla caption { margin-bottom: 4px; text-align: left; font-size: 12px; color: #b9ae98; }
+.zmm-tabla th, .zmm-tabla td { padding: 6px 8px; border-bottom: 1px solid rgba(233, 223, 198, .1); text-align: left; }
+.zmm-tabla th { font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: #e8c468; }
+.zmm-tabla small { color: #b9ae98; }
+.zmm-casillas, .zmm-fichas { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px; margin-bottom: 10px; }
+.zmm-casilla, .zmm-ficha { flex: 1 1 180px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.zmm-casilla svg, .zmm-ficha svg { display: block; height: auto; }
+.zmm-casilla small, .zmm-ficha small { font-size: 12px; line-height: 1.35; color: #b9ae98; }
+.zmm-planes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.zmm-plan { padding: 12px 14px; border: 1px solid rgba(233, 223, 198, .16); border-radius: 12px; background: rgba(255, 255, 255, .02); }
+.zmm-plan.is-destacado { border-color: #e8c468; background: rgba(232, 196, 104, .07); }
+.zmm-plan h4 { margin: 0 0 6px; font: 700 15px 'Cinzel', serif; color: #fff3cf; }
+.zmm-plan ul, .zmm-pasos { margin: 0; list-style: decimal; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.45; }
+.zmm-plan ul { list-style: disc; }
+.zmm-pie { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 12px 22px; background: #120d18; border-top: 1px solid rgba(201, 162, 39, .25); }
+@media (max-width: 760px) {
+  .zmm-velo { padding: 0; }
+  .zmm { max-height: 100vh; height: 100%; border-radius: 0; }
+  .zmm-ejemplo, .zmm-planes { grid-template-columns: 1fr; }
+  .zmm-cab h2 { font-size: 22px; }
+  .zmm-sec, .zmm-cab, .zmm-pie { padding-left: 16px; padding-right: 16px; }
+}
+.zmm-imprimir { margin-top: 8px; }
+.zmm-galeria { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.zmm-galeria label { flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: #b9ae98; }
+.zmm-galeria select { padding: 8px 10px; border: 1px solid rgba(233, 223, 198, .25); border-radius: 8px; background: #0e0a14; color: #f4efe0; font: 14px Georgia, serif; text-transform: none; letter-spacing: 0; }
+.zmm-niveles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.zmm-niveles button { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid rgba(233, 223, 198, .16); border-radius: 10px; background: rgba(255, 255, 255, .02); color: #ece3cc; text-align: left; cursor: pointer; }
+.zmm-niveles button:hover, .zmm-niveles button:focus-visible { border-color: #e8c468; }
+.zmm-mini { display: block; width: 100%; height: 120px; object-fit: contain; border-radius: 6px; background: #0a0710; }
+.zmm-niveles small { font-size: 12px; color: #b9ae98; }
+.zmm-niveles-accion { margin-top: auto; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #e8c468; }

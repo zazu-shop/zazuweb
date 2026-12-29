@@ -14,7 +14,7 @@ const diasHasta = (h) => Math.max(0, Math.ceil((new Date(h).getTime() - Date.now
 const fechaCorta = (h) => new Date(h).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' });
 
 // Admin: prestar una copia de este personaje por 7 días a una cuenta (correo o código de amigo) y ver los préstamos
-function DialogoPrestar({ pj, onCerrar }) {
+export function DialogoPrestar({ pj, onCerrar }) {
   const [para, setPara] = useState('');
   const [lista, setLista] = useState(null);
   const [msg, setMsg] = useState(null); // { ok, texto }
@@ -39,9 +39,9 @@ function DialogoPrestar({ pj, onCerrar }) {
     <div className="zmp-dialogo" role="dialog" aria-modal="true" aria-label={`Prestar a ${pj.name}`} onClick={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
       <div className="zmp-dialogo-caja">
         <h3>Prestar a {pj.name} por 7 días</h3>
-        <p className="zc-hint">Quien lo recibe juega con él y lo sube de nivel, pero no cambia su especie, linaje, clase ni trasfondo. No le ocupa lugar. Al vencer se borra; antes puede quedárselo si tiene un lugar libre.</p>
+        <p className="zc-hint">Pídele su <b>ID</b>: lo ve en Mi cuenta, debajo de su correo (no hace falta ser amigos). Quien lo recibe juega con él y lo sube de nivel, pero no cambia su especie, linaje, clase ni trasfondo. No le ocupa lugar. Al vencer se borra; antes puede quedárselo si tiene un lugar libre.</p>
         <form onSubmit={enviar} className="zmp-dialogo-form">
-          <input value={para} onChange={(e) => setPara(e.target.value)} placeholder="Correo o código de amigo del club" aria-label="Correo o código de amigo" required />
+          <input value={para} onChange={(e) => setPara(e.target.value)} placeholder="ID de la cuenta (ID 3F9A-12C4), correo o código de amigo" aria-label="ID de la cuenta, correo o código de amigo" required />
           <button type="submit" className="zc-btn zc-btn-gold" disabled={ocupado || para.trim().length < 4}>{ocupado ? 'Un momento…' : 'Prestar 7 días'}</button>
         </form>
         {msg && <p className={`zmp-dialogo-msg${msg.ok ? ' is-ok' : ' is-error'}`} role={msg.ok ? 'status' : 'alert'}>{msg.texto}</p>}
@@ -89,7 +89,7 @@ const ORDENES = [['fecha', 'Recientes'], ['nombre', 'Nombre'], ['clase', 'Clase'
 const leerOrden = () => { try { return localStorage.getItem('zazu_mis_pj_orden') || 'fecha'; } catch { return 'fecha'; } };
 const alfa = (a, b) => String(a || '').localeCompare(String(b || ''), 'es', { sensitivity: 'base' });
 
-export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onArmarAuto = null, armado = null, onFicha, onResumen, onImprimir, onEliminar, onPasarAlOriginal = null, esAdmin = false, onRecargar = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onArmarAuto = null, armado = null, onSubirNube = null, onFicha, onResumen, onImprimir, onEliminar, onPasarAlOriginal = null, esAdmin = false, onRecargar = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
   const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
   const [pasar, setPasar] = useState(null); // versión narrativa que espera el segundo toque para pasar su progreso
   const [prestar, setPrestar] = useState(null); // admin: el personaje que va a prestar
@@ -206,8 +206,13 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
                         {quedar === x.c.id ? '¿Quedártelo? Usa un lugar de tu cuenta. Toca otra vez' : 'Quedármelo (usa un lugar)'}
                       </button>
                     )}
-                    {esAdmin && x.c.cloudId && !x.c.campana && !x.c.prestamo && (
-                      <button onClick={(e) => { e.currentTarget.closest('details').open = false; setPrestar(x.c); }} title="Darle una copia por 7 días a alguien del club">Prestar 7 días…</button>
+                    {esAdmin && !x.c.campana && !x.c.prestamo && !x.c.isExample && (x.c.cloudId || onSubirNube) && (
+                      <button onClick={async (e) => {
+                        e.currentTarget.closest('details').open = false;
+                        // Si todavía está solo en este navegador (por ejemplo, recién armado), primero se guarda en la cuenta
+                        if (x.c.cloudId && !x.c.dirty) { setPrestar(x.c); return; }
+                        try { const g = await onSubirNube(x.c); if (g?.cloudId) setPrestar(g); } catch (err) { setAvisoPrestamo({ ok: false, texto: err.message }); }
+                      }} title="Darle una copia por 7 días a alguien del club (se guarda en tu cuenta si no lo estaba)">Prestar 7 días…</button>
                     )}
                     <button className="zc-more-danger" onClick={(e) => { if (borrar !== x.c.id) { setBorrar(x.c.id); return; } e.currentTarget.closest('details').open = false; setBorrar(null); onEliminar(x.c); }}>
                       {borrar === x.c.id ? `¿Eliminar a ${x.c.name}? Toca otra vez` : 'Eliminar personaje'}

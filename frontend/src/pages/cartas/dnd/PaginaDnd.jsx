@@ -48,7 +48,7 @@ import { etiqueta } from '../comun/etiquetas';
 import { DosManos, IconoAviso } from '../comun/componentes/Iconos';
 import SelectorPuntos, { ARRAY_ESTANDAR, COSTO_PUNTOS } from './editor/SelectorPuntos';
 import CabeceraFija from './editor/CabeceraFija';
-import MisPersonajes from './editor/MisPersonajes';
+import MisPersonajes, { DialogoPrestar } from './editor/MisPersonajes';
 import ArmarAuto from './editor/ArmarAuto';
 import { armadoAuto, ARMADOS_GRATIS } from '../../../lib/tallerReglas';
 import { publicoDePj } from '../mesa/reglasMesa';
@@ -193,6 +193,7 @@ export default function CartasDnd() {
   const [listaLista, setListaLista] = useState(false); // ya llegaron los personajes de la cuenta (o no hay cuenta)
   const [recargarNube, setRecargarNube] = useState(0); // volver a traer los personajes (tras quedarse un préstamo)
   const [armarAbierto, setArmarAbierto] = useState(false); // ventana «Armar automáticamente»
+  const [prestarDe, setPrestarDe] = useState(null); // admin: personaje que se va a prestar 7 días
   const [pregunta, setPregunta] = useState(null); // confirmación con la estética de la página (en vez de window.confirm)
   const preguntar = (texto, si = 'Reemplazar') => new Promise((resolve) => setPregunta({ texto, si, resolve }));
   const responder = (ok) => { pregunta?.resolve(ok); setPregunta(null); };
@@ -825,6 +826,14 @@ export default function CartasDnd() {
       setNotice('No se pudo traer eso de la biblioteca. Prueba de nuevo.');
     }
   };
+  // Guarda un personaje en la cuenta y deja en la lista la versión con su id de la nube (el préstamo lo necesita)
+  const subirNube = async (c) => {
+    if (!userId) throw new Error('Inicia sesión para guardarlo en tu cuenta.');
+    const g = await guardarMazo({ ...c, isExample: false }, userId);
+    const conId = { ...g, id: g.cloudId };
+    setStore((s) => ({ ...s, characters: s.characters.map((x) => (x.id === c.id ? conId : x)), currentId: s.currentId === c.id ? conId.id : s.currentId }));
+    return conId;
+  };
   const reemplazaPropia = async (actual, nuevoId, que) => !actual?.name || actual.bib?.id === nuevoId || !((actual.rasgos || []).length)
     || preguntar(`Tu ${que} propia «${actual.name}» se reemplaza. ¿Seguir?`);
   const usarClaseClub = async (x) => {
@@ -1119,6 +1128,7 @@ export default function CartasDnd() {
           onPasarAlOriginal={pasarAlOriginal}
           esAdmin={!!esAdmin}
           onRecargar={() => setRecargarNube((n) => n + 1)}
+          onSubirNube={esAdmin ? subirNube : null}
           onNuevo={() => { createCharacter(); setInicio(false); }}
           onPregenerados={() => setPregenAbierta(true)}
           onArmarAuto={() => setArmarAbierto(true)}
@@ -3020,8 +3030,18 @@ export default function CartasDnd() {
             setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !(c.isExample && !c.dirty) && !vacio(c)), nuevo], currentId: nuevo.id }));
             setArmarAbierto(false); setStep(0); setInicio(false); setForzarEditor(true);
             setNotice(`${nuevo.name} quedó armado: revísalo paso a paso, cámbialo a tu gusto y guárdalo en tu cuenta.`);
-          }} />
+          }}
+          onPrestar={esAdmin && userId ? async (nuevo) => {
+            // Admin: se guarda en la cuenta y se abre el préstamo de 7 días
+            try {
+              const g = await guardarMazo({ ...nuevo, isExample: false }, userId);
+              const conId = { ...g, id: g.cloudId };
+              setStore((s) => ({ ...s, characters: [...s.characters.filter((c) => !(c.isExample && !c.dirty) && !vacio(c)), conId], currentId: conId.id }));
+              setArmarAbierto(false); setInicio(true); setPrestarDe(conId);
+            } catch (e) { return 'No se pudo guardar en tu cuenta: ' + e.message; }
+          } : null} />
       )}
+      {prestarDe && <DialogoPrestar pj={prestarDe} onCerrar={() => setPrestarDe(null)} />}
       {pregenAbierta && (
         <Suspense fallback={null}>
           <GaleriaPregenerados ligaOn={ligaOn} mesaRookie={ligaOn && ch.liga?.mesa === 'rookies'} esAdmin={!!esAdmin}

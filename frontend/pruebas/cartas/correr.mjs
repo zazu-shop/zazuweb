@@ -18,7 +18,7 @@ const t0 = Date.now();
 for (const archivo of pruebas.filter((f) => !filtro || f.includes(filtro))) {
   const destino = join(salida, archivo.replace(/\.js$/, '.mjs'));
   await build({
-    entryPoints: [join(aqui, archivo)], bundle: true, platform: 'node', format: 'esm', outfile: destino, logLevel: 'error',
+    entryPoints: [join(aqui, archivo)], bundle: true, platform: 'node', format: 'esm', outfile: destino, logLevel: 'error', jsx: 'automatic', // como Vite: los .jsx no necesitan importar React
     loader: { '.png': 'empty', '.jpg': 'empty', '.webp': 'empty', '.svg': 'empty', '.css': 'empty' },
   });
   const inicio = Date.now();

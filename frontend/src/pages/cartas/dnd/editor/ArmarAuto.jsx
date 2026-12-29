@@ -14,7 +14,7 @@ const CLASES = Object.entries(CLASSES).filter(([id]) => id !== 'propia').sort(al
 const TRASFONDOS = Object.entries(BACKGROUNDS).sort(alfa);
 const firma = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
-export default function ArmarAuto({ ligaOn = false, quedan = Infinity, onUsar, onCerrar }) {
+export default function ArmarAuto({ ligaOn = false, quedan = Infinity, onUsar, onPrestar = null, onCerrar }) {
   const [especie, setEspecie] = useState('humano');
   const [linaje, setLinaje] = useState('');
   const [clase, setClase] = useState('guerrero');
@@ -33,12 +33,12 @@ export default function ArmarAuto({ ligaOn = false, quedan = Infinity, onUsar, o
     } catch (e) { return { error: e.message }; }
   }, [especie, clase, trasfondo, linaje, nombre]);
 
-  const usar = async () => {
+  const usar = async (prestar = false) => {
     if (!res?.ch) { setError(res?.error || 'No se pudo armar.'); return; }
     const ch = { ...res.ch, id: `pj_${Date.now()}`, isExample: false, dirty: true };
     if (ligaOn) ch.liga = { ...ch.liga, activa: true, temporada: LIGA.id };
     setUsando(true); setError('');
-    const fallo = await onUsar(ch); // devuelve el motivo si la cuenta ya no tiene armados
+    const fallo = await (prestar && onPrestar ? onPrestar(ch) : onUsar(ch)); // devuelve el motivo si algo falla
     if (fallo) { setError(fallo); setUsando(false); }
   };
   const d = res?.d;
@@ -112,7 +112,8 @@ export default function ArmarAuto({ ligaOn = false, quedan = Infinity, onUsar, o
         <div className="zaa-pie">
           <button type="button" className="zc-btn zc-btn-ghost" onClick={onCerrar}>Cancelar</button>
           {Number.isFinite(quedan) && <small className="zaa-quedan">{quedan === 1 ? 'Te queda 1 armado gratis' : `Te quedan ${quedan} armados gratis`} · sin límite con el pase del mes</small>}
-          <button type="button" className="zc-btn zc-btn-gold" onClick={usar} disabled={!res?.ch || usando}>{usando ? 'Armando…' : 'Usar este personaje'}</button>
+          {onPrestar && <button type="button" className="zc-btn zc-btn-ghost" onClick={() => usar(true)} disabled={!res?.ch || usando} title="Se guarda en tu cuenta y le das una copia por 7 días a alguien del club">Prestar 7 días…</button>}
+          <button type="button" className="zc-btn zc-btn-gold" onClick={() => usar(false)} disabled={!res?.ch || usando}>{usando ? 'Armando…' : 'Usar este personaje'}</button>
         </div>
       </div>
     </div>

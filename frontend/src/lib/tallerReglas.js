@@ -43,3 +43,14 @@ export function armadoAuto(estado = null, esAdmin = false, conSesion = !!estado)
   return { ilimitado, quedan, puede: ilimitado || quedan > 0, sesion: !!(conSesion || esAdmin) };
 }
 export const puedeArmarAuto = (estado = null, esAdmin = false) => armadoAuto(estado, esAdmin).puede;
+
+/** Imprimir un mapa en alta calidad (A3/A2, sin marca, versión del DM, fichas de PNJ y monstruos): con el pase del
+ *  mes o siendo admin, siempre; si no, el mapa debe estar desbloqueado con un token (ver supabase/migrations_mapas.sql).
+ *  Sin eso se imprime gratis en A4, con marca y en calidad de pantalla. */
+export function impresionMapa(estado = null, esAdmin = false, mapaId = '') {
+  const porPase = !!(esAdmin || estado?.admin || estado?.pase_activo);
+  const desbloqueado = porPase || (!!mapaId && (estado?.mapas || []).includes(mapaId));
+  const tokens = Math.max(0, Number(estado?.tokens_mapa) || 0);
+  return { alta: desbloqueado, porPase, desbloqueado, tokens, puedeDesbloquear: !desbloqueado && tokens > 0 };
+}
+

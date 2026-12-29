@@ -83,3 +83,8 @@
 .zz-planes__avance { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .9rem; border: 1px solid var(--zz-gold); border-radius: 999px; background: none; color: var(--zz-gold-bright); font: 600 .78rem var(--font-mono); letter-spacing: .04em; cursor: pointer; }
 .zz-planes__avance:hover, .zz-planes__avance:focus-visible { background: rgba(201, 162, 39, .12); }
 .zz-planes__avance.is-on { background: var(--zz-gold); color: var(--zz-void); }
+/* Mapas para imprimir: bloque corto en la página (el detalle va en la ventana flotante) */
+.zz-planes__mapas { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.zz-planes__mapas .zz-planes__musica-accion { grid-column: auto; }
+.zz-planes__vermapas { align-self: flex-start; margin: 0 0 .6rem; padding: 0; background: none; border: 0; color: var(--zz-gold); font-size: var(--fs-small); text-decoration: underline; cursor: pointer; }
+@media (max-width: 760px) { .zz-planes__mapas { grid-template-columns: 1fr; } }

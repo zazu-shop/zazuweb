@@ -64,6 +64,13 @@ export async function usarArmado() {
   await estadoTaller({ fresco: true });
   return data;
 }
+/** Desbloquea un mapa para imprimirlo en alta calidad (gasta un token, salvo con pase o si ya estaba) */
+export async function desbloquearMapa(mapaId, nombre = '') {
+  const { data, error } = await supabase.rpc('taller_desbloquear_mapa', { p_mapa: mapaId, p_nombre: String(nombre || '').slice(0, 80) });
+  if (error) throw new Error(String(error.message || 'No se pudo desbloquear el mapa.').replace(/^TALLER_MAPA:\s*/, ''));
+  await estadoTaller({ fresco: true });
+  return data;
+}
 /** Imprimir el mazo de un personaje: anota el uso gratis (3 personajes) o confirma el pase. true si se puede. */
 export async function registrarImpresion(personajeId) {
   if (!supabase || !personajeId) return false;

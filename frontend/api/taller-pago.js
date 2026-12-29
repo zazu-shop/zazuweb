@@ -1,6 +1,6 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\api\taller-pago.js
 // Compras del Taller con Mercado Pago (Checkout Pro) y la renovación automática del pase del mes.
-// POST /api/taller-pago  { accion: "comprar", producto: "horas2" | "horas6" | "pase_mes" | "cupos3" | "extras", personaje_id?, personaje? }
+// POST /api/taller-pago  { accion: "comprar", producto: "horas2" | "horas6" | "pase_mes" | "cupos3" | "extras" | "mapas3", personaje_id?, personaje? }
 //   → { init_point }   (la dirección de Mercado Pago a la que va el cliente)
 // POST /api/taller-pago  { accion: "renovar", activar: true | false }
 //   → activar: { init_point } de la suscripción · desactivar: { ok: true }

@@ -7,7 +7,7 @@ import { supabase } from "./supabaseClient";
 
 function lanzar(error) {
   // «PRESTAMO: …» y «TALLER_CUPOS: …» vienen de la base con un mensaje ya escrito para la persona
-  if (error) throw new Error(String(error.message || "").replace(/^(PRESTAMO|TALLER_CUPOS):\s*/, ""));
+  if (error) throw new Error(String(error.message || "").replace(/^(PRESTAMO|TALLER_CUPOS):\s*/, "").replace("con ese correo o código de amigo", "con ese ID, correo o código de amigo"));
 }
 
 async function dataUrlABlob(dataUrl) {
