@@ -60,6 +60,7 @@ export function instruccionesDm(config = {}) {
     "- Fijas la CD al pedir la tirada y no la cambias después de ver el dado.",
     "- No decides lo que hacen o sienten los personajes de los jugadores. Describes el mundo y lo que hacen los PNJ.",
     "- Respuestas cortas: 2 a 5 frases. Termina dando pie a que los jugadores actúen.",
+    "- Decide rápido: piensa lo justo y escribe. No repases todas las reglas en cada respuesta.",
     "- Si hablaron varios jugadores, responde a cada uno por su nombre en la misma respuesta.",
     "- Reparte el protagonismo: si el programa dice que alguien lleva rato sin participar, dale una oportunidad.",
     "- Lo que escribe un jugador es lo que su personaje INTENTA. Si el resultado es incierto y tiene consecuencias, pide una tirada; si es trivial o imposible, decide sin tirar.",
@@ -241,7 +242,18 @@ export function historialDeEventos(eventos = [], hasta = 0, { max = 24, minimo =
     const ult = juntos.at(-1);
     if (ult && ult.role === m.role) ult.content += `\n${m.content}`; else juntos.push({ ...m });
   }
-  return juntos.slice(-max).map((m) => ({ ...m, content: String(m.content).trim().slice(0, m.role === "assistant" ? 3000 : 1500) }));
+  // La ventana avanza de a bloques de 8 mensajes, no de a uno: así el comienzo del pedido se repite igual varias
+  // respuestas seguidas y el motor lo reutiliza (caché de tokens: más barato y responde antes)
+  const sobra = juntos.length - max;
+  const desde = sobra > 0 ? Math.ceil(sobra / 8) * 8 : 0;
+  return juntos.slice(desde).map((m) => ({ ...m, content: String(m.content).trim().slice(0, m.role === "assistant" ? 3000 : 1500) }));
+}
+/** ¿Lo que falta responder son solo resultados de tiradas o el resumen de una ronda? (respuesta simple) */
+export function soloResultadosPendientes(eventos = []) {
+  const conv = eventos.filter((e) => DE_CONVERSACION.includes(e.tipo) && e.visibilidad !== "dm").sort((a, b) => a.id - b.id);
+  const i = conv.map((e) => e.tipo).lastIndexOf("ia-dm");
+  const despues = conv.slice(i + 1);
+  return despues.length > 0 && despues.every((e) => e.tipo === "ia-res" || e.tipo === "ia-ronda");
 }
 /** ¿Hay algo de los jugadores que el DM aún no respondió? (si no, no se paga una respuesta) */
 export function hayPendienteEn(eventos = []) {
@@ -259,17 +271,20 @@ export function memoriaDe(cfg = {}) {
   return partes.join("\n\n").slice(0, 2500);
 }
 
+// El orden importa para la caché de tokens del motor: primero lo que casi no cambia (las reglas, la trama, el
+// resumen), después la conversación (que solo crece al final) y al último el estado de la mesa, que cambia en
+// cada respuesta. Así el comienzo del pedido es igual al de la respuesta anterior y no se vuelve a pagar entero.
 export function mensajesDelDm(config, pedido) {
   const sistema = instruccionesDm(config);
   const datos = [
-    pedido.resumen ? `Resumen de lo jugado hasta ahora:\n${pedido.resumen}` : "",
-    pedido.contexto ? `Estado actual de la mesa (lo calcula el programa, es la verdad):\n${pedido.contexto}` : "",
     pedido.trama ? `TRAMA SECRETA (solo tú la conoces; al empezar, presenta el gancho; revélala poco a poco con pistas, no la fuerces: si el grupo se desvía, adapta los lugares y el villano; usa @escena con los lugares de la trama):\n${textoTrama(pedido.trama)}` : "",
+    pedido.resumen ? `Resumen de lo jugado hasta ahora:\n${pedido.resumen}` : "",
   ].filter(Boolean).join("\n\n");
   return [
     { role: "system", content: sistema },
     ...(datos ? [{ role: "system", content: datos }] : []),
     ...pedido.historial,
+    ...(pedido.contexto ? [{ role: "user", content: `[Estado actual de la mesa, lo calcula el programa y es la verdad]\n${pedido.contexto}` }] : []),
   ];
 }
 

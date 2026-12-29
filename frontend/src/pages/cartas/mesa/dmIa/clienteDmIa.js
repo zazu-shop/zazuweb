@@ -26,7 +26,11 @@ export async function estadoDmIa() {
     const t = await token();
     if (!t) return { habilitado: false, motivo: 'sin_sesion' };
     const r = await fetch('/api/dm-ia', { headers: { Authorization: `Bearer ${t}` } });
-    if (!r.ok) return { habilitado: false, motivo: r.status === 404 ? 'sin_api' : 'error' };
+    if (!r.ok) {
+      // Para el aviso del admin: el código y lo que dijo el servidor (en Vercel, «FUNCTION_INVOCATION_FAILED» y su id)
+      const cuerpo = await r.text().catch(() => '');
+      return { habilitado: false, motivo: r.status === 404 ? 'sin_api' : 'error', detalle: `HTTP ${r.status}${cuerpo ? ` · ${cuerpo.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}` : ''}` };
+    }
     return await r.json();
   } catch { return { habilitado: false, motivo: 'sin_api' }; }
 }

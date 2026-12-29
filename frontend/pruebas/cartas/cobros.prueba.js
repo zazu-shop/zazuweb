@@ -52,6 +52,7 @@ export default async function probar() {
     if (url.includes('/rest/v1/taller_saldos') && op.method === 'PATCH') { mundo.patch.push({ ...cuerpo, _url: url }); return res(undefined, 204); }
     if (url.includes('/rest/v1/taller_saldos')) return res([mundo.saldo]);
     if (url.endsWith('/rest/v1/taller_compras')) { mundo.compras.push(cuerpo); return res(undefined, 201); }
+    if (url.includes('/rest/v1/taller_compras?mp_payment_id=')) return res(mundo.compraRevertida ? [mundo.compraRevertida] : []);
     if (url.includes('/rest/v1/taller_compras?') && op.method === 'DELETE') { mundo.borradas = (mundo.borradas || 0) + 1; return res(undefined, 204); }
     if (url.includes('/rest/v1/taller_compras?')) return res(Array.from({ length: mundo.abiertas || 0 }, (_, i) => ({ id: i })));
     if (url.includes('/rest/v1/rpc/')) {
@@ -74,7 +75,7 @@ export default async function probar() {
     if (url.startsWith('https://api.mercadopago.com/preapproval/') && op.method === 'PUT') { mundo.sus = cuerpo; return res({ id: 'pre1', status: cuerpo.status }); }
     if (url.startsWith('https://api.mercadopago.com/preapproval/')) { const id = decodeURIComponent(url.split('/').pop()); return res({ id, status: mundo.estadoSus?.[id] || 'authorized', external_reference: `TS-${USUARIO}` }); }
     if (url.startsWith('https://api.mercadopago.com/preapproval')) { mundo.sus = cuerpo; return res({ id: 'pre1', init_point: 'https://mp.test/suscribir' }); }
-    if (url.startsWith('https://api.mercadopago.com/authorized_payments/')) return res({ id: 77, preapproval_id: 'pre1', status: 'processed', transaction_amount: 95, currency_id: 'PEN', payment: { id: 4040, status: 'approved' } });
+    if (url.startsWith('https://api.mercadopago.com/authorized_payments/')) return res({ id: 77, preapproval_id: 'pre1', status: 'processed', transaction_amount: 95, currency_id: 'PEN', payment: { id: 4040, status: mundo.estadoPagoCobro || 'approved' } });
     if (url.startsWith('https://api.mercadopago.com/v1/payments/')) { const id = url.split('/').pop(); return res(mundo.pagos[id]); }
     if (url === 'https://ollama.com/api/usage?range=30d') return res({ range: '30d', totals: { request_count: 3, usage_usd: 0.004, input_tokens: 5000, output_tokens: 637 }, buckets: [] });
     if (url === 'https://ollama.com/api/balance') return op.headers.Authorization === 'Bearer k' ? res(mundo.balance) : res({ error: 'unauthorized' }, 401);
@@ -171,6 +172,17 @@ export default async function probar() {
   await aviso('subscription_preapproval', 'pre9');
   ok('Webhook: el aviso de una suscripción vieja no apaga la vigente', mundo.patch.at(-1)._url.includes('preapproval_id=eq.pre9') && mundo.patch.at(-1).renovar === false);
   mundo.estadoSus = null; mundo.saldo = { ...mundo.saldo, preapproval_id: null };
+  mundo.estadoPagoCobro = 'rejected'; mundo.rpc = [];
+  r = await aviso('subscription_authorized_payment', '78');
+  ok('Webhook: un cobro mensual con el pago rechazado no renueva', !mundo.rpc.some((x) => x[0] === 'taller_renovar_pase'));
+  mundo.estadoPagoCobro = null;
+  mundo.pagos.t9 = { id: 't9', status: 'refunded', external_reference: 'TL-PASE', transaction_amount: 95, currency_id: 'PEN' };
+  mundo.compraRevertida = { user_id: USUARIO, producto_id: 'pase_mes' };
+  mundo.saldo = { ...mundo.saldo, renovar: false, preapproval_id: 'pre5' }; mundo.sus = null;
+  mundo.rpcRespuesta = 'revertido';
+  await aviso('payment', 't9');
+  igual('Webhook: al reembolsar un pase se cancela su suscripción en Mercado Pago', mundo.sus, { status: 'cancelled' });
+  mundo.compraRevertida = null; mundo.saldo = { ...mundo.saldo, preapproval_id: null };
   mundo.pagos.s2 = { id: 's2', status: 'refunded', external_reference: `TS-${USUARIO}`, transaction_amount: 95 };
   mundo.rpc = [];
   r = await aviso('payment', 's2');

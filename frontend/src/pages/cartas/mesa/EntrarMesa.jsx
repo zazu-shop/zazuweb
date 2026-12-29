@@ -10,7 +10,7 @@ import { useAuth } from '../../../lib/AuthContext';
 import { NIVELES_DM, ESTILOS_DM, DURACIONES_DM, MOTORES_DM, configDmIa, textoCosto } from './dmIa/opcionesDmIa';
 import { fechaCorta } from './dmIa/campana';
 import DiarioCampana from './dmIa/DiarioCampana';
-import { useTaller, textoError } from '../../../lib/tallerService';
+import { useTaller, textoError, esFaltaDeSaldo } from '../../../lib/tallerService';
 import { horasTexto } from '../../../lib/tallerReglas';
 import '../comun/estilos/11-mesa.css';
 import '../comun/estilos/13-rpg.css';
@@ -26,6 +26,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
   const [ocupado, setOcupado] = useState(false);
   const [diario, setDiario] = useState(null); // id de la campaña con el diario abierto
   const [error, setError] = useState('');
+  const [errorIa, setErrorIa] = useState(''); // el de la partida narrativa, junto a su botón
   const reciente = leerReciente();
   const api = mesaApi();
   const puede = conCuenta || mesaLocal();
@@ -76,7 +77,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
 
   const crearIa = async () => {
     if (!personaje) { setError('Abre primero el personaje con el que vas a jugar: en esta mesa tú también juegas.'); return; }
-    setOcupado(true); setError('');
+    setOcupado(true); setError(''); setErrorIa('');
     try {
       // La configuración del DM IA va desde el principio: así la base sabe que es narrativa (no una demo táctica)
       const m = await api.crearMesa(nombre.trim() || 'Partida narrativa', { tope, dmIa: configDmIa(iaCfg) });
@@ -84,7 +85,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
       await api.unirse(m.codigo, publico);
       guardarReciente({ id: m.id, codigo: m.codigo, nombre: m.nombre, rol: 'jugador' });
       onEntrar(m.id);
-    } catch (e) { setError(e.message); } finally { setOcupado(false); }
+    } catch (e) { setErrorIa(textoError(e.message)); if (esFaltaDeSaldo(e.message)) setIa({ habilitado: false, motivo: 'sin_saldo' }); } finally { setOcupado(false); }
   };
   const Opciones = ({ titulo, k, lista }) => (
     <div className="zmesa-ia-op" role="radiogroup" aria-label={titulo}>
@@ -154,7 +155,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
               {!ia.habilitado && esAdmin && ia.motivo && ia.motivo !== 'sin_saldo' && (
                 <div className="zmesa-ia-crear is-falta" role="status">
                   <h3>Modo narrativo</h3>
-                  <p className="zmesa-ayuda">No está disponible todavía (este aviso solo lo ves tú, como admin): {MOTIVOS_DM_IA[ia.motivo] || MOTIVOS_DM_IA.error}</p>
+                  <p className="zmesa-ayuda">No está disponible todavía (este aviso solo lo ves tú, como admin): {MOTIVOS_DM_IA[ia.motivo] || MOTIVOS_DM_IA.error}{ia.detalle ? <><br /><small>Detalle: {ia.detalle}</small></> : null}</p>
                 </div>
               )}
               {ia.habilitado && (
@@ -172,6 +173,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
                     <small className="zmesa-ayuda">Tu saldo: <b>{horasTexto(ia.taller?.minutos || 0)}</b>{ia.taller?.pase ? ' + tu pase del mes' : ''}. Se descuenta solo el tiempo de juego activo. <Link to="/taller/planes">Recargar</Link></small>
                   ) : <small className="zmesa-ayuda">Costo estimado: {textoCosto(iaCfg.duracion, iaCfg.motor || motores[0]?.[0], (ia.motores || []).find((m) => m.id === (iaCfg.motor || motores[0]?.[0]))?.precio)}.</small>}
                   <button className="zmesa-btn is-oro" disabled={ocupado || !personaje} onClick={crearIa}>Crear partida narrativa</button>
+                  {errorIa && <p className="zmesa-error" role="alert">{errorIa}</p>}
                   {!ia.pago && ia.mes != null && <small className="zmesa-ayuda">Gastado este mes: {Number(ia.mes).toFixed(2)} de {ia.topeMes} US$.</small>}
                   {campanas.length > 0 && (
                     <div className="zmesa-ia-camp">

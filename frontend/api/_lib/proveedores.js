@@ -57,10 +57,13 @@ try { dns.setDefaultResultOrder?.("ipv4first"); } catch { /* sin dns: navegador 
 async function conectar(p, fetchFn, url, init) {
   for (let intento = 0; ; intento += 1) {
     try {
-      return await fetchFn(url, init);
+      // Tope de 2 minutos por respuesta: si el motor se cuelga, no queda la función de Vercel corriendo (y cobrando)
+      const senal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined;
+      return await fetchFn(url, senal ? { ...init, signal: senal } : init);
     } catch (e) {
       const causa = e?.cause?.code || e?.cause?.name || e?.code || "";
       console.error(`[dm-ia] ${p.id}: no se pudo conectar con ${url.replace(/\/api\/.*|\/chat\/.*/, "")} (${causa || "sin código"}): ${e?.cause?.message || e?.message || e}`);
+      if (e?.name === "TimeoutError" || e?.name === "AbortError") { const err = new Error(`${p.nombre} tardó demasiado en responder: inténtalo de nuevo`); err.status = 503; throw err; }
       if (intento === 0) { await new Promise((r) => setTimeout(r, 1200)); continue; }
       const err = new Error(`No se pudo conectar con ${p.nombre}${causa ? ` (${causa})` : ""}: revisa tu internet, el antivirus o el proxy de esta PC`);
       err.status = 502;

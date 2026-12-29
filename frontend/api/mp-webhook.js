@@ -9,6 +9,20 @@
 // Cada pago se aplica una sola vez aunque Mercado Pago repita el aviso (las funciones de la base lo controlan).
 import { leerEntorno, rpc, mp, verificarFirma, rest } from "./_lib/mp.js";
 
+// Si se revirtió un pase (la base apaga «renovar»), la suscripción de Mercado Pago también se cancela: si no, el mes
+// siguiente volvería a cobrar. Se busca la cuenta por la compra revertida.
+async function cortarSuscripcionSiHaceFalta(entorno, fetchFn, pago) {
+  try {
+    const compra = (await rest(entorno, fetchFn, `/rest/v1/taller_compras?mp_payment_id=eq.${encodeURIComponent(String(pago.id))}&select=user_id,producto_id`))?.[0];
+    if (!compra || compra.producto_id !== "pase_mes") return;
+    const saldo = (await rest(entorno, fetchFn, `/rest/v1/taller_saldos?user_id=eq.${compra.user_id}&select=renovar,preapproval_id`))?.[0];
+    if (!saldo?.preapproval_id || saldo.renovar) return;
+    await mp(entorno, fetchFn, `/preapproval/${encodeURIComponent(saldo.preapproval_id)}`, { method: "PUT", body: JSON.stringify({ status: "cancelled" }) });
+  } catch (err) {
+    console.error("[mp-webhook] ATENCIÓN: no se pudo cancelar la suscripción tras el reembolso:", err.message);
+  }
+}
+
 export function crearHandlerWebhook({ fetchFn = globalThis.fetch, env = process.env } = {}) {
   return async function handler(req, res) {
     const entorno = leerEntorno(env);
@@ -69,7 +83,8 @@ export function crearHandlerWebhook({ fetchFn = globalThis.fetch, env = process.
       }
       if (tipo === "subscription_authorized_payment") {
         const cobro = await mp(entorno, fetchFn, `/authorized_payments/${encodeURIComponent(dataId)}`);
-        const aprobado = cobro.payment?.status === "approved" || cobro.status === "processed";
+        // Si trae el pago, manda su estado (un cobro «processed» puede tener el pago rechazado); si no, el del cobro
+        const aprobado = cobro.payment?.status ? cobro.payment.status === "approved" : cobro.status === "processed";
         if (!aprobado) return res.status(200).json({ estado: cobro.status });
         const sus = await mp(entorno, fetchFn, `/preapproval/${encodeURIComponent(cobro.preapproval_id)}`);
         const uid = String(sus.external_reference || "").replace(/^TS-/, "");
@@ -87,6 +102,7 @@ export function crearHandlerWebhook({ fetchFn = globalThis.fetch, env = process.
       if (ref.startsWith("TL-")) {
         if (["refunded", "charged_back"].includes(pago.status)) {
           const r = await rpc(entorno, fetchFn, "taller_revertir_pago", { p_payment_id: String(pago.id), p_motivo: pago.status === "charged_back" ? "contracargo" : "reembolso" });
+          if (r === "revertido") await cortarSuscripcionSiHaceFalta(entorno, fetchFn, pago);
           return res.status(200).json({ resultado: r });
         }
         if (pago.status !== "approved") return res.status(200).json({ estado: pago.status });
@@ -99,6 +115,7 @@ export function crearHandlerWebhook({ fetchFn = globalThis.fetch, env = process.
       if (ref.startsWith("TS-")) {
         if (["refunded", "charged_back"].includes(pago.status)) {
           const r = await rpc(entorno, fetchFn, "taller_revertir_pago", { p_payment_id: String(pago.id), p_motivo: pago.status === "charged_back" ? "contracargo" : "reembolso" });
+          if (r === "revertido") await cortarSuscripcionSiHaceFalta(entorno, fetchFn, pago);
           return res.status(200).json({ resultado: r });
         }
         return res.status(200).json({ ignorado: "suscripción" });

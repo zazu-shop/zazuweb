@@ -2004,3 +2004,4 @@ html:not([data-retro]) .zmesa .zdmia.is-dock :is(.zdmia-cab-der, .zdmia-acciones
 .zguia-botones > span { display: flex; gap: 6px; margin-left: auto; }
 .zguia-saltar { background: none; border: 0; padding: 4px 0; color: #c9bfa6; text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .zguia-hueco, .zguia-tarjeta { transition: none; } }
+.zguia-tarjeta.is-arriba { left: 12px; right: 12px; top: 12px; width: auto; }

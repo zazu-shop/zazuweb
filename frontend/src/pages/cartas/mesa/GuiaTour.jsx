@@ -73,7 +73,8 @@ export default function GuiaTour({ id, pasos, abierta, onCerrar }) {
     const t = refTarjeta.current;
     const W = window.innerWidth; const H = window.innerHeight;
     const tw = t?.offsetWidth || 320; const th = t?.offsetHeight || 160;
-    if (W < 640 || !caja) { setTarjeta({ abajo: true }); return; }
+    // Pantallas angostas: de lado a lado, abajo; arriba si la zona está en la mitad de abajo (la caja de texto)
+    if (W < 640 || !caja) { setTarjeta(caja && caja.y + caja.h / 2 > H / 2 ? { arriba: true } : { abajo: true }); return; }
     const centroX = caja.x + caja.w / 2;
     const left = Math.max(12, Math.min(W - tw - 12, centroX - tw / 2));
     if (caja.y + caja.h + th + 14 < H) { setTarjeta({ top: caja.y + caja.h + 10, left }); return; }
@@ -86,6 +87,8 @@ export default function GuiaTour({ id, pasos, abierta, onCerrar }) {
   useEffect(() => {
     if (!paso) return undefined;
     const tecla = (e) => {
+      // Mientras la guía está abierta, las teclas son suyas (las flechas no mueven la ficha en el mapa)
+      if (['Escape', 'ArrowRight', 'ArrowLeft', 'Enter'].includes(e.key)) e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); cerrar(); }
       else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); if (i < total - 1) setI(i + 1); else cerrar(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (i > 0) setI(i - 1); }
@@ -103,7 +106,7 @@ export default function GuiaTour({ id, pasos, abierta, onCerrar }) {
       {/* El fondo oscuro con un hueco en la zona (sombra enorme alrededor del marco); los clics no pasan */}
       <div className="zguia-velo" onClick={(e) => e.stopPropagation()} />
       {caja && <div className="zguia-hueco" style={{ left: caja.x, top: caja.y, width: caja.w, height: caja.h }} />}
-      <div ref={refTarjeta} className={`zguia-tarjeta${tarjeta.abajo ? ' is-abajo' : ''}`} style={tarjeta.abajo ? undefined : { top: tarjeta.top, left: tarjeta.left }}>
+      <div ref={refTarjeta} className={`zguia-tarjeta${tarjeta.abajo ? ' is-abajo' : ''}${tarjeta.arriba ? ' is-arriba' : ''}`} style={tarjeta.abajo || tarjeta.arriba ? undefined : { top: tarjeta.top, left: tarjeta.left }}>
         <small className="zguia-n">{i + 1} de {total}</small>
         <h3>{paso.titulo}</h3>
         <p>{paso.texto}</p>
