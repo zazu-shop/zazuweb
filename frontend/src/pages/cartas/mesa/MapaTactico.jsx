@@ -28,7 +28,7 @@ import { useArte } from '../../../lib/arteCache';
 import { COLOR_TERRENO, colorCelda, Mueble, casillasDe } from './mapaPiezas';
 
 // La ventana de impresión (y su generador de hojas) se carga solo al abrirla
-const ImprimirMapa = lazy(() => import('./ImprimirMapa'));
+const ImprimirMapa = lazy(() => import('./VentanaImprimir'));
 const EditorPixel = lazy(() => import('./EditorPixel'));
 import { leerPropios, guardarPropio, borrarPropio, propiosDelMapa } from './objetosPropios';
 

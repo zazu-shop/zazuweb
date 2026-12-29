@@ -10,7 +10,7 @@ import AvisoSabio from '../../components/AvisoSabio';
 import './modalMapas.css';
 
 // La ventana de impresión (y su generador de hojas) se carga al tocar «Imprimir»
-const ImprimirMapa = lazy(() => import('../cartas/mesa/ImprimirMapa'));
+const ImprimirMapa = lazy(() => import('../cartas/mesa/VentanaImprimir'));
 
 // Escenarios de las campañas del Taller, de tamaños y ambientes distintos
 const EJEMPLOS = [

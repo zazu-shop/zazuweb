@@ -1,4 +1,4 @@
-// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\mesa\imprimirMapa.jsx
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\mesa\hojasImpresion.jsx
 // Arma las hojas para imprimir un mapa a tamaño real y abre el cuadro de impresión del navegador (desde ahí también
 // se guarda como PDF para llevarlo a una imprenta). Se imprime desde un marco oculto de esta misma página, así no
 // depende de que el navegador deje abrir ventanas nuevas.
