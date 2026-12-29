@@ -48,6 +48,7 @@ export async function pedirAlDm({ mesaId, historial, contexto, resumen = '' }, o
     const j = await r.json().catch(() => ({}));
     const err = new Error(j.error || 'El DM no responde: inténtalo de nuevo');
     err.status = r.status; // 429 o 503: la IA está ocupada, vale la pena reintentar
+    if (j.tope) err.tope = { cual: j.tope, puedeAmpliar: !!j.puedeAmpliar, quedaMes: Number(j.quedaMes) || 0, topeHoy: Number(j.topeHoy) || 0 }; // 402
     throw err;
   }
   const lector = r.body.getReader();
@@ -115,3 +116,6 @@ export function consumoPorMes(filas = []) {
   }
   return [...m.values()].sort((a, b) => b.mes.localeCompare(a.mes)).map((g) => ({ ...g, filas: g.filas.sort((a, b) => (Number(b.costo) || 0) - (Number(a.costo) || 0)) }));
 }
+
+/** El dueño amplía el tope de gasto de hoy (de 0,5 a 5 US$ por vez; hasta 20 extra en el día). Devuelve lo ampliado hoy. */
+export const ampliarTopeHoy = (usd) => rpc('dm_ia_ampliar_hoy', { p_usd: usd });
