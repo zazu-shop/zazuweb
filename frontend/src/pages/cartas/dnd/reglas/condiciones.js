@@ -41,10 +41,28 @@ function tipoDe(t) {
   return 'atk';
 }
 
+// Característica de una tirada d20 (para lo que da Desventaja según la característica, como la armadura sin
+// competencia en FUE y DES): salvación, prueba, habilidad, iniciativa (DES) o ataque (la del desglose)
+export function carDeTirada(t) {
+  const tipo = tipoDe(t);
+  if (tipo === 'salv') return ABR[String(t.titulo || '').replace(/^Salvación de /, '')] || null;
+  if (tipo === 'ini') return 'DES';
+  const nombres = Object.keys(ABR);
+  if (tipo === 'prueba') {
+    const p = `${t.prueba || ''} ${t.titulo || ''}`;
+    const n = nombres.find((x) => p.includes(x));
+    return n ? ABR[n] : null;
+  }
+  const n = (t.desglose || []).map((x) => x[0]).find((x) => nombres.includes(x));
+  return n ? ABR[n] : null;
+}
+
 // Ajusta una tirada a tus condiciones y al cansancio: Ventaja/Desventaja (se anulan entre sí), fallos
 // automáticos (se avisan) y el −2 por nivel de cansancio. No toca las tiradas de daño.
-export function ajustarTirada(t, activas = [], cansancio = 0) {
-  if (!t || t.tipo !== 'golpe' || (!activas.length && !cansancio)) return t;
+export function ajustarTirada(t, activas = [], cansancio = 0, desvCar = null) {
+  const car0 = desvCar && t ? carDeTirada(t) : null;
+  const desvPorCar = car0 && desvCar[car0]?.length ? desvCar[car0] : [];
+  if (!t || t.tipo !== 'golpe' || (!activas.length && !cansancio && !desvPorCar.length)) return t;
   const tipo = tipoDe(t);
   const conds = CONDICIONES.filter((c) => activas.includes(c.id));
   const car = tipo === 'salv' ? ABR[String(t.titulo || '').replace(/^Salvación de /, '')] : null;
@@ -57,6 +75,7 @@ export function ajustarTirada(t, activas = [], cansancio = 0) {
   });
   // La iniciativa también es una prueba (de DES): la Desventaja de Asustado o Envenenado aplica
   if (tipo === 'ini') conds.filter((c) => c.prueba === 'des').forEach((c) => des.push(c.nombre));
+  desvPorCar.filter((f) => !(t.notasVentaja || []).some((n) => n.includes(f))).forEach((f) => des.push(f));
   const notas = [...(t.notasVentaja || [])];
   let ventaja = t.ventaja || 'normal';
   const conVent = ventaja === 'ventaja' || vent.length > 0;

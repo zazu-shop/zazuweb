@@ -10,6 +10,11 @@ import DiarioCampana from './DiarioCampana';
 import { partesParaLeer, vozNarrador, vozDePnj, vocesEnEspanol, frasesCortas } from './voces';
 
 const SISTEMA = ['tirada', 'nota', 'turno', 'declara'];
+// Cada jugador con su color en el chat (el mismo en todos los equipos: sale de su id)
+const COLORES_JUG = ['#8fd18a', '#7fb8ff', '#f0a35e', '#d79bf0', '#f07f8c', '#6fd6c8', '#e8d36a', '#a7b4ff'];
+const colorJug = (id) => { const t = String(id || ''); let h = 0; for (let i = 0; i < t.length; i += 1) h = (h * 31 + t.charCodeAt(i)) >>> 0; return COLORES_JUG[h % COLORES_JUG.length]; };
+// Las líneas del programa: tiradas aparte (resaltadas) y el resto como avisos chicos; el inicio del combate destaca
+const claseSistema = (e) => (e.tipo === 'tirada' ? 'is-tirada' : /^¡?combate|iniciativa/i.test(e.texto || '') || e.tipo === 'turno' ? 'is-sistema is-combate' : 'is-sistema');
 const Reconocimiento = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const VOZ_KEY = 'zazu_dmia_voz';
 const PLEGADO_KEY = 'zazu_dmia_plegado';
@@ -325,18 +330,18 @@ export default function PanelDmIa({ mesa, ia, eventos, yo, canal, esDueno, gasto
         {mensajes.map((e) => {
           if (e.tipo === 'ia-dm') return (
             <li key={e.id} className={`zdmia-msg is-dm${e.datos?.pnj ? ' is-pnj' : ''}`}>
-              <small>{e.datos?.pnj ? e.datos.pnj : 'DM'}</small>
+              <small>{e.datos?.pnj ? <>{e.datos.pnj} <span className="zdmia-rol">PNJ · DM</span></> : 'DM · Narrador'}</small>
               <p>{e.texto}</p>
             </li>
           );
           if (e.tipo === 'ia-jug') return (
-            <li key={e.id} className={`zdmia-msg is-jug${e.datos?.deId && e.datos.deId === yo?.id ? ' is-mio' : ''}`}>
+            <li key={e.id} className={`zdmia-msg is-jug${e.datos?.deId && e.datos.deId === yo?.id ? ' is-mio' : ''}`} style={{ '--zj': colorJug(e.datos?.deId || e.datos?.de) }}>
               <small>{e.datos?.de || 'Jugador'}{e.datos?.a ? ` · a ${e.datos.a}` : ''}</small>
               <p>{e.texto}</p>
             </li>
           );
-          if (SISTEMA.includes(e.tipo)) return <li key={e.id} className="zdmia-msg is-sistema"><p>{e.texto}</p></li>;
-          if (e.tipo === 'ia-pedido') return <li key={e.id} className="zdmia-msg is-pedido"><small>El DM pide</small><p>{e.texto}</p></li>;
+          if (SISTEMA.includes(e.tipo)) return <li key={e.id} className={`zdmia-msg ${claseSistema(e)}`}>{e.tipo === 'tirada' && <small>Tirada</small>}<p>{e.texto}</p></li>;
+          if (e.tipo === 'ia-pedido') return <li key={e.id} className="zdmia-msg is-pedido"><small>El DM pide una tirada</small><p>{e.texto}</p></li>;
           return <li key={e.id} className="zdmia-msg is-res"><small>Resultado</small><p>{e.texto}</p></li>;
         })}
         {(ia.enviados || []).map((e) => (

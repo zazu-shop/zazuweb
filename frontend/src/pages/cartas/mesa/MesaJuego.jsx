@@ -1282,14 +1282,14 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       const nuevo = typeof f === 'function' ? f(todos[id] || {}) : { ...(todos[id] || {}), ...f };
       return hacer(() => api.cambiarMesa(mesaId, { ...e, usosNpd: { ...todos, [id]: nuevo } }));
     },
-    iniciarCombate: (sorprendidos, suman = null) => hacer(async () => {
+    iniciarCombate: (sorprendidos, suman = null, nivel = '') => hacer(async () => {
       const tiradas = new Map();
       const textos = [];
       const nuevos = [];
       // Los jugadores de verdad tiran su iniciativa con su mazo; el DM tira por monstruos, NPD y personajes de prueba
       const esJugador = (p) => p.tipo === 'pj' && !p.datos?.prueba;
       // Solo entran los que están en esta pelea: ni los ocultos ni los que esperan en otro piso
-      const entran = entranAlCombate(participantes, suman);
+      const entran = entranAlCombate(participantes, suman, nivel);
       const esperan = entran.filter(esJugador);
       const escrituras = [];
       for (const p of esperan) {

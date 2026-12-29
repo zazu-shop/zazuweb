@@ -4,7 +4,7 @@
 import { buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCalc';
 import { PREGENERADOS, crearDesdePregenerado } from '../../src/pages/cartas/dnd/datos/pregenerados';
 import { BACKGROUNDS } from '../../src/pages/cartas/dnd/datos/dndData';
-import { avisosLiga } from '../../src/pages/cartas/dnd/datos/ligaT3';
+import { avisosLiga } from '../../src/pages/cartas/dnd/datos/liga';
 
 export default function probar() {
   let total = 0; const problemas = [];

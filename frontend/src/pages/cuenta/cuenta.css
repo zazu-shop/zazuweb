@@ -1,5 +1,14 @@
 /* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cuenta\cuenta.css */
 .zz-cuenta {
+  max-width: 960px;
+}
+
+.section.zz-cuenta {
+  padding-left: var(--space-md);
+  padding-right: var(--space-md);
+}
+
+.zz-cuenta--angosta {
   max-width: 640px;
 }
 
@@ -38,6 +47,9 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-md);
 }
 
 .zz-cuenta__pedidos {
@@ -48,6 +60,10 @@
 
 .zz-cuenta__pedido {
   max-width: none;
+}
+
+.zz-cuenta__referidos h3 {
+  margin: 0 0 .4rem;
 }
 
 .zz-cuenta__referidos {
@@ -132,7 +148,7 @@
   color: var(--zz-parchment-dim);
 }
 /* Taller de cartas en «Mi cuenta» */
-.zz-cuenta__taller { margin-top: 2.5rem; display: flex; flex-direction: column; gap: .8rem; }
+.zz-cuenta__taller { margin-top: 0; display: flex; flex-direction: column; gap: .8rem; }
 .zz-cuenta__taller-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
 .zz-cuenta__taller-cab h2 { margin: 0; }
 .zz-cuenta__taller-saldo { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; }
@@ -147,3 +163,61 @@
 .zz-cuenta__taller-hist li { display: grid; grid-template-columns: 8.5rem 1fr auto; gap: .6rem; font-size: var(--fs-small); }
 @media (max-width: 560px) { .zz-cuenta__taller-hist li { grid-template-columns: 1fr; } }
 .zz-cuenta__taller .zz-pago__nota, .zz-cuenta__pedido .zz-pago__nota { font-family: var(--font-mono); font-size: 0.78rem; color: var(--zz-parchment-dim); }
+
+
+/* Ingreso: ventajas, ver contraseña, olvido */
+.zz-cuenta__ventajas { margin: 0 0 var(--space-lg); padding-left: 1.2rem; color: var(--zz-parchment-dim); display: flex; flex-direction: column; gap: .3rem; }
+.zz-cuenta__clave { display: flex; gap: .4rem; align-items: stretch; }
+.zz-cuenta__clave input { flex: 1; min-width: 0; }
+.zz-cuenta__ver { flex: none; align-self: stretch; height: auto; min-height: 2.9rem; margin: 0; padding: 0 .9rem; text-transform: none; letter-spacing: 0; background: var(--zz-void-3); border: 1px solid var(--zz-line-soft); border-radius: 8px; color: var(--zz-gold); font: 0.78rem var(--font-mono); cursor: pointer; }
+.zz-cuenta__ver:hover, .zz-cuenta__ver:focus-visible { border-color: var(--zz-gold); }
+.zz-cuenta__olvido { align-self: flex-start; background: none; border: none; padding: 0; color: var(--zz-gold); font: 0.78rem var(--font-mono); cursor: pointer; text-decoration: underline; }
+
+/* Perfil */
+.zz-cuenta__quien { min-width: 0; flex: 1 1 280px; }
+.zz-cuenta__correo { overflow-wrap: anywhere; word-break: break-word; }
+h1.zz-cuenta__correo { font-size: clamp(1.4rem, 4vw, 2.2rem); margin: 0; }
+.zz-cuenta__desde { margin: .3rem 0 0; font: 0.78rem var(--font-mono); color: var(--zz-parchment-dim); }
+
+.zz-cuenta__accesos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-md); }
+.zz-cuenta__acceso { display: flex; flex-direction: column; gap: .15rem; padding: .8rem 1rem; background: var(--zz-void-2); border: 1px solid var(--zz-line-soft); border-radius: 12px; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+.zz-cuenta__acceso b { font-family: var(--font-display); color: var(--zz-gold-bright); }
+.zz-cuenta__acceso span { font-size: var(--fs-small); color: var(--zz-parchment-dim); }
+.zz-cuenta__acceso:hover, .zz-cuenta__acceso:focus-visible { border-color: var(--zz-gold); transform: translateY(-2px); }
+
+.zz-cuenta__secciones { position: sticky; top: 43px; z-index: 5; display: flex; gap: .4rem; flex-wrap: wrap; padding: .5rem 0; margin-bottom: var(--space-md); background: var(--zz-void, #0b0a10); border-bottom: 1px solid var(--zz-line-soft); }
+.zz-cuenta__secciones a { padding: .3rem .8rem; border: 1px solid var(--zz-line-soft); border-radius: 999px; font: 0.78rem var(--font-mono); color: var(--zz-parchment-dim); text-decoration: none; }
+.zz-cuenta__secciones a:hover, .zz-cuenta__secciones a:focus-visible { color: var(--zz-gold-bright); border-color: var(--zz-gold); }
+
+.zz-cuenta__bloque { scroll-margin-top: 100px; margin-bottom: 2.5rem; }
+.zz-cuenta__titulo { margin: 0 0 var(--space-md); }
+.zz-cuenta__titulo-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.zz-cuenta__enlace { font: 0.8rem var(--font-mono); color: var(--zz-gold); }
+.zz-cuenta__texto { margin: 0 0 1rem; color: var(--zz-parchment-dim); }
+
+.zz-cuenta__mini { margin-top: .2rem; background: none; border: none; padding: 0; color: var(--zz-gold); font: 0.7rem var(--font-mono); cursor: pointer; text-decoration: underline; }
+
+.zz-cuenta__pedido.is-cerrado { opacity: .9; }
+.zz-cuenta__pedido-det summary { cursor: pointer; color: var(--zz-gold); font: 0.82rem var(--font-mono); margin: .4rem 0; }
+.zz-cuenta__vacio { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); padding: var(--space-md); border: 1px dashed var(--zz-line-soft); border-radius: 12px; }
+.zz-cuenta__vacio p { margin: 0; color: var(--zz-parchment-dim); }
+
+.zz-cuenta__seguridad { max-width: none; display: flex; flex-direction: column; gap: var(--space-sm); }
+.zz-cuenta__seguridad .zz-cuenta__titulo { margin-bottom: .2rem; }
+.zz-cuenta__seg-fila { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding-top: var(--space-sm); border-top: 1px solid var(--zz-line-soft); }
+.zz-cuenta__seg-fila > div { display: flex; flex-direction: column; gap: .1rem; min-width: 0; flex: 1 1 240px; }
+.zz-cuenta__seg-fila span { font-size: var(--fs-small); color: var(--zz-parchment-dim); }
+.zz-cuenta__confirmar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; color: var(--zz-parchment); }
+
+@media (max-width: 560px) {
+  .zz-cuenta__header .btn { width: 100%; }
+  .zz-cuenta__accesos { grid-template-columns: 1fr 1fr; }
+  .zz-cuenta__seg-fila .btn { width: 100%; }
+  .zz-cuenta .zz-admin__paginacion { gap: var(--space-sm); }
+  .zz-cuenta .zz-admin__paginacion .btn { padding-left: .9rem; padding-right: .9rem; }
+}
+
+/* Bloque de administración (solo admin) */
+.zz-cuenta__admin { margin-bottom: var(--space-md); padding: var(--space-md); border: 1px solid var(--zz-gold); border-radius: 12px; background: rgba(201, 162, 39, 0.06); }
+.zz-cuenta__admin .zz-cuenta__accesos { margin-bottom: 0; }
+.zz-cuenta__acceso.is-admin { background: var(--zz-void-3); }

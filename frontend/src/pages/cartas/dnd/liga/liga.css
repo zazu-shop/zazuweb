@@ -1,0 +1,128 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\liga\liga.css */
+/* Página de la temporada de la Liga: fondo verde oscuro con el mapa de Meánbhith, títulos en Cinzel y dorado */
+.zlt {
+  --zlt-fondo: #0f1d18; --zlt-caja: rgba(18, 36, 30, .88); --zlt-borde: rgba(212, 175, 55, .28); --zlt-oro: #e3c46a;
+  --zlt-texto: #e7e2d3; --zlt-tenue: #a9b5a6;
+  min-height: 100vh; color: var(--zlt-texto); background: var(--zlt-fondo); position: relative; isolation: isolate;
+  font: 15px/1.6 'EB Garamond', Georgia, serif; padding-bottom: 40px;
+}
+.zlt::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--mapa) center top / cover no-repeat; opacity: .35; pointer-events: none; }
+.zlt h1, .zlt h2, .zlt h3, .zlt h4 { font-family: 'Cinzel', serif; color: var(--zlt-oro); margin: 0; line-height: 1.25; }
+.zlt h1 { font-size: clamp(24px, 4vw, 38px); }
+.zlt h1 span { color: var(--zlt-tenue); }
+.zlt h2 { font-size: clamp(20px, 3vw, 26px); margin-bottom: 12px; }
+.zlt h3 { font-size: 19px; }
+.zlt h4 { font-size: 15px; margin: 16px 0 6px; letter-spacing: .03em; }
+.zlt p { margin: 0 0 10px; }
+.zlt a { color: var(--zlt-oro); }
+
+/* Encabezado, barra de secciones, contenido y pie comparten el mismo ancho y el mismo borde izquierdo */
+.zlt-ancho { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: 18px; box-sizing: border-box; }
+.zlt-cab { display: flex; align-items: center; gap: 18px; padding-top: 28px; padding-bottom: 14px; }
+.zlt-logo { width: clamp(70px, 12vw, 110px); height: auto; flex: none; filter: drop-shadow(0 3px 10px rgba(0, 0, 0, .5)); }
+.zlt-sobre { color: var(--zlt-tenue); font-size: 13px; letter-spacing: .04em; margin: 2px 0; }
+
+.zlt-nav { position: sticky; top: 43px; z-index: 40; /* debajo del menú del sitio (43 px, también sticky) */
+  background: rgba(10, 22, 18, .94); border-block: 1px solid var(--zlt-borde); backdrop-filter: blur(6px); }
+.zlt-nav-in { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-block: 8px; }
+.zlt-nav-in::-webkit-scrollbar { display: none; }
+.zlt-nav-in a:first-child { margin-left: -12px; } /* el texto del primero arranca alineado con el contenido */
+.zlt-nav a { flex: none; padding: 6px 12px; border-radius: 999px; text-decoration: none; font: 600 12px/1 'Cinzel', serif; letter-spacing: .04em;
+  color: var(--zlt-texto); border: 1px solid transparent; }
+.zlt-nav a:hover, .zlt-nav a:focus-visible { border-color: var(--zlt-borde); color: var(--zlt-oro); outline: none; }
+
+.zlt-cuerpo { padding-bottom: 4px; }
+.zlt-sec { scroll-margin-top: 100px; margin-top: 22px; padding: 20px 22px; border: 1px solid var(--zlt-borde); border-radius: 14px; background: var(--zlt-caja); }
+.zlt-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 6px 28px; }
+.zlt-tenue { color: var(--zlt-tenue); font-size: 14px; }
+/* Viñeta propia (el sitio quita las de las listas): el punto queda alineado con el título y el texto justo después */
+.zlt-lista { margin: 0 0 10px; padding: 0; list-style: none; }
+.zlt-lista li { position: relative; margin: 3px 0; padding-left: 14px; }
+.zlt-lista li::before { content: ''; position: absolute; left: 1px; top: .68em; width: 5px; height: 5px; border-radius: 50%; background: var(--zlt-oro); }
+.zlt-mapa { display: block; width: 100%; max-width: 360px; margin: 10px auto 0; border-radius: 10px; border: 1px solid var(--zlt-borde); }
+.zlt-nota { padding: 10px 14px; border-left: 3px solid var(--zlt-oro); background: rgba(227, 196, 106, .07); border-radius: 0 8px 8px 0; }
+.zlt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.zlt-chips span { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--zlt-borde); font-size: 13px; color: var(--zlt-tenue); }
+
+/* Facciones */
+.zlt-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.zlt-tabs button { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 12px; cursor: pointer;
+  color: var(--zlt-texto); background: rgba(0, 0, 0, .25); border: 1px solid var(--zlt-borde); font: 600 13px/1.2 'Cinzel', serif; }
+.zlt-tabs button img { width: 26px; height: auto; }
+.zlt-tabs button.is-on { border-color: var(--fac2); background: color-mix(in srgb, var(--fac) 45%, transparent); color: #fff; }
+.zlt-tabs button:focus-visible { outline: 2px solid var(--zlt-oro); outline-offset: 2px; }
+.zlt-fac { border-top: 3px solid var(--fac2); padding-top: 14px; }
+.zlt-fac-cab { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.zlt-fac-cab img { width: 64px; height: auto; flex: none; }
+.zlt-lema { font-style: italic; color: var(--fac2); margin: 2px 0 0; }
+.zlt-ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 18px; margin: 0 0 6px; }
+.zlt-ficha div { padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, .2); }
+.zlt-ficha dt { font: 600 11px/1.3 'Cinzel', serif; letter-spacing: .06em; text-transform: uppercase; color: var(--fac2); }
+.zlt-ficha dd { margin: 2px 0 0; }
+.zlt-ficha div:last-child:nth-child(odd), .zlt-ficha div:nth-child(5) { grid-column: 1 / -1; } /* la inspiración, a lo ancho */
+.zlt-hitos { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 10px; }
+.zlt-con-hitos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 210px); gap: 20px; align-items: start; }
+.zlt-con-hitos .zlt-lista { margin: 0; }
+.zlt-con-hitos .zlt-hitos { flex-direction: column; margin: 2px 0 0; }
+@media (max-width: 700px) {
+  .zlt-con-hitos { grid-template-columns: 1fr; gap: 8px; }
+  .zlt-con-hitos .zlt-hitos { flex-direction: row; order: -1; margin-bottom: 4px; }
+}
+.zlt-hitos div { display: grid; padding: 8px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--fac2) 45%, transparent); background: rgba(0, 0, 0, .2); }
+.zlt-hitos b { font: 700 18px/1.1 'Cinzel', serif; color: var(--fac2); }
+.zlt-hitos small { color: var(--zlt-tenue); }
+.zlt-gente { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 14px; }
+.zlt-persona { margin: 0; border-radius: 12px; overflow: hidden; background: rgba(0, 0, 0, .28); border: 1px solid color-mix(in srgb, var(--fac2) 35%, transparent); }
+.zlt-persona img, .zlt-sinfoto { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: rgba(0, 0, 0, .3); }
+.zlt-persona figcaption { display: grid; gap: 2px; padding: 8px 10px 10px; }
+.zlt-persona b { font-family: 'Cinzel', serif; color: var(--zlt-oro); font-size: 14px; line-height: 1.25; }
+.zlt-persona small { color: var(--fac2); font-size: 12px; }
+.zlt-persona span { font-size: 13px; color: var(--zlt-tenue); line-height: 1.4; }
+
+/* Religiones y baneos */
+.zlt-religiones { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.zlt-carr.is-religiones article, .zlt-baneos > div { padding: 12px 14px; border-radius: 10px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); }
+.zlt-religiones h3 { font-size: 17px; }
+.zlt-afines { font-size: 14px; }
+.zlt-baneos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.zlt-baneos h4 { margin-top: 0; color: #f0a39a; }
+
+/* Rangos */
+.zlt-tabla { display: grid; border: 1px solid var(--zlt-borde); border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
+.zlt-fila { display: grid; grid-template-columns: 1.1fr .7fr 1.4fr 2fr; gap: 10px; padding: 8px 12px; border-top: 1px solid rgba(255, 255, 255, .06); font-size: 14px; }
+.zlt-fila small { display: block; color: var(--zlt-tenue); font-size: 12px; }
+.zlt-th { border-top: 0; background: rgba(227, 196, 106, .1); font: 600 12px/1.3 'Cinzel', serif; color: var(--zlt-oro); letter-spacing: .04em; }
+@media (max-width: 700px) {
+  .zlt-fila { grid-template-columns: 1fr 1fr; }
+  .zlt-th span:nth-child(n+3) { display: none; }
+  .zlt-sec { padding: 16px 14px; }
+}
+.zlt-pie { margin-top: 24px; color: var(--zlt-tenue); font-size: 13px; text-align: center; }
+
+/* Carruseles (autoridades, religiones, baneos): sin barra a la vista; flechas, puntos o el dedo */
+.zlt-carr { margin-top: 8px; }
+.zlt-carr-fila { display: flex; align-items: center; gap: 6px; }
+.zlt-carr-pista { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
+  scrollbar-width: none; overscroll-behavior-x: contain; outline: none; padding: 2px; }
+.zlt-carr-pista::-webkit-scrollbar { display: none; }
+.zlt-carr-pista > * { scroll-snap-align: start; min-width: 0; }
+.zlt-carr-pista:focus-visible { box-shadow: 0 0 0 2px var(--zlt-oro); border-radius: 12px; }
+.zlt-carr.is-gente .zlt-carr-pista { grid-auto-columns: minmax(170px, calc((100% - 4 * 14px) / 5)); }
+.zlt-carr.is-religiones .zlt-carr-pista, .zlt-carr.is-baneos .zlt-carr-pista { grid-auto-columns: minmax(270px, calc((100% - 2 * 14px) / 3)); }
+.zlt-carr-nav { flex: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1;
+  color: var(--zlt-oro); background: rgba(0, 0, 0, .35); border: 1px solid var(--zlt-borde); }
+.zlt-carr-nav:disabled { opacity: .3; cursor: default; }
+.zlt-carr-nav:not(:disabled):hover { border-color: var(--zlt-oro); }
+.zlt-carr-puntos { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.zlt-carr-puntos button { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--zlt-oro); background: transparent; cursor: pointer; }
+.zlt-carr-puntos button.is-on { background: var(--zlt-oro); }
+.zlt-tarjeta { padding: 12px 14px; border-radius: 10px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); }
+.zlt-tarjeta h4 { margin-top: 0; color: #f0a39a; }
+@media (max-width: 900px) {
+  .zlt-carr.is-religiones .zlt-carr-pista, .zlt-carr.is-baneos .zlt-carr-pista { grid-auto-columns: minmax(260px, calc((100% - 14px) / 2)); }
+}
+@media (max-width: 560px) {
+  .zlt-carr-nav { display: none; }
+  .zlt-carr.is-gente .zlt-carr-pista { grid-auto-columns: 62%; }
+  .zlt-carr.is-religiones .zlt-carr-pista, .zlt-carr.is-baneos .zlt-carr-pista { grid-auto-columns: 86%; }
+}

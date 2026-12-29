@@ -2,7 +2,7 @@
 // Importa varias entradas a la biblioteca del club desde un .json (por ejemplo, los esqueletos de un libro):
 // revisa cada una, la compara con lo publicado (sin crear copias) y publica las nuevas o actualiza las que elijas.
 import { useRef, useState } from 'react';
-import { LIBROS, LIBROS_NO_PERMITIDOS, libroDe, partesLibro } from '../datos/ligaT3';
+import { LIBROS, LIBROS_NO_PERMITIDOS, libroDe, partesLibro } from '../datos/liga';
 import { claveNombre, parecidas } from '../reglas/bibliotecaDiff';
 import { tipoDe, revisarReglasClub } from '../reglas/bibliotecaTipos';
 import { ListaCambios, olvidarListasClub } from './BibliotecaDnd';

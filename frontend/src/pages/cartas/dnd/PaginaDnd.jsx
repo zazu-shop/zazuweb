@@ -25,7 +25,7 @@ import { actualizarEnBiblioteca, obtenerDeBiblioteca } from '../../../lib/cartas
 import { textoEfecto } from './reglas/dndEfectos';
 import { flushSync } from 'react-dom';
 import { useCelular } from '../comun/useCelular';
-import { LIGA, faccionLiga, libroDe, libroEn, opcionesLibro, prohibidoLiga } from './datos/ligaT3';
+import { LIGA, faccionLiga, libroDe, libroEn, opcionesLibro, prohibidoLiga } from './datos/liga';
 import { BonosOtrasFuentes, ConjurosPropios } from './editor/ContenidoPropio';
 
 import { Link, useSearchParams } from 'react-router-dom';
@@ -960,12 +960,16 @@ export default function CartasDnd() {
             <span role="tab" aria-selected="true" className="is-on">D&amp;D 2024</span>
             <Link to="/bitacora/cartas/trench" role="tab" aria-selected="false">Trench Crusade</Link>
           </div>
-          {ligaOn && LIGA.tema?.logo && (
-            <div className="zc-liga-marca">
-              <img className="zc-liga-logo" src={LIGA.tema.logo} alt={`${LIGA.nombre} · ${LIGA.sede}`} />
-              {faccionLiga(ch.liga?.faccion)?.escudo && <img className="zc-liga-escudo" src={faccionLiga(ch.liga.faccion).escudo} alt={faccionLiga(ch.liga.faccion).name} title={`${faccionLiga(ch.liga.faccion).name} · «${faccionLiga(ch.liga.faccion).lema}»`} />}
-            </div>
-          )}
+          {/* La página de la temporada (lore, reglas, baneos) a mano siempre, sin tener que crear o editar un personaje;
+              se abre en otra pestaña para no perder lo que se está armando. El logo de la Liga queda como estaba. */}
+          <div className="zc-liga-marca">
+            <Link className="zc-liga-temporada" to="/bitacora/cartas/liga" target="_blank" rel="noopener" title={`${LIGA.nombre}: lore, reglas y baneos (se abre en otra pestaña)`}>
+              {!ligaOn && LIGA.tema?.emblema && <img src={LIGA.tema.emblema} alt="" />}
+              <span><b>{LIGA.temporada} ↗</b><small>Lore, reglas y baneos</small></span>
+            </Link>
+            {ligaOn && LIGA.tema?.logo && <img className="zc-liga-logo" src={LIGA.tema.logo} alt={`${LIGA.nombre} · ${LIGA.sede}`} />}
+            {ligaOn && faccionLiga(ch.liga?.faccion)?.escudo && <img className="zc-liga-escudo" src={faccionLiga(ch.liga.faccion).escudo} alt={faccionLiga(ch.liga.faccion).name} title={`${faccionLiga(ch.liga.faccion).name} · «${faccionLiga(ch.liga.faccion).lema}»`} />}
+          </div>
         </div>
         {/* Barra del personaje: elegir o crear, nombre y nivel (a la vista en todos los pasos) y acciones */}
         <div className="zc-charbar">
@@ -1010,7 +1014,7 @@ export default function CartasDnd() {
           <label className="zc-char-reglas">
             <span>Reglas</span>
             <select value={ch.liga?.activa ? 'liga' : ''} disabled={bloqueado} aria-label="Reglas de juego"
-              onChange={(e) => { const on = e.target.value === 'liga'; update({ liga: { ...(ch.liga || {}), activa: on } }); if (on) setStep(0); }}>
+              onChange={(e) => { const on = e.target.value === 'liga'; update({ liga: { ...(ch.liga || {}), activa: on, ...(on && !ch.liga?.temporada ? { temporada: LIGA.id } : {}) } }); if (on) setStep(0); }}>
               <option value="">D&amp;D 2024</option>
               <option value="liga">{LIGA.nombre}</option>
             </select>

@@ -7,7 +7,7 @@ import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
 import { dotesDelPersonaje, conjurosSinPreparar } from './resumen';
 import { baulTexto } from '../reglas/baul';
 import { mochilaTexto } from '../reglas/mochila';
-import { LIGA, faccionLiga, libroDe, librosUsadosTexto } from '../datos/ligaT3';
+import { LIGA, faccionLiga, libroDe, librosUsadosTexto } from '../datos/liga';
 
 
 const ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];

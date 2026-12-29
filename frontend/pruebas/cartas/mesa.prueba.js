@@ -31,7 +31,7 @@ import { cuantizar, PALETAS } from '../../src/pages/cartas/comun/retro/pixelArte
 import { nuevaDuracion, avanzarDuraciones, ponerDuracion, quitarDuracion } from '../../src/pages/cartas/mesa/duraciones';
 import * as SEN from '../../src/pages/cartas/mesa/senalesMesa';
 import { numerarRepetidos, entranAlCombate, fueraDelCombate } from '../../src/pages/cartas/mesa/reglasMesa';
-import { LIGA as LIGA_T3, religionLiga, encajaReligion, cartasLiga, prohibidoLiga as prohibidoLigaT, LIBROS as LIBROS_T } from '../../src/pages/cartas/dnd/datos/ligaT3';
+import { LIGA as LIGA_T3, religionLiga, encajaReligion, cartasLiga, prohibidoLiga as prohibidoLigaT, LIBROS as LIBROS_T } from '../../src/pages/cartas/dnd/datos/liga';
 import { SPECIES as ESPECIES, SPELLS as SPELLS_T } from '../../src/pages/cartas/dnd/datos/dndData';
 import { alternarReja, esPuerta, esReja, estadoPuerta, tieneLineaVision, interactuableEn } from '../../src/pages/cartas/mesa/reglasTablero';
 import { reponerAlEmpezar, legendariasPendientes } from '../../src/pages/cartas/mesa/legendarias';
@@ -647,6 +647,10 @@ export default function probar() {
   const pjC = { id: 'pj', tipo: 'pj', pos: { tn: 'cripta' } };
   const entC = entranAlCombate([pjC, { id: 'e1', tipo: 'npd', lado: 'enemigo', pos: { tn: 'cripta' } }, { id: 'e2', tipo: 'npd', lado: 'enemigo', oculto: true, pos: { tn: 'cripta' } }, { id: 'e3', tipo: 'npd', lado: 'enemigo', pos: { tn: 'salon' } }, { id: 'e4', tipo: 'npd', lado: 'enemigo', pos: {} }]).map((p) => p.id);
   igual('Entran los jugadores y los NPD a la vista en su piso (no los ocultos ni los de otro piso)', entC, ['pj', 'e1', 'e4']);
+  {
+    const sep = [pjC, { id: 'mira', tipo: 'pj', pos: { tn: 'salon' } }, { id: 'e1', tipo: 'npd', lado: 'enemigo', pos: { tn: 'cripta' } }, { id: 'e3', tipo: 'npd', lado: 'enemigo', pos: { tn: 'salon' } }];
+    igual('Grupo separado: la pelea de la cripta no mete a Mira ni a los del salón', entranAlCombate(sep, null, 'cripta').map((p) => p.id), ['pj', 'e1']);
+  }
   igual('Sin nadie ubicado, entran todos los que se ven', entranAlCombate([{ id: 'pj', tipo: 'pj', pos: {} }, { id: 'e3', tipo: 'npd', lado: 'enemigo', pos: { tn: 'salon' } }]).map((p) => p.id), ['pj', 'e3']);
   const conNeutrales = [pjC, { id: 'b1', tipo: 'npd', lado: 'enemigo', pos: { tn: 'cripta' } }, { id: 'pos', tipo: 'npd', lado: 'neutral', pos: { tn: 'cripta' } }, { id: 'ali', tipo: 'npd', lado: 'grupo', pos: { tn: 'cripta' } }, { id: 'g', tipo: 'npd', lado: 'neutral', pos: {}, datos: { guarida: true } }];
   igual('Neutrales y aliados no tiran iniciativa por defecto', entranAlCombate(conNeutrales).map((p) => p.id), ['pj', 'b1']);
@@ -764,3 +768,4 @@ export default function probar() {
   }
   return { nombre: 'Modo mesa', total, problemas };
 }
+

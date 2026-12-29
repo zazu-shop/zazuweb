@@ -2020,3 +2020,22 @@ html:not([data-retro]) .zmesa .zdmia.is-dock :is(.zdmia-cab-der, .zdmia-acciones
 /* Lugar destacado del mapa («El gran sauce»): cinta con su nombre */
 .zmt-lugar rect { fill: rgba(10, 6, 16, .82); stroke: #e8c468; stroke-width: 1.5; }
 .zmt-lugar text { fill: #f3d98b; font: 600 12px 'Cinzel', Georgia, serif; letter-spacing: .03em; }
+
+/* Chat del modo narrativo: el DM a la izquierda con su franja dorada, cada jugador a la derecha con su color,
+   las tiradas en una caja propia y los avisos del programa chicos y centrados */
+.zdmia .zdmia-msg.is-dm { align-self: flex-start; border-left: 3px solid var(--t-acento, #e8c468); background: rgba(232, 196, 104, .05); }
+.zdmia .zdmia-msg.is-dm small { color: var(--t-acento, #e8c468); }
+.zdmia .zdmia-msg.is-pnj { border-left-color: #c79a4a; background: rgba(199, 154, 74, .09); }
+.zdmia .zdmia-msg.is-pnj p { font-style: italic; }
+.zdmia .zdmia-rol { margin-left: 6px; font-size: 9px; opacity: .65; letter-spacing: .1em; }
+.zdmia .zdmia-msg.is-jug { --zj: #8fd18a; align-self: flex-end; max-width: min(560px, 88%); border: 1px solid color-mix(in srgb, var(--zj) 45%, transparent); border-right: 3px solid var(--zj); background: color-mix(in srgb, var(--zj) 10%, transparent); }
+.zdmia .zdmia-msg.is-jug small { color: var(--zj); text-align: right; }
+.zdmia .zdmia-msg.is-jug p { text-align: left; }
+.zdmia .zdmia-msg.is-mio small::after { content: ' · tú'; opacity: .7; }
+.zdmia .zdmia-msg.is-tirada { align-self: center; max-width: min(520px, 94%); padding: 5px 12px; border: 1px solid rgba(127, 184, 255, .45); border-radius: 8px; background: rgba(127, 184, 255, .08); }
+.zdmia .zdmia-msg.is-tirada small { color: #7fb8ff; font-size: 10px; text-align: center; }
+.zdmia .zdmia-msg.is-tirada p { margin: 2px 0 0; font: 13px/1.4 'JetBrains Mono', ui-monospace, monospace; text-align: center; color: #d6e6ff; }
+.zdmia .zdmia-msg.is-pedido { border-color: rgba(127, 184, 255, .5); }
+.zdmia .zdmia-msg.is-pedido small { color: #7fb8ff; text-align: center; }
+.zdmia .zdmia-msg.is-sistema p { font: 12px/1.35 'JetBrains Mono', ui-monospace, monospace; }
+.zdmia .zdmia-msg.is-sistema.is-combate p { color: #f0a35e; opacity: .95; }

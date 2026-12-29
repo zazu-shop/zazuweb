@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { TEMAS_MUSICA, GOLPES_INFO, ponerMusica, pararMusica, golpeMusica, musicaLibre, temaSonando, usePrefMusica, ponerPrefMusica } from '../../comun/retro/musica8bit';
 import { ICONOS, PALETA } from '../../comun/retro/iconosMusica';
 import { SONIDOS, sonar } from '../../comun/retro/sonidos8bit';
-import { LIGA } from '../datos/ligaT3';
+import { LIGA } from '../datos/liga';
 
 const NOMBRE_SONIDO = { tecla: 'Tecla', carta: 'Carta', dado: 'Dados', golpe: 'Golpe', curar: 'Curación', turno: 'Tu turno', aviso: 'Aviso', nivel: 'Subir de nivel', error: 'Error', paso: 'Paso',
   ataque: 'Ataque', fallo: 'Fallo', critico: 'Crítico', muerte: 'Caída', puerta: 'Puerta', ping: 'Señal', ilusion: 'Ilusión' };

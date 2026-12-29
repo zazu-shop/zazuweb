@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\editor\PanelEspeciePropia.jsx
 // Editor de la «especie propia» (especies de otros libros): tamaño, velocidad, visión y rasgos por nivel con efectos.
 import { useState } from 'react';
-import { opcionesLibro } from '../datos/ligaT3';
+import { opcionesLibro } from '../datos/liga';
 import { ESPECIE_PROPIA_VACIA } from '../reglas/especiePropia';
 import { TIPO_ESPECIE } from '../reglas/bibliotecaTipos';
 import { BarraBiblioteca, Plegable } from '../biblioteca/BibliotecaDnd';

@@ -3,7 +3,7 @@
 // nombre, libro, si lanza conjuros y sus rasgos por nivel (cartas con efectos). Se comparte en la biblioteca.
 import { useMemo, useState } from 'react';
 import { CLASSES } from '../datos/dndData';
-import { opcionesLibro } from '../datos/ligaT3';
+import { opcionesLibro } from '../datos/liga';
 import { tipoSubclase } from '../reglas/bibliotecaTipos';
 import { BarraBiblioteca, Plegable } from '../biblioteca/BibliotecaDnd';
 import EditorRasgos from './EditorRasgos';

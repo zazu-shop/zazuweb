@@ -3,7 +3,7 @@
 //  · BonosOtrasFuentes: +/− a características, CA, velocidad, iniciativa y PG por nivel (sí cambian los cálculos).
 //  · ConjurosPropios: conjuros escritos por el jugador, con su carta, su tirada y su concentración.
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { libroDe, libroEn, opcionesLibro, prohibidoLiga } from '../datos/ligaT3';
+import { libroDe, libroEn, opcionesLibro, prohibidoLiga } from '../datos/liga';
 import { TIPO_CONJURO } from '../reglas/bibliotecaTipos';
 import { ESCUELAS } from '../reglas/dndEfectos';
 import EditorAlLanzar from './EditorAlLanzar';

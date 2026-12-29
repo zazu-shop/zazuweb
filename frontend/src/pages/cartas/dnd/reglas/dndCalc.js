@@ -2,7 +2,7 @@
 import { FIGHTING_STYLES, SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, SLOTS, PACT, MASTERY_TEXT, ART_STYLE, BACKGROUNDS, ASI_LEVELS, featById, originFeatById, SPELLS_KNOWN, ARMOR_PROF, SPELL_COMPONENTS, FEATURE_REQS, FEATURE_USES, weaponProficient, fightingStyleLevel } from '../datos/dndData';
 import { CLASS_SKILLS } from '../datos/dndClases';
 import { eleccionesDe } from '../datos/dndElecciones';
-import { cartasLiga, libroDe, libroEn, librosActivos } from '../datos/ligaT3';
+import { cartasLiga, libroDe, libroEn, librosActivos } from '../datos/liga';
 import { SIEMPRE_PREPARADOS, CONJUROS_DE_RASGO } from '../datos/dndSiempre';
 import { registrarDe, subclasePropia } from './clasePropia';
 import { registrarEspecieDe } from './especiePropia';

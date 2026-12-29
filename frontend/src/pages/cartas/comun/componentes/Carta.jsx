@@ -2,7 +2,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { vectorArt, dibujo, esVectorial } from '../arte/arteVectorial';
 import { alcanceDe, dibujoArea, dibujoAlcance, textosReverso, PIES_CASILLA } from '../../dnd/datos/dndAlcance';
-import { libroDe } from '../../dnd/datos/ligaT3';
+import { libroDe } from '../../dnd/datos/liga';
 import { usePixelArte } from '../retro/pixelArte';
 import { conSaltos } from '../saltos';
 

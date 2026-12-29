@@ -23,13 +23,24 @@ export function necesitaResumen(eventos = [], hasta = 0, umbral = UMBRAL_RESUMEN
   return eventos.filter((e) => deConversacion(e) && e.id > (hasta || 0)).length >= umbral;
 }
 
+/**
+ * Los PNJ conocidos se suman: el resumen nuevo trae los de esta parte (con su nota al día, primero) y los de antes
+ * que no menciona se quedan (un resumen que no pasa por Valmar no debe borrar a Thorin). Como mucho 12.
+ */
+export function unirPnj(nuevos, viejos = []) {
+  const n = (Array.isArray(nuevos) ? nuevos : []).filter((x) => x?.nombre);
+  const clave = (x) => String(x.nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const ya = new Set(n.map(clave));
+  return [...n, ...(viejos || []).filter((x) => x?.nombre && !ya.has(clave(x)))].slice(0, 12);
+}
+
 /** El resumen nuevo entra en la configuración de la mesa */
 export function aplicarResumen(cfg = {}, r = {}, hastaId = 0) {
   return {
     ...cfg,
     resumen: String(r.resumen || cfg.resumen || '').slice(0, 1200),
     pistas: Array.isArray(r.pistas) ? r.pistas.slice(0, 6) : cfg.pistas || [],
-    pnj: Array.isArray(r.pnj) ? r.pnj.slice(0, 8) : cfg.pnj || [],
+    pnj: unirPnj(r.pnj, cfg.pnj),
     resumenHasta: Math.max(Number(cfg.resumenHasta) || 0, Number(hastaId) || 0),
     ultimoTitulo: r.titulo || cfg.ultimoTitulo || '',
   };

@@ -1,6 +1,6 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\dnd\editor\PanelLiga.jsx
 // Opción «Reglas de la Liga de Aventureros» (El Café de Javier): facción de origen, mesa, rango de beneficios y avisos.
-import { LIGA, faccionLiga, nivelInicioLiga, beneficiosLiga, avisosLiga, religionLiga, encajaReligion } from '../datos/ligaT3';
+import { LIGA, faccionLiga, nivelInicioLiga, beneficiosLiga, avisosLiga, religionLiga, encajaReligion, temporadaDe, nombreTemporada } from '../datos/liga';
 import { CLASSES } from '../datos/dndData';
 import { SPECIES } from '../datos/dndData';
 
@@ -14,6 +14,10 @@ export default function PanelLiga({ ch, d, metodo, update }) {
   const avisos = avisosLiga({ ...ch, scoreMethod: metodo }, d);
   const f = faccionLiga(liga.faccion);
   const inicio = nivelInicioLiga(liga);
+  // Personaje de una temporada anterior: se avisa y se puede pasar a la actual (su facción o fe pueden no existir ya)
+  const suya = temporadaDe(liga);
+  const deOtra = suya !== LIGA.id;
+  const pasarALaActual = () => set({ temporada: LIGA.id, faccion: faccionLiga(liga.faccion) ? liga.faccion : '', religion: religionLiga(liga.religion) ? liga.religion : '', rango: 0 });
 
   return (
     <div className="zc-box zl-liga is-on">
@@ -24,23 +28,16 @@ export default function PanelLiga({ ch, d, metodo, update }) {
       </div>
       {(
         <div className="zl-cuerpo">
-          {LIGA.premisa && (
-            <details className="zl-mas">
-              <summary>De qué trata la {LIGA.temporada}{LIGA.titulo ? `: ${LIGA.titulo}` : ''}</summary>
-              <div className="zl-premisa">
-                {(LIGA.formato || LIGA.inicio) && <p className="zc-muted">{[LIGA.formato, LIGA.inicio && `inicio: ${LIGA.inicio}`].filter(Boolean).join(' · ')}</p>}
-                {LIGA.historia?.sinopsis && (<><h5>Sinopsis</h5>{LIGA.historia.sinopsis.map((t) => <p key={t}>{t}</p>)}</>)}
-                {LIGA.historia?.campana && (<><h5>La campaña</h5>{LIGA.historia.campana.map((t) => <p key={t}>{t}</p>)}</>)}
-                {LIGA.historia?.mundo && (<><h5>{LIGA.mundo}</h5>{LIGA.historia.mundo.map((t) => <p key={t}>{t}</p>)}
-                  <ul>{LIGA.facciones.map((x) => <li key={x.id}><b>{x.name}</b>{x.ubicacion ? `, en ${x.ubicacion}` : ''}.</li>)}</ul></>)}
-                <h5>Inspiración</h5>
-                <p>{LIGA.premisa.inspiracion}</p>
-                <p><b>{LIGA.premisa.mision}</b></p>
-                <p className="zc-muted">{LIGA.premisa.ambientacion}</p>
-                <ul>{LIGA.facciones.filter((x) => x.inspiracion).map((x) => <li key={x.id}><b>{x.name}:</b> {x.inspiracion}</li>)}</ul>
-              </div>
-            </details>
+          {deOtra && (
+            <div className="zl-otra-temporada" role="status">
+              <p><b>Este personaje es de la {nombreTemporada(suya)}.</b> Las reglas de ahora son de la {LIGA.temporada}{LIGA.titulo ? ` · ${LIGA.titulo}` : ''}: su facción, su fe, su rango o sus beneficios pueden no existir o haber cambiado.</p>
+              <button type="button" className="zc-btn" onClick={pasarALaActual}>Pasarlo a la {LIGA.temporada}</button>
+            </div>
           )}
+          <a className="zl-temporada" href="/bitacora/cartas/liga" target="_blank" rel="noopener">
+            <b>{LIGA.temporada}{LIGA.titulo ? ` · ${LIGA.titulo}` : ''}</b>
+            <span>Lore, facciones, religiones, reglas, baneos y rangos · se abre en otra pestaña</span>
+          </a>
           <div className="zl-fila">
             <label className="zc-field"><span>Mesa</span>
               <select value={liga.mesa} onChange={(e) => set({ mesa: e.target.value })}>
@@ -75,6 +72,7 @@ export default function PanelLiga({ ch, d, metodo, update }) {
             ))}
           </div>
           {f && <p className="zc-muted zl-info">{f.gobierno} {f.geografia} <b>Religión:</b> {f.religion}{f.inspiracion ? <> <b>Inspiración:</b> {f.inspiracion}</> : null}{f.nombres ? <> Para tu nombre, piensa en nombres {f.nombres}.</> : null}</p>}
+          {f && <p className="zl-info"><a href={`/bitacora/cartas/liga#faccion-${f.id}`} target="_blank" rel="noopener">Historia, sociedad y autoridades de {f.name}</a></p>}
 
           {(LIGA.religiones || []).length > 0 && (() => {
             const rel = religionLiga(liga.religion);
@@ -93,6 +91,7 @@ export default function PanelLiga({ ch, d, metodo, update }) {
                     <p><b>{rel.nombre}</b> <small>{rel.alineamiento} · {rel.region}</small></p>
                     <p className="zc-muted">{rel.texto}</p>
                     {encaja && <p className="zl-info">Tu clase ({CLASSES[ch.classId]?.name || ch.classId}) es de las que siguen esta fe: <b>{encaja}</b>.</p>}
+                    <p className="zl-info"><a href="/bitacora/cartas/liga#religiones" target="_blank" rel="noopener">Todas las religiones de {LIGA.mundo}</a></p>
                   </div>
                 )}
               </>
@@ -159,45 +158,11 @@ export default function PanelLiga({ ch, d, metodo, update }) {
               </label>
             </div>
             {liga.bastion.tipo === 'islote' && <p className="zc-muted">En un islote, todos los miembros del bastión deben ser de la misma facción.</p>}
-            <ul>{(LIGA.bastionReglas || []).map((r) => <li key={r}>{r}</li>)}</ul>
-            {LIGA.lugares?.length > 0 && <p className="zc-muted">Lugares del Mar del Medio y alrededores: {LIGA.lugares.join(', ')}.</p>}
+            <p className="zc-muted">Las reglas de los bastiones están en la <a href="/bitacora/cartas/liga#bastiones" target="_blank" rel="noopener">página de la temporada</a>.</p>
           </details>
 
-          <details className="zl-mas">
-            <summary>Religiones de {LIGA.mundo} (lore de la temporada)</summary>
-            <div className="zl-religiones">
-              {(LIGA.religiones || []).map((r) => (
-                <article key={r.id} className={liga.religion === r.id ? 'is-on' : ''}>
-                  <b>{r.nombre}</b> <small>{r.alineamiento} · {r.region}</small>
-                  <p>{r.texto}</p>
-                  {r.detalles?.length > 0 && <ul>{r.detalles.map((x) => <li key={x}>{x}</li>)}</ul>}
-                  <p className="zc-muted"><b>Clases y subclases afines:</b> {r.clases.map(([c, t]) => `${CLASSES[c]?.name || c}: ${t}`).join(' · ')}</p>
-                </article>
-              ))}
-            </div>
-          </details>
 
-          <details className="zl-mas">
-            <summary>Detalles baneados para la Liga</summary>
-            <p className="zc-muted">Lo que queda fuera de la {LIGA.nombre}. Vale igual para la mesa de Rookies. La app lo marca cuando aparece (en tus cartas, conjuros, dotes o en lo cargado del club), pero el DM tiene la última palabra.</p>
-            <dl className="zl-baneados">
-              {(LIGA.baneados || []).map((g) => (
-                <div key={g.que}><dt>{g.que}</dt><dd><ul>{g.items.map((x) => <li key={x}>{x}</li>)}</ul></dd></div>
-              ))}
-            </dl>
-          </details>
 
-          <details className="zl-mas">
-            <summary>Reglas de la casa y prohibiciones</summary>
-            <ul>{LIGA.houseRules.map((r) => <li key={r}>{r}</li>)}</ul>
-            <p className="zl-sub">Progresión</p>
-            <ul>{(LIGA.progresion || []).map((r) => <li key={r}>{r}</li>)}</ul>
-            <p className="zl-sub">Loot y tienda</p>
-            <ul>{(LIGA.lootTienda || []).map((r) => <li key={r}>{r}</li>)}</ul>
-            <p className="zl-sub">Objetos propios de la Liga</p>
-            <ul>{(LIGA.homebrew || []).map(([n, t]) => <li key={n}><b>{n}:</b> {t}</li>)}</ul>
-            <p className="zc-muted"><b>Prohibido:</b> {LIGA.prohibidosTexto} <i>Buenas Bayas</i> queda oculta; lo prohibido de otros libros (cargado del club o en tus conjuros y cartas propias) se marca en rojo y sale en los avisos de arriba.</p>
-          </details>
 
           {avisos.length > 0 && (
             <ul className="zl-avisos" aria-live="polite">{avisos.map((a) => <li key={a}>{a}</li>)}</ul>

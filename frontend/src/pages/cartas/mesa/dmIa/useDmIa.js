@@ -16,7 +16,7 @@ import { mesaLocal } from '../../../../lib/mesaService';
 import { eventosDesde, necesitaResumen, aplicarResumen, cerrarSesion, abrirSesion, memoriaParaDm, textoInicioSesion, faltanJugadores, contextoGrupo, pxHito, hitosNuevos, jugadoresDe } from './campana';
 import { nivelPj } from '../encuentros';
 import { bloqueoDe, leerDirectivas, crudoSeguro, sinOrdenes, destinatarios, protagonismo, tirarDados, textoDados, topeOro, contextoMesa, historialDe, hayPendiente, quienRelevo, temasAmbiente, temaDeAmbiente, pedidoAbierto, resolverPedido, textoResultado } from './directivas';
-import { mismaEscena, crearEscena, colocarCriaturas, ponerTrampas, nivelDelGrupoIa, contextoMapa, pnjCercano, participanteDe, resumenRonda, limitarPorDificultad, enemigosDeNarracion, ponerMarcas, objetoDeMarca } from './escena';
+import { escenaDeNarracion, moverAEscena, guardarMarcas, nivelFoco, traerConocidos, completarDirectivas, marcaDeNarracion, crudoCorregido, colocarCriaturas, ponerTrampas, nivelDelGrupoIa, contextoMapa, pnjCercano, participanteDe, resumenRonda, limitarPorDificultad, enemigosDeNarracion, pnjDeNarracion, faltantes, ponerMarcas, objetoDeMarca } from './escena';
 import { filasNpd } from '../npdGenericos';
 import { cargarSrd } from '../FocoDM';
 
@@ -36,6 +36,9 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
   const inicio = useRef(Date.now());
   const ref = useRef({});
   const reintentos = useRef(0); // reintentos seguidos cuando la IA está saturada
+  const esperaVoz = useRef(null);                // espera a que el DM termine de hablar antes de la iniciativa
+  const palabrasDm = useRef(0);                  // largo de la última narración (para la pausa de lectura sin voz)
+  useEffect(() => () => clearTimeout(esperaVoz.current), []);
   const combatePend = useRef(null);              // { nivel, npd, desde }: empezar la pelea cuando el mapa y las criaturas ya llegaron
   ref.current = { mesa, eventos, participantes, presentes, uid, acc, secretos, suplente };
   const pjs = participantes.filter((p) => p.tipo === 'pj');
@@ -75,7 +78,10 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
             const fuera = con.size ? ps.filter((p) => p.tipo === 'pj' && p.user_id && !con.has(p.user_id) && !p.datos?.prueba) : [];
             return fuera.length ? `Sin conectar ahora: ${fuera.map((p) => p.datos?.nombre).join(', ')} (su personaje acompaña al grupo sin actuar; no le pidas tiradas ni le hables).` : '';
           })(),
-          contextoMapa(m.estado?.tactico, ps, ref.current.secretos),
+          contextoMapa(m.estado?.tactico, ps, ref.current.secretos, [...evs].reverse().find((e) => e.tipo === 'ia-jug' && e.datos?.deId)?.datos?.deId),
+          // Los lugares donde ya estuvieron: si vuelven, el DM usa el mismo nombre y el mapa vuelve como era
+          (() => { const vs = [...new Map((cfg.escenas || []).filter((e) => e?.nombre).map((e) => [`${e.tipo}|${e.nombre}`, e])).values()].slice(-8);
+            return vs.length > 1 ? `Lugares ya visitados (si vuelven a uno, usa @escena con ese mismo nombre): ${vs.map((e) => `${e.nombre} (${e.tipo})`).join(' · ')}` : ''; })(),
           m.estado?.modo === 'combate' ? `En combate (ronda ${m.estado?.ronda || 1}): el programa mueve a los enemigos y resuelve los ataques.` : '',
         ].filter(Boolean).join('\n'),
       }, (t) => {
@@ -85,7 +91,13 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
       });
       canal.current?.avisar({ ia: { t: '' } });
       setVivo(null);
-      const dir = leerDirectivas(texto);
+      // Lo que el modelo suele hacer mal (piloto) se corrige antes de tocar la mesa
+      const ultJug = [...evs].reverse().find((e) => e.tipo === 'ia-jug');
+      const anterior = [...evs].reverse().find((e) => e.tipo === 'ia-dm')?.texto || '';
+      const ronda = [...evs].reverse().find((e) => ['ia-jug', 'ia-res', 'ia-ronda'].includes(e.tipo))?.tipo === 'ia-ronda';
+      const nvAct = m.estado?.tactico ? nivelFoco(m.estado.tactico, ps, ultJug?.datos?.deId) : null;
+      const dir = completarDirectivas(leerDirectivas(texto), { participantes: ps, modo: m.estado?.modo, jugador: ultJug?.texto || '', quien: ultJug?.datos?.de || '', anterior, ronda,
+        memoria: m.estado?.dmIa?.pnj || [], lugar: nvAct?.gen ? { tipo: nvAct.gen.tipo, nombre: nvAct.nombre } : null });
       const lista = ps.filter((p) => p.tipo === 'pj');
       const ultimoQueHablo = [...evs].reverse().find((e) => e.tipo === 'ia-jug' && e.datos?.deId)?.datos?.deId;
       // Lo que solo puede el DM en la base (escena, criaturas, combate, hitos): el dueño, o el relevo cuando el
@@ -95,43 +107,62 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
         const quienHabla = dir.pnj ? participanteDe(dir.pnj, ps) : null;
         // Siempre queda una respuesta del DM en la crónica (aunque solo traiga órdenes): si no, el mensaje del jugador
         // seguiría «sin responder» y se volvería a llamar al DM una y otra vez
-        await api.evento(m.id, { tipo: 'ia-dm', texto: dir.narracion || 'El DM prepara lo que sigue…', datos: { crudo: crudoSeguro(texto), pnj: dir.pnj, pnjId: quienHabla?.id || null, ...(dir.narracion ? {} : { soloOrdenes: true }) } });
+        await api.evento(m.id, { tipo: 'ia-dm', texto: dir.narracion || 'El DM prepara lo que sigue…', datos: { crudo: crudoSeguro(crudoCorregido(texto, dir)), pnj: dir.pnj, pnjId: quienHabla?.id || null, ...(dir.narracion ? {} : { soloOrdenes: true }) } });
         const tema0 = temaDeAmbiente(dir.ambiente);
         // ---- El mapa (solo el dueño puede escribirlo)
         let tactico = m.estado?.tactico || null;
         let estadoNuevo = null;
         let psAhora = ps;
-        // El modelo a veces repite la misma @escena en cada respuesta: si ya estamos ahí, no se rehace el mapa
-        if (soyDueno && dir.escena && !mismaEscena(cfg.escena, dir.escena, tactico)) {
-          // Los aliados (PNJ que viajan con el grupo) van con ellos; los personajes aparecen en la entrada
-          const pjsL = ps.filter((p) => p.tipo === 'pj' || (p.lado === 'aliado' && !p.datos?.caido));
-          const { nv, posiciones } = crearEscena(dir.escena, pjsL);
-          // Lo demás de la escena anterior se va (PNJ y criaturas del lugar)
-          await Promise.all(ps.filter((p) => p.tipo !== 'pj' && !pjsL.includes(p)).map((p) => api.borrarParticipante(p.id)));
-          await Promise.all(posiciones.map((x) => api.cambiarParticipante(x.id, { pos: x.pos })));
-          tactico = { niveles: [nv] };
-          const esc = { tipo: nv.gen.tipo, semilla: nv.gen.semilla, nombre: nv.nombre };
+        // Si el DM narra que el grupo llega a otro sitio y se olvida de @escena, se saca de su narración
+        const pjsTodos = ps.filter((p) => p.tipo === 'pj');
+        if (soyDueno && tactico && !dir.escena) {
+          const nvAhora = nivelFoco(tactico, ps, ultimoQueHablo);
+          const dedu = escenaDeNarracion(dir.narracion, nvAhora?.gen ? { tipo: nvAhora.gen.tipo, nombre: nvAhora.nombre } : cfg.escena, pjsTodos);
+          if (dedu) dir.escena = dedu;
+        }
+        // El mapa del que habla esta respuesta: el del personaje que actuó (o el del grupo); si cambian de lugar, el nuevo
+        let foco = tactico ? nivelFoco(tactico, ps, ultimoQueHablo) : null;
+        if (soyDueno && dir.escena) {
+          // Quiénes van: los nombrados (quien=…) o todos. Con el grupo separado, «todos» es la parte del que actuó
+          const nombrados = dir.escena.quien ? destinatarios(dir.escena.quien, pjsTodos).map((p) => p.id) : [];
+          const separado = new Set(pjsTodos.map((p) => p.pos?.tn).filter(Boolean)).size > 1;
+          const quienes = nombrados.length ? nombrados : separado && foco ? pjsTodos.filter((p) => p.pos?.tn === foco.id).map((p) => p.id) : null;
           const e0 = ref.current.mesa?.estado || m.estado; // el más reciente: mientras el DM escribía pudo cambiar
           const c0 = e0.dmIa || cfg;
-          estadoNuevo = { ...e0, tactico, autoDm: true, motor: e0.motor || { hechos: [] }, modo: 'exploracion', ronda: 0, turno: null, dmIa: { ...c0, escena: esc, escenas: [...(c0.escenas || []).slice(-19), esc] } };
-          psAhora = pjsL.map((p) => { const x = posiciones.find((q) => q.id === p.id); return x ? { ...p, pos: x.pos } : p; });
+          const mov = moverAEscena({ tactico, escenas: c0.escenas || [], pedida: dir.escena, participantes: ps, quienes, modo: e0.modo });
+          if (mov) {
+            await Promise.all(mov.borrar.map((id) => api.borrarParticipante(id)));
+            await Promise.all(mov.posiciones.map((x) => api.cambiarParticipante(x.id, { pos: x.pos })));
+            tactico = mov.tactico; foco = mov.destino;
+            estadoNuevo = { ...e0, tactico, autoDm: true, motor: e0.motor || { hechos: [] },
+              ...(mov.sigueCombate ? {} : { modo: 'exploracion', ronda: 0, turno: null }),
+              dmIa: { ...c0, escena: mov.esc, escenas: mov.escenas } };
+            const borrados = new Set(mov.borrar);
+            psAhora = ps.filter((p) => !borrados.has(p.id)).map((p) => { const x = mov.posiciones.find((q) => q.id === p.id); return x ? { ...p, pos: x.pos } : p; });
+          }
         }
         // Lugares destacados («El gran sauce»): los que pide el DM con @marca y, si el lugar nuevo se llama como uno
         // (@escena nombre="El Sauce Lúgubre"), ese también: así el mapa muestra lo importante y no solo árboles chicos
         const marcas = [...(dir.marcas || [])];
         if (dir.escena?.nombre && objetoDeMarca('', dir.escena.nombre) && !marcas.length) marcas.push({ nombre: dir.escena.nombre, tipo: '', donde: '' });
+        // Y si la narración describe uno («el viejo sauce», «el Sauce Lúgubre») que el DM no marcó, también
+        if (!marcas.length && foco) marcas.push(...marcaDeNarracion(dir.narracion, tactico?.niveles?.find((l) => l.id === foco.id)));
         if (soyDueno && tactico && marcas.length) {
-          const nv = nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
+          const nv = foco && tactico.niveles.find((l) => l.id === foco.id);
           if (nv) {
             const nv2 = ponerMarcas(nv, marcas, psAhora);
             if (nv2 !== nv) {
               tactico = { ...tactico, niveles: tactico.niveles.map((l) => (l.id === nv.id ? nv2 : l)) };
-              estadoNuevo = { ...(estadoNuevo || ref.current.mesa?.estado || m.estado), tactico };
+              const base = estadoNuevo || ref.current.mesa?.estado || m.estado;
+              // Se recuerdan con la escena: si el grupo vuelve a este lugar, el mapa los trae otra vez
+              const d0 = base.dmIa || cfg;
+              estadoNuevo = { ...base, tactico, dmIa: { ...d0, escenas: guardarMarcas(d0.escenas || [], nv, marcas) } };
+              foco = nv2;
             }
           }
         }
         if (soyDueno && tactico && dir.trampas.length) {
-          const nv = nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
+          const nv = foco && tactico.niveles.find((l) => l.id === foco.id);
           if (nv) {
             const nv2 = ponerTrampas(nv, dir.trampas, psAhora);
             tactico = { ...tactico, niveles: tactico.niveles.map((l) => (l.id === nv.id ? nv2 : l)) };
@@ -140,20 +171,38 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
         }
         if (estadoNuevo) {
           // La música va en la misma escritura: dos escrituras seguidas del estado se pisarían
-          const tema = tema0 || (dir.escena ? temaDeAmbiente(tactico.niveles[0]?.gen?.tipo) : '');
+          const tema = tema0 || (dir.escena && foco ? temaDeAmbiente(foco.gen?.tipo) : '');
           if (tema) estadoNuevo.musica = tema;
           await api.cambiarMesa(m.id, estadoNuevo);
         }
         let nuevasNpd = 0;
-        // El DM a veces narra enemigos y empieza el combate sin ponerlos en el mapa (@pon): se sacan de su texto
+        // Quiénes hay en la escena: el DM los lista con @presentes y el programa agrega a los que faltan en el mapa.
+        // Si el modelo se olvida de la lista, se sacan de su narración (la gente del lugar y, si pide pelea, los enemigos)
         const pideCombate = dir.combate || dir.tiradas.some((t) => t.tipo === 'iniciativa');
-        const hayEnemigos = psAhora.some((p) => p.tipo !== 'pj' && p.lado === 'enemigo' && !p.datos?.caido);
-        if (soyDueno && tactico && pideCombate && !dir.pon.some((q) => q.enemigo) && !hayEnemigos) {
-          const inferidos = enemigosDeNarracion(dir.narracion);
-          if (inferidos.length) dir.pon.push(...inferidos);
+        if (soyDueno && tactico) {
+          const nvG = foco && tactico.niveles.find((l) => l.id === foco.id);
+          const hayEnemigos = psAhora.some((p) => p.tipo !== 'pj' && p.lado === 'enemigo' && !p.datos?.caido && p.pos?.tn === nvG?.id);
+          const lista = [...(dir.conocidos || []), ...(dir.presentes || [
+            ...(pideCombate && !hayEnemigos && !dir.pon.some((q) => q.enemigo) ? enemigosDeNarracion(dir.narracion) : []),
+            ...(!pideCombate && !dir.pon.some((q) => !q.enemigo) ? pnjDeNarracion(dir.narracion) : []),
+          ]),
+          // El PNJ que habla está en la escena aunque el DM no lo haya listado (si ya está en el mapa, no se repite)
+          ...(dir.pnj && !(dir.presentes || []).some((q) => q.nombre && q.nombre.toLowerCase() === dir.pnj.toLowerCase())
+            ? [{ nombre: dir.pnj, criatura: pnjDeNarracion(`el ${dir.pnj}`)[0]?.criatura || 'Aldeano', enemigo: false, donde: '', cantidad: 1, oculto: false }] : [])];
+          const quienActuo = psAhora.find((p) => p.id === ultimoQueHablo)?.datos?.nombre;
+          const extra = nvG ? faltantes(lista, psAhora, nvG, dir.pon) : [];
+          // El que tiene nombre propio (el que habla con el grupo) aparece junto al personaje que actuó
+          extra.forEach((q) => { if (q.nombre && !q.enemigo && quienActuo) q.donde = `cerca de ${quienActuo}`; });
+          dir.pon.push(...extra);
+          // Los conocidos que estaban en un mapa ya vacío (vienen con el grupo) se traen, no se duplican
+          const traer = traerConocidos([...(dir.presentes || []), ...(dir.conocidos || [])], psAhora, nvG, ultimoQueHablo);
+          if (traer.length) {
+            await Promise.all(traer.map((x) => api.cambiarParticipante(x.id, { pos: x.pos })));
+            psAhora = psAhora.map((p) => { const x = traer.find((q) => q.id === p.id); return x ? { ...p, pos: x.pos } : p; });
+          }
         }
         if (soyDueno && tactico && dir.pon.length) {
-          const nv = nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
+          const nv = (foco && tactico.niveles.find((l) => l.id === foco.id)) || nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
           const srd = (await cargarSrd().catch(() => null))?.SRD_MONSTRUOS || [];
           // La dificultad la pone el grupo: cantidad de jugadores y sus niveles (presupuesto 2024, máximo «Alta»)
           const lim = limitarPorDificultad(dir.pon, jugadoresDe(ps), { srd, enemigos: psAhora });
@@ -187,7 +236,10 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
         }
         // Daño, curación, estados, descanso y botín: llegan como órdenes al mazo de cada jugador, que los aplica
         // (temporales, resistencias, caer a 0, salvaciones contra muerte…). Los tira este navegador.
-        const objetivos = (quien) => { const q = destinatarios(quien, lista); return q.length ? q : lista.filter((p) => p.id === ultimoQueHablo); };
+        // Si nombra a un PNJ («@dano quien=Bandido», «@cura quien=Thorin»), no es para un jugador: antes caía en el que
+        // habló. Solo sin nombre (o con uno que no es de nadie) va al que actuó.
+        const esDeUnPnj = (quien) => { const k = String(quien || '').trim().toLowerCase().split(/\s+/)[0]; return !!k && ps.some((p) => p.tipo !== 'pj' && String(p.datos?.nombre || '').toLowerCase().split(/\s+/)[0] === k); };
+        const objetivos = (quien) => { const q = destinatarios(quien, lista); if (q.length) return q; return esDeUnPnj(quien) ? [] : lista.filter((p) => p.id === ultimoQueHablo); };
         for (const d of dir.danos) for (const p of objetivos(d.quien)) {
           const n = tirarDados(d.dados);
           if (n > 0) await api.evento(m.id, { tipo: 'orden', texto: `${p.datos?.nombre} recibe ${n} de daño${d.tipo ? ` ${d.tipo}` : ''}${d.dados.n ? ` (${textoDados(d.dados)})` : ''}${d.motivo ? `: ${d.motivo}` : ''}.`, datos: { objetivo: p.id, dano: n } });
@@ -246,7 +298,8 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
         }
         const pideIni = dir.tiradas.some((t) => t.tipo === 'iniciativa');
         if (soyDueno && (dir.combate || pideIni || hostiles) && tactico && m.estado?.modo !== 'combate') {
-          const nv = nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
+          const nv = (foco && tactico.niveles.find((l) => l.id === foco.id)) || nivelDelGrupoIa(tactico, psAhora.filter((p) => p.tipo === 'pj'));
+          palabrasDm.current = String(dir.narracion || '').split(/\s+/).filter(Boolean).length;
           combatePend.current = { nivel: nv?.id || '', npd: psAhora.filter((p) => p.tipo !== 'pj').length + nuevasNpd, desde: Date.now() };
         }
         // Los caídos no tiran pruebas. Si el DM nombró a alguien que no existe (apodo, error), tira quien habló último
@@ -359,21 +412,33 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
   const tieneNivel = (id) => !id || (mesa?.estado?.tactico?.niveles || []).some((l) => l.id === id);
   useEffect(() => {
     const c = combatePend.current;
-    if (!activo || !llevaMesa || !c) return undefined;
+    if (!activo || !llevaMesa || !c || esperaVoz.current) return undefined;
     const ir = () => {
+      // Primero termina de hablar el DM (su voz en este equipo): la iniciativa no se pide en medio de la narración.
+      // Como mucho 90 s; si la voz está apagada, una pausa para leer (≈ 4 palabras por segundo, hasta 12 s)
+      const s = typeof window !== 'undefined' ? window.speechSynthesis : null;
+      const hablando = !!s && (s.speaking || s.pending);
+      const lectura = Math.min(12000, Math.round(palabrasDm.current / 4) * 1000);
+      const espera = hablando ? 90000 : lectura;
+      if (Date.now() - c.desde < espera) {
+        esperaVoz.current = setTimeout(() => { esperaVoz.current = null; ir(); }, 700);
+        return;
+      }
       combatePend.current = null;
       if (ref.current.mesa?.estado?.modo === 'combate') return;
       // Sin enemigos en el mapa no hay combate (solo se tiraría iniciativa entre los jugadores): se le avisa al DM,
       // que en su próxima respuesta los pone (como mucho un aviso cada 2 minutos)
       const ps = ref.current.participantes || [];
-      if (!ps.some((p) => p.tipo !== 'pj' && p.lado === 'enemigo' && !p.datos?.caido)) {
+      if (!ps.some((p) => p.tipo !== 'pj' && p.lado === 'enemigo' && !p.datos?.caido && (!c.nivel || p.pos?.tn === c.nivel))) {
         if (Date.now() - (avisoSinEnemigos.current || 0) > 120000 && ref.current.mesa) {
           avisoSinEnemigos.current = Date.now();
           hacer(() => api.evento(ref.current.mesa.id, { tipo: 'ia-res', texto: 'Aviso del programa: el combate no empezó porque no hay enemigos en el mapa. Ponlos con @pon (tipo=enemigo, donde="cerca de" un personaje) y luego usa @combate.' }));
         }
         return;
       }
-      ref.current.acc?.iniciarCombate?.(new Set());
+      // Solo el mapa de la pelea: con el grupo separado, la otra parte no tira iniciativa
+      const separado = new Set((ref.current.participantes || []).filter((p) => p.tipo === 'pj' && p.pos?.tn).map((p) => p.pos.tn)).size > 1;
+      ref.current.acc?.iniciarCombate?.(new Set(), null, separado ? c.nivel : '');
     };
     if (tieneNivel(c.nivel) && nNpd >= c.npd) { const t = setTimeout(ir, 300); return () => clearTimeout(t); }
     const t = setTimeout(ir, Math.max(500, 8000 - (Date.now() - c.desde)));
@@ -527,7 +592,7 @@ export function useDmIa({ activo, mesa, uid, presentes, eventos, participantes, 
   const empezarAventura = () => {
     if (!(esDueno || soyRelevo) || !mesa || empezada) return;
     const nombres = jugadoresDe(participantes).map((p) => p.datos?.nombre).join(', ');
-    hacer(() => api.evento(mesa.id, { tipo: 'ia-sesion', texto: `Comienza la aventura con ${nombres}. Presenta el gancho de la trama, crea la primera escena con @escena y dale a cada personaje un motivo para estar ahí. Termina preguntando qué hacen.`, datos: { inicio: true } }));
+    hacer(() => api.evento(mesa.id, { tipo: 'ia-sesion', texto: `Comienza la aventura con ${nombres}. Presenta el gancho de la trama, crea la primera escena con @escena y dale a cada personaje un motivo para estar ahí, en una frase cada uno. Como mucho 140 palabras. Termina preguntando qué hacen.`, datos: { inicio: true } }));
   };
 
   // Un jugador nuevo entra con la partida empezada: el dueño avisa al DM para que lo presente en la escena

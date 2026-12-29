@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { SPELLS, SKILLS } from '../datos/dndData';
 import { CLASE_PROPIA_VACIA } from '../reglas/clasePropia';
-import { opcionesLibro } from '../datos/ligaT3';
+import { opcionesLibro } from '../datos/liga';
 import { TIPO_CLASE } from '../reglas/bibliotecaTipos';
 import { BarraBiblioteca, Plegable } from '../biblioteca/BibliotecaDnd';
 import EditorRasgos from './EditorRasgos';

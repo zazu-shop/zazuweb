@@ -1,11 +1,11 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\pruebas\cartas\dmIa.prueba.js
 // DM IA: lo que pide el DM (tiradas, grupo, música), quién lo llama (relevo), el historial que se le manda,
 // el resultado de las tiradas, y el servidor (/api/dm-ia) con la clave solo allí, permisos, topes y registro de uso.
-import { descansoDe, dadosDe, tirarDados, condicionDe, topeOro, protagonismo, sinOrdenes, partirLinea, crudoSeguro, leerDirectivas, destinatarios, historialDe, hayPendiente, quienRelevo, contextoMesa, queDe, temaDeAmbiente, pedidoAbierto, resolverPedido, textoResultado } from '../../src/pages/cartas/mesa/dmIa/directivas';
+import { descansoDe, dadosDe, tirarDados, condicionDe, topeOro, protagonismo, sinOrdenes, partirLinea, crudoSeguro, leerDirectivas, destinatarios, historialDe, hayPendiente, quienRelevo, contextoMesa, queDe, temaDeAmbiente, pedidoAbierto, resolverPedido, textoResultado, presentesDe } from '../../src/pages/cartas/mesa/dmIa/directivas';
 import { configDmIa, costoPorHora, textoCosto, NIVELES_DM } from '../../src/pages/cartas/mesa/dmIa/opcionesDmIa';
-import { eventosDesde, necesitaResumen, aplicarResumen, cerrarSesion, abrirSesion, memoriaParaDm, textoInicioSesion, duracionTexto, fechaCorta, faltanJugadores, contextoGrupo, pxHito, hitosNuevos } from '../../src/pages/cartas/mesa/dmIa/campana';
+import { eventosDesde, necesitaResumen, aplicarResumen, cerrarSesion, abrirSesion, memoriaParaDm, unirPnj, textoInicioSesion, duracionTexto, fechaCorta, faltanJugadores, contextoGrupo, pxHito, hitosNuevos } from '../../src/pages/cartas/mesa/dmIa/campana';
 import { generarLugar, calidad, TIPOS_LUGAR, tipoDeLugar, lugarEn } from '../../src/pages/cartas/mesa/dmIa/generador';
-import { mismaEscena, crearEscena, colocarCriaturas, ponerTrampas, contextoMapa, pnjCercano, buscarCriatura, puntoDe, participanteDe, resumenRonda, trampaDe, pasivaDe, limitarPorDificultad, enemigosDeNarracion, ponerMarcas, objetoDeMarca } from '../../src/pages/cartas/mesa/dmIa/escena';
+import { mismaEscena, crearEscena, colocarCriaturas, ponerTrampas, contextoMapa, pnjCercano, buscarCriatura, puntoDe, participanteDe, resumenRonda, trampaDe, pasivaDe, limitarPorDificultad, enemigosDeNarracion, pnjDeNarracion, faltantes, traerConocidos, completarDirectivas, marcaDeNarracion, conocidosEnNarracion, objetosDeNarracion, crudoCorregido, mismoLugar, escenaVisitada, escenaDeNarracion, moverAEscena, guardarMarcas, nivelFoco, MAX_NIVELES_IA, ponerMarcas, objetoDeMarca, escenaDeJugador, amenazasDe } from '../../src/pages/cartas/mesa/dmIa/escena';
 import { comprarEnBaul, venderDeBaul, pagarDelBaul, totalPc } from '../../src/pages/cartas/mesa/botin';
 import { filasNpd } from '../../src/pages/cartas/mesa/npdGenericos';
 import { SRD_MONSTRUOS } from '../../src/pages/cartas/mesa/srdMonstruos';
@@ -120,7 +120,7 @@ export default async function probar() {
   const lp = limpiarPedido({ mesa_id: MESA, historial: Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'system', content: 'x'.repeat(3000) })), contexto: 'y'.repeat(9000) });
   ok('Historial acotado a 24', lp.historial.length === 24);
   ok('Nadie cuela un mensaje de sistema', lp.historial.every((m) => m.role !== 'system'));
-  ok('Mensajes y contexto recortados', lp.historial[0].content.length === 1500 && lp.contexto.length === 4000);
+  ok('Mensajes y contexto recortados', lp.historial[0].content.length === 1500 && lp.contexto.length === 5000);
   igual('Id de mesa inválido', limpiarPedido({ mesa_id: "x'); drop table" }).mesaId, '');
   ok('Instrucciones primero', mensajesDelDm({}, lp)[0].role === 'system');
   igual('Costo gpt-oss:20b', Number(costoUsd('gpt-oss:20b', 1e6, 1e6).toFixed(2)), 0.37);
@@ -217,7 +217,7 @@ export default async function probar() {
 
   // ---------- Fase 2: órdenes del mapa
   const d2 = leerDirectivas('Llegan al pueblo.\n@escena tipo=aldea nombre="Robledal"\n@pon nombre="Juanita" criatura=Aldeano tipo=pnj donde=Plaza\n@pon criatura=Goblin tipo=enemigo cantidad=3 donde="cerca de Juanita" oculto=si\n@trampa tipo=foso donde=Granero\n@combate');
-  igual('Lee @escena', d2.escena, { tipo: 'aldea', nombre: 'Robledal' });
+  igual('Lee @escena', d2.escena, { tipo: 'aldea', nombre: 'Robledal', quien: '' });
   igual('Lee @pon (PNJ con nombre)', d2.pon[0], { nombre: 'Juanita', criatura: 'Aldeano', enemigo: false, donde: 'Plaza', cantidad: 1, oculto: false });
   igual('Lee @pon (enemigos ocultos)', [d2.pon[1].enemigo, d2.pon[1].cantidad, d2.pon[1].oculto, d2.pon[1].donde], [true, 3, true, 'cerca de Juanita']);
   igual('Lee @trampa y @combate', [d2.trampas, d2.combate], [[{ tipo: 'foso', donde: 'Granero' }], true]);
@@ -293,6 +293,9 @@ export default async function probar() {
   ok('La sesión 1 empieza al crear', c1.sesionN === 1 && c1.enSesion === true && c1.sesionInicio > 0);
   const c2 = aplicarResumen(c1, { resumen: 'Subieron al faro.', pistas: ['a', 'b'], pnj: [{ nombre: 'Olvia', nota: 'x' }], titulo: 'El faro' }, 40);
   igual('Resumen aplicado', [c2.resumen, c2.pistas, c2.resumenHasta, c2.ultimoTitulo], ['Subieron al faro.', ['a', 'b'], 40, 'El faro']);
+  const mem1 = aplicarResumen({ pnj: [{ nombre: 'Thorin', nota: 'alcalde' }, { nombre: 'Brena', nota: 'mercader' }] }, { resumen: 'En el bosque.', pnj: [{ nombre: 'Brena', nota: 'ahora espía' }, { nombre: 'Lobo Gris', nota: 'enemigo' }] });
+  igual('Memoria: el resumen nuevo no borra a Thorin; Brena queda con su nota nueva', mem1.pnj.map((x) => `${x.nombre}:${x.nota}`), ['Brena:ahora espía', 'Lobo Gris:enemigo', 'Thorin:alcalde']);
+  igual('Memoria: como mucho 12', unirPnj(Array.from({ length: 10 }, (_, k) => ({ nombre: `N${k}` })), Array.from({ length: 10 }, (_, k) => ({ nombre: `V${k}` }))).length, 12);
   igual('El corte del resumen nunca retrocede', aplicarResumen(c2, {}, 5).resumenHasta, 40);
   const c3 = cerrarSesion({ ...c2, sesionInicio: 1000 }, 1000 + 130 * 60000, '');
   igual('Sesión cerrada con título y duración', [c3.enSesion, c3.sesiones.length, c3.sesiones[0].titulo, c3.sesiones[0].minutos], [false, 1, 'El faro', 130]);
@@ -637,6 +640,170 @@ export default async function probar() {
   // Respaldo: enemigos que el DM narró sin ponerlos en el mapa
   igual('Enemigos de la narración: «tres lobos espectrales»', enemigosDeNarracion('De la niebla aparecen tres lobos espectrales').map((x) => [x.criatura, x.cantidad, x.enemigo]), [['lobo', 3, true]]);
   igual('Enemigos de la narración: varios tipos', enemigosDeNarracion('Un goblin salta con dos esqueletos detrás').map((x) => [x.criatura, x.cantidad]), [['esqueleto', 2], ['goblin', 1]]);
+  const valmar = 'Los pocos aldeanos se asoman a sus puertas. Un hombre se acerca a ti. Es el alcalde, Thorin, y sus ojos buscan ayuda. «¡Forjador de hierro!», dice.';
+  igual('PNJ de la narración: alcalde con nombre y aldeanos; el diálogo no cuenta', pnjDeNarracion(valmar).map((x) => [x.criatura, x.nombre, x.cantidad, x.enemigo]), [['Noble', 'Thorin', 1, false], ['Aldeano', '', 2, false]]);
+  igual('PNJ de la narración: «Bran, el herrero» y «la posadera Márta»', pnjDeNarracion('Bran, el herrero, golpea el yunque. La posadera Márta sirve cerveza.').map((x) => [x.criatura, x.nombre]), [['Posadero', 'Márta'], ['Herrero', 'Bran']]);
+  igual('PNJ de la narración: nada si no hay gente', pnjDeNarracion('La niebla cubre el pozo seco.'), []);
+  igual('@presentes: nombre=tipo, cantidad y enemigo', presentesDe('Thorin=Noble, Aldeano x2, Bandido x2 enemigo').map((x) => [x.nombre, x.criatura, x.cantidad, x.enemigo]), [['Thorin', 'Noble', 1, false], ['', 'Aldeano', 2, false], ['', 'Bandido', 2, true]]);
+  const pozo = 'Zebastion enciende la antorcha y comienza a descender por la escalera. Al llegar al fondo del pozo, la luz revela una cámara estrecha. «Aquí abajo en la taberna no»';
+  igual('Escena de la narración: bajar al pozo → cueva', escenaDeNarracion(pozo, { tipo: 'aldea', nombre: 'Valmar' }), { tipo: 'cueva', nombre: 'Pozo de Valmar', quien: '' });
+  igual('Escena de la narración: «entras en la taberna»', escenaDeNarracion('Entras en la taberna del Ciervo.', { tipo: 'aldea', nombre: 'Valmar' })?.tipo, 'taberna');
+  igual('Escena de la narración: otros que entran no cuentan', escenaDeNarracion('Los aldeanos entran en sus casas. La niebla sigue.', { tipo: 'aldea', nombre: 'Valmar' }), null);
+  igual('Escena de la narración: mismo tipo de lugar, no cambia', escenaDeNarracion('Al llegar al pueblo ves la fuente.', { tipo: 'aldea', nombre: 'Valmar' }), null);
+  {
+    const pjsN = [{ tipo: 'pj', datos: { nombre: 'Zebastion' } }, { tipo: 'pj', datos: { nombre: 'Mira Vale' } }];
+    igual('Narración: «los guardias entran en la taberna» no mueve al grupo', escenaDeNarracion('Los guardias entran en la taberna.', { tipo: 'aldea', nombre: 'Valmar' }, pjsN), null);
+    igual('Narración: «Zebastion desciende al pozo» mueve solo a él', escenaDeNarracion('Mientras Mira vigila, Zebastion desciende al pozo.', { tipo: 'aldea', nombre: 'Valmar' }, pjsN)?.quien, 'Zebastion');
+    igual('Narración: «ustedes entran en la taberna» = todos', escenaDeNarracion('Ustedes entran en la taberna.', { tipo: 'aldea', nombre: 'Valmar' }, pjsN)?.quien, '');
+  }
+  {
+    // Grupo separado: dos personajes en la aldea; Zebastion baja al pozo y Mira se queda
+    const aldea = crearEscena({ tipo: 'aldea', nombre: 'Valmar', semilla: 11 }, []).nv;
+    const t0 = { niveles: [aldea] };
+    const z = { id: 'z', tipo: 'pj', datos: { nombre: 'Zebastion' }, pos: { tn: aldea.id, tx: aldea.entrada.x, ty: aldea.entrada.y } };
+    const mi = { id: 'mi', tipo: 'pj', datos: { nombre: 'Mira' }, pos: { tn: aldea.id, tx: aldea.entrada.x + 1, ty: aldea.entrada.y } };
+    const thorin = { id: 'th', tipo: 'npd', lado: 'neutral', datos: { nombre: 'Thorin' }, pos: { tn: aldea.id, tx: 3, ty: 3 } };
+    const perro = { id: 'pe', tipo: 'npd', lado: 'aliado', datos: { nombre: 'Perro' }, pos: { tn: aldea.id, tx: 4, ty: 3 } };
+    const esc0 = [{ tipo: 'aldea', nombre: 'Valmar', semilla: 11 }];
+    const ps0 = [z, mi, thorin, perro];
+    const a1 = moverAEscena({ tactico: t0, escenas: esc0, pedida: { tipo: 'cueva', nombre: 'Fondo del pozo' }, participantes: ps0, quienes: ['z'] });
+    igual('Separado: quedan los dos mapas abiertos', a1.tactico.niveles.length, 2);
+    igual('Separado: solo Zebastion va (el aliado se queda con Mira)', a1.posiciones.map((x) => x.id), ['z']);
+    igual('Separado: nadie se borra (Thorin sigue en la aldea)', a1.borrar, []);
+    const ps1 = ps0.map((p) => { const x = a1.posiciones.find((q) => q.id === p.id); return x ? { ...p, pos: x.pos } : p; });
+    igual('Separado: el mapa del que actuó', [nivelFoco(a1.tactico, ps1, 'mi')?.nombre, nivelFoco(a1.tactico, ps1, 'z')?.id === a1.destino.id], ['Valmar', true]);
+    igual('Separado: el DM sabe quién está dónde', /GRUPO SEPARADO: Mira en Valmar; Zebastion en/.test(contextoMapa(a1.tactico, ps1, {}, 'mi')), true);
+    // Mira lo sigue: se junta en el mapa abierto, no se crea otro
+    const a2 = moverAEscena({ tactico: a1.tactico, escenas: a1.escenas, pedida: { tipo: 'cueva', nombre: 'Fondo del pozo' }, participantes: ps1, quienes: ['mi'] });
+    igual('Juntarse: mismo mapa y el aliado va con Mira', [a2.destino.id === a1.destino.id, a2.posiciones.map((x) => x.id).sort()], [true, ['mi', 'pe']]);
+    const a2b = moverAEscena({ tactico: a1.tactico, escenas: a1.escenas, pedida: { tipo: 'cueva', nombre: 'Pozo de Valmar' }, participantes: ps1, quienes: ['mi'] });
+    igual('Juntarse con otras palabras («Pozo de Valmar» = «Fondo del pozo» donde está Zebastion)', a2b.destino.id === a1.destino.id, true);
+    igual('Juntarse: ya estaban todos → nada que hacer', moverAEscena({ tactico: a2.tactico, escenas: a2.escenas, pedida: { tipo: 'cueva', nombre: 'Pozo' }, participantes: ps1.map((p) => { const x = a2.posiciones.find((q) => q.id === p.id); return x ? { ...p, pos: x.pos } : p; }), quienes: null }), null);
+    // Volver a Valmar: el mismo mapa abierto con Thorin; y si se cerró, misma semilla con sus lugares destacados
+    const ps2 = ps1.map((p) => { const x = a2.posiciones.find((q) => q.id === p.id); return x ? { ...p, pos: x.pos } : p; });
+    const a3 = moverAEscena({ tactico: a2.tactico, escenas: a2.escenas, pedida: { tipo: 'pueblo', nombre: 'La plaza de Valmar' }, participantes: ps2 });
+    igual('Volver: el mapa de Valmar sigue abierto (con Thorin)', [a3.destino.id === aldea.id, a3.borrar], [true, []]);
+    const conMarca = guardarMarcas(esc0, aldea, [{ nombre: 'El gran sauce', tipo: 'sauce', donde: '' }]);
+    const a4 = moverAEscena({ tactico: { niveles: [] }, escenas: conMarca, pedida: { tipo: 'aldea', nombre: 'Valmar' }, participantes: [z, mi] });
+    igual('Volver a un mapa cerrado: misma semilla y su lugar destacado', [a4.destino.gen.semilla, a4.destino.obj.some((o) => o.nombre === 'El gran sauce')], [11, true]);
+    // Tope de mapas: se cierran los vacíos más viejos y su gente se borra
+    let t = { niveles: [] }; let esc = []; let ps = [z, mi]; const viejos = [];
+    for (let k = 0; k < MAX_NIVELES_IA + 2; k += 1) {
+      const r = moverAEscena({ tactico: t, escenas: esc, pedida: { tipo: k % 2 ? 'cueva' : 'bosque', nombre: `Lugar ${k}` }, participantes: ps });
+      t = r.tactico; esc = r.escenas; ps = ps.filter((p) => !r.borrar.includes(p.id)).map((p) => { const x = r.posiciones.find((q) => q.id === p.id); return x ? { ...p, pos: x.pos } : p; });
+      const pnj = { id: `n${k}`, tipo: 'npd', lado: 'neutral', datos: { nombre: `Vecino ${k}` }, pos: { tn: r.destino.id, tx: 1, ty: 1 } };
+      ps.push(pnj); viejos.push(pnj.id);
+    }
+    // Thorin se quedó en la aldea vacía y el grupo lo nombra en el pozo: se trae, no se duplica
+    const vacia = ps2.map((p) => (p.tipo === 'pj' ? p : p));
+    const tr = traerConocidos(presentesDe('Thorin=Noble'), vacia, a1.destino, 'z');
+    igual('Traer conocido de un mapa sin el grupo', [tr.length, tr[0]?.id, tr[0]?.pos.tn === a1.destino.id], [1, 'th', true]);
+    igual('No se trae a quien está con otra parte del grupo', traerConocidos(presentesDe('Thorin=Noble'), ps1, a1.destino, 'z'), []);
+    igual('Tope de mapas abiertos', t.niveles.length, MAX_NIVELES_IA);
+    igual('Al cerrar un mapa viejo se va su gente', ps.some((p) => p.id === 'n0'), false);
+  }
+  igual('Mismo lugar con otras palabras', mismoLugar({ tipo: 'aldea', nombre: 'Valmar' }, { tipo: 'pueblo', nombre: 'La plaza de Valmar' }), true);
+  igual('Otro lugar del mismo tipo', mismoLugar({ tipo: 'aldea', nombre: 'Valmar' }, { tipo: 'aldea', nombre: 'Robledo' }), false);
+  igual('Volver a un lugar visitado: su misma semilla', escenaVisitada([{ tipo: 'aldea', nombre: 'Valmar', semilla: 7 }, { tipo: 'cueva', nombre: 'Fondo del pozo', semilla: 9 }], { tipo: 'pueblo', nombre: 'Valmar' })?.semilla, 7);
+  // Lo que mostró el piloto con gpt-oss:120b
+  igual('Piloto: dos órdenes pegadas en una línea', leerDirectivas('Miras el pozo.\n\n@tirada quien=Zebastion tipo=prueba que=Percepción cd=12@presentes Thorin=Noble').tiradas.length, 1);
+  igual('Piloto: orden al final de la narración', leerDirectivas('Miras el pozo. @tirada quien=Zebastion tipo=prueba que=Sigilo cd=12').narracion, 'Miras el pozo.');
+  const conMarca = leerDirectivas('Ves el sauce.\n@pon nombre="Sauce Lúgubre" criatura=Arbol tipo=marca donde="Centro del claro"');
+  igual('Piloto: un lugar puesto con @pon va como lugar destacado', [conMarca.pon.length, conMarca.marcas[0]?.nombre, conMarca.marcas[0]?.tipo], [0, 'Sauce Lúgubre', 'arbol']);
+  {
+    const psP = [{ tipo: 'pj', datos: { nombre: 'Zebastion' } }, { tipo: 'pj', datos: { nombre: 'Mira Vale' } }];
+    const d0 = leerDirectivas('Thorin te mira.\n@pon nombre="Zebastion" criatura=Elfa tipo=pnj\n@presentes Mira=Elfa Pícara, Zebastion=Forjado, Thorin=Noble\n@tirada quien=Guardia tipo=prueba que=Percepción cd=12\n@tirada quien=Zebastion tipo=prueba que=Investigación cd=10\n@ataque quien=Zebastion con="espada" objetivo="Bandido"');
+    const c = completarDirectivas(d0, { participantes: psP, modo: 'exploracion' });
+    igual('Piloto: los personajes de los jugadores no van como PNJ', [c.pon.length, c.presentes.map((q) => q.nombre)], [0, ['Thorin']]);
+    igual('Piloto: la tirada de un PNJ se quita; queda la del jugador', c.tiradas.map((t) => t.quien), ['Zebastion']);
+    igual('Piloto: atacar fuera de combate empieza el combate', [c.combate, completarDirectivas(d0, { participantes: psP, modo: 'combate' }).combate], [true, false]);
+  }
+  {
+    // Segunda corrida del piloto
+    const psQ = [{ tipo: 'pj', datos: { nombre: 'Zebastion' } }, { tipo: 'npd', lado: 'neutral', datos: { nombre: 'Thorin' } }];
+    const q1 = completarDirectivas(leerDirectivas('Marta te sonríe.\n@pon nombre="Marta" criatura=Posadera tipo=enemigo\n@presentes Marta=Posadera, aldeano x3 enemigo, Sauce Lúgubre=pnj\n@pon nombre="Entrada al túnel" criatura=Bandido tipo=enemigo cantidad=2'), { participantes: psQ });
+    igual('Piloto 2: gente del pueblo no queda enemiga sin pelea; lugares fuera', [q1.pon.map((q) => [q.nombre, q.enemigo]), q1.presentes.map((q) => [q.nombre || q.criatura, q.enemigo])], [[['Marta', false]], [['Marta', false], ['aldeano', false]]]);
+    igual('Piloto 2: el sauce puesto como PNJ va como lugar destacado', q1.marcas.map((m) => m.nombre), ['Sauce Lúgubre']);
+    const q2 = completarDirectivas(leerDirectivas('Thorin se enfurece.\n@presentes Bandido x2 enemigo\n@hostil nombre=Thorin'), { participantes: psQ });
+    igual('Piloto 2: con pelea, los enemigos se respetan', q2.presentes[0].enemigo, true);
+    igual('Piloto 2: «Thorin=pnj» es Thorin', presentesDe('Thorin=pnj, Bandido 1=enemigo').map((q) => [q.nombre, q.criatura, q.enemigo]), [['Thorin', 'Aldeano', false], ['Bandido 1', 'Bandido', true]]);
+    igual('Piloto 2: venta al revés se corrige con lo que dijo el jugador', completarDirectivas(leerDirectivas('Toma.\n@venta quien=Zebastion objeto="cuerda" precio=1'), { participantes: psQ, jugador: 'Le compro una cuerda a Brena' }).tratos[0].tipo, 'compra');
+    igual('Piloto 2: habla Thorin sin @pnj', completarDirectivas(leerDirectivas('«La niebla se lleva a uno cada noche», dice Thorin.'), { participantes: psQ }).pnj, 'Thorin');
+    igual('Piloto 2: solo órdenes → una línea de narración', completarDirectivas(leerDirectivas('@pon criatura=Bandido tipo=enemigo cantidad=2\n@ataque quien=Zebastion con="espada" objetivo="Bandido"'), { participantes: psQ }).narracion.length > 10, true);
+    igual('Piloto 2: lugar destacado de la narración', marcaDeNarracion('Al fondo se alza el viejo Sauce Lúgubre con una marca.').map((m) => m.nombre), ['Sauce Lúgubre']);
+    igual('Piloto 2: «el viejo sauce»', marcaDeNarracion('Ves el viejo sauce en el claro.')[0]?.nombre, 'Sauce viejo');
+    igual('Piloto 2: «Mira se lanza por la escalera del pozo»', escenaDeNarracion('Mira se lanza por la escalera del pozo, descendiendo entre el polvo.', { tipo: 'aldea', nombre: 'Valmar' }, [{ tipo: 'pj', datos: { nombre: 'Mira' } }, { tipo: 'pj', datos: { nombre: 'Zebastion' } }])?.quien, 'Mira');
+  }
+  {
+    // Tercera corrida del piloto
+    const psR = [{ tipo: 'pj', datos: { nombre: 'Zebastion' } }, { tipo: 'npd', lado: 'neutral', datos: { nombre: 'Thorin' } }];
+    igual('Piloto 3: «cd=13 (cd=?)» no borra la CD', leerDirectivas('Te escondes.\n@tirada quien=Zebastion tipo=prueba que=Sigilo cd=13  (cd=?)').tiradas[0]?.cd, 13);
+    igual('Piloto 3: dos @escena, vale la primera', leerDirectivas('X.\n@escena tipo=cueva nombre="Fondo del pozo" quien=Zebastion\n@escena tipo=aldea nombre="Valmar" quien=Mira').escena.tipo, 'cueva');
+    const r1 = completarDirectivas(leerDirectivas('Arremetes.\n@tirada quien=Zebastion tipo=ataque que=FUE cd=15'), { participantes: psR, quien: 'Zebastion', anterior: 'Al fondo, dos figuras encapuchadas salen de la sombra.' });
+    igual('Piloto 3: «tirada de ataque» fuera de combate = combate con los enemigos de la narración anterior', [r1.combate, r1.tiradas.length, r1.pon.map((q) => [q.cantidad, q.enemigo])], [true, 0, [[2, true]]]);
+    const r2 = completarDirectivas(leerDirectivas('El puñetazo parte el aire.\n@ataque quien=Zebastion con="puño" objetivo="Thorin"'), { participantes: psR });
+    igual('Piloto 3: atacar a un PNJ lo vuelve hostil', [r2.hostiles, r2.combate], [['Thorin'], true]);
+    igual('Piloto 3: habla el único PNJ de la escena', completarDirectivas(leerDirectivas('«La niebla se levanta cada atardecer y se lleva a uno.»'), { participantes: psR }).pnj, 'Thorin');
+    igual('Piloto 3: el alcalde Thorin narrado entra en presentes', completarDirectivas(leerDirectivas('El alcalde Thorin inspecciona el pozo.\n@presentes nadie'), { participantes: psR }).presentes.map((q) => q.nombre), ['Thorin']);
+    igual('Piloto 3: compra narrada sin @compra', completarDirectivas(leerDirectivas('Brena te entrega la cuerda, cobrándote el po.'), { participantes: psR, quien: 'Zebastion', jugador: 'Le compro a Brena una cuerda de cáñamo de 50 pies por 1 po.' }).tratos.map((t) => [t.tipo, t.objeto, t.precio]), [['compra', 'cuerda de cáñamo de 50 pies', 1]]);
+    igual('Piloto 3: al resumen de ronda no se piden tiradas', completarDirectivas(leerDirectivas('El bandido avanza.\n@tirada quien=Zebastion tipo=salvacion que=Destreza cd=13'), { participantes: psR, modo: 'combate', ronda: true }).tiradas, []);
+    igual('Piloto 3: «un enorme sauce»', marcaDeNarracion('Allí, un enorme sauce de ramas retorcidas se alza.')[0]?.nombre, 'Sauce enorme');
+  }
+  {
+    // Pistas que no llegaban a sus manos y PNJ conocidos que no aparecían
+    igual('Pista encontrada → inventario', objetosDeNarracion('Encuentra una pequeña bolsa de cuero y una nota garabateada que menciona el sauce.'), ['Nota garabateada']);
+    igual('«Un trozo de pergamino»', objetosDeNarracion('Encuentras un trozo de pergamino medio quemado.'), ['Pergamino medio quemado']);
+    igual('«No encuentras ninguna llave» no da nada', objetosDeNarracion('No encuentras una llave por ningún lado.'), []);
+    igual('Varias pistas', objetosDeNarracion('Descubres un mapa rudimentario. Al lado hallas una llave oxidada.'), ['Mapa rudimentario', 'Llave oxidada']);
+    const mem = [{ nombre: 'Thorin', nota: 'alcalde de Valmar' }];
+    igual('Thorin actúa en la narración: está en la escena', conocidosEnNarracion('Thorin examina la carta con el ceño fruncido.', mem).map((q) => [q.nombre, q.criatura]), [['Thorin', 'Noble']]);
+    igual('«…», dice Thorin', conocidosEnNarracion('«Esto es grave», dice Thorin.', mem).length, 1);
+    igual('Solo nombrado (enséñaselo a Thorin): no está', conocidosEnNarracion('Deberías enseñarle la carta a Thorin.', mem), []);
+    const cz = completarDirectivas(leerDirectivas('Thorin lee la carta despacio.\n@presentes nadie'), { participantes: [{ tipo: 'pj', datos: { nombre: 'Zebastion' } }], memoria: mem, quien: 'Zebastion' });
+    igual('Conocido de la memoria va a la escena', cz.conocidos.map((q) => q.nombre), ['Thorin']);
+    igual('Pista narrada sin @botin va al que la encontró', completarDirectivas(leerDirectivas('Dentro del cofre encuentras una carta sellada.'), { participantes: [], quien: 'Zebastion' }).botines.map((b) => [b.quien, b.objetos]), [['Zebastion', ['Carta sellada']]]);
+    igual('Con @botin del DM no se duplica', completarDirectivas(leerDirectivas('Encuentras una carta sellada.\n@botin quien=Zebastion objeto="Carta del sello"'), { participantes: [], quien: 'Zebastion' }).botines.length, 1);
+  }
+  {
+    // La partida empieza en casa del alcalde y él nunca aparecía
+    const ab = completarDirectivas(leerDirectivas('El alcalde los recibe en su despacho y les sirve vino. «La niebla nos devora», dice.\n@escena tipo=aldea nombre="Casa del alcalde"\n@presentes nadie'), { participantes: [{ tipo: 'pj', datos: { nombre: 'Zebastion' } }] });
+    igual('El alcalde sin nombre que actúa va a la escena', ab.presentes.map((q) => q.criatura), ['Noble']);
+    igual('«Casa del alcalde» es un interior, no otro pueblo', ab.escena.tipo, 'taberna');
+    igual('«La casa del alcalde» sola no crea un alcalde', pnjDeNarracion('Al fondo se ve la casa del alcalde, con las ventanas cerradas.'), []);
+    igual('Nombrado sin actuar (presentes dados): no se agrega', completarDirectivas(leerDirectivas('Deberías hablar con el alcalde.\n@presentes nadie'), { participantes: [] }).presentes, []);
+  }
+  {
+    // Apertura en casa del alcalde (piloto) y el historial corregido
+    const psA = [{ tipo: 'pj', datos: { nombre: 'Zebastion' } }, { tipo: 'pj', datos: { nombre: 'Mira' } }];
+    const txt = 'Thorin los recibe: “Necesitamos valientes”. (Puedes hablar con él o explorar)\n@escena tipo=aldea nombre="Valmar" quien=todos\n@pon nombre="Thorin" criatura=Alcalde tipo=pnj donde=entrada\n@pon nombre="Marta" criatura=Posadera tipo=pnj donde=taberna\n@ambiente pueblo\n@presentes Thorin=Alcalde, Marta=Posadera, Zebastion=Forjado Guerrero, Mira=Elfa Pícara';
+    const ap = completarDirectivas(leerDirectivas(txt), { participantes: psA });
+    igual('Apertura: Marta (no narrada) no se pone; Thorin sí', [ap.pon.map((q) => q.nombre), ap.presentes.map((q) => q.nombre)], [['Thorin'], ['Thorin']]);
+    igual('Apertura: “…” pasa a «…» y se quitan las opciones', ap.narracion, 'Thorin los recibe: «Necesitamos valientes».');
+    igual('Apertura: habla Thorin (comillas normalizadas)', ap.pnj, 'Thorin');
+    igual('Diálogo con raya: también es un PNJ hablando', completarDirectivas(leerDirectivas('El alcalde los mira.\n—¡Gracias por venir! —dice.'), { participantes: [{ tipo: 'npd', lado: 'neutral', datos: { nombre: 'Thorin' } }] }).pnj, 'Thorin');
+    const hist = crudoCorregido(txt, ap);
+    ok('Historial corregido: sin los jugadores ni Marta en las órdenes', !/Zebastion=|Mira=|Marta/.test(hist) && /@presentes Thorin=Alcalde/.test(hist) && /@ambiente pueblo/.test(hist) && /@escena tipo=aldea nombre="Valmar"/.test(hist));
+    igual('Historial corregido: se lee igual que la respuesta corregida', (() => { const d2 = leerDirectivas(hist); return [d2.pon.length, d2.presentes.length, d2.escena.nombre, d2.narracion]; })(), [1, 1, 'Valmar', ap.narracion]);
+    const conInf = completarDirectivas(leerDirectivas('Dentro del cofre encuentras una carta sellada.'), { participantes: psA, quien: 'Zebastion' });
+    ok('Historial corregido: lo que el programa dedujo también queda (la carta entregada)', /@botin quien="Zebastion" objeto="Carta sellada"/.test(crudoCorregido('Dentro del cofre encuentras una carta sellada.', conInf)));
+  }
+  igual('Piloto: «Alcalde» y «Posadera» van a su PNJ genérico', [buscarCriatura('Alcalde').n, buscarCriatura('Posadera').n], ['Noble', 'Posadero']);
+  igual('@presentes nadie', presentesDe('nadie'), []);
+  igual('@presentes se lee entre las órdenes', leerDirectivas('Narro algo.\n@presentes Thorin=Noble').presentes.map((x) => x.nombre), ['Thorin']);
+  igual('@presentes sin la orden: null (se usa la narración)', leerDirectivas('Narro algo.').presentes, null);
+  {
+    const nvF = { id: 'n1' };
+    const ps = [
+      { tipo: 'npd', pos: { tn: 'n1', tx: 1, ty: 1 }, datos: { nombre: 'Thorin' } },
+      { tipo: 'npd', pos: { tn: 'n1', tx: 2, ty: 1 }, datos: { nombre: 'Aldeano 1', pedido: 'aldeano' } },
+      { tipo: 'npd', pos: { tn: 'n1', tx: 3, ty: 1 }, datos: { nombre: 'Bandit 1', pedido: 'bandido' } },
+      { tipo: 'npd', pos: { tn: 'n1', tx: 4, ty: 1 }, datos: { nombre: 'Bandit 2', pedido: 'bandido', caido: true } },
+    ];
+    const f = faltantes(presentesDe('Thorin=Noble, Aldeanos x2, Bandido x2 enemigo, Marta=Posadero'), ps, nvF, [{ nombre: 'Marta', criatura: 'Posadero', cantidad: 1 }]);
+    igual('Presentes: solo agrega lo que falta; el bandido caído no revive', f.map((x) => [x.nombre || x.criatura, x.cantidad]), [['Aldeanos', 1]]);
+    const otro = [...ps, { tipo: 'npd', pos: { tn: 'n2', tx: 1, ty: 1 }, datos: { nombre: 'Bran' } }];
+    igual('Presentes: un PNJ con nombre en otro mapa no se duplica', faltantes(presentesDe('Bran=Herrero'), otro, nvF), []);
+  }
   igual('Enemigos de la narración: PNJ comunes no cuentan', enemigosDeNarracion('La posadera sonríe y el guardia saluda'), []);
   // Lugares destacados
   igual('Marca: el objeto según el nombre', [objetoDeMarca('', 'El gran sauce'), objetoDeMarca('pozo', 'Pozo de los deseos'), objetoDeMarca('', 'La taberna')], ['sauce', 'pozoantiguo', '']);
@@ -649,6 +816,33 @@ export default async function probar() {
     igual('Marca: dos lugares, con su nombre y su tamaño, sin taparse', con.map((o) => [o.nombre, o.w]).sort(), [['El gran sauce', 5], ['Pozo de los deseos', 2]]);
     ok('Marca: no tapa a ningún personaje', !ps2.some((p) => con.some((o) => p.pos.tx >= o.x && p.pos.tx < o.x + o.w && p.pos.ty >= o.y && p.pos.ty < o.y + o.h)));
     igual('Marca: no se repite', ponerMarcas(b1, [{ nombre: 'El gran sauce' }], ps2).obj.filter((o) => o.nombre).length, 2);
+  }
+  // Piloto del 29/12: el jugador dice adónde va y el DM lo narra sin @escena
+  {
+    const pjs = [{ id: 'z', tipo: 'pj', datos: { nombre: 'Zebastion' }, pos: { tn: 'v' } }, { id: 'm', tipo: 'pj', datos: { nombre: 'Mira' }, pos: { tn: 'v' } }];
+    const VAL = { tipo: 'aldea', nombre: 'Valmar' };
+    igual('Mover: «bajo yo solo por el pozo» y el DM lo narra → solo él, al fondo del pozo',
+      escenaDeJugador('Entonces bajo yo solo por el pozo.', 'Zebastion comienza a descender por la escalera de piedra.', { quien: 'Zebastion', pjs, lugar: VAL }),
+      { tipo: 'cueva', nombre: 'Fondo del pozo', quien: 'Zebastion' });
+    igual('Mover: «entramos a la cueva» → todos', escenaDeJugador('Entramos a la cueva con las armas listas.', 'Al adentrarse en la boca de la cueva, el aire se enfría.', { quien: 'Zebastion', pjs, lugar: { tipo: 'bosque', nombre: 'Bosque' } })?.quien, '');
+    igual('Mover: «al mercado de Robledo» → el pueblo se llama Robledo', escenaDeJugador('Vamos al mercado de Robledo a comprar provisiones.', 'El grupo llega a Robledo.', { quien: 'Mira', pjs, lugar: { tipo: 'bosque', nombre: 'Bosque' } })?.nombre, 'Robledo');
+    igual('Mover: el DM no lo deja → no se mueve', escenaDeJugador('Bajo al pozo.', 'Thorin te detiene: no puedes bajar sin cuerda.', { quien: 'Zebastion', pjs, lugar: VAL }), null);
+    igual('Mover: ya están en una cueva → nada', escenaDeJugador('Entro a la cueva.', 'Entras.', { quien: 'Zebastion', pjs, lugar: { tipo: 'cueva', nombre: 'Gruta' } }), null);
+    const d1 = completarDirectivas(leerDirectivas('Mira corre hasta el pozo.\n@escena tipo=aldea nombre="Pozo" quien=Mira'), { participantes: pjs, jugador: '¡Bajo corriendo por el pozo a ayudarlo!', quien: 'Mira', lugar: VAL });
+    igual('Mover: @escena del mismo tipo que donde están se corrige con lo que dijo el jugador', [d1.escena.tipo, d1.escena.quien], ['cueva', 'Mira']);
+    const d2 = completarDirectivas(leerDirectivas('Bajas con cuidado.\n@tirada quien=Zebastion tipo=prueba que=Atletismo cd=12'), { participantes: pjs, jugador: 'Bajo al pozo.', quien: 'Zebastion', lugar: VAL });
+    igual('Mover: una tirada de Atletismo para bajar lo deja para después', d2.escena, null);
+    igual('Amenazas: chillidos → ratas ocultas', amenazasDe('se oyen chillidos y huesos que crujen').map((q) => [q.criatura, q.oculto, q.enemigo]), [['rata gigante', true, true]]);
+    const d3 = completarDirectivas(leerDirectivas('Entran en la oscuridad húmeda.\n@escena tipo=cueva nombre="Cueva del sauce" quien=todos\n@presentes nadie'),
+      { participantes: pjs, jugador: 'Entramos a la cueva.', quien: 'Zebastion', anterior: 'De la cueva salen chillidos.', lugar: { tipo: 'bosque', nombre: 'Bosque' } });
+    ok('Amenazas: al entrar a la cueva de los chillidos van criaturas ocultas', d3.pon.some((q) => q.enemigo && q.oculto));
+    const d4 = completarDirectivas(leerDirectivas('Llegan a la plaza; varios puestos venden pan y el bullicio de los aldeanos llena el aire.\n@escena tipo=aldea nombre="Robledo" quien=todos\n@presentes nadie'),
+      { participantes: pjs, jugador: 'Vamos al mercado.', quien: 'Mira', lugar: { tipo: 'bosque', nombre: 'Bosque' } });
+    igual('Gente: mercado y aldeanos sin nadie puesto → Mercader y Aldeanos', (d4.presentes || []).map((q) => q.criatura), ['Mercader', 'Aldeano']);
+    const d5 = completarDirectivas(leerDirectivas('El cofre cruje al abrirse, revelando una daga y un frasco.\n@pon nombre="Daga corta" criatura=Objeto tipo=pnj\n@presentes nadie'), { participantes: pjs, jugador: 'Abro el cofre.', quien: 'Zebastion' });
+    igual('Objetos puestos como PNJ: al inventario, no al mapa', [d5.pon.length, d5.botines[0]?.objetos], [0, ['Daga corta', 'Frasco']]);
+    igual('Objetos: varios en la frase del hallazgo', objetosDeNarracion('Dentro encuentras una pequeña bolsa de cuero, medio llena de monedas y una hoja de papel arrugada.'), ['Hoja de papel arrugada']);
+    igual('Presentes: sin comentarios entre paréntesis', presentesDe('Thorin=Noble (Thorin permanece en la plaza, fuera del pozo)').map((q) => q.criatura), ['Noble']);
   }
   return { nombre: 'DM IA', total, problemas };
 }

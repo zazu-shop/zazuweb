@@ -2,7 +2,7 @@
 // «Libros de esta partida»: el PHB 2024 siempre; el jugador marca los demás que usa su mesa.
 // Lo de otros libros no se borra: queda marcado como «fuera de tus libros». Aquí también se importa a la biblioteca.
 import { useState } from 'react';
-import { LIBROS, libroDe, libroParaMarcar, librosDelModo } from '../datos/ligaT3';
+import { LIBROS, libroDe, libroParaMarcar, librosDelModo } from '../datos/liga';
 import { tipoDe } from '../reglas/bibliotecaTipos';
 import { lazy, Suspense } from 'react';
 import { importarSeguro } from '../../comun/cargaSegura';

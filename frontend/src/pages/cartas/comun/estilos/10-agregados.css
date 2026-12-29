@@ -1052,3 +1052,19 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zc-print-limites li.zc-print-planes { border-style: dashed; }
 .zc-print-limites a { color: var(--gold-2); }
 @media (max-width: 640px) { .zc-print-ops .zc-btn { margin-left: 0; width: 100%; } .zc-print-ops .zc-print-sel { flex: 1 1 100%; } .zc-print-ops select { width: 100%; } }
+
+/* Acceso a la página de la temporada de la Liga desde el encabezado: un botón claro, al lado del logo (el logo no cambia) */
+.zc-cab-top .zc-liga-marca { margin-left: auto; }
+.zc-liga-temporada { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 16px 6px 10px; border-radius: 12px; text-decoration: none; flex: none;
+  border: 1px solid rgba(227, 196, 106, .6); background: linear-gradient(120deg, rgba(31, 95, 120, .35), rgba(91, 42, 134, .3)); box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
+.zc-liga-temporada img { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.zc-liga-temporada span { display: grid; gap: 2px; line-height: 1.15; }
+.zc-liga-temporada b { font-family: 'Cinzel', serif; font-size: 15px; color: var(--gold-2, #E8C96A); white-space: nowrap; }
+.zc-liga-temporada small { font-size: 12px; color: var(--ink, #e7e2d3); opacity: .85; white-space: nowrap; }
+.zc-liga-temporada:hover, .zc-liga-temporada:focus-visible { border-color: var(--gold-2, #E8C96A); background: linear-gradient(120deg, rgba(31, 95, 120, .5), rgba(91, 42, 134, .45)); outline: none; }
+.zc-header.is-pegado .zc-liga-temporada { display: none; }
+@media (max-width: 560px) {
+  .zc-liga-temporada { min-height: 40px; padding: 5px 10px; }
+  .zc-liga-temporada small { display: none; }
+  .zc-liga-temporada b { font-size: 13px; }
+}

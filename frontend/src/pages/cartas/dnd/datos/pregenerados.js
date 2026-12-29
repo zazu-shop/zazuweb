@@ -4,7 +4,7 @@
 // de puntos; el trasfondo suma +2/+1 (bgBonus). Los nombres e historias son propios del Taller.
 import { zazuExample, newCharacter, buildDeck, masteryCount } from '../reglas/dndCalc';
 import { SPELLS, BACKGROUNDS } from './dndData';
-import { LIGA, prohibidoLiga } from './ligaT3';
+import { LIGA, prohibidoLiga } from './liga';
 
 // Filtros de la galería (en este orden)
 export const ESTILOS = [
@@ -188,7 +188,7 @@ function sinVetos(ch) {
 // Copia de un pregenerado como personaje nuevo (sin guardar), al nivel pedido
 export function crearDesdePregenerado(p, { nivel = 3, liga = null } = {}) {
   let ch = sinVetos({ ...newCharacter(), ...p.personaje(), id: `pj_${Date.now()}`, isExample: false, pregenerado: p.id, art: { ...(p.arte || {}) } });
-  if (liga) ch.liga = { ...ch.liga, ...liga, activa: true };
+  if (liga) ch.liga = { ...ch.liga, ...liga, activa: true, temporada: ch.liga?.temporada || LIGA.id };
   if (nivel !== ch.level) ch = ajustarANivel(ch, nivel);
   // Idiomas: el de su especie primero y luego los más comunes (se pueden cambiar en el editor)
   if (!ch.idiomas?.length) {

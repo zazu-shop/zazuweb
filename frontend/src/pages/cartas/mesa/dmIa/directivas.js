@@ -28,7 +28,10 @@ export function queDe(texto, tipo = 'prueba') {
 
 // a=b c="d e" → { a: 'b', c: 'd e' }
 // Un valor sin comillas puede tener espacios («que=Juego de Manos cd=12»): llega hasta la próxima clave=
-function pares(resto) {
+function pares(resto0) {
+  // Comentarios entre paréntesis al final («cd=13 (cd=?)», «(para no resbalar)»): no son parte de la orden
+  let resto = String(resto0);
+  while (/\s*\([^()]*\)\s*$/.test(resto)) resto = resto.replace(/\s*\([^()]*\)\s*$/, '');
   const out = {};
   const re = /(\w+)\s*=\s*(?:"([^"]*)"|«([^»]*)»|((?:(?!\s+\w+\s*=).)+))/g;
   let m;
@@ -36,7 +39,7 @@ function pares(resto) {
   return out;
 }
 
-const ORDENES = 'tirada|grupo|ambiente|pnj|escena|pon|trampa|marca|combate|hostil|hito|fin|dano|daño|cura|estado|descanso|botin|botín|ataque|inspiracion|inspiración|cansancio|compra|venta';
+const ORDENES = 'presentes|tirada|grupo|ambiente|pnj|escena|pon|trampa|marca|combate|hostil|hito|fin|dano|daño|cura|estado|descanso|botin|botín|ataque|inspiracion|inspiración|cansancio|compra|venta';
 // Una orden puede venir con adornos de formato («- @tirada …», «`@tirada …`», «**@pnj …**») o al final de una frase
 const RE_ORDEN = new RegExp(`(^|\\s)[-*>\`_\\s]*@(${ORDENES})\\b(.*)$`, 'i');
 /** Separa una línea en la parte de narración y la orden que trae (si trae) */
@@ -57,9 +60,54 @@ export function sinOrdenes(texto = '') {
 const limpiarFormato = (t) => t.replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s+/gm, '').replace(/^\s*[-*]\s+(?=\S)/gm, '• ');
 
 /**
+ * «Thorin=Noble, Aldeano x2, Bandido x2 enemigo, Sombra oculto» → pedidos como los de @pon. «nadie» → [].
+ * Como mucho 8 grupos de hasta 6.
+ */
+export function presentesDe(resto = '') {
+  // Sin comentarios entre paréntesis («Thorin=Noble (Thorin permanece en la plaza)», visto en el piloto)
+  const t = String(resto).replace(/\([^)]*\)?/g, ' ').replace(/["«»“”]/g, '').replace(/\s+/g, ' ').trim();
+  if (!t || /^(nadie|ninguno|vacio|vacío|-)$/i.test(t)) return [];
+  const lista = [];
+  for (const parte0 of t.split(/\s*[,;]\s*/)) {
+    let parte = parte0.trim();
+    if (!parte) continue;
+    const enemigo = /\b(enemigos?|hostiles?)\b/i.test(parte);
+    const oculto = /\b(ocultos?|escondidos?)\b/i.test(parte);
+    parte = parte.replace(/\b(enemigos?|hostiles?|ocultos?|escondidos?|pnj|aliados?|neutral(es)?)\b/gi, ' ');
+    const mc = /\bx\s*(\d+)\b|\((\d+)\)|^(\d+)\s+/i.exec(parte);
+    const cantidad = Math.max(1, Math.min(6, Number(mc?.[1] || mc?.[2] || mc?.[3]) || 1));
+    parte = parte.replace(/\bx\s*\d+\b|\(\d+\)|^\d+\s+/gi, ' ').replace(/\s+/g, ' ').trim();
+    const [a, b] = parte.split(/\s*[=:]\s*/);
+    // «Thorin=pnj» (o «=enemigo»): el lado se quitó arriba y queda solo el nombre
+    const soloNombre = b !== undefined && !b.trim() && /[=:]/.test(parte0);
+    const nombre = soloNombre ? a.trim().slice(0, 40) : b ? a.trim().slice(0, 40) : '';
+    const criatura = soloNombre ? (enemigo ? 'Bandido' : 'Aldeano') : (b || a || '').trim().slice(0, 40);
+    if (!criatura) continue;
+    lista.push({ nombre, criatura, enemigo, donde: '', cantidad, oculto });
+    if (lista.length >= 8) break;
+  }
+  return lista;
+}
+
+/**
  * Separa la narración de las órdenes del DM.
  * @returns {{ narracion: string, tiradas: object[], grupos: object[], ambiente: string, pnj: string }}
  */
+/** Las líneas del texto con cada orden en la suya (dos órdenes pegadas se separan; visto en el piloto) */
+export function separarOrdenes(texto = '') {
+  const reOrden = new RegExp(`@(?:${ORDENES})\\b`, 'gi');
+  return String(texto).split('\n').flatMap((l) => {
+    const pos = [...l.matchAll(reOrden)].map((m) => m.index);
+    if (pos.length < 2) return [l];
+    return pos.map((p0, k) => (k ? l.slice(p0, pos[k + 1]) : l.slice(0, pos[1]))).map((x) => x.trimEnd());
+  });
+}
+/** El comando de una línea de orden («tirada», «pon»…) o '' si es narración */
+export function ordenDeLinea(linea = '') {
+  const { orden } = partirLinea(linea);
+  return orden ? sinTildes(orden.cmd).replace('ñ', 'n') : '';
+}
+
 export function leerDirectivas(texto = '') {
   const tiradas = [];
   const grupos = [];
@@ -70,6 +118,7 @@ export function leerDirectivas(texto = '') {
   const pon = [];
   const trampas = [];
   const marcas = []; // lugares destacados del mapa («El gran sauce»)
+  let presentes = null; // quiénes hay en la escena según el DM (@presentes): el programa agrega a los que faltan
   const hostiles = [];
   const hitos = [];
   let fin = null;
@@ -84,7 +133,8 @@ export function leerDirectivas(texto = '') {
   const cansancios = [];
   const tratos = [];
   const narr = [];
-  for (const linea of String(texto).split('\n')) {
+  // Dos órdenes pegadas en la misma línea («cd=12@presentes …», visto en el piloto): cada una a su línea
+  for (const linea of separarOrdenes(texto)) {
     const { narr: antes, orden } = partirLinea(linea);
     if (!orden) { narr.push(linea); continue; }
     if (antes.trim()) narr.push(antes);
@@ -108,7 +158,11 @@ export function leerDirectivas(texto = '') {
     } else if (cmd === 'pnj') {
       pnj = String(p.nombre || resto).replace(/\s+habla\s*$/i, '').trim().slice(0, 40);
     } else if (cmd === 'escena') {
-      if (p.tipo) escena = { tipo: sinTildes(p.tipo).slice(0, 20), nombre: String(p.nombre || '').trim().slice(0, 40) };
+      if (p.tipo && !escena) escena = { tipo: sinTildes(p.tipo).slice(0, 20), nombre: String(p.nombre || '').trim().slice(0, 40), quien: /^(todos|grupo|el grupo)$/i.test(String(p.quien || '').trim()) ? '' : String(p.quien || '').trim().slice(0, 120) };
+    } else if (cmd === 'pon' && /^(marca|lugar|objeto|sitio)$/.test(sinTildes(p.tipo))) {
+      // El modelo a veces «pone» un lugar como si fuera alguien (@pon criatura=Arbol tipo=marca): va como lugar destacado
+      const nombre = String(p.nombre || p.criatura || '').replace(/"/g, '').trim().slice(0, 40);
+      if (nombre && marcas.length < 3) marcas.push({ nombre, tipo: sinTildes(p.criatura || '').slice(0, 20), donde: String(p.donde || '').trim().slice(0, 50) });
     } else if (cmd === 'pon') {
       const criatura = String(p.criatura || p.nombre || '').trim().slice(0, 40);
       if (criatura && pon.length < 8) {
@@ -121,6 +175,8 @@ export function leerDirectivas(texto = '') {
           oculto: ['si', 'sí', 'true', '1'].includes(sinTildes(p.oculto)),
         });
       }
+    } else if (cmd === 'presentes') {
+      presentes = presentesDe(resto);
     } else if (cmd === 'marca') {
       const nombre = String(p.nombre || '').replace(/"/g, '').trim().slice(0, 40);
       if (nombre && marcas.length < 3) marcas.push({ nombre, tipo: sinTildes(p.tipo || '').slice(0, 20), donde: String(p.donde || '').trim().slice(0, 50) });
@@ -169,7 +225,7 @@ export function leerDirectivas(texto = '') {
       if (p.quien && objeto && tratos.length < 4) tratos.push({ tipo: cmd, quien: String(p.quien).slice(0, 80), objeto, precio: Math.round(precio * 100) / 100, cant: Math.max(1, Math.min(50, Math.round(Number(p.cantidad) || 1))) });
     }
   }
-  return { narracion: limpiarFormato(narr.join('\n')).replace(/\n{3,}/g, '\n\n').trim(), tiradas, grupos, ambiente, pnj, escena, pon, trampas, marcas, combate, hostiles, hitos, fin, danos, curas, estados, descanso, descansoQuien, ataques, inspiraciones, cansancios, tratos, botines };
+  return { narracion: limpiarFormato(narr.join('\n')).replace(/\n{3,}/g, '\n\n').trim(), tiradas, grupos, ambiente, pnj, escena, pon, trampas, marcas, presentes, combate, hostiles, hitos, fin, danos, curas, estados, descanso, descansoQuien, ataques, inspiraciones, cansancios, tratos, botines };
 }
 
 /** Quiénes deben tirar: «todos», «voluntarios» (los que se sumen) o nombres separados por comas */
@@ -192,7 +248,9 @@ export function contextoMesa({ pjs = [], pendiente = null, ambientes = [], minut
     `Personajes de los jugadores:\n${lineas.join('\n') || '- (nadie aún)'}`,
     `Tiempo jugado: ${minutos} min de la sesión (${config.duracion || '2-3h'}).`,
     pendiente ? `Esperando tiradas: ${pendiente}` : '',
-    ambientes.length ? `Sonidos ambientales disponibles: ${ambientes.join(', ')}` : '',
+    // Unos pocos de ejemplo (no la lista entera en cada turno: son tokens que se pagan siempre); el programa
+    // busca el más parecido a lo que escriba el DM
+    ambientes.length ? `Sonidos ambientales (ejemplos; con @ambiente basta 1 o 2 palabras del lugar, el programa busca el más parecido): ${ambientes.slice(0, 12).join(', ')}` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -296,6 +354,8 @@ export function crudoSeguro(texto = '') {
     const cmd = sinTildes(t.slice(1).split(/\s+/)[0]);
     if (cmd === 'trampa') return '@trampa (puesta)';
     if (cmd === 'pon' && /oculto\s*=\s*"?(si|sí|true|1)\b/i.test(t)) return '@pon (escondido)';
+    // En la lista de presentes, los escondidos no quedan con su nombre
+    if (cmd === 'presentes') return t.split(/\s*[,;]\s*/).map((x) => (/\b(ocultos?|escondidos?)\b/i.test(x) ? '(alguien escondido)' : x)).join(', ');
     // CD oculta: «cd=? cdoculta=15» → el número no se guarda
     if (cmd === 'tirada' || cmd === 'grupo') return t.replace(/\bcdoculta\s*=\s*"?\d+"?/i, 'cdoculta=?');
     return l;

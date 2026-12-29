@@ -333,3 +333,16 @@ h4 .zxo-abrir { margin-left: 8px; font: italic 500 14px 'Cormorant Garamond', se
 .zc-req-cars { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .zc-req-dote small { flex-basis: 100%; }
 .zl-premisa h5 { margin: 12px 0 4px; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-2, #e8c468); }
+
+/* Botón a la página de la temporada (el lore y las reglas viven allá, no en este cuadro) */
+.zl-temporada { display: grid; gap: 2px; margin: 4px 0 12px; padding: 10px 14px; border-radius: 12px; text-decoration: none;
+  border: 1px solid rgba(227, 196, 106, .45); background: linear-gradient(120deg, rgba(31, 95, 120, .28), rgba(91, 42, 134, .22)); }
+.zl-temporada b { font-family: 'Cinzel', serif; color: var(--gold-2, #E8C96A); font-size: 15px; }
+.zl-temporada span { color: var(--muted, #b9b2a2); font-size: 12.5px; }
+.zl-temporada:hover, .zl-temporada:focus-visible { border-color: var(--gold-2, #E8C96A); outline: none; }
+.zl-temporada b::after { content: ' ↗'; font-family: system-ui, sans-serif; font-size: 12px; opacity: .8; }
+
+/* Personaje de una temporada anterior de la Liga */
+.zl-otra-temporada { margin: 4px 0 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(240, 163, 94, .55); background: rgba(240, 163, 94, .08); display: grid; gap: 8px; }
+.zl-otra-temporada p { margin: 0; font-size: 13px; }
+.zl-otra-temporada .zc-btn { justify-self: start; }

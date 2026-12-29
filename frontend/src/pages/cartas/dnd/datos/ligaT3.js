@@ -3,9 +3,15 @@
 // Fuente: «Liga de Aventureros T3 · Guía de Reglas» (revisada con la versión en diapositivas) y «Religiones de
 // Meánbhit · T3». Para otra temporada, copiar este archivo y cambiar los datos.
 // Solo se incluye lo que afecta a la ficha y a las cartas; los objetos (píldoras, pergaminos, armas, oro) quedan fuera.
+//
+// TEMPORADA NUEVA: copia este archivo como ligaT4.js, cambia LIGA (id, textos, facciones, reglas, baneos, rangos) y
+// las cartas o avisos propios de esa temporada, y cambia la línea de datos/liga.js. Nadie importa este archivo
+// directo: todo pasa por datos/liga.js.
+import { partesLibro } from './libros';
 
 export const LIGA = {
   id: 'liga-t3',
+  corto: 'T3', // para etiquetas cortas («Liga T3» en las cartas)
   nombre: 'Liga de Aventureros · T3',
   temporada: 'Temporada 3', // lo que se imprime junto al logo (el logo ya dice «Liga de Aventureros»)
   sede: 'El Café de Javier',
@@ -49,16 +55,107 @@ export const LIGA = {
     { id: 'pravia', name: 'El Dominio de Pravia', ubicacion: 'el norte', lema: 'Por la Luz y la Corona', gobierno: 'Teocracia absolutista gobernada por una Zarina Ilustrada.',
       geografia: 'Accidentada; cruento invierno más allá de la Torre Resonante.', religion: 'Iglesia Ortodoxa de la Revelación Divina mediante la Luz Celestial.',
       inspiracion: 'Nombres y títulos del Imperio Ruso y del Imperio Otomano.', nombres: 'de sonido ruso u otomano (como Zarina, Archimandrita o Svetgrad)',
-      especies: ['humano', 'goliat', 'enano', 'orco'], escudo: '/liga/escudo-pravia.webp', color: '#5b2a86', color2: '#d4af37' },
+      especies: ['humano', 'goliat', 'enano', 'orco'], escudo: '/liga/escudo-pravia.webp', color: '#5b2a86', color2: '#d4af37',
+      // Lore ampliado («Las tres facciones de Meánbhith», T3), resumido con nuestras palabras. retrato = archivo en liga/img
+      lore: {
+        historia: [
+          'Pravia es el continente del norte: bosques secos, cordilleras e inviernos crudos. Durante siglos fue una tierra de pueblos sueltos a merced de caciques locales.',
+          'Cuenta la leyenda que unos pocos náufragos llegaron al noroeste en los restos de una nave de madera y acero. Los unía una fe férrea en La Luz, y resistieron un saqueo tras otro.',
+          'Su guía, Mikael I Vostok, fue el primer Zar: conquistó el continente por convicción o por la fuerza, cambió las creencias locales por la fe en La Luz y la magia, e impuso una sociedad de estamentos rígidos.',
+        ],
+        hitos: [['978 D.D.', 'Unificación (después del Diluvio)'], ['Gustav III', 'el Zar que la completó']],
+        sociedadTitulo: 'La Corona y la Luz',
+        sociedad: [
+          'La nobleza paga tributo al Zar y gobierna las provincias.',
+          'El Colegio de Magos forma a los magos y persigue la magia arcana sin licencia: hay recompensa por los hechiceros fuera de la ley, y en las grandes ciudades las hogueras de brujos atraen público.',
+          'La Iglesia de la Luz premia a los artistas que embellecen templos y ciudades.',
+          'Lejos de las ciudades la vida es dura: no es raro toparse con bestias y monstruosidades.',
+        ],
+        recienteTitulo: 'Vladilena I Vostok, la Zarina Ilustrada',
+        reciente: [
+          'Hace 11 años el Zar Kirill II abdicó en su hija mayor, que tenía 14 años. La corte aceptó pensando que sería fácil de manejar.',
+          'Vladilena desarmó todo intento de imponerle un Consejo de Regentes y gobernó con mano firme: grandes obras de riego, caminos nuevos y, en la Gran Guerra, al frente de sus tropas.',
+          'Firmada la paz, visitó la Torre Resonante y partió al norte, hacia la Desolación, con toda su corte. No ha vuelto a la capital.',
+        ],
+        autoridadesTitulo: 'Autoridades',
+        autoridades: [
+          { nombre: 'Vladilena I Vostok', cargo: 'Zarina de Pravia', nota: 'Llegó al trono con 14 años y no pisa la capital desde el fin de la guerra.', retrato: 'pravia-vladilena' },
+          { nombre: 'Yevdokia Nostradova', cargo: 'Vidente Mayor del Colegio de Magos', nota: 'Cada invierno publica cien profecías: todos las discuten, nadie las descifra.', retrato: 'pravia-yevdokia' },
+          { nombre: 'Yefim Rasputin', cargo: 'Director de la Tercera Sección', nota: 'Un campesino al que el pueblo llama santo, aunque la Iglesia nunca lo ordenó.', retrato: 'pravia-yefim' },
+          { nombre: 'Ignat Kharagh', cargo: 'Comandante de la Guardia Varega', nota: 'Protege a la Zarina desde que ella tenía 14 años.', retrato: 'pravia-ignat' },
+          { nombre: 'Ksenia II', cargo: 'Matriarca de la Iglesia de la Luz', nota: 'Una goliat que oficia descalza; la llaman «la Montaña que reza».', retrato: 'pravia-ksenia' },
+        ],
+      } },
     { id: 'edin', name: 'La Liga de Edín', ubicacion: 'el sur', lema: 'Mérito, Ley y Concordia', gobierno: 'Federación de naciones gobernada por una Asamblea de Representantes.',
       geografia: 'Planicies, valles al norte y desiertos secos hacia el sur.', religion: 'Libertad de culto; varía por región.',
       inspiracion: 'Nombres de la Península Ibérica; su forma de gobierno no imita a ninguna nación real.', nombres: 'y apellidos de sonido ibérico',
-      especies: ['elfo', 'gnomo', 'humano', 'tiflin'], escudo: '/liga/escudo-edin.webp', color: '#2f6b3a', color2: '#c3c9cc' },
+      especies: ['elfo', 'gnomo', 'humano', 'tiflin'], escudo: '/liga/escudo-edin.webp', color: '#2f6b3a', color2: '#c3c9cc',
+      lore: {
+        historia: [
+          'Edín son las tierras del sur: un territorio árido donde las culturas crecieron a orillas de dos ríos. Nunca hubo una sola potencia: cinco reinos se disputaban las fronteras.',
+          'Cuando Pravia se unificó, los reinos propusieron defenderse juntos de una invasión del norte. Sus ministros, muchos de ellos plebeyos ascendidos por su talento, fueron más lejos y tramaron una Liga de Naciones que dejó a las casas reales un papel simbólico.',
+        ],
+        reinos: ['Maresia', 'Carvalhal', 'Serra', 'Lezíria', 'Suão'],
+        sociedadTitulo: 'El Cuadro de Burócratas',
+        sociedad: [
+          'Dos siglos y medio después casi no quedan rastros de los cinco reinos: hoy hay una cultura sureña bastante uniforme.',
+          'Gobierna un aparato estatal muy elaborado, el Cuadro de Burócratas, que nombra a funcionarios y gobernadores.',
+          'Cualquier edinense puede postular, pero solo entran los más capaces: hay un largo examen anual de ciencias y leyes, y del 20% de mejor puntaje, quienes superan el 96% pasan a una entrevista.',
+          'Los Cuadros de cada región eligen a sus representantes en la Asamblea, que legisla para toda la Liga.',
+          'Se valoran la ciencia y la educación, con becas para los mejores artificieros. Su gente es práctica, agnóstica y emprendedora.',
+        ],
+        hitos: [['Anual', 'examen de admisión'], ['96%', 'puntaje mínimo'], ['20%', 'los mejores pasan a entrevista']],
+        recienteTitulo: 'Historia reciente · capital: Carvalhal',
+        reciente: [
+          'Nadie discute la eficacia del Estado edinense, pero su burocracia tiene rendijas que algunos nobles y mercaderes saben aprovechar.',
+          'Se murmura, siempre en voz baja, que hay burócratas muy atentos con ciertos benefactores, y que más de una campaña a la Asamblea se pagó con generosidades que nadie nombra.',
+          'Durante un siglo mandó el Partido Gris. Un año después del ascenso de la Zarina, tres barcos edinenses se perdieron en una zona de pruebas del Colegio de Magos, y ese partido impulsó la declaración de guerra: así empezó la Gran Guerra.',
+          'Hoy crecen el Partido Rojo, que quiere mano dura contra Pravia, y el Partido Verde, que pide frenar el crecimiento de las ciudades por miedo a La Cazadora.',
+          'La conversión de Maresia es un asunto delicado: los Cuadros más importantes del continente se están reuniendo en su puerto para investigarla.',
+        ],
+        autoridadesTitulo: 'Autoridades',
+        autoridades: [
+          { nombre: 'Bento Ferraz', cargo: 'Asambleísta por Maresia', nota: 'Orco de familia praviana; aprobó el examen del Cuadro al tercer intento.', retrato: 'edin-bento' },
+          { nombre: 'Simão Corvelo', cargo: 'Asambleísta por Carvalhal', nota: 'Fue quien llevó a votación la declaración de la Gran Guerra.', retrato: 'edin-simao' },
+          { nombre: 'Aurélia de Serra', cargo: 'Asambleísta por Serra', nota: 'Elfa de unos 380 años; copió a mano un borrador del pacto que fundó la Liga.', retrato: 'edin-aurelia' },
+          { nombre: 'Joaquim Lobato', cargo: 'Comisionado de la Flota', nota: 'Historiador que defendió un vado once noches sin presentar batalla.', retrato: 'edin-joaquim' },
+          { nombre: 'Benedita «Dita» Sarmento', cargo: 'Directora del Arsenal do Poente', nota: 'Gnoma inventora; va a la Asamblea con el guardapolvo manchado.', retrato: 'edin-dita' },
+          { nombre: 'Isabella III de Maresia', cargo: 'Reina de Maresia', nota: 'No gobierna, pero quizás es la persona más querida de su reino.', retrato: 'edin-isabella' },
+        ],
+      } },
     { id: 'inundadas', name: 'Las Ciudades Inundadas', ubicacion: 'el ecuador, en el Mar del Medio', lema: 'Libres sobre la Marea', gobierno: 'Ciudades-Estado independientes dirigidas por casas mercantiles con poderío naval, gobernadas por familias reales o un Consejo de Notables.',
       geografia: 'Islas con ciudades bajo el nivel del mar, cruzadas por canales.', religion: 'Mayoritariamente agnóstica; templos a la Luna y las Mareas.',
       inspiracion: 'Muy inspiradas en las ciudades italianas del Renacimiento: casas mercantiles, intrigas y poder naval.', nombres: 'de sonido italiano renacentista',
-      especies: ['draconido', 'mediano', 'enano'], escudo: '/liga/escudo-inundadas.webp', color: '#1f5f78', color2: '#d29a50' },
+      especies: ['draconido', 'mediano', 'enano'], escudo: '/liga/escudo-inundadas.webp', color: '#1f5f78', color2: '#d29a50',
+      lore: {
+        historia: [
+          'En el Mar del Medio hay un racimo de islas donde nacieron pequeñas ciudades-estado, cada una con su Consejo de Notables o su familia real. Casi todas están bajo el nivel del mar, y sus canales se recorren en góndola.',
+          'Ninguna fue lo bastante fuerte para dominar a las demás, y todas dependen de lo que importan de Pravia o de Edín.',
+          'Volcanes y terremotos castigan la región: el mar se ha tragado islas, y otras han brotado sin aviso.',
+        ],
+        sociedadTitulo: 'Neutralidad y comercio',
+        sociedad: [
+          'Las ciudades-estado prosperan siendo neutrales: son puertos y enclaves de comercio.',
+          'Casi todas aportan barcos y gente a la Armada Unida, la flotilla que patrulla los mares contra los piratas.',
+          'Vivir ahí es carísimo. Quien no paga las cuotas anuales de los consejos puede terminar desterrado, o algo peor: esclavizado, porque son el único lugar del mundo donde la esclavitud es legal.',
+          'Su gente es casi toda agnóstica, aunque se rinde culto a las mareas y a la luna.',
+        ],
+        recienteTitulo: 'Historia reciente',
+        reciente: [
+          'Las Ciudades Inundadas pagaron caro la Gran Guerra: el comercio por mar se cortó y los bienes de las islas sufrieron mucho daño colateral.',
+          'Para que no se repita, sus gobernantes y comerciantes financian la búsqueda de Almotásim, el monje que detuvo la guerra, con la esperanza de que vuelva a hacerlo.',
+          'Marineros de la Armada Unida hablan de criaturas extrañas bajo el mar, pero ninguna autoridad lo ha confirmado.',
+        ],
+        autoridadesTitulo: 'Comerciantes que financian la búsqueda de Almotásim',
+        autoridades: [
+          { nombre: 'Fiammetta Doravanti', cargo: 'Dracónida · Naviera de Porto Cenere', nota: 'Perdió media flota en la Gran Guerra; hoy pone los barcos de la expedición.', retrato: 'inundadas-fiammetta' },
+          { nombre: 'Baldassare Montesale', cargo: 'Enano · Mercader de sal de Acquaviva', nota: 'Vende sal en los diez puertos y paga las provisiones de cada viaje.', retrato: 'inundadas-baldassare' },
+          { nombre: 'Pia Zafferani', cargo: 'Mediana · Especiera de Sommersa', nota: 'Comercia por igual con Pravia y con Edín, y paga en oro cada pista sobre el monje.', retrato: 'inundadas-pia' },
+        ],
+      } },
   ],
+  // Nota del DM sobre elegir facción
+  notaFacciones: 'Elegir una facción de inicio implica cierta afiliación. Si quieres ser de una región y pertenecer a otra facción, puedes decir que naciste allá y migraste. Pravia, una teocracia absolutista, y Edín, una democracia imperfecta, serán el foco de la historia; para algo más neutral, el DM recomienda las Ciudades Inundadas.',
   alineamientos: ['Legal bueno', 'Neutral bueno', 'Caótico bueno', 'Legal neutral', 'Neutral', 'Caótico neutral'],
   alineamientosMalvados: ['Legal malvado', 'Neutral malvado', 'Caótico malvado'],
   // Conjuros prohibidos del PHB (los de otros libros se reconocen por nombre en prohibidoLiga)
@@ -180,80 +277,11 @@ export const LIGA = {
   },
 };
 
-// Libros de D&D 2024 (para marcar de dónde sale una carta o conjuro propio). abrev = lo que se ve en la carta.
-export const LIBROS = [
-  { id: 'phb', name: "Player's Handbook (2024)", abrev: 'PHB' },
-  { id: 'hof', name: 'Heroes of Faerún', abrev: 'HoF' },
-  { id: 'abh', name: "Astarion's Book of Hungers", abrev: 'ABH' },
-  { id: 'efa', name: 'Eberron: Forge of the Artificer', abrev: 'EFA' },
-  { id: 'lfl', name: 'Lorwyn: First Light', abrev: 'LFL' },
-  { id: 'rhw', name: 'Ravenloft: The Horrors Within', abrev: 'RHW' },
-  { id: 'au', name: 'Arcana Unleashed', abrev: 'AU' },
-  { id: 'wow', name: 'Dungeons & Dragons: World of Warcraft', abrev: 'WoW' },
-  { id: 'ddbd', name: 'D&D Beyond Drops', abrev: 'DDB' }, // contenido digital mensual de D&D Beyond (Sorrow Knight…); el club lo permite en la Liga
-  // Solo en D&D 2024 libre: la Liga no los permite (con la Liga activa no se ofrecen y lo que los use queda marcado)
-  { id: '2014', name: 'Libros de 2014', abrev: '2014', soloGeneral: true },
-  { id: 'otro', name: 'Otro / casero', abrev: '' },
-];
-// Ya no hay libros vetados en todas las partidas: lo de 2014 se permite en D&D 2024 libre y solo lo frena la Liga.
-export const LIBROS_NO_PERMITIDOS = [];
-// Libros solo para el DM (aventuras, lugares, monstruos): sin opciones de personaje, así que no se ofrecen para marcar.
-// Se reconocen por si algo viejo los nombra.
-export const LIBROS_DM = [
-  { id: 'aif', name: 'Adventures in Faerûn', abrev: 'AiF' },
-  // Netheril's Fall: aventura, lugares, anomalías, objetos mágicos (apéndice A) y bestiario. Sin especies, clases,
-  // subclases, trasfondos, dotes ni conjuros: sus objetos los da el DM y se anotan en el Baúl.
-  { id: 'nf', name: "Netheril's Fall", abrev: 'NF' },
-];
-// Una entrada puede ser de varios libros a la vez («abh,rhw»: el Dhampir sale en los dos). Basta con marcar uno.
-export const partesLibro = (id) => String(id || '').split(',').map((x) => x.trim()).filter(Boolean);
-const unLibro = (id) => LIBROS.find((l) => l.id === id) || LIBROS_DM.find((l) => l.id === id) || LIBROS_NO_PERMITIDOS.find((l) => l.id === id) || null;
-export const libroDe = (id) => {
-  const p = partesLibro(id);
-  if (p.length < 2) return unLibro(p[0]);
-  const ls = p.map(unLibro);
-  if (ls.some((l) => !l)) return null;
-  return { id: p.join(','), name: ls.map((l) => l.name).join(' / '), abrev: ls.map((l) => l.abrev).filter(Boolean).join('/') };
+// Nombre de cada beneficio de rango (las cartas que da; para la página de la temporada)
+export const NOMBRES_BENEFICIO = {
+  recomendacion: 'Carta de Recomendación', 'pildora-ii': 'Dos consumibles a elegir', favor: 'Favor de Facción', babel: 'Píldora de Babel',
+  'nombre-conocido': 'Nombre Conocido', tablilla: 'Tablilla de Cera', archivo: 'Fragmento del Archivo',
 };
-// ¿Está en los libros de la partida? (con uno de sus libros basta)
-export const libroEn = (id, libros) => partesLibro(id).some((l) => libros?.has(l));
-// Primer libro de la entrada que se puede marcar (para «Agregar ese libro»)
-export const libroParaMarcar = (id) => partesLibro(id).find((l) => LIBROS.some((x) => x.id === l)) || '';
-// Opciones de un selector de libro: los marcables, más el valor actual si es uno compartido
-export const opcionesLibro = (actual) => (actual && !LIBROS.some((l) => l.id === actual) && libroDe(actual) ? [...LIBROS, libroDe(actual)] : LIBROS);
-
-// Libros que ya usa un personaje (para los que se crearon antes de elegir libros: no se les oculta nada)
-export function librosUsados(ch) {
-  const s = new Set();
-  const add = (l) => partesLibro(l).forEach((x) => { if (x !== 'phb' && LIBROS.some((y) => y.id === x)) s.add(x); });
-  const mc = ch?.multiclaseOn && (ch.multiclase || []).some((x) => x?.classId === 'propia');
-  if (ch?.classId === 'propia' || mc) add(ch.clasePropia?.libro);
-  if (ch?.speciesId === 'propia') add(ch.especiePropia?.libro);
-  if (ch?.useCustomSubclass) add(ch.customSubclass?.libro);
-  if (!ch?.backgroundId) add(ch?.customBg?.libro);
-  (ch?.customCards || []).forEach((c) => add(c.libro));
-  (ch?.customSpells || []).forEach((c) => add(c.libro));
-  return s;
-}
-// «PHB · ABH (Dhampir, Bloodlust)»: de qué libros salen las cartas (para que el DM lo revise)
-export function librosUsadosTexto(cards, d) {
-  const por = new Map();
-  cards.filter((c) => c.libro && !c.hidden).forEach((c) => { if (!por.has(c.libro)) por.set(c.libro, new Set()); if (c.libro !== 'phb') por.get(c.libro).add(c.name); });
-  if ([...por.keys()].every((l) => l === 'phb')) return '';
-  return [...por.entries()].map(([l, n]) => `${libroDe(l)?.abrev || l}${n.size ? ` (${[...n].slice(0, 8).join(', ')}${n.size > 8 ? '…' : ''})` : ''}${d.libros && !libroEn(l, d.libros) ? ' [no está en los libros de la partida]' : ''}`).join(' · ');
-}
-
-// Libros que se pueden marcar según las reglas: con la Liga no aparecen los que solo valen en D&D 2024 libre
-export const librosDelModo = (ch) => LIBROS.filter((l) => !(ch?.liga?.activa && l.soloGeneral));
-
-// Libros de esta partida. El PHB 2024 siempre.
-// · D&D 2024 libre: todos, salvo que el jugador haya elegido cuáles usa su mesa.
-// · Liga: los que marcó el jugador (o los que el personaje ya usa), nunca los que la Liga no permite.
-export function librosActivos(ch) {
-  const liga = !!ch?.liga?.activa;
-  const elegidos = Array.isArray(ch?.libros) ? ch.libros : liga ? [...librosUsados(ch)] : LIBROS.map((l) => l.id);
-  return new Set(['phb', ...elegidos].filter((l) => !(liga && LIBROS.find((x) => x.id === l)?.soloGeneral)));
-}
 
 // Contenido de los libros que la Liga prohíbe, por nombre (así se reconoce venga de donde venga)
 const n_ = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").toLowerCase().trim();
@@ -338,7 +366,7 @@ export function cartasLiga(ch) {
   if (!liga?.activa) return [];
   const f = faccionLiga(liga.faccion);
   const out = [];
-  const base = { kind: 'liga', theme: 'custom', costSub: 'Liga T3', passive: false, prompt: '' };
+  const base = { kind: 'liga', theme: 'custom', costSub: `Liga ${LIGA.corto}`, passive: false, prompt: '' };
   if (f) {
     out.push({ ...base, key: 'liga_origen', cost: 'Pasiva', passive: true, tag: `Origen · ${LIGA.nombre}`, name: f.name,
       desc: `<i>«${f.lema}»</i><br><b>Gobierno:</b> ${f.gobierno}<br><b>Religión:</b> ${f.religion}`,
@@ -405,7 +433,7 @@ export function avisosLiga(ch, d) {
   const liga = ch.liga;
   if (!liga?.activa) return [];
   const a = [];
-  if (!liga.faccion) a.push('Elige tu facción de origen (obligatorio en la T3).');
+  if (!liga.faccion) a.push(`Elige tu facción de origen (obligatorio en la ${LIGA.corto}).`);
   if (!liga.alineamiento) a.push('Elige un alineamiento (no se permiten malvados).');
   else if (LIGA.alineamientosMalvados.includes(liga.alineamiento)) a.push('Los personajes malvados no están permitidos.');
   if ((ch.scoreMethod || '') !== 'compra') a.push(`Las características deben hacerse con compra de ${LIGA.puntos} puntos.`);

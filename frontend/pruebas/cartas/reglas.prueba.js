@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\pruebas\cartas\reglas.prueba.js
 // Reglas sueltas con resultado conocido: vetos de la Liga, condiciones, reservas de clase, baúl y espacios.
 import { newCharacter, buildDeck } from '../../src/pages/cartas/dnd/reglas/dndCalc';
-import { prohibidoLiga, librosActivos } from '../../src/pages/cartas/dnd/datos/ligaT3';
+import { prohibidoLiga, librosActivos } from '../../src/pages/cartas/dnd/datos/liga';
 import { ajustarTirada } from '../../src/pages/cartas/dnd/reglas/condiciones';
 import { reservasDe, costeDe } from '../../src/pages/cartas/dnd/reglas/recursos';
 import { nivelPorXp, objetosActivos } from '../../src/pages/cartas/dnd/reglas/baul';

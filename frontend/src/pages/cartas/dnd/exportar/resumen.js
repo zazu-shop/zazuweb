@@ -2,7 +2,7 @@
 // Resumen en texto (.txt) del personaje y la lista de sus dotes (también para la ficha PDF).
 import { SKILLS, SPELLS, WEAPONS } from '../datos/dndData';
 import { SKILLS_EN } from '../datos/dndIngles';
-import { libroDe, librosUsadosTexto } from '../datos/ligaT3';
+import { libroDe, librosUsadosTexto } from '../datos/liga';
 import { buildDeck, fmt, masteredIds, masteryCount } from '../reglas/dndCalc';
 import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
 import { baulTexto } from '../reglas/baul';
@@ -181,3 +181,4 @@ export function dotesDelPersonaje(ch, d) {
   });
   return l;
 }
+

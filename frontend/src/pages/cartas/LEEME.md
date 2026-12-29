@@ -27,7 +27,7 @@ cartas/
 ├── dnd/
 │   ├── PaginaDnd.jsx          la página del generador (pasos, cartas, guardado)
 │   ├── datos/                 lo que casi no cambia: clases, subclases, conjuros, dotes,
-│   │                          elecciones, nombres en inglés, alcance, Liga (ligaT3)
+│   │                          elecciones, nombres en inglés, alcance, Liga (liga.js → temporada activa)
 │   ├── reglas/                cálculos: dndCalc (mazo), efectos, estados del mazo,
 │   │                          ventajas en salvaciones, clase/especie propia, biblioteca
 │   ├── editor/                paneles del asistente: contenido propio, efectos, rasgos,
@@ -52,7 +52,7 @@ cartas/
 - **El baúl** (experiencia, monedas, objetos) → datos y cuentas en `dnd/reglas/baul.js`, panel en `dnd/mazo/Baul.jsx`. Se guarda en el personaje como `baul`.
 - **Reservas de clase** (puntos de hechicería y del monje, Canalizar Divinidad, Inspiración Bárdica, Forma Salvaje, dados de superioridad, Imposición de Manos) → `dnd/reglas/recursos.js`: qué carta es la reserva, qué cartas la gastan, recargan o convierten. Los espacios recuperados van en `dnd/reglas/recuperarEspacios.js`.
 - **Pregenerados** → datos en `dnd/datos/pregenerados.js` (cada uno con rol, estilos para los filtros y su personaje; `ajustarANivel` lo baja a Rookie). Galería en `dnd/editor/GaleriaPregenerados.jsx`. El arte lo suben los administradores: tabla `pregenerados_arte` y carpeta `cartas/pregenerados/` (SQL en `supabase/migrations_pregenerados.sql`).
-- **Libros por reglas** → `dnd/datos/ligaT3.js` (`librosActivos`, `librosDelModo`): D&D 2024 libre trae todo marcado; la Liga solo lo permitido.
+- **Libros por reglas** → `dnd/datos/libros.js` (`librosActivos`, `librosDelModo`): D&D 2024 libre trae todo marcado; la Liga solo lo permitido.
 - **Estilos** → la parte que corresponda en `comun/estilos/`. No cambiar el orden de `cartas.css`.
 - **Algo que comparten D&D y Trench** → `comun/`.
 
@@ -62,3 +62,11 @@ cartas/
 - El modo mazo se precarga cuando el navegador está libre; la ficha PDF se descarga al exportar.
 - El estado de la partida se guarda agrupando toques seguidos, y se escribe al salir de la página.
 - Las animaciones cambian solo la opacidad, y no hay ninguna si el dispositivo pide movimiento reducido.
+
+## Temporadas de la Liga
+
+- Todo importa de `dnd/datos/liga.js`, nunca de `ligaT3.js` directo. Ese archivo dice cuál es la temporada activa y de dónde salen sus imágenes.
+- Temporada nueva: copiar `ligaT3.js` como `ligaT4.js` y cambiar sus datos; poner los retratos en `dnd/liga/imagenesT4/` con su `imagenesT4.js`; cambiar las dos líneas de `liga.js`; agregar la temporada en `temporadas.js`.
+- La página de la temporada (`dnd/liga/TemporadaLiga.jsx`) y el panel del editor no se tocan: leen los datos.
+- Los personajes guardan `liga.temporada`. Los de una temporada anterior muestran un aviso y un botón para pasarlos a la actual.
+

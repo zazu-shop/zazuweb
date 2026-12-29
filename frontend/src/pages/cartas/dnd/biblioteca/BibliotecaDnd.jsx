@@ -4,7 +4,7 @@
 // ver el historial y volver atrás. Cada tipo dice cómo se limpia, se compara y se resume (dnd/bibliotecaTipos.js).
 import { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LIBROS_NO_PERMITIDOS, libroDe, libroEn, libroParaMarcar, partesLibro, prohibidoLiga } from '../datos/ligaT3';
+import { LIBROS_NO_PERMITIDOS, libroDe, libroEn, libroParaMarcar, partesLibro, prohibidoLiga } from '../datos/liga';
 import { parecidas } from '../reglas/bibliotecaDiff';
 import {
   actualizarEnBiblioteca, listarBiblioteca, obtenerDeBiblioteca, publicarEnBiblioteca,

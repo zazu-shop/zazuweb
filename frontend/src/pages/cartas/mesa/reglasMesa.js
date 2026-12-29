@@ -67,7 +67,7 @@ export function alcancesDe(cards) {
   return (cards || []).filter((c) => !c.hidden && (c.kind === 'weapon' || c.kind === 'spell')).map((c) => {
     const r = rangoPies(c.rango, { arma: c.kind === 'weapon' });
     if (!r || r.personal) return null;
-    return { nombre: c.name, tipo: c.kind === 'weapon' ? 'arma' : 'conjuro', pies: r.pies, largo: r.largo, nivel: c.spellLevel ?? null };
+    return { key: c.key, nombre: c.name, tipo: c.kind === 'weapon' ? 'arma' : 'conjuro', pies: r.pies, largo: r.largo, nivel: c.spellLevel ?? null };
   }).filter(Boolean).slice(0, 40);
 }
 // Qué llega a esa distancia: llega · con desventaja (alcance largo) · no llega (y cuánto falta)
@@ -235,11 +235,12 @@ export function numerarRepetidos(existentes, nuevas) {
 // aparecer. Sin nadie ubicado en el mapa, entran todos los que están a la vista.
 // Los NPD que no son enemigos (la posadera, un mensajero, un aliado) no tiran iniciativa salvo que el DM los sume
 // con «incluir» (ids); así el combate empieza solo con quienes pelean.
-export function entranAlCombate(participantes, incluir = null) {
+export function entranAlCombate(participantes, incluir = null, nivel = '') {
   const lista = participantes || [];
-  const pisos = new Set(lista.filter((p) => p.tipo === 'pj' && p.pos?.tn).map((p) => p.pos.tn));
+  // Con «nivel» (grupo separado: la pelea es en un mapa) solo entran los de ese mapa, personajes incluidos
+  const pisos = nivel ? new Set([nivel]) : new Set(lista.filter((p) => p.tipo === 'pj' && p.pos?.tn).map((p) => p.pos.tn));
   return lista.filter((p) => {
-    if (p.tipo === 'pj') return true;
+    if (p.tipo === 'pj') return !nivel || !p.pos?.tn || p.pos.tn === nivel;
     if (p.oculto) return false;
     // Los aliados (NPD buenos) entran solo si el DM los suma; los personajes de prueba hacen de jugadores: entran siempre
     if (p.lado !== 'enemigo' && !p.datos?.prueba && !(incluir && incluir.has(p.id))) return false;

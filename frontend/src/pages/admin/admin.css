@@ -537,3 +537,8 @@ a.zz-admin__pedido-header {
 .zz-mesa-tipo.is-tactica { color: #7cc4a0; }
 .zz-taller-mini { justify-self: start; margin-top: .2rem; padding: 0; border: 0; background: none; color: var(--zz-gold, #e8c468); font-size: .75rem; text-decoration: underline; cursor: pointer; }
 .zz-taller-kpis span b.zz-taller-fino { font-size: inherit; font-weight: 600; color: var(--zz-parchment, #ece3ce); }
+
+/* Ingreso al panel: sin permiso y recuperar contraseña */
+.zz-admin-login__nota { margin-top: var(--space-md); font-family: var(--font-mono); font-size: 0.82rem; color: var(--zz-parchment-dim); overflow-wrap: anywhere; }
+.zz-admin-login__nota a { color: var(--zz-gold); }
+.zz-admin-login__acciones { display: flex; gap: var(--space-sm); justify-content: center; flex-wrap: wrap; margin-top: var(--space-md); }

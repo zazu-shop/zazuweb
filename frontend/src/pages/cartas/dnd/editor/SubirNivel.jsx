@@ -7,7 +7,7 @@ import { useEffect, useMemo } from 'react';
 import { buildDeck, masteryCount } from '../reglas/dndCalc';
 import { CLASSES, FEATS, featById, ORIGIN_FEATS, ORIGEN_EN_MEJORA, SPELLS, ABILITIES, FIGHTING_STYLES, TIPOS_ADEPTO } from '../datos/dndData';
 import { antesDe, dotesTomadas, motivoDote, motivoEleccion } from '../reglas/revisar';
-import { LIGA, libroEn } from '../datos/ligaT3';
+import { LIGA, libroEn } from '../datos/liga';
 import SelectorConjuros from './SelectorConjuros';
 
 const PASOS = { clase: 1, caracteristicas: 2, conjuros: 3, equipo: 4 };

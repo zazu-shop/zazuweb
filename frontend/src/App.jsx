@@ -30,6 +30,7 @@ import Cuidados from "./pages/Cuidados";
 import Favoritos from "./pages/Favoritos";
 import CuentaLogin from "./pages/cuenta/CuentaLogin";
 import CuentaPerfil from "./pages/cuenta/CuentaPerfil";
+import CuentaClave from "./pages/cuenta/CuentaClave";
 import AdminLogin from "./pages/admin/AdminLogin";
 import AdminPedidos from "./pages/admin/AdminPedidos";
 import AdminPedidoDetalle from "./pages/admin/AdminPedidoDetalle";
@@ -47,6 +48,9 @@ import CartasTrench from "./pages/cartas/trench/CartasTrench";
 import Planes from "./pages/taller/Planes";
 // Manual del jugador del modo mesa: se abre en su propia ventana y se descarga solo entonces
 const ManualMesa = lazy(() => import("./pages/cartas/mesa/ManualMesa"));
+// Tablero del admin: se descarga solo al abrirlo
+const AdminTablero = lazy(() => import("./pages/admin/AdminTablero"));
+const TemporadaLiga = lazy(() => import("./pages/cartas/dnd/liga/TemporadaLiga"));
 
 export default function App() {
   const location = useLocation();
@@ -79,8 +83,11 @@ export default function App() {
                 <Route path="/sorteos" element={<Sorteos />} />
                 <Route path="/cuidados" element={<Cuidados />} />
                 <Route path="/cuenta/login" element={<CuentaLogin />} />
+                <Route path="/cuenta/clave" element={<CuentaClave />} />
                 <Route path="/cuenta" element={<CuentaPerfil />} />
                 <Route path="/admin/login" element={<AdminLogin />} />
+                <Route path="/admin" element={<Navigate to="/admin/tablero" replace />} />
+                <Route path="/admin/tablero" element={<ProtectedRoute><Suspense fallback={null}><AdminTablero /></Suspense></ProtectedRoute>} />
                 
                 <Route
                   path="/admin/pedidos"
@@ -146,6 +153,7 @@ export default function App() {
                 <Route path="/bitacora/cartas" element={<CartasDnd />} />
                 <Route path="/manual-mesa" element={<Suspense fallback={null}><ManualMesa /></Suspense>} />
                 <Route path="/bitacora/cartas/trench" element={<CartasTrench />} />
+                <Route path="/bitacora/cartas/liga" element={<Suspense fallback={null}><TemporadaLiga /></Suspense>} />
                 <Route path="/bitacora" element={<Navigate to="/bitacora/cartas" replace />} />
                 <Route path="/bitacora/personaje/*" element={<Navigate to="/bitacora/cartas" replace />} />
                 <Route path="/bitacora/cronica/*" element={<Navigate to="/bitacora/cartas" replace />} />
