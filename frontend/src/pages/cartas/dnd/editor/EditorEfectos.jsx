@@ -79,6 +79,7 @@ function Campos({ e, set, conjurosPorNivel }) {
   }
   switch (e.t) {
     case 'car': return (<><Sel label="Característica" value={e.ab} onChange={(ab) => set({ ab })} opciones={ABS} /><Num label="Cuánto" value={e.n} onChange={(n) => set({ n })} /><Num label="Máximo" value={e.max} min={1} max={30} onChange={(max) => set({ max })} /></>);
+    case 'caSinArmadura': return (<><Sel label="Suma también" value={e.ab || 'CAR'} onChange={(ab) => set({ ab })} opciones={ABS.filter((a) => a !== 'DES').map((a) => [a, a])} /><Sel label="Con escudo" value={e.escudo === false ? 'no' : 'si'} onChange={(v) => set({ escudo: v === 'si' })} opciones={[['si', 'Vale con escudo'], ['no', 'Sin escudo']]} /></>);
     case 'ca': return (<><Num label="Cuánto" value={e.n} onChange={(n) => set({ n })} /><Sel label="Cuándo" value={e.cuando} onChange={(cuando) => set({ cuando })} opciones={[['siempre', 'Siempre'], ['armadura', 'Solo con armadura'], ['sinArmadura', 'Solo sin armadura']]} /></>);
     case 'vel': return <Num label="Pies" value={e.n} step={5} onChange={(n) => set({ n })} />;
     case 'velEsp': return (<><Sel label="Tipo" value={e.modo} onChange={(modo) => set({ modo })} opciones={MODOS_VEL} /><label className="zl-check"><input type="checkbox" checked={!!e.igualVelocidad} onChange={(ev) => set({ igualVelocidad: ev.target.checked })} /><span>Igual a tu velocidad</span></label>{!e.igualVelocidad && <Num label="Pies" value={e.n} step={5} min={0} max={200} onChange={(n) => set({ n })} />}</>);

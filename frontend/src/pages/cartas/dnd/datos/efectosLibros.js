@@ -14,7 +14,7 @@ export const EFECTOS_LIBRO = {
   knowledgedomainblessingsofknowledge: [elige('Arcanos', 'Historia', 'Naturaleza', 'Religión'), elige('Historia', 'Arcanos', 'Naturaleza', 'Religión'),
     { t: 'pericia', skill: 'Arcanos', elegir: ['Arcanos', 'Historia', 'Naturaleza', 'Religión'] }, { t: 'pericia', skill: 'Historia', elegir: ['Historia', 'Arcanos', 'Naturaleza', 'Religión'] }],
   banneretknightlyenvoy: [elige('Perspicacia', 'Intimidación', 'Interpretación', 'Persuasión')],
-  oathofthenoblegeniesgeniessplendor: [elige('Acrobacias', 'Intimidación', 'Interpretación', 'Persuasión')],
+  oathofthenoblegeniesgeniessplendor: [{ t: 'caSinArmadura', ab: 'CAR', escudo: true }, elige('Acrobacias', 'Intimidación', 'Interpretación', 'Persuasión')],
   arcanearcherarcanearcherlore: [fija('Arcanos'), fija('Naturaleza')],
   enchanterenchantingconversationalist: [elige('Engaño', 'Intimidación', 'Persuasión')],
   // ---------- Especies (EFA, RHW y WoW)

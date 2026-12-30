@@ -391,6 +391,13 @@ export function derive(ch) {
     if (sinArmadura === 'barbaro') ac = Math.max(ac, 10 + m.DES + m.CON);
     if (sinArmadura === 'monje' && !ch.shield) ac = Math.max(ac, 10 + m.DES + m.SAB);
     if (sinArmadura === 'hechicero') ac = Math.max(ac, 10 + m.DES + m.CAR);
+    // Rasgos con su propia defensa sin armadura (Esplendor del genio: 10 + DES + CAR, con escudo). Son otra forma de
+    // calcular la CA base: no se suman a las de arriba, vale la mayor
+    deTipo(efectos, 'caSinArmadura').forEach((x) => {
+      if (x.e.escudo === false && ch.shield) return;
+      const ab = ['FUE', 'CON', 'INT', 'SAB', 'CAR'].includes(x.e.ab) ? x.e.ab : 'CAR';
+      ac = Math.max(ac, 10 + m.DES + m[ab]);
+    });
     // Túnica del archimago: sin armadura, tu CA base es 15 + DES (no se suma a otras CA base: vale la mayor)
     efObj.caBase.forEach(([, base]) => { ac = Math.max(ac, base + m.DES); });
   }

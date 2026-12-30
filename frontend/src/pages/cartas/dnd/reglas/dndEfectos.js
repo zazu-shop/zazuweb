@@ -16,6 +16,8 @@ export const MODOS_VEL = [['trepar', 'Trepar'], ['volar', 'Volar'], ['nadar', 'N
 export const TIPOS_EFECTO = [
   { t: 'car', nombre: 'Sube una característica', base: { ab: 'INT', n: 1, max: 20 } },
   { t: 'ca', nombre: 'Suma a la CA', base: { n: 1, cuando: 'siempre' } },
+  // Defensa sin armadura propia: CA base 10 + DES + otra característica (como el bárbaro o el Esplendor del genio)
+  { t: 'caSinArmadura', nombre: 'CA sin armadura (10 + DES + otra)', base: { ab: 'CAR', escudo: true } },
   { t: 'vel', nombre: 'Suma a la velocidad', base: { n: 5 } },
   { t: 'velEsp', nombre: 'Velocidad de trepar, volar o nadar', base: { modo: 'trepar', n: 30, igualVelocidad: true } },
   { t: 'init', nombre: 'Suma a la iniciativa', base: { n: 0, prof: true } },
@@ -121,6 +123,7 @@ function textoBase(e) {
   switch (e?.t) {
     case 'car': return `${signo(num(e.n, 1))} ${e.ab}${num(e.max, 20) !== 20 ? ` (máx. ${num(e.max, 20)})` : ''}`;
     case 'ca': return `${signo(num(e.n, 1))} CA${e.cuando === 'armadura' ? ' con armadura' : e.cuando === 'sinArmadura' ? ' sin armadura' : ''}`;
+    case 'caSinArmadura': return `Sin armadura: CA 10 + DES + ${e.ab || 'CAR'}${e.escudo === false ? ' (sin escudo)' : ''}`;
     case 'vel': return `${signo(num(e.n))} pies de velocidad`;
     case 'velEsp': return `Velocidad de ${(MODOS_VEL.find((x) => x[0] === e.modo)?.[1] || e.modo).toLowerCase()} ${e.igualVelocidad ? 'igual a tu velocidad' : `${num(e.n)} pies`}`;
     case 'init': return `Iniciativa${num(e.n) ? ` ${signo(num(e.n))}` : ''}${e.prof ? ' + competencia' : ''}`;
