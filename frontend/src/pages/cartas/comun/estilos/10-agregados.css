@@ -1155,3 +1155,22 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zm-historia-linea b { color: var(--gold-2, #e8c468); }
 .zm-historia-texto { margin-top: 8px; max-height: 50vh; overflow-y: auto; font-size: 15px; line-height: 1.6; }
 .zm-historia-texto p { margin: 0 0 8px; white-space: pre-line; }
+
+/* Diario del personaje (modo mazo › Equipo › Diario) */
+.zm-diario { display: grid; gap: 14px; }
+.zm-diario h4 { margin: 0; font: 700 15px 'Cinzel', serif; color: var(--gold-2, #e8c468); }
+.zm-diario p { margin: 6px 0 0; font-size: 15px; line-height: 1.55; }
+.zm-diario p b { color: var(--gold-2, #e8c468); }
+.zm-diario-parrafo { white-space: pre-line; }
+.zm-diario-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.zm-diario-cab > span { display: inline-flex; gap: 10px; }
+.zm-diario-link { padding: 4px 0; border: 0; background: none; color: #a5d8ff; font: 600 12px 'JetBrains Mono', monospace; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.zm-diario-link.is-peligro { color: #f87171; }
+.zm-diario-historia .zhis { margin-top: 8px; }
+.zm-diario-nueva { display: grid; gap: 6px; margin-top: 8px; }
+.zm-diario-nueva textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border: 1px solid rgba(233, 223, 198, .22); border-radius: 8px; background: rgba(0, 0, 0, .25); color: var(--parch, #ece3ce); font: 16px/1.5 'EB Garamond', Georgia, serif; }
+.zm-diario-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.zm-diario-pie small { font: 11px 'JetBrains Mono', monospace; color: #b9ae98; }
+.zm-diario-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.zm-diario-lista li { padding: 10px 12px; border: 1px solid rgba(233, 223, 198, .14); border-radius: 10px; background: rgba(0, 0, 0, .2); }
+.zm-diario-lista time { font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: #b9ae98; }

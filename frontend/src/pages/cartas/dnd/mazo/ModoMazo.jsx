@@ -45,6 +45,7 @@ import IconoPixel from '../../comun/componentes/IconoPixel';
 
 import { baulVacio, nivelPorXp, XP_NIVEL, completarSintonias } from '../reglas/baul';
 import { sumarAlBaul, textoBotin, comprarEnBaul, venderDeBaul } from '../../mesa/botin';
+import Diario from './Diario';
 
 // En la mesa, cada bloque del personaje tiene su ícono en la barra derecha (como el panel lateral de Chrome)
 // Retrato del personaje en pixel art de colores (su imagen, en bloques); mientras se calcula, la imagen tal cual
@@ -64,7 +65,7 @@ const PESTANAS_MESA = [
   { k: 'libro', t: 'Libro de hechizos', ids: ['libro'], d: 'M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0zM12 5.5V19' },
   { k: 'conjuros', t: 'Arcanos y recursos', ids: ['usos', 'saber'], d: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z' },
   { k: 'utilidades', t: 'Utilidades', ids: ['utilidades'], d: 'M14 6a4 4 0 0 0-5.3 5.3L3 17l4 4 5.7-5.7A4 4 0 0 0 18 10l-2.5 2.5-3-3z' },
-  { k: 'baul', t: 'Mochila y baúl', ids: ['mochila', 'baul'], d: 'M4 9h16v10H4zM4 9l2-4h12l2 4M10 13h4' },
+  { k: 'baul', t: 'Mochila, baúl y diario', ids: ['mochila', 'baul', 'diario'], d: 'M4 9h16v10H4zM4 9l2-4h12l2 4M10 13h4' },
 ];
 
 // Las pestañas se agrupan en cuatro secciones, como el menú de un RPG: el riel muestra la sección y, al abrirla,
@@ -185,7 +186,7 @@ function TrucoLinaje({ t, onCambio }) {
   );
 }
 
-export default function ModoMazo({ liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, onVenderEquipo = null, mochila = null, aMochila = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
+export default function ModoMazo({ diario = [], onDiario = null, liga = null, cards, artFor, completaFor = () => null, startKey, onClose, title, charId, stats, preparar, onPreparar, trucoLinaje = null, onTrucoLinaje = null, maestrias = null, onMaestria = null, baul = null, onBaul = null, onVenderEquipo = null, mochila = null, aMochila = null, onSubirNivel = null, nube = null, contenedor = null, enMesa = false, cartasAparte = false, contenedorCartas = null, contenedorGrande = null }) {
   const [view, setView] = useState(startKey ? 'cards' : 'home');
   // Escritorio ancho (fuera de la mesa): el personaje a un lado y las cartas al otro, en la misma vista
   const [anchoVent, setAnchoVent] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 0));
@@ -1454,11 +1455,16 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   useLayoutEffect(() => {
     if (view === 'home' && homeRef.current && homeScroll.current) homeRef.current.scrollTop = homeScroll.current;
   }, [view]);
+  // Equipo: Mochila, Baúl y Diario (pestañas; en la mesa con las cartas aparte van una debajo de otra)
+  const pestanasEq = [mochila && ['mochila', 'Mochila'], onBaul && ['baul', 'Baúl'], onDiario && ['diario', 'Diario']].filter(Boolean);
+  const verEq = pestanasEq.some(([k]) => k === equipoVer) ? equipoVer : pestanasEq[0]?.[0];
   const seccionesEquipo = (
     <>
-      {mochila && (partido || !onBaul || equipoVer === 'mochila') && <SeccionMesa activo={enMesa} id="mochila" titulo="Mochila">{mochila && cloneElement(mochila, { abiertoInicial: !partido })}</SeccionMesa>}
+      {mochila && (partido || verEq === 'mochila') && <SeccionMesa activo={enMesa} id="mochila" titulo="Mochila">{mochila && cloneElement(mochila, { abiertoInicial: !partido })}</SeccionMesa>}
 
-      {(partido || !mochila || equipoVer === 'baul') && <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
+      {onDiario && (partido || verEq === 'diario') && <SeccionMesa activo={enMesa} id="diario" titulo="Diario"><Diario nombre={title} historia={stats?.historia} diario={diario} onCambio={onDiario} /></SeccionMesa>}
+
+      {(partido || verEq === 'baul') && <SeccionMesa activo={enMesa} id="baul" titulo="Baúl">
       {onBaul && <Baul baul={baul} nivel={stats?.nivel || 1} claseId={stats?.claseId || ''} puedeSubir={stats?.puedeSubir !== false} onCambio={onBaul} onSubirNivel={onSubirNivel} onAMochila={aMochila} abiertoInicial={!partido}
         liga={!!liga} maxSint={maxSint} armas={cards.filter((c) => c.kind === 'weapon').map((c) => ({ id: c.key.replace(/^wpn_/, ''), name: c.name }))} quien={{ clases: Object.keys(stats?.nivelesClase || {}), lanzador: !!stats?.caster, especie: stats?.especie || '', sinComp: stats?.objetosSinComp || [] }} />}
       </SeccionMesa>}
@@ -1909,18 +1915,6 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           </details>
         );
       })()}
-      {/* Su historia (lo que el jugador escribió en el editor): plegada, para leerla o contarla en la mesa */}
-      {(stats?.historia?.texto || stats?.historia?.apariencia || stats?.historia?.personalidad) && (
-        <details className="zm-panel zm-util zm-historia">
-          <summary>
-            <span><span className="eyebrow">Su historia</span><small>{[stats.historia.apariencia && 'apariencia', stats.historia.personalidad && 'personalidad', stats.historia.texto && 'de dónde viene'].filter(Boolean).join(' · ')}</small></span>
-            <span className="zm-util-flecha" aria-hidden="true">▾</span>
-          </summary>
-          {stats.historia.apariencia && <p className="zm-historia-linea"><b>Apariencia.</b> {stats.historia.apariencia}</p>}
-          {stats.historia.personalidad && <p className="zm-historia-linea"><b>Personalidad.</b> {stats.historia.personalidad}</p>}
-          {stats.historia.texto && <div className="zm-historia-texto">{String(stats.historia.texto).split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div>}
-        </details>
-      )}
       </SeccionMesa>
 
       {partido && seccionesEquipo}
@@ -2774,10 +2768,9 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           const vMundo = <div className="zm-home zm-mundo"><Mundo enMesa={enMesa} liga={liga} claseId={stats?.claseId || ''} /></div>;
           const vEquipo = (
             <div className="zm-home zm-equipo">
-            {mochila && onBaul && (
-              <div className="zm-equipo-sel" role="tablist" aria-label="Mochila o baúl">
-                <button role="tab" aria-selected={equipoVer === 'mochila'} className={equipoVer === 'mochila' ? 'is-on' : ''} onClick={() => setEquipoVer('mochila')}>Mochila</button>
-                <button role="tab" aria-selected={equipoVer === 'baul'} className={equipoVer === 'baul' ? 'is-on' : ''} onClick={() => setEquipoVer('baul')}>Baúl</button>
+            {pestanasEq.length > 1 && (
+              <div className="zm-equipo-sel" role="tablist" aria-label="Mochila, baúl o diario" style={{ gridTemplateColumns: `repeat(${pestanasEq.length}, 1fr)` }}>
+                {pestanasEq.map(([k, t]) => <button key={k} role="tab" aria-selected={verEq === k} className={verEq === k ? 'is-on' : ''} onClick={() => setEquipoVer(k)}>{t}</button>)}
               </div>
             )}
             {seccionesEquipo}
@@ -2884,7 +2877,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 5l-3 4 3 4 3-4z" /></svg>
           Cartas
         </button>
-        {(mochila || onBaul) && (
+        {(mochila || onBaul || onDiario) && (
           <button className={view === 'equipo' ? 'is-on' : ''} onClick={() => setView('equipo')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6V5a4 4 0 0 1 8 0v1h1a3 3 0 0 1 3 3v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a3 3 0 0 1 3-3zm2 0h4V5a2 2 0 0 0-4 0zm-2 7v4h8v-4z" /></svg>
             Equipo

@@ -545,6 +545,7 @@ export function derive(ch) {
     dotes: contar('habil') * 3 + contar('experto-habilidades'),
   };
   skillBudget.total = skillBudget.clase + skillBudget.especie + skillBudget.dotes;
+  skillBudget.mc = extrasMc.reduce((t, x) => t + (MC_HABILIDADES[x.classId] || 0), 0); // (ya dentro de «clase»): las de otras clases
   const lp = nv('picaro'), lb = nv('bardo'), le = nv('explorador');
   const expertiseBudget = (lp ? (lp >= 6 ? 4 : 2) : 0)
     + (lb >= 9 ? 4 : lb >= 2 ? 2 : 0)

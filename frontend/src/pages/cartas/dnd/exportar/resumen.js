@@ -150,6 +150,11 @@ export function resumenTexto(ch) {
     if (historia.personalidad) L.push(`Personalidad: ${historia.personalidad}`);
     if (historia.texto) { if (historia.apariencia || historia.personalidad) L.push(''); L.push(historia.texto); }
   }
+  const diario = (Array.isArray(ch.diario) ? ch.diario : []).filter((e) => e?.texto);
+  if (diario.length) {
+    titulo('Diario');
+    diario.forEach((e) => { const f = new Date(e.fecha); L.push(`— ${Number.isNaN(f.getTime()) ? '' : f.toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })}`); L.push(String(e.texto).trim()); L.push(''); });
+  }
 
   return L.join('\n') + '\n';
 }

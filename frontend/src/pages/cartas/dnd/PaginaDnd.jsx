@@ -538,6 +538,18 @@ export default function CartasDnd() {
     if (ch.armorId && ch.armorId !== 'ninguna' && ar && (igual(ar.name) || /armadura|armor/.test(q))) { equipoEnMesa({ armorId: 'ninguna', baul }); return ar.name; }
     return '';
   };
+  // Diario desde el modo mazo (su historia y las entradas de cada partida): se guarda como el baúl, aunque esté bloqueado
+  const diarioTimer = useRef(null);
+  const diarioEnMesa = (patch) => {
+    const yaGuardado = userId && ch.cloudId && !ch.dirty;
+    setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, ...patch, dirty: yaGuardado ? c.dirty : true } : c)) }));
+    if (!yaGuardado) return;
+    clearTimeout(diarioTimer.current);
+    const pj = { ...ch, ...patch, isExample: false };
+    diarioTimer.current = setTimeout(() => {
+      guardarMazo(pj, userId).catch((err) => setNotice('No se pudo guardar el diario: ' + err.message));
+    }, 1200);
+  };
   const baulEnMesa = (baul) => {
     const yaGuardado = userId && ch.cloudId && !ch.dirty;
     setStore((s) => ({ ...s, characters: s.characters.map((c) => (c.id === ch.id ? { ...c, baul, dirty: yaGuardado ? c.dirty : true } : c)) }));
@@ -1545,14 +1557,16 @@ export default function CartasDnd() {
                   // Habilidades de la clase: aquí, junto a la clase (en el paso 3 está la lista completa con los bonos)
                   const bgSk = d.bgInfo.skills;
                   const deClase = ch.skills.filter((x) => d.clSkills.list.includes(x) && !bgSk.includes(x));
-                  const n = d.clSkills.n;
+                  // Las de la clase más las que suman sus rasgos (Colegio del Conocimiento +3, Bárbaro 3 +1…): todas salen de aquí
+                  const n = Math.max(d.clSkills.n, (d.skillBudget?.clase || 0) - (d.skillBudget?.mc || 0));
+                  const extraClase = n - d.clSkills.n;
                   // Hábil (humano), el elfo y dotes como Hábil dan habilidades a elegir: pueden salir de esta misma lista
                   const libresHab = (d.skillBudget?.especie || 0) + (d.skillBudget?.dotes || 0);
                   return (
                     <div className="zc-box">
                       <h4>Habilidades de {d.cl.name}</h4>
                       <p className={`zc-hint ${deClase.length < n ? 'zb-aviso' : ''}`}>
-                        Elige <b>{n}</b> de su lista: llevas <b className={deClase.length > n + libresHab ? 'zc-warn' : ''}>{Math.min(deClase.length, n)} de {n}</b>.
+                        Elige <b>{n}</b> de su lista{extraClase ? ` (${d.clSkills.n} de la clase y ${extraClase} de ${d.sub?.id === 'conocimiento' ? 'Competencias Adicionales del Colegio del Conocimiento' : 'tus rasgos de clase'})` : ''}: llevas <b className={deClase.length > n + libresHab ? 'zc-warn' : ''}>{Math.min(deClase.length, n)} de {n}</b>.
                         {deClase.length > n && deClase.length <= n + libresHab ? ` ${deClase.length - n === 1 ? 'La otra marcada cuenta' : `Las ${deClase.length - n} de más cuentan`} como la${deClase.length - n === 1 ? '' : 's'} de tu especie o tus dotes.` : ''}
                         {bgSk.length ? ` Las de tu trasfondo (${bgSk.join(' y ')}) ya las tienes: elige otras.` : ''}
                       </p>
@@ -1563,7 +1577,7 @@ export default function CartasDnd() {
                           return (
                             <button key={name} type="button" className={`zlb-chip ${on ? 'is-on' : ''}`} aria-pressed={on} disabled={delTrasfondo}
                               title={delTrasfondo ? 'Ya la tienes por tu trasfondo' : ''}
-                              onClick={() => { if (!on && deClase.length >= n) return; toggleIn('skills', name); }}>
+                              onClick={() => { if (!on && deClase.length >= n + libresHab) return; toggleIn('skills', name); }}>
                               {name}{delTrasfondo ? ' · trasfondo' : ''}
                             </button>
                           );
@@ -2916,6 +2930,8 @@ export default function CartasDnd() {
               onTrucoLinaje={(id) => cambiarEnMesa({ lineageCantrip: id })}
               baul={ch.baul || null}
               onBaul={baulEnMesa}
+              diario={ch.diario || []}
+              onDiario={diarioEnMesa}
               onVenderEquipo={venderEquipo}
               mochila={<Mochila ch={ch} d={d} onCambio={equipoEnMesa} />}
               aMochila={(o) => {
