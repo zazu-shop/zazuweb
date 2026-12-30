@@ -346,3 +346,37 @@ h4 .zxo-abrir { margin-left: 8px; font: italic 500 14px 'Cormorant Garamond', se
 .zl-otra-temporada { margin: 4px 0 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(240, 163, 94, .55); background: rgba(240, 163, 94, .08); display: grid; gap: 8px; }
 .zl-otra-temporada p { margin: 0; font-size: 13px; }
 .zl-otra-temporada .zc-btn { justify-self: start; }
+/* «¿Qué hace?» de cada truco y conjuro en el editor: un «?» en la esquina del botón (no cambia su tamaño) */
+.zc-tag-qh { position: relative; display: inline-flex; max-width: 100%; }
+.zc-tag-qh > .zc-tag-spell { padding-right: 30px; }
+.zc-qh-boton { position: absolute; top: 50%; right: 5px; transform: translateY(-50%); width: 22px; height: 22px; padding: 0; border: 1px solid rgba(232, 196, 104, .55); border-radius: 50%; background: rgba(12, 8, 18, .85); color: #e8c468; font: 700 12px/1 'Cinzel', serif; cursor: pointer; }
+.zc-qh-boton:hover, .zc-qh-boton:focus-visible { background: #e8c468; color: #15101c; }
+@media (max-width: 900px) {
+  .zc-spell-group .zc-tags > .zc-tag-qh { display: flex; width: 100%; }
+  .zc-tag-qh > .zc-tag-spell { flex: 1; }
+  .zc-qh-boton { width: 28px; height: 28px; font-size: 14px; }
+  .zc-tag-qh > .zc-tag-spell { padding-right: 38px; }
+}
+/* La ficha: ventana flotante; en el celular sube desde abajo */
+.zc-qh-velo { position: fixed; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 14px; background: rgba(5, 3, 8, .7); backdrop-filter: blur(2px); }
+/* Si se abre fuera de la página de cartas (body), lleva los colores base del editor */
+body > .zc-qh-velo { --void: #0B0710; --void-2: #15101c; --gold: #C9A227; --gold-2: #E8C468; --purple: #4B2170; --purple-2: #7C4DBE; --parch: #ECE3CE; }
+.zc-qh { width: min(520px, 100%); max-height: calc(100vh - 28px); overflow-y: auto; border: 1px solid var(--gold, #c9a227); border-radius: 14px; background: var(--void-2, #15101c); color: #ece3cc; box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
+.zc-qh-cab { display: flex; justify-content: space-between; gap: 10px; padding: 14px 16px 8px; }
+.zc-qh-eyebrow { margin: 0; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: #b9ae98; }
+.zc-qh-cab h3 { margin: 2px 0 0; font: 700 21px 'Cinzel', serif; color: var(--gold-2, #e8c468); }
+.zc-qh-en { font-style: italic; color: #b9ae98; }
+.zc-qh-x { flex: none; width: 34px; height: 34px; border: 1px solid rgba(233, 223, 198, .25); border-radius: 8px; background: transparent; color: #ece3cc; font-size: 20px; line-height: 1; cursor: pointer; }
+.zc-qh-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0 16px; }
+.zc-qh-datos div { padding: 6px 8px; border: 1px solid rgba(233, 223, 198, .12); border-radius: 8px; }
+.zc-qh-datos dt { font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #b9ae98; }
+.zc-qh-datos dd { margin: 2px 0 0; font-size: 14px; }
+.zc-qh-texto { padding: 12px 16px; font-size: 16px; line-height: 1.55; }
+.zc-qh-texto b { color: #fde68a; }
+.zc-qh-pie { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 0 16px 14px; }
+.zc-qh-nota { margin: 0 auto 0 0; font-size: 13px; color: #b9ae98; }
+@media (max-width: 560px) {
+  .zc-qh-velo { place-items: end stretch; padding: 0; }
+  .zc-qh { width: 100%; max-height: 82vh; border-radius: 16px 16px 0 0; border-bottom: 0; }
+  .zc-qh-pie .zc-btn { flex: 1; justify-content: center; }
+}

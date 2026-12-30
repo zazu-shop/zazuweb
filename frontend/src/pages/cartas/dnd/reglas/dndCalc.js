@@ -885,6 +885,20 @@ export function cuandoReaccion(c) {
   const m = t.match(/(?:^|[.:]\s)((?:cuando|al recibir|al ser|si (?:tú|un|una|alguien|el|la))[^.:;]*?)(?=[,:;.]|$)/i);
   return m ? m[1].charAt(0).toLowerCase() + m[1].slice(1) : '';
 }
+/** «Qué hace» un conjuro, para el editor y el asistente de subir de nivel (sin abrir la carta): tiempo, alcance,
+ *  duración, componentes y el texto con los números del personaje (CD, dados de truco…) ya puestos */
+export function fichaConjuro(s, d = null) {
+  if (!s) return null;
+  const dur = String(s.d ?? s.dur ?? '').trim();
+  const comp = SPELL_COMPONENTS[s.id] || (s.c ? { c: s.c, m: s.m } : null);
+  const tiempo = { '1A': 'Acción', BA: 'Acción Adicional', '1R': 'Reacción' }[s.t || '1A'] || s.t;
+  return {
+    nombre: s.name, en: s.en || '', nivel: s.lvl || 0, nivelTexto: s.lvl ? `Nivel ${s.lvl}` : 'Truco', escuela: s.school || '',
+    tiempo, alcance: s.r || '', duracion: dur, ritual: !!s.ritual, conc: !!s.conc || /conc/i.test(dur),
+    componentes: comp ? `${comp.c}${comp.m ? ` (${comp.m})` : ''}` : '',
+    texto: d ? fill(s.desc || '', d) : String(s.desc || '').replace(/\{[^}]+\}/g, '…'),
+  };
+}
 function spellReq(s) {
   const parts = [];
   // Aunque sea gratis o a voluntad, lanzarlo sigue gastando tu Acción Adicional o tu Reacción

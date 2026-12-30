@@ -9,6 +9,7 @@ import { CLASSES, FEATS, featById, ORIGIN_FEATS, ORIGEN_EN_MEJORA, SPELLS, ABILI
 import { antesDe, dotesTomadas, motivoDote, motivoEleccion } from '../reglas/revisar';
 import { LIGA, libroEn } from '../datos/liga';
 import SelectorConjuros from './SelectorConjuros';
+import { ConQueHace } from './QueHaceConjuro';
 
 const PASOS = { clase: 1, caracteristicas: 2, conjuros: 3, equipo: 4 };
 const plano = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -200,9 +201,11 @@ function ElegirConjuros({ ch, db, trucos, update }) {
           return { texto: `${n}/${Math.max(0, tope - (elegidos - n))}`, pasado: elegidos > tope };
         }}
         renderItem={(sp) => (
-          <button key={sp.id} className={`zc-tag zc-tag-spell ${(ch.spells || []).includes(sp.id) ? 'is-on' : ''}`} onClick={() => toggle(sp.id)} title={sp.en || ''}>
-            {sp.name}{sp.ritual ? ' ®' : ''}<small className="zc-en">{sp.en}</small>
-          </button>
+          <ConQueHace key={sp.id} conjuro={sp} d={db} elegido={(ch.spells || []).includes(sp.id)} onElegir={() => toggle(sp.id)}>
+            <button className={`zc-tag zc-tag-spell ${(ch.spells || []).includes(sp.id) ? 'is-on' : ''}`} onClick={() => toggle(sp.id)} title={sp.en || ''}>
+              {sp.name}{sp.ritual ? ' ®' : ''}<small className="zc-en">{sp.en}</small>
+            </button>
+          </ConQueHace>
         )} />
     </div>
   );

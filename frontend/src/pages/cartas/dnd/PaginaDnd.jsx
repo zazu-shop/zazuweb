@@ -15,6 +15,7 @@ import { SelectorUsos } from './editor/EditorRasgos';
 import PanelLibros from './editor/PanelLibros';
 import Mochila from './mazo/Mochila';
 import SelectorConjuros from './editor/SelectorConjuros';
+import { ConQueHace } from './editor/QueHaceConjuro';
 import { cargaDe, noCabe, itemDelBaul } from './reglas/mochila';
 import Biblioteca, { LibrosCtx, useListaClub } from './biblioteca/BibliotecaDnd';
 import { TIPO_CLASE, TIPO_ESPECIE, tipoSubclase } from './reglas/bibliotecaTipos';
@@ -2162,11 +2163,15 @@ export default function CartasDnd() {
                     }}
                     renderItem={(s) => (
                           grantedIds.has(s.id) ? (
-                            <span key={s.id} className="zc-tag zc-tag-spell is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦<small className="zc-en">{s.en}</small></span>
+                            <ConQueHace key={s.id} conjuro={s} d={d} bloqueado={`Te lo da ${grantedIds.get(s.id)}: ya está en tu mazo.`}>
+                            <span className="zc-tag zc-tag-spell is-on is-locked" title={`Otorgado por ${grantedIds.get(s.id)}`}>{s.name} ✦<small className="zc-en">{s.en}</small></span>
+                            </ConQueHace>
                           ) : (
-                            <button key={s.id} className={`zc-tag zc-tag-spell ${ch.spells.includes(s.id) ? 'is-on' : ''} ${ch.spells.includes(s.id) && s.lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id) ? 'is-unprep' : ''}`} onClick={() => toggleIn('spells', s.id)} title={`${s.school}${s.en ? ' · ' + s.en : ''}`}>
+                            <ConQueHace key={s.id} conjuro={s} d={d} elegido={ch.spells.includes(s.id)} onElegir={() => toggleIn('spells', s.id)}>
+                            <button className={`zc-tag zc-tag-spell ${ch.spells.includes(s.id) ? 'is-on' : ''} ${ch.spells.includes(s.id) && s.lvl > 0 && d.preparaEnDL && !d.preparados.has(s.id) ? 'is-unprep' : ''}`} onClick={() => toggleIn('spells', s.id)} title={`${s.school}${s.en ? ' · ' + s.en : ''}`}>
                               {s.name}{s.ritual ? ' ®' : ''}{d.conjurosCuenta?.sabio?.ids?.includes(s.id) && <b className="zc-sabio" title={`Gratis por el Sabio de la ${d.conjurosCuenta.sabio.escuela}: no cuenta en el límite del libro`}>gratis</b>}<small className="zc-en">{s.en}</small>
                             </button>
+                            </ConQueHace>
                           )
                         )} />
                 </div>
