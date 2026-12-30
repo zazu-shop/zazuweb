@@ -1125,3 +1125,33 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zm-fijo b.is-mod { color: var(--gold-2, #e8c468); }
 .zm-fijo em { font-style: normal; color: #7dd3fc; }
 @media (prefers-reduced-motion: reduce) { .zm-fijo { transition: none; } }
+
+/* Salvaguarda Arcana (Abjurador): mientras la guarda tiene PG, el bloque de vida se vuelve un aura arcana (mismo alto) */
+.zm-hp.is-aura { border-color: rgba(125, 211, 252, .55); box-shadow: inset 0 0 0 1px rgba(167, 139, 250, .25), 0 0 22px rgba(125, 211, 252, .18); background: radial-gradient(120% 90% at 50% 0%, rgba(125, 211, 252, .12), transparent 70%), rgba(14, 10, 24, .92); }
+.zm-hp.is-aura .eyebrow { color: #a5d8ff; }
+.zm-hp.is-aura .zm-hp-num b { color: #e0f2ff; text-shadow: 0 0 18px rgba(125, 211, 252, .55); }
+.zm-hp.is-aura .zm-hp-num em { color: #c4b5fd; font-size: 12px; text-align: center; }
+.zm-hp.is-aura .zm-hp-bar i { background: linear-gradient(90deg, #4c1d95, #7c3aed 50%, #7dd3fc); }
+.zm-guarda-mas, .zm-guarda-chip { padding: 0 6px; border: 1px solid rgba(125, 211, 252, .5); border-radius: 999px; background: transparent; color: #a5d8ff; font: 600 11px/18px 'JetBrains Mono', monospace; cursor: pointer; }
+.zm-guarda-mas:hover, .zm-guarda-chip:hover, .zm-guarda-mas:focus-visible, .zm-guarda-chip:focus-visible { background: rgba(125, 211, 252, .15); }
+.zm-guarda-recargar { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.zm-guarda-recargar button { min-height: 26px; padding: 0 8px; border: 1px solid rgba(125, 211, 252, .5); border-radius: 6px; background: rgba(76, 29, 149, .35); color: #e0f2ff; font: 600 11px 'JetBrains Mono', monospace; cursor: pointer; }
+.zm-guarda-recargar small { font: 11px 'JetBrains Mono', monospace; color: #b9ae98; }
+.zm-fijo .zm-fijo-guarda b { color: #a5d8ff; }
+
+/* Mis personajes: ocultos */
+.zmp-ocultos-nota { margin: 0 0 10px; }
+
+/* Historia del personaje: editor (paso Resumen) y modo mazo («Su historia») */
+.zhis { display: grid; gap: 10px; margin-top: 14px; }
+.zhis h4 { margin: 0; }
+.zhis .zc-hint { margin: 0; }
+.zhis-campo { display: grid; gap: 4px; }
+.zhis-campo > span { display: flex; justify-content: space-between; gap: 8px; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-2, #e8c468); }
+.zhis-campo > span small { font-weight: 400; letter-spacing: 0; text-transform: none; color: #b9ae98; }
+.zhis-campo textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border: 1px solid rgba(233, 223, 198, .22); border-radius: 8px; background: rgba(0, 0, 0, .25); color: var(--parch, #ece3ce); font: 16px/1.5 'EB Garamond', Georgia, serif; }
+.zhis-campo textarea:focus-visible { outline: 2px solid var(--gold, #c9a227); outline-offset: 1px; }
+.zm-historia-linea { margin: 6px 0 0; font-size: 15px; line-height: 1.5; }
+.zm-historia-linea b { color: var(--gold-2, #e8c468); }
+.zm-historia-texto { margin-top: 8px; max-height: 50vh; overflow-y: auto; font-size: 15px; line-height: 1.6; }
+.zm-historia-texto p { margin: 0 0 8px; white-space: pre-line; }

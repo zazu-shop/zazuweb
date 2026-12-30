@@ -16,6 +16,7 @@ import PanelLibros from './editor/PanelLibros';
 import Mochila from './mazo/Mochila';
 import SelectorConjuros from './editor/SelectorConjuros';
 import { ConQueHace } from './editor/QueHaceConjuro';
+import HistoriaPersonaje from './editor/HistoriaPersonaje';
 import { cargaDe, noCabe, itemDelBaul } from './reglas/mochila';
 import Biblioteca, { LibrosCtx, useListaClub } from './biblioteca/BibliotecaDnd';
 import { TIPO_CLASE, TIPO_ESPECIE, tipoSubclase } from './reglas/bibliotecaTipos';
@@ -835,6 +836,16 @@ export default function CartasDnd() {
     setStore((s) => ({ ...s, characters: s.characters.map((x) => (x.id === c.id ? conId : x)), currentId: s.currentId === c.id ? conId.id : s.currentId }));
     return conId;
   };
+  // Ocultar o volver a mostrar un personaje en «Mis personajes» (no se borra nada). Si ya está guardado en la cuenta, la
+  // marca se guarda sola para que se vea igual en otros dispositivos; los prestados y los que tienen cambios sin guardar
+  // la guardan con el siguiente «Guardar»
+  const ocultarPersonaje = (c, oculto) => {
+    const marca = oculto ? { oculto: true, ocultoEn: new Date().toISOString() } : { oculto: false, ocultoEn: null };
+    setStore((s) => ({ ...s, characters: s.characters.map((x) => (x.id === c.id ? { ...x, ...marca } : x)) }));
+    if (userId && c.cloudId && !c.dirty && !c.prestamo) {
+      guardarMazo({ ...c, ...marca, isExample: false }, userId).catch((err) => setNotice('No se pudo guardar en tu cuenta que está oculto: ' + err.message));
+    }
+  };
   const reemplazaPropia = async (actual, nuevoId, que) => !actual?.name || actual.bib?.id === nuevoId || !((actual.rasgos || []).length)
     || preguntar(`Tu ${que} propia «${actual.name}» se reemplaza. ¿Seguir?`);
   const usarClaseClub = async (x) => {
@@ -1005,11 +1016,11 @@ export default function CartasDnd() {
             <select value={ch.id} aria-label="Personaje" onChange={(e) => { cambiarA(e.target.value); setStep(0); }}>
               {store.characters.some((c) => c.cloudId) && (
                 <optgroup label="En tu cuenta">
-                  {store.characters.filter((c) => c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
+                  {store.characters.filter((c) => c.cloudId && (!c.oculto || c.id === ch.id)).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
                 </optgroup>
               )}
               <optgroup label="Solo en este navegador">
-                {store.characters.filter((c) => !c.cloudId).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
+                {store.characters.filter((c) => !c.cloudId && (!c.oculto || c.id === ch.id)).map((c) => <option key={c.id} value={c.id}>{etiqueta(c)}</option>)}
               </optgroup>
             </select>
             <button className="zc-btn zc-btn-ghost zc-btn-icon" onClick={createCharacter} title="Nuevo personaje" aria-label="Nuevo personaje">+</button>
@@ -1123,6 +1134,7 @@ export default function CartasDnd() {
           onResumen={(pj) => exportarResumen(pj)}
           onImprimir={(id) => { cambiarA(id); setInicio(false); irAImprimir(); }}
           onEliminar={(pj) => borrarPersonaje(pj)}
+          onOcultar={ocultarPersonaje}
           onPasarAlOriginal={pasarAlOriginal}
           esAdmin={!!esAdmin}
           onRecargar={() => setRecargarNube((n) => n + 1)}
@@ -2458,6 +2470,7 @@ export default function CartasDnd() {
               );
             })()}
 
+            {step === 5 && !faltaEsp && !faltaClase && <HistoriaPersonaje historia={ch.historia} nombre={ch.name} onCambiar={(h) => update({ historia: h })} />}
             {step === 6 && !faltaEsp && !faltaClase && (
               <>
                 <div className="zc-box">
@@ -2925,6 +2938,10 @@ export default function CartasDnd() {
                 // Dados de golpe por tamaño (multiclase: se juntan los del mismo dado)
                 dadosGolpe: Object.values((d.multi ? d.clasesMc.map((x) => ({ caras: x.cl.hitDie, n: x.level })) : [{ caras: d.cl.hitDie, n: d.lvl }]).reduce((m, g) => { m[g.caras] = { caras: g.caras, n: (m[g.caras]?.n || 0) + g.n }; return m; }, {})).sort((a, b) => b.caras - a.caras),
                 mods: d.m, rageDmg: d.nv('barbaro') ? d.valsDe(d.nv('barbaro'), 'barbaro').rageDmg : 0, nivelDruida: d.nv('druida') || 0,
+                historia: ch.historia || null,
+                subclasesIds: Object.fromEntries(d.clasesMc.map((x) => [x.classId, x.sub?.id || ''])),
+                // Abjurador (Salvaguarda Arcana): PG máximos de la guarda = 2 × nivel de Mago + INT
+                salvaguarda: d.clasesMc.some((x) => x.classId === 'mago' && x.sub?.id === 'abjurador') ? Math.max(1, 2 * d.nv('mago') + d.m.INT) : 0,
                 subtitle: `${d.sp.name} · ${d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : `${d.cl.name}${d.sub ? ' (' + d.sub.name + ')' : ''}`} · Nivel ${d.lvlTotal}${ligaOn && faccionLiga(ch.liga.faccion) ? ` · ${faccionLiga(ch.liga.faccion).name}` : ''}`,
                 portrait: ch.art?.hero || null,
                 especial: ch.art?.full_hero || null, // carta especial del personaje (arte completo)
@@ -2955,7 +2972,7 @@ export default function CartasDnd() {
       {entrarMesa !== null && (
         <Suspense fallback={null}>
           <EntrarMesa publico={publicoMesa} personaje={hayPersonajes([ch]) ? ch.name : ''} conCuenta={!!userId} codigoInicial={entrarMesa}
-            personajes={store.characters.filter((c) => !c.isExample && !vacio(c)).map((c) => ({ id: c.id, nombre: c.name, arte: arteReal(c) }))}
+            personajes={store.characters.filter((c) => !c.isExample && !vacio(c) && (!c.oculto || c.id === ch.id)).map((c) => ({ id: c.id, nombre: c.name, arte: arteReal(c) }))}
             actualId={ch.id} onElegir={(id) => cambiarA(id)} onPregenerados={() => { setEntrarMesa(null); setPregenAbierta(true); }}
             onEntrar={(id) => { setEntrarMesa(null); abrirMesa(id); }} onCerrar={() => setEntrarMesa(null)} />
         </Suspense>

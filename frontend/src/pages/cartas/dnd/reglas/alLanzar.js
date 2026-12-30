@@ -133,6 +133,8 @@ export const ALLANZAR_PHB = {
   'favor-divino': { extra: { dmg: '1d4', tipo: 'radiante', cuando: 'cada impacto con arma' } },
   heroismo: { aliado: true, tempTurno: 'castMod', inmune: ['Asustado'] },
   ayuda: { aliado: true, hpMax: 5, hpMaxNivel: 5 },
+  // Festín de Héroes: +2d10 PG máximos (y actuales) por 24 h; se tiran al lanzarlo (hpMaxDados)
+  'festin-heroes': { aliado: true, hpMaxDados: '2d10', inmune: ['Envenenado', 'Asustado'], ventSalv: ['SAB'] },
   'falsa-vida': { tempDados: '2d4+4', tempNivel: 5 },
   'zancada-prodigiosa': { aliado: true, vel: 10 },
   'retirada-expeditiva': { notas: ['Puedes <b>Correr</b> como Acción Adicional mientras dure'] },

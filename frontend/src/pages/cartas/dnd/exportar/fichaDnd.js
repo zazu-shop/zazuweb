@@ -9,6 +9,7 @@ import { baulTexto } from '../reglas/baul';
 import { mochilaTexto } from '../reglas/mochila';
 import { LIGA, faccionLiga, libroDe, librosUsadosTexto } from '../datos/liga';
 import { abrirPestana } from '../../../../lib/abrirPestana';
+import { limpiarHistoria } from '../reglas/historia';
 
 
 const ORDEN = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
@@ -32,6 +33,7 @@ export function fichaHtml(ch, opciones = {}) {
   const { d, cards, rolls } = buildDeck(ch);
   const sub = d.lvl >= 3 ? (ch.useCustomSubclass ? ch.customSubclass?.name : d.sub?.name) : '';
   const retrato = urlSegura(ch.art?.hero || ch.art?.full_hero);
+  const historia = limpiarHistoria(ch.historia);
   const pas = (n) => 10 + d.skillBonus(n);
   // Lista principal: lo que puedes lanzar hoy (trucos, preparados, siempre preparados, los de dotes y especie)
   const conjuros = cards.filter((c) => c.kind === 'spell' && !c.hidden && !c.sinPreparar);
@@ -214,7 +216,13 @@ export function fichaHtml(ch, opciones = {}) {
         <p><b>Mochila</b> ${esc(mochila.carga)}${mochila.objetos.length ? ` · ${esc(mochila.objetos.join(' · '))}` : ''}</p>
       </div>` : ''}
       <div class="renglones">${'<i></i>'.repeat(baul || mochila ? (baul && mochila ? 3 : 5) : 8)}</div>
-    </section>`;
+    </section>
+    ${historia ? `<section class="caja notas historia">
+      <h2>Su historia</h2>
+      ${historia.apariencia ? `<p><b>Apariencia.</b> ${esc(historia.apariencia)}</p>` : ''}
+      ${historia.personalidad ? `<p><b>Personalidad.</b> ${esc(historia.personalidad)}</p>` : ''}
+      ${historia.texto ? historia.texto.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('') : ''}
+    </section>` : ''}`;
 
   return `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

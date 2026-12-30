@@ -55,6 +55,20 @@ const MODOS = [
   // Changeling (EFA): mientras dura el cambio de aspecto, Ventaja en todas las pruebas de Carisma y sus habilidades
   modo('cambiaformas', /^(shape-?shifter|cambia ?formas|cambiar de forma)$/i, 'Otro aspecto', '#9b8fd9', 'hasta que vuelvas', () => ['<b>Ventaja</b> en pruebas de Carisma: Engaño, Intimidación, Interpretación y Persuasión (ya marcada)', 'Tu cara, cuerpo y voz son otros; tus estadísticas y tu ropa no cambian', 'Vuelves a tu aspecto con otra acción'],
     () => ({ ventPrueba: ['CAR'] })),
+  // Rasgos de los libros del club que te dan un estado mientras duran
+  modo('ira-salvaje', /^(wrath of the wild|ira de lo salvaje|ira salvaje)$/i, 'Ira de lo Salvaje', '#7fae5a', '1 min', (s) => [`<b>+${(s.niveles?.explorador || s.nivel || 1) >= 11 ? 2 : 1}</b> a la CA (ya sumado)`, 'Cuando una criatura a 5 pies te daña a ti o a un aliado, puedes hacerle un ataque de oportunidad', `Al transformarte y al inicio de cada turno, una criatura a 10 pies salva SAB CD ${s.spellDC || 10} o queda Asustada`],
+    (s) => ({ ca: (s.niveles?.explorador || s.nivel || 1) >= 11 ? 2 : 1 })),
+  modo('paso-fantasmal', /^(ghost walk|paso fantasmal|caminar fantasmal)$/i, 'Forma Espectral', '#a9b8d8', '10 min', () => ['Vuelas <b>10 pies</b> y puedes flotar', 'Los ataques contra ti tienen <b>Desventaja</b>', 'Atraviesas criaturas y objetos (terreno difícil); si acabas dentro de uno, 1d10 de fuerza']),
+  modo('presciencia-divina', /^(divine foreknowledge|presciencia divina|preconocimiento divino)$/i, 'Presciencia Divina', '#f0d78a', '1 hora', () => ['<b>Ventaja</b> en todas tus pruebas d20: ataques, salvaciones y pruebas de característica (ya marcada)'],
+    () => ({ ventAtq: true, ventSalv: ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'], ventPrueba: ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'] })),
+  modo('vastago-noble', /^(noble scion|v[aá]stago noble)$/i, 'Vástago Noble', '#7fd0e8', '10 min', () => ['Velocidad de <b>vuelo 60 pies</b> y puedes flotar', 'Con tu Reacción conviertes en éxito una prueba d20 fallada tuya o de un aliado en tu aura']),
+  modo('cambiante', /^(shifting|cambio bestial|transformaci[oó]n bestial)$/i, 'Forma Bestial', '#c98a4a', '1 min', (s) => [`<b>${2 * (s.prof || 2)} PG temporales</b> (ya aplicados)`, 'Según tu linaje (súmalo tú): <b>Piel de bestia</b> +1d6 PG temporales y +1 CA · <b>Colmillo largo</b> mordisco como Acción Adicional (1d6 + FUE perforante) · <b>Zancada</b> +10 pies y Reacción para alejarte 10 pies · <b>Cazador</b> Ventaja en pruebas de SAB y nadie a 30 pies te ataca con Ventaja'],
+    (s) => ({ temp: 2 * (s.prof || 2) })),
+  modo('vuelo-oscuro', /^(darkflight|vuelo oscuro)$/i, 'Forma Bestial', '#7a6a5a', '1 min', (s) => [`<b>${2 * (s.prof || 2)} PG temporales</b> (ya aplicados)`, '<b>+10 pies</b> de velocidad (ya sumado) y <b>Resistencia</b> a necrótico (ya sumada)', 'Reacción: cuando una criatura acaba su turno a 5 pies, te mueves 10 pies sin provocar ataques de oportunidad', 'Vuelves a tu forma con una Acción Adicional'],
+    (s) => ({ temp: 2 * (s.prof || 2), vel: 10, resist: ['necrótico'] })),
+  modo('dispersion', /^(dispersion|dispersi[oó]n)$/i, 'Dispersión', '#8a6fc8', 'hasta el final de tu próximo turno', () => ['<b>Resistencia a todo</b> el daño, incluido el ataque que te impactó (ya sumada)', 'Vuelo de <b>40 pies</b>', 'No puedes hacer acciones, Acciones Adicionales ni Reacciones', 'Al terminar, gastas hasta la mitad de tus dados de golpe como en un descanso corto'],
+    () => ({ resist: ['ácido', 'contundente', 'cortante', 'frío', 'fuego', 'fuerza', 'necrótico', 'perforante', 'psíquico', 'radiante', 'relámpago', 'trueno', 'veneno'] })),
+  modo('combatiente-clarividente', /^(combatiente clarividente|clairvoyant combatant)$/i, 'Combatiente Clarividente', '#9fd8c8', '1 min', () => ['Si falló la salvación de SAB: tiene <b>Desventaja</b> en sus ataques contra ti y tú <b>Ventaja</b> en los tuyos contra él (solo contra esa criatura)']),
   modo('telepatia', /^(habla telep[aá]tica|mente despierta|telepathic speech|awakened mind)$/i, 'Telepatía', '#c79be8', 'según la carta', () => ['Conectado mente a mente con una criatura (a 1 milla o menos)', 'Pueden hablarse sin palabras en un idioma que conozcan']),
 ];
 
@@ -63,8 +77,9 @@ export const ESTADOS = [
   {
     id: 'furia', finIncap: true, carta: /^(furia|rage)$/i, nombre: 'Furia', aviso: 'En Furia', color: '#e0472f', dur: 'hasta 10 min',
     gastaUso: true, sinConjuros: true, corto: true,
-    efectos: (s) => ({ danoFUE: s.rageDmg || 2, ventSalv: ['FUE'], ventPrueba: ['FUE'], resist: ['contundente', 'cortante', 'perforante'] }),
-    texto: (s) => [`<b>+${s.rageDmg || 2}</b> al daño de tus ataques con Fuerza (ya sumado en tus tiradas)`, '<b>Ventaja</b> en pruebas y salvaciones de Fuerza', '<b>Resistencia</b> a daño contundente, cortante y perforante', 'No puedes lanzar conjuros ni concentrarte'],
+    // Árbol del Mundo (Vitalidad del Árbol): al entrar en Furia, PG temporales iguales a tu nivel de Bárbaro
+    efectos: (s) => ({ danoFUE: s.rageDmg || 2, ventSalv: ['FUE'], ventPrueba: ['FUE'], resist: ['contundente', 'cortante', 'perforante'], ...(s.subs?.barbaro === 'arbol-del-mundo' ? { temp: s.niveles?.barbaro || s.nivel || 1 } : {}) }),
+    texto: (s) => [...(s.subs?.barbaro === 'arbol-del-mundo' ? [`Vitalidad del Árbol: <b>${s.niveles?.barbaro || s.nivel || 1} PG temporales</b> (ya aplicados); al inicio de cada turno un aliado a 10 pies gana ${s.rageDmg || 2}d6`] : []), `<b>+${s.rageDmg || 2}</b> al daño de tus ataques con Fuerza (ya sumado en tus tiradas)`, '<b>Ventaja</b> en pruebas y salvaciones de Fuerza', '<b>Resistencia</b> a daño contundente, cortante y perforante', 'No puedes lanzar conjuros ni concentrarte'],
     recordar: 'Se alarga cada turno si atacas a un enemigo, le fuerzas una salvación o usas tu Acción Adicional para extenderla. Termina si te pones armadura pesada o quedas Incapacitado.',
   },
   {
@@ -113,8 +128,9 @@ export const ESTADOS = [
   {
     id: 'forma-salvaje', finIncap: true, carta: /^(forma salvaje|wild shape)$/i, nombre: 'Forma Salvaje', aviso: 'Forma Salvaje', color: '#6fcf6b', dur: 'según tu nivel',
     gastaUso: true,
-    efectos: (s) => ({ temp: s.nivelDruida || 0 }),
-    texto: (s) => [`Ganas <b>${s.nivelDruida || 0} PG temporales</b> (ya aplicados)`, 'Usas las estadísticas de la bestia; conservas tu mente, tus PG y tus rasgos', 'No puedes lanzar conjuros (salvo con Conjuros Bestiales)'],
+    // Círculo de la Luna (Formas del Círculo): 3 × nivel de Druida en PG temporales y CA de al menos 13 + SAB
+    efectos: (s) => ({ temp: (s.subs?.druida === 'luna' ? 3 : 1) * (s.nivelDruida || 0) }),
+    texto: (s) => [`Ganas <b>${(s.subs?.druida === 'luna' ? 3 : 1) * (s.nivelDruida || 0)} PG temporales</b> (ya aplicados)`, ...(s.subs?.druida === 'luna' ? [`Formas del Círculo: tu CA es como mínimo <b>${13 + (s.mods?.SAB || 0)}</b> (13 + SAB) si la de la bestia es menor`] : []), 'Usas las estadísticas de la bestia; conservas tu mente, tus PG y tus rasgos', 'No puedes lanzar conjuros (salvo con Conjuros Bestiales)'],
   },
   {
     id: 'esquivar', siempre: { nombre: 'Esquivar', gastaUso: false, recordar: 'Acción Esquivar: dura hasta el inicio de tu próximo turno. Se pierde si quedas Incapacitado o tu velocidad baja a 0.' }, finIncap: true, finVel0: true, carta: /^(concentraci[oó]n del monje|monk'?s focus|defensa paciente|patient defense)$/i, nombre: 'Defensa Paciente', aviso: 'Esquivando', gastaUso: true, color: '#8fa8ff', dur: 'hasta tu próximo turno', corto: true,

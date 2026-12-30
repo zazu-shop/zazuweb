@@ -391,6 +391,9 @@ export function derive(ch) {
     if (sinArmadura === 'barbaro') ac = Math.max(ac, 10 + m.DES + m.CON);
     if (sinArmadura === 'monje' && !ch.shield) ac = Math.max(ac, 10 + m.DES + m.SAB);
     if (sinArmadura === 'hechicero') ac = Math.max(ac, 10 + m.DES + m.CAR);
+    // Colegio de la Danza (Bardo 3, Juego de Pies Deslumbrante): sin armadura ni escudo, 10 + DES + CAR
+    const bailarin = (ch.classId === 'bardo' && sub?.id === 'danza') || extrasMc.some((x) => x.classId === 'bardo' && subDeExtra(x)?.id === 'danza');
+    if (bailarin && !ch.shield) ac = Math.max(ac, 10 + m.DES + m.CAR);
     // Rasgos con su propia defensa sin armadura (Esplendor del genio: 10 + DES + CAR, con escudo). Son otra forma de
     // calcular la CA base: no se suman a las de arriba, vale la mayor
     deTipo(efectos, 'caSinArmadura').forEach((x) => {
@@ -1443,6 +1446,30 @@ export function buildDeck(ch) {
   if (d.nv('barbaro')) rolls.push({ key: ch.classId === 'barbaro' ? 'cl_furia' : 'cl_barbaro_furia', grupo: 'Extras al impactar', name: 'Furia', hit: 'en Furia', dmg: `+${d.valsDe(d.nv('barbaro'), 'barbaro').rageDmg}`, tipo: '', nota: 'ataques con Fuerza (armas cuerpo a cuerpo, arrojadas o sin armas)' });
   if (d.bonoGlamur('CAR')) rolls.push({ key: ch.classId === 'explorador' ? 'sc_golpes-temibles' : 'sc_explorador_golpes-temibles', grupo: 'Extras al impactar', name: 'Golpes Temibles', hit: '1 vez por turno', dmg: `+${d.valsDe(d.nv('explorador'), 'explorador').feyDie}`, tipo: 'psíquico', nota: 'con un arma; 1 vez por turno a cada criatura' });
   if (d.nv('picaro')) rolls.push({ key: ch.classId === 'picaro' ? 'cl_ataque-furtivo' : 'cl_picaro_ataque-furtivo', grupo: 'Extras al impactar', name: 'Ataque Furtivo', hit: '1 vez por turno', dmg: `+${d.valsDe(d.nv('picaro'), 'picaro').sneak}`, tipo: '', nota: 'con Ventaja o aliado a 5 pies' });
+  // Rasgos que curan o dan PG temporales sin ser conjuros: su tirada va en «Curación» del modo mazo (allí se aplican a
+  // tus PG o a tus temporales). Cada uno con su carta; si la carta no está (oculta o reemplazada) no sale
+  const cartaRasgo = (re) => cards.find((c) => c.kind !== 'spell' && re.test(c.name || '') && !(ch.hidden || []).includes(c.key));
+  const curaRasgo = (re, dmg, temp, nota) => {
+    const c = cartaRasgo(re);
+    if (c && dmg) rolls.push({ key: c.key, grupo: 'Curación', name: c.name, hit: 'sin tirada', dmg: String(dmg).replace(/\s+/g, ''), tipo: temp ? 'PG temporales' : 'PG', nota, coste: c.cost === 'BA' ? 'Acción Adicional' : c.cost === '1A' ? 'Acción' : c.cost === '1R' ? 'Reacción' : '' });
+  };
+  const sumaFija = (n) => `${Math.max(1, n)}`;
+  const conMod = (dado, mod) => `${dado}${mod ? fmt(mod) : ''}`;
+  const nG = d.nv('guerrero'); const nB = d.nv('brujo'); const nE = d.nv('explorador'); const nP = d.nv('paladin'); const nC = d.nv('clerigo'); const nM = d.nv('monje');
+  const subDe = (id) => (d.clasesMc || []).find((x) => x.classId === id)?.sub?.id || '';
+  if (nG) curaRasgo(/^(segundo aliento|second wind)$/i, `1d10+${nG}`, false, 'usos por descanso');
+  if (nG >= 18 && subDe('guerrero') === 'campeon') curaRasgo(/^(superviviente|survivor)$/i, sumaFija(5 + d.m.CON), false, 'al inicio de tu turno, con la mitad de tus PG o menos');
+  if (nE >= 10) curaRasgo(/^(incansable|tireless)$/i, conMod('1d8', d.m.SAB), true, 'usos = SAB por Descanso Largo');
+  if (nB && subDe('brujo') === 'infernal') curaRasgo(/^(bendici[oó]n del oscuro|dark one'?s blessing)$/i, sumaFija(d.m.CAR + nB), true, 'al reducir a un enemigo a 0 PG');
+  if (nB >= 10 && subDe('brujo') === 'celestial') curaRasgo(/^(resiliencia celestial|celestial resilience)$/i, sumaFija(d.m.CAR + nB), true, 'tras un Descanso Corto o Largo');
+  if (nB >= 5) curaRasgo(/^(tumba de levistus|tomb of levistus)$/i, `${10 * nB}`, true, 'Reacción al recibir daño · quedas Incapacitado');
+  if (nC >= 6 && subDe('clerigo') === 'luz') curaRasgo(/^(destello mejorado|improved warding flare)$/i, conMod('2d6', d.m.SAB), true, 'para la criatura protegida');
+  if (nP >= 3 && subDe('paladin') === 'gloria') curaRasgo(/^(golpe inspirador|inspiring smite)$/i, `2d8+${nP}`, true, 'se reparten entre criaturas a 30 pies');
+  if (nM >= 10) curaRasgo(/^(concentraci[oó]n elevada|heightened focus)$/i, `2${d.valsDe(nM, 'monje').martialDie}`, true, 'Defensa Paciente gastando Concentración');
+  curaRasgo(/^(subid[oó]n de adrenalina|adrenaline rush)$/i, `${d.prof}`, true, 'al Correr');
+  const lider = (d.feats || []).find((x) => x.feat?.id === 'lider-inspirador');
+  if (lider) curaRasgo(/^(l[ií]der inspirador|inspiring leader)$/i, sumaFija(d.lvlTotal + (d.m[(lider.entry?.abilities || []).find((a) => a === 'SAB' || a === 'CAR') || 'CAR'] || 0)), true, 'tras un descanso · tú y hasta 6 aliados');
+  if ((d.feats || []).some((x) => x.feat?.id === 'chef')) curaRasgo(/^(chef|cocinero)$/i, `${d.prof}`, true, 'una golosina (dura 8 h)');
   const desgloseDe = (dx) => [[NOMBRE_CAR[dx.castAbility] || dx.castAbility, dx.castMod], ['Competencia', dx.prof]];
   const desgloseConjuro = desgloseDe(d);
   cards.filter((c) => c.kind === 'spell' && !(ch.hidden || []).includes(c.key)).forEach((c) => {

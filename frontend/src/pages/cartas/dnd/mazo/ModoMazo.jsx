@@ -336,7 +336,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   // Bolster from Death y similares: terminan cuando te quedas sin PG temporales
   const buffs = (estado.buffs || []).filter((b) => (!b.conc || estado.conc?.key === b.key) && !(b.terminaSinTemp && !((estado.temp || 0) > 0)));
   // Estados activos (Furia, Esquivar, Arma Sagrada…): sus efectos se suman a la CA, salvaciones y tiradas
-  const datosEstado = { mods: stats?.mods || {}, rageDmg: stats?.rageDmg || 0, nivelDruida: stats?.nivelDruida || 0, prof: stats?.prof || 2, niveles: stats?.nivelesClase || {}, nivel: stats?.nivel || 1, spellDC: stats?.spellDC || 10 };
+  const datosEstado = { mods: stats?.mods || {}, rageDmg: stats?.rageDmg || 0, nivelDruida: stats?.nivelDruida || 0, subs: stats?.subclasesIds || {}, prof: stats?.prof || 2, niveles: stats?.nivelesClase || {}, nivel: stats?.nivel || 1, spellDC: stats?.spellDC || 10 };
   const disponibles = useMemo(() => estadosDisponibles(cards), [cards]);
   const activos = (estado.activos || []).filter((a) => disponibles.some((x) => x.id === a.id));
   const ef = efectosActivos(activos, datosEstado);
@@ -410,11 +410,17 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
   // ---------- Vida, temporales y CA
   const cantidad = () => Math.max(1, Math.floor(Number(hpAmount) || 1));
   const danar = () => danarN(cantidad());
-  const danarN = (n) => set((e) => {
+  const danarN = (dano) => set((e) => {
+    // Salvaguarda Arcana (Abjurador): la guarda recibe el daño en tu lugar; lo que sobra pasa a tus temporales y PG.
+    // Si la guarda lo absorbe todo, no recibes daño (ni salvación de Concentración)
+    const enGuarda = Math.min(Math.max(0, e.guarda?.pg || 0), dano);
+    const n = dano - enGuarda;
+    const conGuarda = enGuarda ? { guarda: { ...e.guarda, pg: e.guarda.pg - enGuarda } } : {};
+    if (!n) return conGuarda;
     const actual = Math.min(hpMax, e.hp == null ? hpMax : e.hp);
     const absorbido = Math.min(e.temp || 0, n); // el daño se lleva primero los PG temporales
     const hpNuevo = Math.max(0, actual - (n - absorbido));
-    const patch = { temp: (e.temp || 0) - absorbido, hp: hpNuevo };
+    const patch = { ...conGuarda, temp: (e.temp || 0) - absorbido, hp: hpNuevo };
     // Concentración: a 0 PG se pierde; si no, cualquier daño pide una salvación de CON (CD 10 o la mitad, máx. 30)
     if (e.conc && hpNuevo === 0) Object.assign(patch, { conc: null, concDano: null, concAviso: `${e.conc.name} terminó: quedaste a 0 PG.` });
     // A 0 PG: daño masivo (lo que sobra iguala o supera tus PG máximos) = muerte; si ya estabas a 0, cada golpe es un fallo
@@ -424,6 +430,25 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     else if (e.conc) patch.concDano = { dano: n, cd: Math.min(30, Math.max(10, Math.floor(n / 2))) };
     return patch;
   });
+  // ---------- Salvaguarda Arcana (Abjurador 3): al lanzar la primera Abjuración con espacio tras un Descanso Largo se crea
+  // con 2 × nivel de Mago + INT PG; las siguientes la recargan 2 × el nivel del espacio (o gastas un espacio con tu Acción
+  // Adicional). Mientras tenga PG, el bloque de vida muestra la guarda; a 0 vuelve a tus PG. Se rehace tras un Descanso Largo
+  const guardaMax = Number(stats?.salvaguarda) || 0;
+  const guarda = guardaMax ? estado.guarda || null : null;
+  const auraActiva = !!(guarda && guarda.pg > 0);
+  const [recargando, setRecargando] = useState(false);
+  const cargarGuarda = (nivel, de) => {
+    if (!guardaMax) return;
+    set((e) => (e.guarda
+      ? { guarda: { ...e.guarda, max: guardaMax, pg: Math.min(guardaMax, (e.guarda.pg || 0) + 2 * nivel) } }
+      : { guarda: { pg: guardaMax, max: guardaMax, de } }));
+  };
+  const recargarConEspacio = (L) => {
+    set((e) => ({ used: { ...e.used, [L]: (e.used?.[L] || 0) + 1 } }));
+    cargarGuarda(L, 'un espacio');
+    setRecargando(false);
+    setAvisoEstado(`Salvaguarda Arcana: +${2 * L} PG (gastaste un espacio de nivel ${L} con tu Acción Adicional).`);
+  };
   // Salvación contra muerte: d20 sin modificadores. 10+ éxito, 1 = dos fallos, 20 = recuperas 1 PG
   const tirarMuerte = () => {
     const r = 1 + Math.floor(Math.random() * 20);
@@ -692,6 +717,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
         ...(espacioEscudo.tipo === 'pacto' ? { pactUsed: (e.pactUsed || 0) + 1 } : { used: { ...e.used, [espacioEscudo.nivel]: (e.used?.[espacioEscudo.nivel] || 0) + 1 } }),
         buffs: [...(e.buffs || []).filter((b) => b.key !== 'mesa-escudo'), { key: 'mesa-escudo', name: 'Escudo (reacción)', ca: 5, dur: 'hasta el inicio de tu turno' }],
       }));
+      cargarGuarda(espacioEscudo.nivel || 1, 'Escudo');
       const falla = !a.critico && a.total < ac + (Number(a.cobertura) || 0) + 5;
       if (!falla) danarN(Number(a.dano) || 0);
       emitir('reporte', `lanza Escudo (CA ${ac + (Number(a.cobertura) || 0) + 5}): el ataque de ${a.de || 'su atacante'} ${falla ? 'falla' : `igual impacta, ${a.dano} de daño`}.`);
@@ -815,7 +841,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     terminarSintonias();
     if (avisos.length) setTimeout(() => setAvisoEstado(`Cargas que vuelven al amanecer: ${avisos.join(' · ')}.`), 50);
   };
-  const descansoLargoBase = (parciales = {}) => set((e) => ({ contadores: [], baseDL: preparar?.soloUno ? [...preparar.preparados] : null, maestriaDL: false, augurioListo: true, augurio: null, augurioProx: null, dadosRec: [], suerteUsada: 0, inspiracion: esIngenioso || !!e.inspiracion, cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1), resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
+  const descansoLargoBase = (parciales = {}) => set((e) => ({ contadores: [], baseDL: preparar?.soloUno ? [...preparar.preparados] : null, maestriaDL: false, augurioListo: true, augurio: null, augurioProx: null, dadosRec: [], suerteUsada: 0, inspiracion: esIngenioso || !!e.inspiracion, cansancio: Math.max(0, (Number(e.cansancio) || 0) - 1), resurgir: false, hp: null, temp: 0, tempDe: '', acMod: 0, guarda: null, buffs: [], activos: [], dgUsados: {}, used: {}, pactUsed: 0, conc: null, concDano: null,
     uses: { ...Object.fromEntries(Object.entries(e.uses || {}).filter(([k]) => ['T', 'X', 'C'].includes(cards.find((c) => c.key === k)?.uses?.rest))), ...Object.fromEntries(Object.entries(parciales).filter(([, v]) => v > 0)) } }));
   // Sintonía (Guía del DM 2024): sintonizarse o dejar un objeto lleva un descanso corto dedicado a él
   const terminarSintonias = () => {
@@ -1233,7 +1259,8 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     const n = Math.max(0, (Number(nivel) || c.spellLevel || 0) - (c.spellLevel || 0));
     // Lo que depende del personaje: Acelerar duplica tu velocidad, Heroísmo usa tu modificador de aptitud mágica
     const castMod = Math.max(1, (Number(stats?.spellDC) || 10) - 8 - (Number(stats?.prof) || 2));
-    const al = { ...base, ...(base.velDoble ? { vel: (Number(base.vel) || 0) + (Number(stats?.speed) || 30) } : {}), ...(base.tempTurno === 'castMod' ? { tempTurno: castMod } : {}) };
+    const al = { ...base, ...(base.velDoble ? { vel: (Number(base.vel) || 0) + (Number(stats?.speed) || 30) } : {}), ...(base.tempTurno === 'castMod' ? { tempTurno: castMod } : {}),
+      ...(base.hpMaxDados ? { hpMax: tirarDados(base.hpMaxDados).total } : {}) };
     const v = alNivel(al, n, (c.spellLevel || 0) + n);
     const b = buffDeConjuro(c, al, n);
     // Si ya hay un efecto de la misma carta (la CA de Escudo o Acelerar), se juntan
@@ -1272,6 +1299,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
     if (op.tipo === 'gratis') sumarUso(c, 1);
     if (op.tipo === 'pacto') set((e) => ({ pactUsed: (e.pactUsed || 0) + 1 }));
     if (op.tipo === 'espacio') set((e) => ({ used: { ...e.used, [op.nivel]: (e.used?.[op.nivel] || 0) + 1 } }));
+    if ((op.tipo === 'espacio' || op.tipo === 'pacto') && c.school === 'Abjuración') cargarGuarda(op.tipo === 'pacto' ? pact?.lvl || 1 : op.nivel, c.name);
     // Familiar, corcel, espíritus de «Invocar…»: se elige la forma y aparece en Compañeros
     if (companeroDe(c)) setInvocando({ def: companeroDe(c), card: c, nivel: op.tipo === 'espacio' ? op.nivel : op.tipo === 'pacto' ? pact?.lvl : c.spellLevel });
     // Adivinación Experta: al lanzar una Adivinación de nivel 2+ con un espacio, recuperas uno de nivel menor
@@ -1453,6 +1481,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       <div className="zm-fijo-ancla">
         <div className={`zm-fijo${fijoVisible ? ' is-visible' : ''}`} aria-hidden={!fijoVisible} role="status" aria-label="Resumen de combate">
           <span title="Clase de Armadura"><small>CA</small><b className={ac !== stats?.ac ? 'is-mod' : ''}>{ac}</b></span>
+          {auraActiva && <span className="zm-fijo-guarda" title="Salvaguarda Arcana: recibe el daño antes que tus PG"><small>Guarda</small><b>{guarda.pg}</b>/{guarda.max}</span>}
           <span title="Puntos de golpe"><small>PG</small><b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b>/{hpMax}{estado.temp ? <em> +{estado.temp}</em> : null}</span>
           {cdsTexto && <span title="CD de tus conjuros: la salvación que hacen tus objetivos"><small>CD</small><b>{cdsTexto}</b></span>}
           {stats?.init != null && <span title="Iniciativa"><small>Ini</small><b>{fmt(stats.init)}</b></span>}
@@ -1491,15 +1520,49 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           <Brillo />
         </div>
       )}
-      <section className="zm-panel zm-hp">
-        <p className="eyebrow">Puntos de golpe</p>
-        <div className="zm-hp-num">
-          <b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b><span>/ {hpMax}</span>
-          {estado.temp > 0 && <em>+{estado.temp} temporales{estado.tempDe ? ` · ${estado.tempDe}` : ''}</em>}
-        </div>
-        <div className="zm-hp-bar" aria-hidden="true">
-          <i style={{ width: `${hpPct}%` }} />
-        </div>
+      <section className={`zm-panel zm-hp${auraActiva ? ' is-aura' : ''}`}>
+        {(() => {
+          // Elegir el espacio que gastas (Acción Adicional) para recargar la guarda: 2 × su nivel
+          const elegirEspacio = (
+            <span className="zm-guarda-recargar" role="group" aria-label="Gastar un espacio para recargar la Salvaguarda">
+              {slots.map((n, i) => ({ L: i + 1, libres: n - (estado.used?.[i + 1] || 0) })).filter((x) => x.libres > 0).map((x) => (
+                <button key={x.L} type="button" onClick={() => recargarConEspacio(x.L)}>Nv {x.L} · +{2 * x.L}</button>
+              ))}
+              {!slots.some((n, i) => n - (estado.used?.[i + 1] || 0) > 0) && <small>Sin espacios libres</small>}
+              <button type="button" onClick={() => setRecargando(false)} aria-label="Cancelar">×</button>
+            </span>
+          );
+          // Mientras la Salvaguarda Arcana tenga PG, el bloque la muestra a ella (recibe el daño antes que tus PG)
+          if (auraActiva) return (
+            <>
+              <p className="eyebrow" title="Abjurador: la guarda absorbe el daño antes que tus PG; al agotarse vuelves a ver tus PG">Salvaguarda Arcana · Abjurador</p>
+              <div className="zm-hp-num">
+                <b>{guarda.pg}</b><span>/ {guarda.max}</span>
+                {recargando ? elegirEspacio : (
+                  <em title="La guarda recibe el daño antes que tus PG; cuando llega a 0 vuelves a ver tus PG. Se rehace tras un Descanso Largo">protege tus PG {hp}/{hpMax}{estado.temp ? ` +${estado.temp}` : ''}{guarda.pg < guarda.max ? <> · <button type="button" className="zm-guarda-mas" onClick={() => setRecargando(true)}>recargar</button></> : ' hasta agotarse'}</em>
+                )}
+              </div>
+              <div className="zm-hp-bar" aria-hidden="true">
+                <i style={{ width: `${Math.round((guarda.pg / guarda.max) * 100)}%` }} />
+              </div>
+            </>
+          );
+          return (
+            <>
+              <p className="eyebrow">Puntos de golpe</p>
+              <div className="zm-hp-num">
+                <b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b><span>/ {hpMax}</span>
+                {estado.temp > 0 && <em>+{estado.temp} temporales{estado.tempDe ? ` · ${estado.tempDe}` : ''}</em>}
+                {guardaMax > 0 && (recargando && guarda ? elegirEspacio : guarda
+                  ? <button type="button" className="zm-guarda-chip" onClick={() => setRecargando(true)} title="La guarda sigue ahí con 0 PG: una Abjuración con espacio, o un espacio gastado con tu Acción Adicional, la recargan">Salvaguarda 0/{guarda.max} · recargar</button>
+                  : <button type="button" className="zm-guarda-chip" onClick={() => cargarGuarda(0, 'a mano')} title="Se crea sola al lanzar aquí tu primera Abjuración con espacio tras un Descanso Largo. Tócalo si la lanzaste fuera del mazo">Crear Salvaguarda · {guardaMax} PG</button>)}
+              </div>
+              <div className="zm-hp-bar" aria-hidden="true">
+                <i style={{ width: `${hpPct}%` }} />
+              </div>
+            </>
+          );
+        })()}
         <div className="zm-hp-ctrl">
           <button className="zm-btn zm-btn-dmg" onClick={danar} aria-label="Recibir daño">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.8 6-11z" /></svg>
@@ -1846,6 +1909,18 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           </details>
         );
       })()}
+      {/* Su historia (lo que el jugador escribió en el editor): plegada, para leerla o contarla en la mesa */}
+      {(stats?.historia?.texto || stats?.historia?.apariencia || stats?.historia?.personalidad) && (
+        <details className="zm-panel zm-util zm-historia">
+          <summary>
+            <span><span className="eyebrow">Su historia</span><small>{[stats.historia.apariencia && 'apariencia', stats.historia.personalidad && 'personalidad', stats.historia.texto && 'de dónde viene'].filter(Boolean).join(' · ')}</small></span>
+            <span className="zm-util-flecha" aria-hidden="true">▾</span>
+          </summary>
+          {stats.historia.apariencia && <p className="zm-historia-linea"><b>Apariencia.</b> {stats.historia.apariencia}</p>}
+          {stats.historia.personalidad && <p className="zm-historia-linea"><b>Personalidad.</b> {stats.historia.personalidad}</p>}
+          {stats.historia.texto && <div className="zm-historia-texto">{String(stats.historia.texto).split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div>}
+        </details>
+      )}
       </SeccionMesa>
 
       {partido && seccionesEquipo}
@@ -1972,7 +2047,10 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
                         ? <div className="zm-die zm-die-efecto"><span>efecto</span><b>{r.efecto}</b></div>
                         : dano
                           ? <button className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'} is-roll`} onClick={() => setTirada({ titulo: r.name, tipo: 'dano', dano, tipoDano: cura ? (r.tipo === 'PG temporales' ? 'PG temporales' : 'PG recuperados') : r.tipo, veces: r.veces, nombreVez: r.nombreVez, opciones: r.opciones, gwf: r.gwf, tipos: r.tipos, partes: r.partes, tipoAzar: r.tipoAzar })}><span>{cura ? (r.tipo === 'PG temporales' ? 'PG temp.' : 'cura') : r.partes ? 'daños' : r.tipos ? (r.tipoAzar ? 'tipo al azar' : 'tipo a elegir') : (r.tipo || 'daño')} <IconoDado /></span><b>{r.veces ? `${r.veces}× ${r.dmg}` : r.dmg}</b></button>
-                          : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : (r.tipo || 'daño')}</span><b>{r.dmg}</b></div>}
+                          : cura && /^\d+$/.test(String(r.dmg))
+                            // Número fijo (Bendición del Oscuro, Líder Inspirador…): se aplica con un toque, sin tirar
+                            ? <button className="zm-die zm-die-heal is-roll" title={r.tipo === 'PG temporales' ? 'Ganar estos PG temporales' : 'Recuperar estos PG'} onClick={() => { const n = Number(r.dmg); if (r.tipo === 'PG temporales') ponerTemp(n, r.name); else curarN(n); setAvisoEstado(`${r.name}: ${n} ${r.tipo === 'PG temporales' ? 'PG temporales' : 'PG recuperados'}.`); }}><span>{r.tipo === 'PG temporales' ? 'PG temp.' : 'cura'}</span><b>{r.dmg}</b></button>
+                            : <div className={`zm-die ${cura ? 'zm-die-heal' : 'zm-die-dmg'}`}><span>{cura ? 'cura' : (r.tipo || 'daño')}</span><b>{r.dmg}</b></div>}
                       </>}
                       </div>
                     </div>

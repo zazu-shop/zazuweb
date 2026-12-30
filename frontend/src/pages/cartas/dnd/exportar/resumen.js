@@ -8,6 +8,7 @@ import { ventajasEnSalvaciones, lineasVentajaSalv } from '../reglas/ventajas';
 import { baulTexto } from '../reglas/baul';
 import { mochilaTexto } from '../reglas/mochila';
 import { pendientesDe } from '../reglas/revisar';
+import { limpiarHistoria } from '../reglas/historia';
 
 // Resumen en texto plano de todo lo calculado (para comparar con la hoja de Shard, D&D Beyond, etc.)
 export function resumenTexto(ch) {
@@ -140,6 +141,14 @@ export function resumenTexto(ch) {
     if (baul.xp) L.push(`Experiencia: ${baul.xp.toLocaleString('es')} XP`);
     if (baul.monedas.length) L.push(`Monedas: ${baul.monedas.join(', ')}`);
     baul.objetos.forEach((o) => L.push(`- ${o}`));
+  }
+
+  const historia = limpiarHistoria(ch.historia);
+  if (historia) {
+    titulo('Su historia');
+    if (historia.apariencia) L.push(`Apariencia: ${historia.apariencia}`);
+    if (historia.personalidad) L.push(`Personalidad: ${historia.personalidad}`);
+    if (historia.texto) { if (historia.apariencia || historia.personalidad) L.push(''); L.push(historia.texto); }
   }
 
   return L.join('\n') + '\n';

@@ -90,7 +90,7 @@ const ORDENES = [['fecha', 'Recientes'], ['nombre', 'Nombre'], ['clase', 'Clase'
 const leerOrden = () => { try { return localStorage.getItem('zazu_mis_pj_orden') || 'fecha'; } catch { return 'fecha'; } };
 const alfa = (a, b) => String(a || '').localeCompare(String(b || ''), 'es', { sensitivity: 'base' });
 
-export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onArmarAuto = null, armado = null, onSubirNube = null, onFicha, onResumen, onImprimir, onEliminar, onPasarAlOriginal = null, esAdmin = false, onRecargar = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
+export default function MisPersonajes({ personajes, actualId, onJugar, onEditar, onNuevo, onPregenerados, onArmarAuto = null, armado = null, onSubirNube = null, onFicha, onResumen, onImprimir, onEliminar, onOcultar = null, onPasarAlOriginal = null, esAdmin = false, onRecargar = null, onMesa = null, onElegir = null, onMesaCon = null, club = null, visitante = false, taller = null }) {
   const [borrar, setBorrar] = useState(null); // id que espera el segundo toque para eliminarse
   const [pasar, setPasar] = useState(null); // versión narrativa que espera el segundo toque para pasar su progreso
   const [prestar, setPrestar] = useState(null); // admin: el personaje que va a prestar
@@ -107,6 +107,10 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
   const [verCampanas, setVerCampanasRaw] = useState(() => { try { return localStorage.getItem('zazu_mis_pj_campanas') === '1'; } catch { return false; } });
   const setVerCampanas = (v) => { setVerCampanasRaw(v); try { localStorage.setItem('zazu_mis_pj_campanas', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
   const nCampanas = personajes.filter((c) => c.campana).length;
+  // Ocultos: los que ya no usas (siguen guardados y ocupan su lugar en la cuenta); se ven aparte con «Ocultos (N)»
+  const [verOcultos, setVerOcultos] = useState(false);
+  const nOcultos = personajes.filter((c) => c.oculto).length;
+  const soloOcultos = verOcultos && nOcultos > 0;
   const soloNarrativas = verCampanas && nCampanas > 0;
   const base = useMemo(() => personajes.map((c) => {
     let d = null;
@@ -136,8 +140,9 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
       tipo: (a, b) => Number(b.liga) - Number(a.liga) || porNombre(a, b),
     }[orden] || porNombre;
     // Dos listas aparte: tus personajes, o solo sus versiones narrativas
-    return base.filter((x) => (soloNarrativas ? !!x.c.campana : !x.c.campana)).sort(cmp);
-  }, [base, orden, soloNarrativas]);
+    if (soloOcultos) return base.filter((x) => x.c.oculto).sort(cmp);
+    return base.filter((x) => !x.c.oculto && (soloNarrativas ? !!x.c.campana : !x.c.campana)).sort(cmp);
+  }, [base, orden, soloNarrativas, soloOcultos]);
 
   return (
     <section className="zmp no-print" aria-label="Mis personajes">
@@ -145,7 +150,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
         <div>
           <p className="zpg-kicker">Taller de cartas</p>
           <h2>Mis personajes</h2>
-          <p className="zc-hint">{lista.length
+          <p className="zc-hint">{lista.length || nOcultos
             ? 'Elige con quién juegas hoy: «Jugar en una mesa» te une a la partida de tu DM con su código; «Su mazo» abre sus cartas para jugar en persona o solo. La partida de cada uno sigue donde la dejaste.'
             : 'Todavía no tienes personajes. Arma uno desde cero o elige un pregenerado: en un minuto estás jugando.'}</p>
           {visitante && <p className="zc-hint zmp-visitante">Sin cuenta, tus personajes quedan solo en este navegador. <Link to="/cuenta/login?volver=/bitacora/cartas">Inicia sesión</Link> para guardarlos y jugarlos en cualquier dispositivo.</p>}
@@ -156,7 +161,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
         </div>
         {club && <div className="zmp-club">{club}</div>}
       </header>
-      {(lista.length > 1 || nCampanas > 0) && (
+      {(lista.length > 1 || nCampanas > 0 || nOcultos > 0) && (
         <div className="zmp-orden" role="group" aria-label="Ordenar personajes">
           <span>Ordenar</span>
           {ORDENES.map(([id, t]) => <button key={id} type="button" className={orden === id ? 'is-on' : ''} aria-pressed={orden === id} onClick={() => setOrden(id)}>{t}</button>)}
@@ -166,10 +171,17 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
               {soloNarrativas ? '← Mis personajes' : `Versiones narrativas (${nCampanas})`}
             </button>
           )}
+          {nOcultos > 0 && (
+            <button type="button" className={`zmp-campanas zmp-ocultos${soloOcultos ? ' is-on' : ''}`} aria-pressed={soloOcultos} onClick={() => setVerOcultos(!soloOcultos)}
+              title="Los personajes que ocultaste: no se borraron y puedes volver a mostrarlos">
+              {soloOcultos ? '← Mis personajes' : `Ocultos (${nOcultos})`}
+            </button>
+          )}
         </div>
       )}
       {avisoPrestamo && <p className={`zmp-dialogo-msg${avisoPrestamo.ok ? ' is-ok' : ' is-error'}`} role={avisoPrestamo.ok ? 'status' : 'alert'}>{avisoPrestamo.texto}</p>}
       {prestar && <DialogoPrestar pj={prestar} onCerrar={() => setPrestar(null)} />}
+      {soloOcultos && <p className="zc-hint zmp-ocultos-nota">Estos personajes están ocultos: no salen en tu lista ni al elegir con quién jugar, pero siguen guardados (y en tu cuenta ocupan su lugar). «Mostrar» los devuelve a la lista.</p>}
       <ul className="zpg-lista zmp-lista">
         {lista.map((x) => (
           <li key={x.c.id} className={`zpg-carta zmp-carta${x.c.id === actualId ? ' is-actual' : ''}`} style={{ '--sello': x.sello[1] }}>
@@ -188,7 +200,9 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
               <div className="zmp-botones">
                 {onMesaCon && <button className="zc-btn zc-btn-gold zmp-mesa" onClick={() => onMesaCon(x.c.id)} title="Unirte a la mesa de tu DM con este personaje">Jugar en una mesa</button>}
                 <button className={`zc-btn ${onMesaCon ? 'zc-btn-ghost' : 'zc-btn-gold'}`} onClick={() => onJugar(x.c.id)} title="Abrir su mazo de cartas">{onMesaCon ? 'Su mazo' : 'Jugar'}</button>
-                <button className="zc-btn zc-btn-ghost" onClick={() => onEditar(x.c.id)}>Editar</button>
+                {x.c.oculto && onOcultar
+                  ? <button className="zc-btn zc-btn-gold" onClick={() => onOcultar(x.c, false)} title="Volver a mostrarlo en Mis personajes">Mostrar</button>
+                  : <button className="zc-btn zc-btn-ghost" onClick={() => onEditar(x.c.id)}>Editar</button>}
                 <details className="zc-more zmp-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { e.currentTarget.open = false; setBorrar(null); setPasar(null); setQuedar(null); } }}>
                   <summary className="zc-btn zc-btn-ghost" aria-label={`Más acciones de ${x.c.name}`} title="Más acciones">⋯</summary>
                   <div className="zc-more-menu">
@@ -215,6 +229,12 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
                         try { const g = await onSubirNube(x.c); if (g?.cloudId) setPrestar(g); } catch (err) { setAvisoPrestamo({ ok: false, texto: err.message }); }
                       }} title="Darle una copia por 7 días a alguien del club (se guarda en tu cuenta si no lo estaba)">Prestar 7 días…</button>
                     )}
+                    {onOcultar && (
+                      <button onClick={(e) => { e.currentTarget.closest('details').open = false; onOcultar(x.c, !x.c.oculto); }}
+                        title={x.c.oculto ? 'Volver a mostrarlo en la lista' : 'Lo quita de la lista sin borrarlo: lo encuentras en «Ocultos»'}>
+                        {x.c.oculto ? 'Mostrar en la lista' : 'Ocultar (ya no lo uso)'}
+                      </button>
+                    )}
                     <button className="zc-more-danger" onClick={(e) => { if (borrar !== x.c.id) { setBorrar(x.c.id); return; } e.currentTarget.closest('details').open = false; setBorrar(null); onEliminar(x.c); }}>
                       {borrar === x.c.id ? `¿Eliminar a ${x.c.name}? Toca otra vez` : 'Eliminar personaje'}
                     </button>
@@ -224,6 +244,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             </div>
           </li>
         ))}
+        {!soloOcultos && (<>
         <li className="zpg-carta zmp-extra">
           <button onClick={onNuevo}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -259,6 +280,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             </button>
           </li>
         )}
+        </>)}
       </ul>
     </section>
   );
