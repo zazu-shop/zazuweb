@@ -485,16 +485,44 @@ function PlanCampana({ estado, camp, acc, alCerrar, extraFila = false }) {
 // El interruptor del DM automático: arriba de todo en la primera pestaña del DM, solo con una campaña cargada
 // Cada entrada de la crónica lleva su tipo (y si es narración o solo para el DM) para pintarla distinta
 const claseCronica = (e) => `is-${e.tipo}${e.datos?.narra ? ' is-narra' : ''}${e.visibilidad === 'dm' ? ' is-dm' : ''}${e.tipo === 'orden' && /\bataca\b/.test(e.texto || '') ? ' is-ataque' : ''}`;
+function TopeTaller({ estado, acc, dentro }) {
+  const hasta = estado.prueba?.hasta ? Date.parse(estado.prueba.hasta) : 0;
+  const [ahora, setAhora] = useState(() => Date.now());
+  const vigente = hasta > ahora;
+  useEffect(() => {
+    if (!hasta) return undefined;
+    const t = setInterval(() => setAhora(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, [hasta]);
+  // Terminó con más de 1 jugador dentro: se avisa a la base para que vuelva a 1 (una sola vez)
+  const cerrada = useRef(false);
+  useEffect(() => {
+    if (hasta && !vigente && dentro > 1 && !cerrada.current) { cerrada.current = true; acc.cerrarPrueba(); }
+  }, [hasta, vigente, dentro, acc]);
+  const min = vigente ? Math.max(1, Math.ceil((hasta - ahora) / 60000)) : 0;
+  const tope = vigente ? 3 : 1;
+  return (
+    <div className={`zmesa-tope-caja${dentro >= tope ? ' is-llena' : ''}`}>
+      <span>
+        <b>{vigente ? `Prueba con tu grupo: ${dentro} de 3 jugadores` : `Taller: ${dentro} de 1 jugador`}</b>
+        <small>{vigente
+          ? `Quedan ${min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`}. Al terminar vuelve a 1 jugador y salen los que entraron para la prueba.`
+          : hasta
+            ? 'Este taller ya usó su prueba con el grupo. Para jugar la campaña completa, cárgala en una mesa o imprime sus mapas.'
+            : 'El modo creativo es para armar la campaña: invita a 1 jugador para probar los lugares, o abre una prueba con tu grupo.'}</small>
+      </span>
+      {!hasta && <button type="button" className="zmesa-btn is-oro" onClick={acc.probarConGrupo} title="Una vez por taller y una vez por día">Probar con mi grupo · 3 jugadores, 2 h</button>}
+    </div>
+  );
+}
+
 // Jugadores con cuenta en la mesa y el tope que eligió el DM (lo puede cambiar)
 function TopeJugadores({ estado, acc, participantes }) {
   const dentro = participantes.filter((p) => p.tipo === 'pj' && p.user_id).length;
   const tope = estado.tope || 0;
-  // Taller del modo creativo (libre): un jugador para probar los lugares; el tope no se cambia
-  if (estado.tallerLibre) return (
-    <div className={`zmesa-tope-caja${dentro >= 1 ? ' is-llena' : ''}`}>
-      <span><b>Taller: {dentro} de 1 jugador</b><small>El modo creativo es para armar la campaña: invita a 1 jugador para probar los lugares. Para jugarla con tu grupo, cárgala en una mesa o imprime sus mapas.</small></span>
-    </div>
-  );
+  // Taller del modo creativo (libre): un jugador para probar los lugares; el tope no se cambia. Una vez por taller (y
+  // una por día) el DM puede abrir la prueba con su grupo: 3 jugadores durante 2 horas
+  if (estado.tallerLibre) return <TopeTaller estado={estado} acc={acc} dentro={dentro} />;
   return (
     <div className={`zmesa-tope-caja${tope && dentro >= tope ? ' is-llena' : ''}`}>
       <span><b>Jugadores {dentro}{tope ? ` de ${tope}` : ''}</b><small>{tope ? (dentro >= tope ? 'Mesa llena: nadie más puede entrar.' : 'Quien ya entró puede volver aunque se llene.') : 'Sin tope: entra cualquiera con el código.'}</small></span>
@@ -703,6 +731,9 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
       evento: marca('e', apiBase.evento),
       pasarTurno: async (...a) => { anotar((c) => { c.partes.add('m'); c.partes.add('p'); }); return apiBase.pasarTurno(...a); },
       cartaX: marca('e', apiBase.cartaX),
+      probarConGrupo: marca('m', apiBase.probarConGrupo),
+      // Cerrar la prueba del taller: la base retira a los que entraron para ella, así que se releen mesa y participantes
+      cerrarPrueba: async (id, estado) => { anotar((c) => { c.partes.add('m'); c.partes.add('p'); }); return apiBase.cambiarMesa(id, estado); },
       eventoConId: marca('e', apiBase.eventoConId),
     };
   }, [apiBase]);
@@ -1267,6 +1298,10 @@ export default function MesaJuego({ mesaId, publico = null, arteLocal = '', onSa
     // Marca en el mapa hacia dónde seguir ({ tn, x, y, texto }) o null para quitarla
     ponerDestino: (d) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, destino: d || null })),
     cambiarTope: (n) => hacer(() => api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, tope: Math.max(2, Math.min(8, Number(n) || 6)) })),
+    // Taller del modo creativo: prueba con el grupo (3 jugadores, 2 horas). Al terminar, un cambio de la mesa hace que la
+    // base vuelva a 1 jugador y retire a los que entraron para la prueba
+    probarConGrupo: () => hacer(() => api.probarConGrupo(mesaId)),
+    cerrarPrueba: () => hacer(() => api.cerrarPrueba(mesaId, { ...ref.current.mesa.estado })),
     modoAutoDm: (on) => hacer(async () => {
       await api.cambiarMesa(mesaId, { ...ref.current.mesa.estado, autoDm: !!on, ...(on && !ref.current.mesa.estado.motor ? { motor: { hechos: [] } } : {}) });
       await api.evento(mesaId, { tipo: 'nota', texto: on ? 'El DM automático toma la mesa: él mueve a los enemigos, resuelve las tiradas y cuenta la historia.' : 'El DM vuelve a llevar la mesa a mano.', datos: { narra: true } });

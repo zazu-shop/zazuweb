@@ -2,15 +2,15 @@
 // Arma las hojas para imprimir un mapa a tamaño real y abre el cuadro de impresión del navegador (desde ahí también
 // se guarda como PDF para llevarlo a una imprenta). Se imprime desde un marco oculto de esta misma página, así no
 // depende de que el navegador deje abrir ventanas nuevas.
-//   · Alta calidad: el dibujo va en vectores (nítido a cualquier tamaño), en A4, A3 o A2, con la versión del DM y
-//     la hoja de fichas para recortar.
-//   · Gratis: A4 partido en hojas, en calidad de pantalla (100 ppp) y con la marca de Zazu.
+//   · Siempre en vectores (nítido a cualquier tamaño) y sin marca.
+//   · Gratis: A4 partido en hojas, casilla estándar (2,54 cm = 1 pulgada) y versión de los jugadores.
+//   · Alta calidad: además A3 o A2, casillas de 2 o 3 cm, la versión del DM, la hoja de fichas para recortar y «más
+//     píxeles al agrandar».
 // Si el mapa no entra en una hoja, sale partido: cada hoja dice su fila y columna, y la primera trae el índice.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MapaSvg, FichaImpresa, SiluetaImpresa, siluetaDe, siluetaGrande, planHojas, mmDe, cm, MARGEN_MM, PAPELES, TAMANOS_CASILLA } from './mapaImpreso';
 
 const C = 48; // unidades por casilla en el dibujo (el tamaño real lo pone el milímetro de cada hoja)
-const PPP_GRATIS = 100;
 const escapar = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // Una imagen (de la caché de arte o de la base) como data URL: el dibujo en canvas no puede leer direcciones externas
@@ -20,28 +20,6 @@ async function comoDataUrl(src) {
     const b = await (await fetch(src)).blob();
     return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(b); });
   } catch { return null; }
-}
-
-// Versión gratis: el mapa pasa a una imagen de 100 ppp con la marca de Zazu repetida en diagonal
-async function rasterizar(svgTexto, ancho, alto, mm) {
-  const escala = Math.min(PPP_GRATIS / 25.4 * mm / C, Math.sqrt(36e6 / (ancho * alto))); // como mucho ~36 megapíxeles
-  const w = Math.max(1, Math.round(ancho * escala)); const h = Math.max(1, Math.round(alto * escala));
-  const url = URL.createObjectURL(new Blob([svgTexto], { type: 'image/svg+xml' }));
-  try {
-    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('No se pudo preparar el mapa.')); i.src = url; });
-    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    const g = cv.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, 0, 0, w, h);
-    // Marca: «Zazu · versión gratis» en diagonal, suave pero visible al imprimir
-    const paso = Math.max(160, Math.round((PPP_GRATIS / 25.4) * 70));
-    g.save(); g.globalAlpha = 0.16; g.fillStyle = '#ffffff'; g.strokeStyle = '#000000'; g.lineWidth = 2;
-    g.font = `700 ${Math.round(paso / 7)}px Georgia, serif`; g.textAlign = 'center';
-    g.translate(w / 2, h / 2); g.rotate(-Math.PI / 6);
-    for (let y = -h; y < h; y += paso * 0.7) for (let x = -w; x < w; x += paso * 1.6) { g.strokeText('ZAZU · versión gratis', x, y); g.fillText('ZAZU · versión gratis', x, y); }
-    g.restore();
-    return cv.toDataURL('image/png');
-  } finally { URL.revokeObjectURL(url); }
 }
 
 // Las fichas para recortar, ordenadas en filas dentro de las hojas del papel elegido
@@ -63,12 +41,12 @@ function hojasDeFichas(fichas, mm, papel) {
 
 /**
  * opciones: { tam: 'compacto'|'estandar'|'grande', papel: 'a4'|'a3'|'a2', version: 'jugadores'|'dm', conFichas,
- *             rejilla, ahorro, recortables, estiloFichas: 'redonda'|'silueta', detalle (más píxeles), alta }  (sin alta: A4, versión de jugadores, sin recortables)
+ *             rejilla, ahorro, recortables, estiloFichas: 'redonda'|'silueta', detalle (más píxeles), alta }  (sin alta: A4, casilla estándar, versión de jugadores, sin recortables)
  * Devuelve el número de hojas.
  */
 export async function imprimirMapa({ nv, fichas = [], fondo = null, opciones = {} }) {
   const alta = !!opciones.alta;
-  const tam = opciones.tam || 'estandar'; const mm = mmDe(tam);
+  const tam = alta ? (opciones.tam || 'estandar') : 'estandar'; const mm = mmDe(tam);
   const papel = alta ? (opciones.papel || 'a4') : 'a4';
   const version = alta ? (opciones.version || 'jugadores') : 'jugadores';
   const plan = planHojas(nv.w, nv.h, mm, papel);
@@ -77,12 +55,10 @@ export async function imprimirMapa({ nv, fichas = [], fondo = null, opciones = {
   const detalle = alta && opciones.detalle !== false ? mm : 0; // más píxeles al agrandar (Scale2x), solo en alta calidad
   const svg = renderToStaticMarkup(<MapaSvg nv={nv} C={C} version={version} fichas={fichas} conFichas={opciones.conFichas !== false} rejilla={opciones.rejilla !== false} ahorro={!!opciones.ahorro} fondo={fondoUrl} id="impreso" mmCasilla={detalle} />);
   // El dibujo va una sola vez (como símbolo) y cada hoja muestra su parte: el documento no crece con las hojas
-  const interior = alta
-    ? svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')
-    : `<image href="${await rasterizar(svg, W, H, mm)}" width="${W}" height="${H}" preserveAspectRatio="none" style="image-rendering:pixelated"/>`;
+  const interior = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   const nombre = escapar(nv.nombre || 'Mapa');
   const tamNombre = TAMANOS_CASILLA.find((t) => t.id === tam)?.nombre || 'Estándar';
-  const pie = (txt) => `<div class="pie">${txt} · casilla de ${String(mm).replace('.', ',')} mm = 5 pies${alta ? '' : ' · Zazu, versión gratis'} · imprime al 100 % (tamaño real)</div>`;
+  const pie = (txt) => `<div class="pie">${txt} · casilla de ${String(mm).replace('.', ',')} mm = 5 pies · imprime al 100 % (tamaño real)</div>`;
   const pw = plan.pw; const ph = plan.ph;
   const paginas = [];
 

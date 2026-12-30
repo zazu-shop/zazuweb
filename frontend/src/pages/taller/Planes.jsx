@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../lib/AuthContext";
 import { productosTaller, estadoTaller, useTaller, comprar, renovarPase, canjearCodigo, historialTaller } from "../../lib/tallerService";
 import { listarMazos } from "../../lib/cartasService";
-import { precioTexto, horasTexto, CUPOS_GRATIS, MAZOS_GRATIS } from "../../lib/tallerReglas";
+import { precioTexto, horasTexto, CUPOS_GRATIS, ARMADOS_GRATIS } from "../../lib/tallerReglas";
 import { useMusicaCuenta, probarMusica } from "../../lib/musicaService";
 import { TEMAS_MUSICA, TEMAS_LIBRES, AVANCES_MUSICA, avanceMusica, pararAvance, useAvanceMusica } from "../cartas/comun/retro/musica8bit";
 import "./planes.css";
@@ -20,11 +20,12 @@ const ModalMapas = lazy(() => import("./ModalMapas"));
 const GRATIS = [
   "Crear todos los personajes que quieras, con su ficha y su resumen",
   `Guardar ${CUPOS_GRATIS} personajes en tu cuenta (mazo, sincronización y mesa en línea)`,
-  `Imprimir el mazo de ${MAZOS_GRATIS} personajes, con los dibujos del Taller`,
+  "Imprimir el mazo de todos tus personajes, con los dibujos del Taller",
   "Unirte a cualquier mesa con tu personaje",
-  "Armar automáticamente 2 personajes: eliges especie y clase y el Taller hace el resto",
+  `Armar automáticamente ${ARMADOS_GRATIS} personajes por día: eliges especie y clase y el Taller hace el resto`,
   "Modo creativo libre y sin límite de tiempo: arma campañas por escenarios y lugares, con mapas de varios niveles",
-  "Imprimir tus mapas en A4, partidos en hojas y con marca de agua",
+  "Probar tu campaña con tu grupo: 3 jugadores durante 2 horas, una vez por taller (una por día)",
+  "Imprimir tus mapas en A4 con la casilla estándar de 2,54 cm, partidos en hojas, nítidos y sin marca",
   "Toda la música de 8 bits dentro de las mesas, y los temas básicos fuera de ellas",
 ];
 // La discografía: temas (sin contar variaciones), variaciones y leyendas de ópera
@@ -184,7 +185,7 @@ export default function Planes() {
           {estado.admin ? <p><b>Cuenta de administrador:</b> todo libre.</p> : (
             <>
               <div><small>Modo narrativo</small><b className={Number(estado.minutos) < 0 ? "is-deuda" : ""}>{horasTexto(estado.minutos)}</b>{estado.pase_activo && <span>+ {horasTexto(estado.pase_min_restantes)} del pase</span>}</div>
-              <div><small>Personajes en tu cuenta</small><b>{estado.personajes_nube} de {estado.pase_activo ? "∞" : CUPOS_GRATIS + Number(estado.cupos_extra || 0)}</b></div>
+              <div><small>Personajes en tu cuenta</small><b>{estado.personajes_nube} de {estado.pase_activo ? "∞" : (Number(estado.cupos_base) || CUPOS_GRATIS) + Number(estado.cupos_extra || 0)}</b></div>
               <div><small>Pase del mes</small><b>{estado.pase_activo ? `hasta el ${fecha(estado.pase_hasta)}` : "sin pase"}</b>{estado.renovar && <span>se renueva solo</span>}</div>
               <div><small>Pases de extras</small><b>{(estado.pases || []).length}</b></div>
               <div><small>Música de 8 bits</small><b>{musica?.completa ? (diasPrueba ? `prueba: ${diasPrueba} día${diasPrueba === 1 ? "" : "s"}` : "completa") : "básica"}</b>{!musica?.completa && <span>en las mesas suena toda</span>}</div>
@@ -217,8 +218,8 @@ export default function Planes() {
             <p className="zz-planes__precio">{precioTexto(p.precio)}{p.tipo === "pase" && <small> por 30 días</small>}{p.tipo === "horas" && <small> · {precioTexto(Math.round((p.precio / (p.minutos / 60)) * 100) / 100)} la hora</small>}</p>
             <p>{p.detalle}</p>
             {p.tipo === "horas" && <ul><li>Paga solo quien crea la partida: tus amigos juegan gratis</li><li>5 jugadores incluidos; del 6.º al 8.º, +25 % por jugador</li><li>Se descuenta el tiempo de juego activo: el silencio no cuenta</li><li>{p.minutos <= 120 ? "Ideal para aventuras de una sesión, dificultad fácil a media" : "Para campañas con trama secreta y varias sesiones, dificultad media a difícil"}</li><li>Toda la música de 8 bits mientras te queden horas</li></ul>}
-            {p.tipo === "pase" && <ul><li>Modo narrativo hasta 30 horas en el mes, hasta 8 jugadores sin recargo</li><li>Extras para todos tus personajes</li><li>Personajes sin límite en tu cuenta</li><li>Armar automáticamente personajes sin límite (gratis son 2 por cuenta)</li><li>Mapas para imprimir en alta calidad: A3 y A2, versión del DM y fichas de PNJ y monstruos</li><li>Toda la música de 8 bits, con las leyendas de ópera</li><li>Avisamos en tu cuenta antes de que venza</li></ul>}
-            {p.tipo === "mapas" && <><ul><li>Cada token desbloquea un mapa para siempre, aunque lo edites</li><li>A4, A3 y A2 sin marca, en una pieza o en hojas</li><li>Versión del DM y fichas de PNJ y monstruos para recortar</li><li>Abre toda la música de 8 bits en tu cuenta</li></ul><button type="button" className="zmesa-enlace zz-planes__vermapas" onClick={() => setVerMapas(true)}>Ver ejemplos y tamaños</button></>}
+            {p.tipo === "pase" && <ul><li>Modo narrativo hasta 30 horas en el mes, hasta 8 jugadores sin recargo</li><li>Extras para todos tus personajes</li><li>Personajes sin límite en tu cuenta</li><li>Armar automáticamente personajes sin límite (gratis son 2 por día)</li><li>Mapas para imprimir en alta calidad: A3 y A2, casillas de 2 y 3 cm, versión del DM y fichas de PNJ y monstruos</li><li>Toda la música de 8 bits, con las leyendas de ópera</li><li>Avisamos en tu cuenta antes de que venza</li></ul>}
+            {p.tipo === "mapas" && <><ul><li>Cada token desbloquea un mapa para siempre, aunque lo edites</li><li>A3 y A2 además del A4, en una pieza o en hojas</li><li>Casillas de 2 y 3 cm además de la estándar</li><li>Versión del DM y fichas de PNJ y monstruos para recortar (también en PNG)</li><li>Más píxeles al agrandar criaturas y objetos</li><li>Abre toda la música de 8 bits en tu cuenta</li></ul><button type="button" className="zmesa-enlace zz-planes__vermapas" onClick={() => setVerMapas(true)}>Ver ejemplos y tamaños</button></>}
             {(p.tipo === "cupos" || p.tipo === "extras") && <ul><li>{p.tipo === "cupos" ? "Los lugares son tuyos para siempre" : "El pase queda en ese personaje para siempre"}</li><li>Abre toda la música de 8 bits en tu cuenta</li></ul>}
             {p.tipo === "extras" && (uid ? (
               sinExtras.length ? (
@@ -255,7 +256,7 @@ export default function Planes() {
         <div>
           <p className="eyebrow">Modo creativo</p>
           <h2>Mapas para imprimir</h2>
-          <p>El modo creativo es gratis y sin límite de tiempo: arma campañas enteras por escenarios y lugares, con mapas de varios niveles, y llévalas a la mesa a tamaño real: casillas de 2, 2,54 o 3 cm, en A4, A3 o A2, con las fichas de tus PNJ y monstruos. Gratis en A4 con marca; en alta calidad con un token de mapa o el pase del mes.</p>
+          <p>El modo creativo es gratis y sin límite de tiempo: arma campañas enteras por escenarios y lugares, con mapas de varios niveles, y llévalas a la mesa a tamaño real: casillas de 2, 2,54 o 3 cm, en A4, A3 o A2, con las fichas de tus PNJ y monstruos. Gratis en A4 con la casilla estándar, nítido y sin marca; A3, A2, los otros tamaños y la versión del DM, con un token de mapa o el pase del mes.</p>
         </div>
         <div className="zz-planes__musica-accion">
           <button type="button" className="btn" onClick={() => setVerMapas(true)}>Ver escenarios de ejemplo</button>

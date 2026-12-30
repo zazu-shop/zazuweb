@@ -33,7 +33,7 @@ export default function TallerCuenta({ userId }) {
       {estado.admin ? <p>Cuenta de administrador: todo libre.</p> : (
         <ul className="zz-cuenta__taller-saldo">
           <li><small>Modo narrativo</small><b>{horasTexto(estado.minutos)}</b>{estado.pase_activo && <span>+ {horasTexto(estado.pase_min_restantes)} del pase</span>}</li>
-          <li><small>Personajes en tu cuenta</small><b>{estado.personajes_nube} de {estado.pase_activo ? "∞" : CUPOS_GRATIS + Number(estado.cupos_extra || 0)}</b></li>
+          <li><small>Personajes en tu cuenta</small><b>{estado.personajes_nube} de {estado.pase_activo ? "∞" : (Number(estado.cupos_base) || CUPOS_GRATIS) + Number(estado.cupos_extra || 0)}</b></li>
           <li><small>Pase del mes</small><b>{estado.pase_activo ? `${dias} día${dias === 1 ? "" : "s"}` : "sin pase"}</b>{estado.pase_activo && <span>hasta el {fecha(estado.pase_hasta)}</span>}</li>
           <li><small>Pases de extras</small><b>{(estado.pases || []).length}</b></li>
           <li><small>Mapas para imprimir</small><b>{estado.pase_activo ? "todos" : `${Math.max(0, Number(estado.tokens_mapa) || 0)} token${Number(estado.tokens_mapa) === 1 ? "" : "s"}`}</b>{!estado.pase_activo && (estado.mapas || []).length > 0 && <span>{estado.mapas.length} desbloqueado{estado.mapas.length === 1 ? "" : "s"}</span>}</li>

@@ -172,6 +172,12 @@ const remoto = {
     return data || null;
   },
   async expulsar(participanteId) { const { error } = await supabase.rpc("expulsar_de_mesa", { p_participante: participanteId }); lanzar(error); },
+  // Modo creativo: abre el taller a 3 jugadores por 2 horas (una vez por taller, una por día; ver migrations_gratis.sql)
+  async probarConGrupo(mesaId) {
+    const { data, error } = await supabase.rpc("taller_probar_creativo", { p_mesa: mesaId });
+    if (error) throw new Error(String(error.message || "No se pudo abrir la prueba.").replace(/^TALLER_\w+:\s*/, ""));
+    return data;
+  },
   // Zonas y mapas guardados del DM
   async plantillas() { const uid = await this.miUid(); const { data, error } = await supabase.from("mesa_plantillas").select("id, tipo, nombre, datos, publica, updated_at").eq("user_id", uid).order("nombre"); lanzar(error); return data || []; },
   async guardarPlantilla(tipo, nombre, datos, extra = {}) { const { data, error } = await supabase.from("mesa_plantillas").insert({ tipo, nombre, datos, ...extra }).select("id").single(); lanzar(error); return data?.id || null; },
@@ -248,6 +254,14 @@ const local = {
     return { mesa, participantes, eventos, secretos };
   },
   async cambiarMesa(mesaId, estado) { const db = leerDb(); const m = db.mesas.find((x) => x.id === mesaId); if (esDmLocal(db, m, uidLocal())) { m.estado = estado; guardarDb(db); } },
+  async probarConGrupo(mesaId) {
+    const db = leerDb(); const m = db.mesas.find((x) => x.id === mesaId);
+    if (!m || !esDmLocal(db, m, uidLocal())) throw new Error("Solo el DM del taller puede abrir la prueba.");
+    if (m.estado?.prueba) throw new Error("Este taller ya usó su prueba con el grupo. Para jugar la campaña, cárgala en una mesa.");
+    const hasta = new Date(Date.now() + 2 * 3600e3).toISOString();
+    m.estado = { ...m.estado, prueba: { hasta, antes: [] }, tope: 3 }; guardarDb(db);
+    return { hasta, tope: 3 };
+  },
   async relevoDm(mesaId, tomar = true) {
     const db = leerDb(); const yo = uidLocal(); const m = db.mesas.find((x) => x.id === mesaId);
     if (!m) return null;

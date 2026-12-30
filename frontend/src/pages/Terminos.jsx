@@ -65,10 +65,10 @@ export default function Terminos() {
 
         <h2>8. Taller de cartas: compras digitales y arte propio</h2>
         <p>
-          El Taller de cartas es gratis para crear personajes, ver su ficha y su resumen, guardar 5 personajes en tu
-          cuenta e imprimir el mazo de 3 personajes. Lo que se vende son servicios: horas del modo narrativo (la IA
+          El Taller de cartas es gratis para crear personajes, ver su ficha y su resumen, guardar 7 personajes en tu
+          cuenta e imprimir el mazo de todos ellos (frentes en estilo normal). Lo que se vende son servicios: horas del modo narrativo (la IA
           que hace de DM), el pase del mes, lugares para más personajes y el pase de extras de un personaje (arte
-          propio, carta especial, reversos, estilo pixel art y su mazo impreso). Los precios están en soles y se
+          propio, carta especial, reversos y estilo pixel art, también al imprimir). Los precios están en soles y se
           pagan con Mercado Pago.
         </p>
         <p>

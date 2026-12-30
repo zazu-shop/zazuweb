@@ -37,7 +37,7 @@ export default function AvisoSabio({ linea = false, tema = "el Taller", planes =
       <div>
         <b>Algunas funciones son de pago</b>
         <p>
-          El modo narrativo con DM, la música completa fuera de las mesas, el armado automático (después de los 2 gratis), la impresión de mapas en alta calidad, el pixel art y los lugares
+          El modo narrativo con DM, la música completa fuera de las mesas, el armado automático (después de los 2 gratis del día), la impresión de mapas en A3, A2 y alta calidad, el pixel art y los lugares
           extra se abren con los planes del Taller{planes && <> (<Link to="/taller/planes">ver planes</Link>)</>}. Lo demás es gratis.
           ¿Dudas sobre qué incluye cada plan o sobre un cobro? <Sabio tema={tema}>Consulta al Sabio de la página</Sabio>.
         </p>

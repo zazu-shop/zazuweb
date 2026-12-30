@@ -1,9 +1,9 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\cartas\mesa\VentanaImprimir.jsx
 // Ventana «Imprimir mapa» del DM (también en el modo creativo, y desde Planes para los mapas de las campañas): elige el nivel, el tamaño de la casilla, el papel y
 // qué va en la hoja, y ve cómo se parte el mapa antes de imprimir.
-//   · Gratis: A4 partido en hojas, versión de los jugadores, calidad de pantalla y con marca.
-//   · Alta calidad (pase del mes, admin o el mapa desbloqueado con un token): A4, A3 o A2 sin marca, versión del
-//     DM y hoja de fichas de PNJ y monstruos para recortar.
+//   · Gratis: A4 partido en hojas, casilla estándar (2,54 cm), versión de los jugadores; nítido y sin marca.
+//   · Alta calidad (pase del mes, admin o el mapa desbloqueado con un token): además A3 y A2, casillas de 2 y 3 cm,
+//     versión del DM, hoja de fichas de PNJ y monstruos para recortar (y en PNG) y «más píxeles al agrandar».
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../lib/AuthContext';
@@ -38,10 +38,11 @@ export default function ImprimirMapa({ niveles = [], nivelId, participantes = []
   const alta = acceso.alta;
   const papelUsado = alta ? papel : 'a4';
   const versionUsada = alta ? version : 'jugadores';
+  const tamUsado = alta ? tam : 'estandar';
   const fichas = useMemo(() => (nv ? fichasDelNivel(nv, participantes, npcs) : []), [nv, participantes, npcs]); // npcs: los de una escena de campaña (fuera de la mesa)
   const visibles = fichas.filter((f) => versionUsada === 'dm' || !f.oculto);
   if (!nv) return null;
-  const mm = mmDe(tam);
+  const mm = mmDe(tamUsado);
   const plan = planHojas(nv.w, nv.h, mm, papelUsado);
 
   const desbloquear = async () => {
@@ -52,7 +53,7 @@ export default function ImprimirMapa({ niveles = [], nivelId, participantes = []
   const imprimir = async () => {
     setError(''); setOcupado('imprimir');
     try {
-      await imprimirMapa({ nv, fichas, fondo, opciones: { alta, tam, papel: papelUsado, version: versionUsada, conFichas, rejilla, ahorro, recortables: alta && recortables, estiloFichas, detalle } });
+      await imprimirMapa({ nv, fichas, fondo, opciones: { alta, tam: tamUsado, papel: papelUsado, version: versionUsada, conFichas, rejilla, ahorro, recortables: alta && recortables, estiloFichas, detalle } });
     } catch (e) { setError(e.message || 'No se pudo preparar el mapa para imprimir.'); }
     setOcupado('');
   };
@@ -89,7 +90,6 @@ export default function ImprimirMapa({ niveles = [], nivelId, participantes = []
             </div>
             <p className="zim-resumen">
               <b>{nv.w} × {nv.h} casillas</b> · armado mide <b>{cm(plan.anchoMm)} × {cm(plan.altoMm)}</b> · {plan.unaHoja ? `entra en una hoja ${PAPELES[papelUsado].nombre}` : `${plan.hojas} hojas ${PAPELES[papelUsado].nombre} (${plan.orient})`}
-              {!alta && ' · con marca de Zazu'}
             </p>
           </div>
 
@@ -97,13 +97,16 @@ export default function ImprimirMapa({ niveles = [], nivelId, participantes = []
             <fieldset>
               <legend>Tamaño de cada casilla (5 pies)</legend>
               <div className="zim-chips">
-                {TAMANOS_CASILLA.map((t) => (
-                  <button type="button" key={t.id} className={`zim-chip${tam === t.id ? ' is-on' : ''}`} aria-pressed={tam === t.id} onClick={() => setTam(t.id)}>
-                    <b>{t.nombre}</b><small>{String(t.mm).replace('.', ',')} mm</small>
-                  </button>
-                ))}
+                {TAMANOS_CASILLA.map((t) => {
+                  const cerrado = !alta && t.id !== 'estandar';
+                  return (
+                    <button type="button" key={t.id} disabled={cerrado} className={`zim-chip${tamUsado === t.id ? ' is-on' : ''}${cerrado ? ' is-cerrado' : ''}`} aria-pressed={tamUsado === t.id} onClick={() => setTam(t.id)} title={cerrado ? 'Alta calidad: pase del mes o un token de mapa' : ''}>
+                      <b>{cerrado ? '🔒 ' : ''}{t.nombre}</b><small>{String(t.mm).replace('.', ',')} mm</small>
+                    </button>
+                  );
+                })}
               </div>
-              <p className="zim-ayuda">{TAMANOS_CASILLA.find((t) => t.id === tam)?.texto}</p>
+              <p className="zim-ayuda">{TAMANOS_CASILLA.find((t) => t.id === tamUsado)?.texto}</p>
             </fieldset>
 
             <fieldset>
@@ -138,7 +141,7 @@ export default function ImprimirMapa({ niveles = [], nivelId, participantes = []
                     <button type="button" className={`zim-chip${estiloFichas === 'silueta' ? ' is-on' : ''}`} aria-pressed={estiloFichas === 'silueta'} onClick={() => setEstiloFichas('silueta')}><b>Silueta sin fondo</b><small>en hoja de cualquier color</small></button>
                     <button type="button" className={`zim-chip${estiloFichas === 'redonda' ? ' is-on' : ''}`} aria-pressed={estiloFichas === 'redonda'} onClick={() => setEstiloFichas('redonda')}><b>Ficha redonda</b><small>con borde del color de su lado</small></button>
                   </div>
-                  <button type="button" className="zmesa-btn" disabled={!!ocupado} onClick={async () => { setError(''); setOcupado('png'); try { await descargarFichasPng({ fichas: visibles, tam, nombre: nv.nombre, detalle }); } catch (e) { setError(e.message); } setOcupado(''); }}>
+                  <button type="button" className="zmesa-btn" disabled={!!ocupado} onClick={async () => { setError(''); setOcupado('png'); try { await descargarFichasPng({ fichas: visibles, tam: tamUsado, nombre: nv.nombre, detalle }); } catch (e) { setError(e.message); } setOcupado(''); }}>
                     {ocupado === 'png' ? 'Preparando…' : 'Descargar las fichas en PNG (fondo transparente)'}
                   </button>
                 </div>
@@ -146,11 +149,11 @@ export default function ImprimirMapa({ niveles = [], nivelId, participantes = []
             </fieldset>
 
             <div className={`zim-calidad${alta ? ' is-alta' : ''}`}>
-              {acceso.porPase && <p><b>Alta calidad incluida</b> en tu {esAdmin || taller?.admin ? 'cuenta de administrador' : 'pase del mes'}: dibujo nítido a cualquier tamaño, sin marca.</p>}
+              {acceso.porPase && <p><b>Alta calidad incluida</b> en tu {esAdmin || taller?.admin ? 'cuenta de administrador' : 'pase del mes'}: cualquier papel y tamaño de casilla, versión del DM y fichas para recortar.</p>}
               {!acceso.porPase && acceso.desbloqueado && <p><b>Este mapa ya está desbloqueado</b>: alta calidad para siempre, aunque lo edites.</p>}
               {!acceso.desbloqueado && (
                 <>
-                  <p><b>Versión gratis:</b> A4 partido en hojas, calidad de pantalla y con marca de Zazu. La alta calidad (A3 y A2, sin marca, versión del DM y fichas para recortar) viene con el pase del mes o con un token de mapa.</p>
+                  <p><b>Gratis:</b> A4 partido en hojas, casilla estándar de 2,54 cm, nítido y sin marca. La alta calidad (A3 y A2, casillas de 2 y 3 cm, versión del DM, fichas para recortar y más píxeles al agrandar) viene con el pase del mes o con un token de mapa.</p>
                   {acceso.puedeDesbloquear
                     ? <button type="button" className="zmesa-btn is-oro" disabled={!!ocupado} onClick={desbloquear}>{ocupado === 'token' ? 'Desbloqueando…' : `Desbloquear este mapa (usa 1 de tus ${acceso.tokens} tokens)`}</button>
                     : session ? <Link className="zmesa-btn is-oro" to="/taller/planes" target="_blank" rel="noopener">Ver planes y tokens de mapa</Link>

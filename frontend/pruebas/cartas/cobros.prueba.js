@@ -32,11 +32,12 @@ export default async function probar() {
   igual('Horas en texto', [horasTexto(125), horasTexto(45), horasTexto(0), horasTexto(-5)], ['2 h 05 min', '45 min', '0 min', '-5 min']);
   const libre = quePuede({ admin: false, pase_activo: false, pases: ['x'], impresos: ['a', 'b'], cupos_extra: 0, personajes_nube: 2 }, 'x');
   igual('Con pase de extras: todo para ese personaje', [libre.arte, libre.especial, libre.reversos, libre.pixel, libre.imprimir], [true, true, true, true, true]);
-  const nada = quePuede({ admin: false, pase_activo: false, pases: [], impresos: ['a', 'b', 'd'], cupos_extra: 0, personajes_nube: 5 }, 'c');
-  igual('Sin pase: sin extras, sin cuarto mazo, sin cupo (5 personajes y 3 mazos gratis)', [nada.arte, nada.reversos, nada.imprimir, nada.nuevoEnNube], [false, false, false, false]);
-  const casi = quePuede({ admin: false, pase_activo: false, pases: [], impresos: ['a', 'b'], cupos_extra: 0, personajes_nube: 4 }, 'c');
-  igual('Sin pase: el tercer mazo y el quinto personaje son gratis', [casi.imprimir, casi.nuevoEnNube], [true, true]);
-  ok('Los mazos ya impresos se reimprimen', quePuede({ pases: [], impresos: ['a'] }, 'a').imprimir && quePuede({ pases: [], impresos: ['a'] }, 'b').imprimir);
+  const nada = quePuede({ admin: false, pase_activo: false, pases: [], impresos: ['a', 'b', 'd', 'e'], cupos_extra: 0, personajes_nube: 7 }, 'c');
+  igual('Sin pase: sin extras ni cupo (7 personajes gratis), pero el mazo se imprime', [nada.arte, nada.reversos, nada.imprimir, nada.nuevoEnNube], [false, false, true, false]);
+  const casi = quePuede({ admin: false, pase_activo: false, pases: [], impresos: [], cupos_extra: 0, personajes_nube: 6 }, 'c');
+  igual('Sin pase: el séptimo personaje es gratis', casi.nuevoEnNube, true);
+  igual('Con cupos comprados y la base del servidor', [quePuede({ personajes_nube: 9, cupos_extra: 3 }).nuevoEnNube, quePuede({ personajes_nube: 5, cupos_base: 5 }).nuevoEnNube], [true, false]);
+  ok('Mazos impresos sin límite', [...'abcdefghij'].every((k) => quePuede({ pases: [], impresos: [...'abcdefghij'] }, k + 'z').imprimir));
   ok('Admin y pase del mes: todo libre', Object.values(quePuede({ admin: true }, 'z')).every(Boolean) && Object.values(quePuede({ pase_activo: true }, 'z')).every(Boolean));
 
   // ---------- Mundo simulado

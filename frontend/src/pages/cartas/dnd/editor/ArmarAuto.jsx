@@ -111,7 +111,7 @@ export default function ArmarAuto({ ligaOn = false, quedan = Infinity, onUsar, o
         {error && <p className="zaa-error" role="alert">{error}</p>}
         <div className="zaa-pie">
           <button type="button" className="zc-btn zc-btn-ghost" onClick={onCerrar}>Cancelar</button>
-          {Number.isFinite(quedan) && <small className="zaa-quedan">{quedan === 1 ? 'Te queda 1 armado gratis' : `Te quedan ${quedan} armados gratis`} · sin límite con el pase del mes</small>}
+          {Number.isFinite(quedan) && <small className="zaa-quedan">{quedan === 1 ? 'Te queda 1 armado gratis hoy' : `Te quedan ${quedan} armados gratis hoy`} · sin límite con el pase del mes</small>}
           {onPrestar && <button type="button" className="zc-btn zc-btn-ghost" onClick={() => usar(true)} disabled={!res?.ch || usando} title="Se guarda en tu cuenta y le das una copia por 7 días a alguien del club">Prestar 7 días…</button>}
           <button type="button" className="zc-btn zc-btn-gold" onClick={() => usar(false)} disabled={!res?.ch || usando}>{usando ? 'Armando…' : 'Usar este personaje'}</button>
         </div>

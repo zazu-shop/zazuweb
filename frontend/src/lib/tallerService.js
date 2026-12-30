@@ -53,7 +53,7 @@ export async function canjearCodigo(codigo) {
   await estadoTaller({ fresco: true });
   return data;
 }
-/** Gasta uno de los 2 armados automáticos gratis (con pase o admin no gasta). Lanza un error con el motivo si no quedan. */
+/** Gasta uno de los 2 armados automáticos gratis del día (con pase o admin no gasta). Lanza un error con el motivo si no quedan. */
 export async function usarArmado() {
   if (!supabase) return null;
   const { data, error } = await supabase.rpc('taller_usar_armado');
@@ -71,7 +71,7 @@ export async function desbloquearMapa(mapaId, nombre = '') {
   await estadoTaller({ fresco: true });
   return data;
 }
-/** Imprimir el mazo de un personaje: anota el uso gratis (3 personajes) o confirma el pase. true si se puede. */
+/** Imprimir el mazo de un personaje: solo lo anota (los frentes en estilo normal son gratis y sin límite). */
 export async function registrarImpresion(personajeId) {
   if (!supabase || !personajeId) return false;
   const { data, error } = await supabase.rpc('taller_registrar_impresion', { p_personaje: personajeId });

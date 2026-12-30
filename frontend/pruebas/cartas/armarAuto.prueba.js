@@ -45,7 +45,7 @@ export default function probar() {
   }
   total++;
   const quien = [puedeArmarAuto(null, false), puedeArmarAuto({ armados: 0 }), puedeArmarAuto({ armados: 1, minutos: 300 }), puedeArmarAuto({ armados: 2, cupos_extra: 3 }), puedeArmarAuto({ armados: 9, pase_activo: true }), puedeArmarAuto({ armados: 2, admin: true }), puedeArmarAuto(null, true)];
-  if (quien.join() !== 'false,true,true,false,true,true,true') fallo('quién puede', `${quien.join()} (2 gratis por cuenta; sin límite con pase o admin; sin sesión no)`);
+  if (quien.join() !== 'false,true,true,false,true,true,true') fallo('quién puede', `${quien.join()} (2 gratis por día; sin límite con pase o admin; sin sesión no)`);
   total++;
   const q = [armadoAuto({ armados: 0 }).quedan, armadoAuto({ armados: 1 }).quedan, armadoAuto(null, false, true).quedan, armadoAuto({ armados: 5 }).quedan];
   if (q.join() !== '2,1,2,0') fallo('cuántos quedan', q.join());

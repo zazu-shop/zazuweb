@@ -9,6 +9,7 @@ import { leerEstado } from '../mazo/estadoPartida';
 import { nivelPorXp } from '../reglas/baul';
 import { prestarMazo, prestamosDe, terminarPrestamo, quedarmePrestamo } from '../../../../lib/cartasService';
 import AvisoSabio from '../../../../components/AvisoSabio';
+import { CUPOS_GRATIS } from '../../../../lib/tallerReglas';
 
 const diasHasta = (h) => Math.max(0, Math.ceil((new Date(h).getTime() - Date.now()) / 86400000));
 const fechaCorta = (h) => new Date(h).toLocaleDateString('es-PE', { day: 'numeric', month: 'long' });
@@ -149,7 +150,7 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             : 'Todavía no tienes personajes. Arma uno desde cero o elige un pregenerado: en un minuto estás jugando.'}</p>
           {visitante && <p className="zc-hint zmp-visitante">Sin cuenta, tus personajes quedan solo en este navegador. <Link to="/cuenta/login?volver=/bitacora/cartas">Inicia sesión</Link> para guardarlos y jugarlos en cualquier dispositivo.</p>}
           {taller && !taller.admin && !taller.pase_activo && (
-            <p className="zc-hint zmp-cupos">En la nube: <b>{Number(taller.personajes_nube) || 0} de {(Number(taller.cupos_base) || 5) + (Number(taller.cupos_extra) || 0)}</b> personajes. <Link to="/taller/planes">Más cupos o extras</Link></p>
+            <p className="zc-hint zmp-cupos">En la nube: <b>{Number(taller.personajes_nube) || 0} de {(Number(taller.cupos_base) || CUPOS_GRATIS) + (Number(taller.cupos_extra) || 0)}</b> personajes. <Link to="/taller/planes">Más cupos o extras</Link></p>
           )}
           {taller && !taller.admin && <AvisoSabio linea tema="mis personajes" />}
         </div>
@@ -234,12 +235,12 @@ export default function MisPersonajes({ personajes, actualId, onJugar, onEditar,
             {armado?.puede ? (
               <button onClick={onArmarAuto}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z" /></svg>
-                <b>Armar automático</b><small>eliges especie y clase, el resto lo hace el Taller{armado.ilimitado ? '' : ` · ${armado.quedan === 1 ? 'te queda 1 gratis' : `te quedan ${armado.quedan} gratis`}`}</small>
+                <b>Armar automático</b><small>eliges especie y clase, el resto lo hace el Taller{armado.ilimitado ? '' : ` · ${armado.quedan === 1 ? 'te queda 1 gratis hoy' : `te quedan ${armado.quedan} gratis hoy`}`}</small>
               </button>
             ) : (
               <Link to={armado?.sesion ? '/taller/planes' : '/cuenta/login?volver=/bitacora/cartas'} className="zmp-extra-enlace">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-                <b>Armar automático</b><small>{armado?.sesion ? 'ya usaste tus 2 gratis · sin límite con el pase del mes' : 'inicia sesión: 2 gratis por cuenta'}</small>
+                <b>Armar automático</b><small>{armado?.sesion ? 'ya usaste tus 2 gratis de hoy · mañana hay 2 más, o sin límite con el pase' : 'inicia sesión: 2 gratis por día'}</small>
               </Link>
             )}
           </li>

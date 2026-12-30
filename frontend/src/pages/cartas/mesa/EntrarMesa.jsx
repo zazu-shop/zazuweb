@@ -237,7 +237,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
               {demoTactica && <p className="zmesa-ayuda zmesa-demo-aviso"><b>En construcción:</b> la mesa táctica con DM es una demo de 30 minutos (hasta 2 por día, hasta 4 jugadores) con un escenario fijo, y puede mostrar errores. Para usarla completa, pide que te la liberen.</p>}
               <button className="zmesa-op is-creativo" disabled={ocupado} onClick={() => crear(true)}>
                 <b>Preparar una campaña (modo creativo) · gratis y sin límite de tiempo</b>
-                <span>Arma tu campaña por escenarios y lugares, con mapas de varios niveles, PNJ, monstruos, trampas y objetos propios en pixel art. Guárdala en tu cuenta (privada o pública) e imprime sus mapas a tamaño real. Puedes invitar a 1 jugador para probar los lugares.</span>
+                <span>Arma tu campaña por escenarios y lugares, con mapas de varios niveles, PNJ, monstruos, trampas y objetos propios en pixel art. Guárdala en tu cuenta (privada o pública) e imprime sus mapas a tamaño real. Invita a 1 jugador para probar los lugares, o abre una prueba con tu grupo (3 jugadores, 2 horas).</span>
               </button>
               </div>
             )}

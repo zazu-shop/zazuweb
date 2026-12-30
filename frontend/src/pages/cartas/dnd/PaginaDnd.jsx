@@ -38,7 +38,7 @@ import { useAuth } from '../../../lib/AuthContext';
 import { supabase } from '../../../lib/supabaseClient';
 import { listarMazos, guardarMazo, borrarMazo, leerPartida, guardarPartida } from '../../../lib/cartasService';
 import { useTaller, usarArmado, registrarImpresion, esFaltaDeCupo, textoError, comprar } from '../../../lib/tallerService';
-import { quePuede, MAZOS_GRATIS } from '../../../lib/tallerReglas';
+import { quePuede } from '../../../lib/tallerReglas';
 import { IDIOMAS_ESTANDAR, IDIOMAS_RAROS, IDIOMAS_WOW, IDIOMAS_FAERUN, SPECIES, CLASSES, SPELLS, WEAPONS, ARMORS, SKILLS, ABILITIES, BACKGROUNDS, PLACEHOLDERS, MASTERY_TEXT, FEATS, featById, ORIGIN_FEATS, ORIGEN_EN_MEJORA, TIPOS_ADEPTO, weaponProficient, WEAPON_PROF, FIGHTING_STYLES, fightingStyleLevel } from './datos/dndData';
 import { buildDeck, fill, slug, masteryOptions, newCharacter, fmt, masteryCount, masteredIds, duplicatedCustoms } from './reglas/dndCalc';
 import { ventajasEnSalvaciones } from './reglas/ventajas';
@@ -207,7 +207,7 @@ export default function CartasDnd() {
   // Lo que es de pago en el Taller (ver lib/tallerReglas.js). Sin cuenta: lo gratis. Con cuenta pero sin el SQL de
   // cobros (la base no responde el estado): no se frena nada.
   const taller = useTaller(userId);
-  const armado = armadoAuto(taller, esAdmin, !!userId); // «Armar automáticamente»: 2 gratis por cuenta; sin límite con pase o admin
+  const armado = armadoAuto(taller, esAdmin, !!userId); // «Armar automáticamente»: 2 gratis por día; sin límite con pase o admin
   const armarLibre = armado.puede;
   const [pedirPase, setPedirPase] = useState(null); // { texto, extras }: aviso con el enlace a los planes
 
@@ -898,8 +898,7 @@ export default function CartasDnd() {
     if (!taller || !reglasTaller) return null;
     if (taller.admin) return { todo: 'Cuenta de administrador: todo incluido' };
     if (reglasTaller.reversos) return { todo: taller.pase_activo ? 'Pase del mes: todo incluido' : 'Pase de extras de este personaje: todo incluido' };
-    const usados = (taller.impresos || []).length;
-    return { usados, yaCuenta: (taller.impresos || []).includes(idImpresion), agotado: usados >= MAZOS_GRATIS && !(taller.impresos || []).includes(idImpresion) };
+    return { libre: true }; // los frentes en estilo normal se imprimen gratis, todos los mazos que quieras
   })();
   // «Imprimir» desde la lista de personajes o el menú «…»: no imprime de una vez; lleva a las opciones de impresión
   // (con los límites a la vista) y las resalta un momento
@@ -919,20 +918,18 @@ export default function CartasDnd() {
     if (!reglasTaller) return null; // sin el SQL de cobros (o cargando): no se frena nada
     if (imprimirReverso && !reglasTaller.reversos) return 'reversos';
     if (imprimirPixel && !reglasTaller.pixel) return 'pixel';
-    if (!(reglasTaller.imprimir || (taller?.impresos || []).includes(idImpresion))) return 'cupo';
     return null;
   };
   const avisoSinImprimir = (m) => {
     if (m === 'cuenta') setPedirPase({ texto: `${imprimirReverso ? 'Imprimir con reversos' : 'Imprimir en pixel art'} es parte del pase de extras, y para eso necesitas una cuenta. Sin cuenta puedes imprimir los frentes en el estilo normal.`, extras: false });
     else if (m === 'reversos') avisoPase('Imprimir con reversos');
     else if (m === 'pixel') avisoPase('Imprimir en pixel art');
-    else setPedirPase({ texto: `Ya imprimiste el mazo de ${MAZOS_GRATIS} personajes gratis. Para imprimir el de este, consigue su pase de extras (S/ 10) o el pase del mes.`, extras: true });
   };
   const imprimir = async () => {
-    // Gratis: el mazo de 3 personajes con los dibujos del Taller. Reversos y pixel art: con el pase de extras
+    // Gratis: el mazo de cualquier personaje con los dibujos del Taller. Reversos y pixel art: con el pase de extras
     const m = motivoSinImprimir();
     if (m) { avisoSinImprimir(m); return; }
-    if (userId && reglasTaller && !(await registrarImpresion(idImpresion))) { avisoSinImprimir('cupo'); return; }
+    if (userId && reglasTaller) registrarImpresion(idImpresion).catch(() => {}); // solo se anota (estadística del admin); ya no frena
     if (imprimirPixel) await new Promise((r) => setTimeout(r, 900)); // que terminen de armarse los dibujos en pixel
     document.documentElement.dataset.impresion = 'ok'; // ya se revisó: el aviso de Ctrl+P no hace falta
     flushSync(() => setVerMazoCel(true)); window.print();
@@ -1168,10 +1165,10 @@ export default function CartasDnd() {
             {step === 0 && <PanelLibros ch={ch} d={d} update={update} userId={userId} esAdmin={!!esAdmin} />}
             {step === 0 && <PanelLiga ch={ch} d={d} metodo={metodo} update={update} />}
             {step === 0 && !ch.prestamo && (armarLibre
-              ? <p className="zxo-fila"><button type="button" className="zc-btn zc-btn-gold zaa-abrir" onClick={() => setArmarAbierto(true)}>✦ Armar automáticamente</button> <small className="zc-hint">eliges especie y clase y el Taller arma el resto (nivel 1){armado.ilimitado ? '' : ` · ${armado.quedan === 1 ? 'te queda 1 gratis' : `te quedan ${armado.quedan} gratis`}`}</small></p>
+              ? <p className="zxo-fila"><button type="button" className="zc-btn zc-btn-gold zaa-abrir" onClick={() => setArmarAbierto(true)}>✦ Armar automáticamente</button> <small className="zc-hint">eliges especie y clase y el Taller arma el resto (nivel 1){armado.ilimitado ? '' : ` · ${armado.quedan === 1 ? 'te queda 1 gratis hoy' : `te quedan ${armado.quedan} gratis hoy`}`}</small></p>
               : armado.sesion
-                ? <p className="zxo-fila"><Link className="zc-btn zc-btn-ghost zaa-abrir is-cerrado" to="/taller/planes">✦ Armar automáticamente · con pase</Link> <small className="zc-hint">ya usaste tus {ARMADOS_GRATIS} armados gratis; con el pase del mes son sin límite</small></p>
-                : <p className="zxo-fila"><Link className="zc-btn zc-btn-ghost zaa-abrir is-cerrado" to="/cuenta/login?volver=/bitacora/cartas">✦ Armar automáticamente</Link> <small className="zc-hint">inicia sesión: cada cuenta tiene {ARMADOS_GRATIS} armados gratis</small></p>)}
+                ? <p className="zxo-fila"><Link className="zc-btn zc-btn-ghost zaa-abrir is-cerrado" to="/taller/planes">✦ Armar automáticamente · con pase</Link> <small className="zc-hint">ya usaste tus {ARMADOS_GRATIS} armados gratis de hoy; mañana tienes {ARMADOS_GRATIS} más, o sin límite con el pase del mes</small></p>
+                : <p className="zxo-fila"><Link className="zc-btn zc-btn-ghost zaa-abrir is-cerrado" to="/cuenta/login?volver=/bitacora/cartas">✦ Armar automáticamente</Link> <small className="zc-hint">inicia sesión: cada cuenta tiene {ARMADOS_GRATIS} armados gratis por día</small></p>)}
             {step === 0 && <p className="zxo-fila"><button type="button" className="zc-link zxo-abrir" onClick={() => setExplorar('especie')}>ⓘ ¿Qué da cada especie y sus linajes?</button></p>}
             {step === 0 && (
               <div className="zc-choice-grid">
@@ -2692,7 +2689,7 @@ export default function CartasDnd() {
         <main className={`zc-deck-wrap ${imprimirReverso || imprimirPixel ? 'zc-print-on' : ''} ${imprimirPixel ? 'zc-print-pixel' : ''}`}>
           <div className="zc-print-bloqueo" aria-hidden="true">
             <b>Este mazo no se puede imprimir así.</b>
-            <p>Usa el botón «Imprimir mazo» del Taller: ahí ves qué incluye tu cuenta. Los reversos, el pixel art y los mazos de más de {MAZOS_GRATIS} personajes van con el pase de extras o el pase del mes.</p>
+            <p>Usa el botón «Imprimir mazo» del Taller: ahí ves qué incluye tu cuenta. Los frentes en estilo normal son gratis; los reversos y el pixel art van con el pase de extras o el pase del mes.</p>
           </div>
           {esCelular && <button className="zc-link no-print zc-deck-ocultar" onClick={() => setVerMazoCel(false)}>Ocultar cartas</button>}
           <div className="zc-deck-head no-print">
@@ -2732,9 +2729,7 @@ export default function CartasDnd() {
                 ) : limitesImpresion.todo ? (
                   <li className="is-ok">{limitesImpresion.todo}: mazos sin límite, reversos y pixel art.</li>
                 ) : (<>
-                  <li className={limitesImpresion.agotado ? 'is-no' : 'is-ok'}>
-                    Mazos gratis: <b>{Math.min(limitesImpresion.usados, MAZOS_GRATIS)} de {MAZOS_GRATIS}</b> usados{limitesImpresion.yaCuenta ? ' · este ya es uno de ellos (puedes reimprimirlo)' : limitesImpresion.agotado ? ' · este necesita su pase' : ''}
-                  </li>
+                  <li className="is-ok">Mazos: <b>gratis, todos los que quieras</b> (frentes en estilo normal)</li>
                   <li className="is-no">Reversos: con pase</li>
                   <li className="is-no">Pixel art: con pase</li>
                   <li className="zc-print-planes"><Link to="/taller/planes">Pase de extras S/ 10 · ver planes</Link></li>
