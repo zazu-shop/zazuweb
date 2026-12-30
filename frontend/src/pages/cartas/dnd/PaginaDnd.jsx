@@ -2931,6 +2931,8 @@ export default function CartasDnd() {
                 especie: d.sp.name, clase: d.multi ? d.clasesMc.map((x) => `${x.cl.name} ${x.level}`).join(' / ') : d.cl.name, subclase: d.multi ? d.clasesMc.map((x) => x.sub?.name).filter(Boolean).join(' · ') : d.sub?.name || '',
                 init: d.initiative, speed: d.speed, armaduraSinComp: d.armaduraSinComp || [], objetosSinComp: (d.objetosSinComp || []).map((o) => o.id), resist: d.resist, prof: d.prof, passive: 10 + d.skillBonus('Percepción'),
                 caster: !!d.caster, spellDC: d.spellDC, spellAtk: d.spellAtk, rolls, initDesglose: d.initDesglose,
+                // CD de conjuros por característica (un multiclase con dos características tiene dos CD)
+                cds: [...new Map((d.lanzadores || []).filter((x) => x.ab).map((x) => [x.ab, 8 + d.prof + (d.m?.[x.ab] || 0) + (d.bonoConj || 0)])).entries()].map(([ab, cd]) => ({ ab, cd })),
                 reacciones: cards.filter((c) => c.reaccion && !c.hidden).map((c) => ({ key: c.key, name: c.name, cuando: c.reaccion.cuando, uses: c.uses, gratis: /gratis/i.test(c.costSub || '') })),
                 // Salvaciones, habilidades y pruebas de característica para tirar d20 desde el modo mazo
                 pruebas: {

@@ -192,7 +192,7 @@ export default function ModalMapas({ onCerrar }) {
           <div className="zmm-planes">
             <div className="zmm-plan">
               <h4>Gratis</h4>
-              <ul><li>Crear y guardar tus mapas</li><li>Imprimir en A4, partido en hojas, con índice para armarlo</li><li>Los tres tamaños de casilla</li><li>Versión de los jugadores, en calidad de pantalla y con marca de Zazu</li></ul>
+              <ul><li>Modo creativo sin límite de tiempo: campañas por escenarios y lugares, mapas de varios niveles</li><li>Crear y guardar tus mapas</li><li>Imprimir en A4, partido en hojas, con índice para armarlo</li><li>Los tres tamaños de casilla</li><li>Versión de los jugadores, en calidad de pantalla y con marca de Zazu</li></ul>
             </div>
             <div className="zmm-plan">
               <h4>Token de mapa</h4>

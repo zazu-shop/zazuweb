@@ -1436,8 +1436,28 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
       </SeccionMesa>}
     </>
   );
+  // CD de conjuros (la salvación que hacen tus objetivos): 8 + competencia + tu característica de lanzar (+ objetos)
+  const cdsTexto = stats?.caster ? ((stats.cds?.length > 1 ? stats.cds : [{ ab: '', cd: stats.spellDC }]).map((x) => `${x.cd}${x.ab ? ` (${x.ab})` : ''}`).join(' · ')) : '';
+  // Encabezado fijo: aparece cuando la vida y la armadura ya no se ven al bajar
+  const anclaVida = useRef(null);
+  const [fijoVisible, setFijoVisible] = useState(false);
+  // Se compara con la caja que se desplaza (la vista del personaje): visible cuando la vida ya quedó arriba
+  const revisarFijo = (caja) => {
+    const el = anclaVida.current;
+    if (!el || !caja) return;
+    const v = el.getBoundingClientRect().bottom < caja.getBoundingClientRect().top + 8;
+    setFijoVisible((x) => (x === v ? x : v));
+  };
   const vistaPersonaje = (
-    <div ref={homeRef} onScroll={(e) => { homeScroll.current = e.currentTarget.scrollTop; }} className={`zm-home${caido ? ` is-caido${finMuerte ? ` is-${finMuerte}` : ''}` : ''}`}>
+    <div ref={homeRef} onScroll={(e) => { homeScroll.current = e.currentTarget.scrollTop; revisarFijo(e.currentTarget); }} className={`zm-home${caido ? ` is-caido${finMuerte ? ` is-${finMuerte}` : ''}` : ''}`}>
+      <div className="zm-fijo-ancla">
+        <div className={`zm-fijo${fijoVisible ? ' is-visible' : ''}`} aria-hidden={!fijoVisible} role="status" aria-label="Resumen de combate">
+          <span title="Clase de Armadura"><small>CA</small><b className={ac !== stats?.ac ? 'is-mod' : ''}>{ac}</b></span>
+          <span title="Puntos de golpe"><small>PG</small><b className={hp <= hpMax / 2 ? 'is-low' : ''}>{hp}</b>/{hpMax}{estado.temp ? <em> +{estado.temp}</em> : null}</span>
+          {cdsTexto && <span title="CD de tus conjuros: la salvación que hacen tus objetivos"><small>CD</small><b>{cdsTexto}</b></span>}
+          {stats?.init != null && <span title="Iniciativa"><small>Ini</small><b>{fmt(stats.init)}</b></span>}
+        </div>
+      </div>
       <SeccionMesa activo={enMesa} id="vida" titulo="Vida y concentración">
       {!stats?.especial && (
         <section className="zm-hero">
@@ -1448,12 +1468,13 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
           <div>
             <h2>{title}</h2>
             <p>{stats?.subtitle}</p>
+            {cdsTexto && <p className="zm-cd" title="Los objetivos de tus conjuros tiran su salvación contra esta CD">CD de conjuros <b>{cdsTexto}</b> · ataque <b>{fmt(Number(stats.spellAtk) || 0)}</b></p>}
           </div>
           {liga?.faccion?.escudo && <img className="zm-liga-escudo" src={liga.faccion.escudo} alt={liga.faccion.name} title={`«${liga.faccion.lema}»`} />}
         </section>
       )}
 
-      <div className={stats?.especial ? 'zm-hero-especial' : 'zm-hero-hp'}>
+      <div ref={anclaVida} className={stats?.especial ? 'zm-hero-especial' : 'zm-hero-hp'}>
       {stats?.especial && (
         // Carta especial: solo la imagen con su brillo y los datos del personaje (sin texto de reglas)
         <div className="zc-card zc-full zm-carta-especial" style={{ '--zc-full': `url("${stats.especial}")` }}>
@@ -1465,6 +1486,7 @@ export default function ModoMazo({ liga = null, cards, artFor, completaFor = () 
             <span>{stats.especie}</span>
             <span>{stats.clase}{stats.subclase ? ` · ${stats.subclase}` : ''}</span>
             <em>Nivel {stats.nivel}</em>
+            {cdsTexto && <em>CD de conjuros {cdsTexto}</em>}
           </div>
           <Brillo />
         </div>

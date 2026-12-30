@@ -85,10 +85,11 @@ async function leerMesa(mesaId) {
 const remoto = {
   async miUid() { const { data } = await supabase.auth.getUser(); return data?.user?.id || null; },
   // dmIa: la partida narrativa nace como tal (la base no la toma por una demo de la mesa táctica)
-  async crearMesa(nombre, { tope = 6, dmIa = null } = {}) {
-    const [resto, pesado] = separar({ ...estadoNuevo(), tope: topeValido(tope), ...(dmIa ? { dmIa } : {}) });
+  // creativo: un taller del modo creativo (libre, sin la demo de la mesa táctica; la base le deja 1 jugador)
+  async crearMesa(nombre, { tope = 6, dmIa = null, creativo = false } = {}) {
+    const [resto, pesado] = separar({ ...estadoNuevo(), tope: creativo ? 1 : topeValido(tope), ...(dmIa ? { dmIa } : {}), ...(creativo ? { creativo: true } : {}) });
     let r = conColumnaMapa ? await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: resto, mapa: pesado, mapa_ver: 1 }).select(COLS_MESA).single() : null;
-    if (!r || (r.error && /mapa/.test(r.error.message || ""))) { conColumnaMapa = false; r = await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: { ...estadoNuevo(), tope: topeValido(tope), ...(dmIa ? { dmIa } : {}) } }).select().single(); lanzar(r.error); return r.data; }
+    if (!r || (r.error && /mapa/.test(r.error.message || ""))) { conColumnaMapa = false; r = await supabase.from("mesas").insert({ codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", estado: { ...estadoNuevo(), tope: creativo ? 1 : topeValido(tope), ...(dmIa ? { dmIa } : {}), ...(creativo ? { creativo: true } : {}) } }).select().single(); lanzar(r.error); return r.data; }
     lanzar(r.error);
     mapas.set(r.data.id, { ver: 1, pesado, json: JSON.stringify(pesado) });
     guardarCache(`mapa:${r.data.id}`, { ver: 1, pesado });
@@ -218,9 +219,9 @@ const espera = () => new Promise((r) => setTimeout(r, 20));
 const esDmLocal = (db, m, yo) => !!m && (m.dm_id === yo || (db.relevo?.[m.id]?.user_id === yo && db.relevo[m.id].hasta > Date.now()));
 const local = {
   async miUid() { return uidLocal(); },
-  async crearMesa(nombre, { tope = 6, dmIa = null } = {}) {
+  async crearMesa(nombre, { tope = 6, dmIa = null, creativo = false } = {}) {
     await espera(); const db = leerDb();
-    const m = { id: id(), codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", dm_id: uidLocal(), estado: { ...estadoNuevo(), tope: topeValido(tope), ...(dmIa ? { dmIa } : {}) }, activa: true };
+    const m = { id: id(), codigo: nuevoCodigo(), nombre: nombre || "Mesa sin nombre", dm_id: uidLocal(), estado: { ...estadoNuevo(), tope: creativo ? 1 : topeValido(tope), ...(dmIa ? { dmIa } : {}), ...(creativo ? { creativo: true } : {}) }, activa: true };
     db.mesas.push(m); guardarDb(db); return m;
   },
   async unirse(codigo, datos) {

@@ -1110,3 +1110,18 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zmp-extra .zmp-extra-enlace small { color: #c9bfa6; }
 .zaa-abrir.is-cerrado { text-decoration: none; opacity: .8; }
 @media (max-width: 560px) { .zmp-extra .zmp-extra-enlace { min-height: 150px; } }
+
+/* Modo mazo: CD de conjuros junto al nombre y encabezado fijo al bajar (CA · PG · CD · Iniciativa).
+   El ancla no ocupa alto: el encabezado aparece encima del contenido sin mover nada. */
+.zm-hero p.zm-cd { margin-top: 4px; font: 13px 'JetBrains Mono', monospace; font-style: normal; color: #b9ae98; }
+.zm-hero p.zm-cd b { color: var(--gold-2, #e8c468); font-size: 15px; }
+.zm-fijo-ancla { position: sticky; top: 0; z-index: 30; height: 0; margin-bottom: -12px; }
+.zm-fijo { position: absolute; left: 0; right: 0; top: -6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; padding: 7px 12px; border: 1px solid rgba(232, 196, 104, .35); border-radius: 10px; background: rgba(18, 11, 24, .94); box-shadow: 0 8px 22px rgba(0, 0, 0, .45); backdrop-filter: blur(4px); color: #ece3cc; font: 13px 'JetBrains Mono', monospace; opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+.zm-fijo.is-visible { opacity: 1; transform: none; }
+.zm-fijo span { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.zm-fijo small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #b9ae98; }
+.zm-fijo b { font-size: 16px; color: #f4efe0; }
+.zm-fijo b.is-low { color: #f87171; }
+.zm-fijo b.is-mod { color: var(--gold-2, #e8c468); }
+.zm-fijo em { font-style: normal; color: #7dd3fc; }
+@media (prefers-reduced-motion: reduce) { .zm-fijo { transition: none; } }

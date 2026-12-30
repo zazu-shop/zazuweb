@@ -489,6 +489,12 @@ const claseCronica = (e) => `is-${e.tipo}${e.datos?.narra ? ' is-narra' : ''}${e
 function TopeJugadores({ estado, acc, participantes }) {
   const dentro = participantes.filter((p) => p.tipo === 'pj' && p.user_id).length;
   const tope = estado.tope || 0;
+  // Taller del modo creativo (libre): un jugador para probar los lugares; el tope no se cambia
+  if (estado.tallerLibre) return (
+    <div className={`zmesa-tope-caja${dentro >= 1 ? ' is-llena' : ''}`}>
+      <span><b>Taller: {dentro} de 1 jugador</b><small>El modo creativo es para armar la campaña: invita a 1 jugador para probar los lugares. Para jugarla con tu grupo, cárgala en una mesa o imprime sus mapas.</small></span>
+    </div>
+  );
   return (
     <div className={`zmesa-tope-caja${tope && dentro >= tope ? ' is-llena' : ''}`}>
       <span><b>Jugadores {dentro}{tope ? ` de ${tope}` : ''}</b><small>{tope ? (dentro >= tope ? 'Mesa llena: nadie más puede entrar.' : 'Quien ya entró puede volver aunque se llene.') : 'Sin tope: entra cualquiera con el código.'}</small></span>

@@ -23,7 +23,8 @@ const GRATIS = [
   `Imprimir el mazo de ${MAZOS_GRATIS} personajes, con los dibujos del Taller`,
   "Unirte a cualquier mesa con tu personaje",
   "Armar automáticamente 2 personajes: eliges especie y clase y el Taller hace el resto",
-  "Crear mapas en el modo creativo e imprimirlos en A4, con marca de agua",
+  "Modo creativo libre y sin límite de tiempo: arma campañas por escenarios y lugares, con mapas de varios niveles",
+  "Imprimir tus mapas en A4, partidos en hojas y con marca de agua",
   "Toda la música de 8 bits dentro de las mesas, y los temas básicos fuera de ellas",
 ];
 // La discografía: temas (sin contar variaciones), variaciones y leyendas de ópera
@@ -254,7 +255,7 @@ export default function Planes() {
         <div>
           <p className="eyebrow">Modo creativo</p>
           <h2>Mapas para imprimir</h2>
-          <p>Arma tus mapas y llévalos a la mesa a tamaño real: casillas de 2, 2,54 o 3 cm, en A4, A3 o A2, con las fichas de tus PNJ y monstruos. Gratis en A4 con marca; en alta calidad con un token de mapa o el pase del mes.</p>
+          <p>El modo creativo es gratis y sin límite de tiempo: arma campañas enteras por escenarios y lugares, con mapas de varios niveles, y llévalas a la mesa a tamaño real: casillas de 2, 2,54 o 3 cm, en A4, A3 o A2, con las fichas de tus PNJ y monstruos. Gratis en A4 con marca; en alta calidad con un token de mapa o el pase del mes.</p>
         </div>
         <div className="zz-planes__musica-accion">
           <button type="button" className="btn" onClick={() => setVerMapas(true)}>Ver escenarios de ejemplo</button>

@@ -68,7 +68,7 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
   const crear = async (creativo = false) => {
     setOcupado(true); setError('');
     try {
-      const m = await api.crearMesa(creativo ? `Taller · ${nombre.trim() || 'Campaña nueva'}` : nombre.trim(), { tope: demoTactica ? Math.min(tope, 4) : tope });
+      const m = await api.crearMesa(creativo ? `Taller · ${nombre.trim() || 'Campaña nueva'}` : nombre.trim(), creativo ? { creativo: true } : { tope: demoTactica ? Math.min(tope, 4) : tope });
       // Modo creativo: al abrir la mesa se arranca una campaña en blanco con el editor de mapas abierto
       if (creativo) { try { localStorage.setItem(`zazu_creativo_${m.id}`, nombre.trim() || 'Campaña nueva'); } catch { /* sin almacenamiento */ } }
       guardarReciente({ id: m.id, codigo: m.codigo, nombre: m.nombre, rol: 'dm' });
@@ -236,8 +236,8 @@ export default function EntrarMesa({ publico, personaje, conCuenta, codigoInicia
                 <button className="zmesa-btn is-oro" disabled={ocupado} onClick={() => crear(false)}>{demoTactica ? 'Probar la demo' : 'Crear la mesa'}</button>
               {demoTactica && <p className="zmesa-ayuda zmesa-demo-aviso"><b>En construcción:</b> la mesa táctica con DM es una demo de 30 minutos (hasta 2 por día, hasta 4 jugadores) con un escenario fijo, y puede mostrar errores. Para usarla completa, pide que te la liberen.</p>}
               <button className="zmesa-op is-creativo" disabled={ocupado} onClick={() => crear(true)}>
-                <b>Preparar una campaña (modo creativo)</b>
-                <span>Solo tú: dibuja escenas, pon NPC y monstruos, y guárdala en tu cuenta, privada o pública. El día del juego la cargas en tu mesa.</span>
+                <b>Preparar una campaña (modo creativo) · gratis y sin límite de tiempo</b>
+                <span>Arma tu campaña por escenarios y lugares, con mapas de varios niveles, PNJ, monstruos, trampas y objetos propios en pixel art. Guárdala en tu cuenta (privada o pública) e imprime sus mapas a tamaño real. Puedes invitar a 1 jugador para probar los lugares.</span>
               </button>
               </div>
             )}

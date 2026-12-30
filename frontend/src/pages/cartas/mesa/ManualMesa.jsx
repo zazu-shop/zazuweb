@@ -598,9 +598,9 @@ function CapCreativo() {
       <p>El <b>modo creativo</b> es el taller donde el DM prepara una campaña sin jugadores: arma sus escenarios y lugares, dibuja los mapas, pone a los personajes y la guarda para jugarla cuando quiera.</p>
       <h3 className="zman-h3">Cómo se entra</h3>
       <ol className="zman-pasos">
-        <li>En Modo mesa, elige <b>Preparar una campaña (modo creativo)</b> y ponle nombre.</li>
+        <li>En Modo mesa, elige <b>Preparar una campaña (modo creativo)</b> y ponle nombre. Es <b>gratis y sin límite de tiempo</b> (no es la demo de 30 minutos de la mesa táctica); puedes tener hasta 3 talleres abiertos a la vez.</li>
         <li>Se crea una mesa «Taller · tu campaña» con una campaña en blanco y se abre el plan de <b>escenarios y lugares</b>.</li>
-        <li>El código de la mesa sigue sirviendo: invita a un jugador para que entre con su personaje y pruebe el lugar que estás armando.</li>
+        <li>El código de la mesa sigue sirviendo: invita a <b>un</b> jugador para que entre con su personaje y pruebe el lugar que estás armando. Para jugar la campaña con tu grupo, cárgala en una mesa o imprime sus mapas.</li>
         <li>Si cargas una campaña del juego y la cambias, pasa a ser una copia tuya: la original no se toca.</li>
       </ol>
       <h3 className="zman-h3">El editor de mapas</h3>
