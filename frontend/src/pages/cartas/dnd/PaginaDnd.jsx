@@ -797,7 +797,16 @@ export default function CartasDnd() {
     clear(null);
   };
   const removeListItem = (field, id) => update((c) => ({ [field]: (c[field] || []).filter((x) => x.id !== id) }));
-  const chooseBackground = (id) => update((c) => ({ backgroundId: id, bgBonus: { ...(c.bgBonus || {}), mode: c.bgBonus?.mode === 'included' ? 'included' : '2-1', plus2: '', plus1: '' } }));
+  // La dote de origen que trajo un trasfondo del club (deTrasfondo) se va al cambiar de trasfondo: así probar varios no
+  // deja una carta por cada uno. Se queda si la usas en otra parte (una mejora de nivel, por ejemplo)
+  const sinDoteDeTrasfondo = (c, featNuevo = '') => {
+    const prev = String(c.customBg?.feat || '');
+    if (!prev.startsWith('club:') || prev === featNuevo) return {};
+    const carta = (c.customCards || []).find((x) => `club:${x.id}` === prev);
+    if (!carta?.deTrasfondo || JSON.stringify(c.feats || {}).includes(prev)) return {};
+    return { customCards: (c.customCards || []).filter((x) => x.id !== carta.id) };
+  };
+  const chooseBackground = (id) => update((c) => ({ ...(id ? sinDoteDeTrasfondo(c) : {}), backgroundId: id, bgBonus: { ...(c.bgBonus || {}), mode: c.bgBonus?.mode === 'included' ? 'included' : '2-1', plus2: '', plus1: '' } }));
   // Dotes de otros libros (cartas personalizadas con etiqueta de dote) para Mejoras por nivel y dote de origen
   const dotesClub = (ch.customCards || []).filter((c) => /dote|feat/i.test(c.tag || '') || c.requisito);
   // Carta que llega de la biblioteca (o que se acaba de publicar): reemplaza a la suya o se agrega
@@ -820,12 +829,12 @@ export default function CartasDnd() {
     const fc = n.featClub;
     const yaEsta = fc ? (ch.customCards || []).find((c) => (fc.bib && c.bib?.id === fc.bib) || c.name?.trim().toLowerCase() === fc.nombre.trim().toLowerCase()) : null;
     const featNuevo = yaEsta ? `club:${yaEsta.id}` : n.feat || '';
-    update(() => ({ customBackground: n.name || '', customBg: { abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', feat: featNuevo, libro: n.libro || '', ...(n.pagina ? { pagina: n.pagina } : {}), ...(n.bib ? { bib: n.bib } : {}) } }));
+    update((c) => ({ ...sinDoteDeTrasfondo(c, featNuevo), customBackground: n.name || '', customBg: { abilities: [0, 1, 2].map((i) => n.abilities?.[i] || ''), skills: [0, 1].map((i) => n.skills?.[i] || ''), tool: n.tool || '', feat: featNuevo, libro: n.libro || '', ...(n.pagina ? { pagina: n.pagina } : {}), ...(n.bib ? { bib: n.bib } : {}) } }));
     if (fc && !yaEsta && fc.bib) {
       obtenerDeBiblioteca(fc.bib).then((item) => {
         if (!item) return;
         const id = `cc${Date.now()}`;
-        guardarCartaClub({ ...TIPO_DOTE.importar(item), id });
+        guardarCartaClub({ ...TIPO_DOTE.importar(item), id, deTrasfondo: true });
         update((c) => ({ customBg: { ...(c.customBg || {}), feat: `club:${id}` } }));
       }).catch(() => setNotice(`No se pudo traer la dote «${fc.nombre}» de la biblioteca: búscala en «Buscar dotes y cartas del club».`));
     }
@@ -1306,6 +1315,24 @@ export default function CartasDnd() {
                       </optgroup>
                     )}
                   </select>
+                  {(() => {
+                    // Dotes de origen que quedaron de trasfondos del club que probaste antes (o de antes de este arreglo)
+                    const actual = String(ch.customBg?.feat || '');
+                    const usadas = JSON.stringify(ch.feats || {});
+                    const sobran = (ch.customCards || []).filter((x) => (x.deTrasfondo || (x.bib && /marca de drag|dote de origen|origin feat|dragonmark/i.test(`${x.tag || ''} ${x.left || ''}`)))
+                      && (ch.backgroundId || `club:${x.id}` !== actual) && !usadas.includes(`club:${x.id}`));
+                    if (!sobran.length) return null;
+                    return (
+                      <div className="zc-bg-sobran" role="status">
+                        <p><b>{sobran.length === 1 ? 'Quedó 1 dote de origen' : `Quedaron ${sobran.length} dotes de origen`}</b> que no son de tu trasfondo actual (de trasfondos que probaste antes): {sobran.map((x) => x.name).join(', ')}. Cada una suma su carta y sus bonos.</p>
+                        <button type="button" className="zc-btn zc-btn-ghost" disabled={bloqueado} onClick={async () => {
+                          if (!(await preguntar(`Se quitan ${sobran.length === 1 ? 'esta dote' : `estas ${sobran.length} dotes`} de ${ch.name || 'tu personaje'}: ${sobran.map((x) => x.name).join(', ')}. Si alguna la elegiste a propósito, vuelve a agregarla desde «Buscar dotes y cartas del club». ¿Seguir?`, 'Quitarlas'))) return;
+                          const ids = new Set(sobran.map((x) => x.id));
+                          update((c) => ({ customCards: (c.customCards || []).filter((x) => !ids.has(x.id)) }));
+                        }}>{sobran.length === 1 ? 'Quitarla' : 'Quitarlas'}</button>
+                      </div>
+                    );
+                  })()}
 
                   {ch.backgroundId && BACKGROUNDS[ch.backgroundId] ? (
                     <dl className="zc-bg-info">

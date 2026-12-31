@@ -1174,3 +1174,8 @@ html:has(.zc-page) { overflow-anchor: none; }
 .zm-diario-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
 .zm-diario-lista li { padding: 10px 12px; border: 1px solid rgba(233, 223, 198, .14); border-radius: 10px; background: rgba(0, 0, 0, .2); }
 .zm-diario-lista time { font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: #b9ae98; }
+
+/* Editor › Trasfondo: dotes de origen que quedaron de trasfondos probados antes */
+.zc-bg-sobran { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(248, 113, 113, .45); border-radius: 10px; background: rgba(127, 29, 29, .18); }
+.zc-bg-sobran p { margin: 0; font-size: 14px; line-height: 1.45; }
+.zc-bg-sobran .zc-btn { justify-self: start; }
