@@ -49,7 +49,9 @@ function Carrusel({ items }) {
     const el = pista.current?.children[Math.max(0, Math.min(items.length - 1, i))];
     if (el) pista.current.scrollTo({ left: el.offsetLeft - pista.current.offsetLeft, behavior: 'smooth' });
   };
-  const alDeslizar = () => {
+  const marco = useRef(0);
+  const alDeslizar = () => { if (!marco.current) marco.current = requestAnimationFrame(() => { marco.current = 0; medir(); }); };
+  const medir = () => {
     const p = pista.current; if (!p) return;
     const hijos = [...p.children];
     const centro = p.scrollLeft + p.clientWidth / 2;
@@ -94,6 +96,35 @@ function Carrusel({ items }) {
   );
 }
 
+// Música del capítulo: componente aparte para que mover el volumen no vuelva a dibujar toda la página
+function MusicaCapitulo({ cap }) {
+  const musica = useRef(null);
+  const [sonando, setSonando] = useState(false);
+  const [volumen, setVolumen] = useState(() => leerPref('zk-musica-vol', 0.55));
+  useEffect(() => () => musica.current?.cerrar(), []);
+  useEffect(() => { musica.current?.volumen(volumen); }, [volumen]);
+  // al cambiar de capítulo con la música puesta, suena la del nuevo
+  useEffect(() => { if (sonando) musica.current?.tocar(cap.musica, cap.id); }, [cap.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const alternar = () => {
+    if (!musica.current) musica.current = crearMusica();
+    if (sonando) { musica.current.parar(); setSonando(false); return; }
+    if (musica.current.tocar(cap.musica, cap.id)) { musica.current.volumen(volumen); setSonando(true); }
+  };
+  return (
+    <div className="zk-musica" role="group" aria-label="Música para leer">
+      <button type="button" className={`zk-chip zk-chip-mini${sonando ? ' is-on' : ''}`} onClick={alternar} aria-pressed={sonando}>
+        {sonando ? '♪ Música · sonando' : '♪ Música tranquila'}
+      </button>
+      {sonando && (
+        <label className="zk-musica-vol">
+          <span className="zk-solo-lector">Volumen</span>
+          <input type="range" min="0" max="1" step="0.05" value={volumen} onChange={(e) => setVolumen(Number(e.target.value))} onPointerUp={() => guardarPref('zk-musica-vol', volumen)} onKeyUp={() => guardarPref('zk-musica-vol', volumen)} />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export default function LibroZelkova() {
   const escritos = CAPITULOS.filter((c) => c.escrito);
   const [capId, setCapId] = useState(() => {
@@ -104,20 +135,6 @@ export default function LibroZelkova() {
   const cap = capDe(capId);
   const idx = CAPITULOS.findIndex((c) => c.id === capId);
   const texto = cap.escrito ? textoDe(capId) : null;
-
-  // ---------- música ----------
-  const musica = useRef(null);
-  const [sonando, setSonando] = useState(false);
-  const [volumen, setVolumen] = useState(() => leerPref('zk-musica-vol', 0.55));
-  useEffect(() => () => musica.current?.cerrar(), []);
-  useEffect(() => { musica.current?.volumen(volumen); guardarPref('zk-musica-vol', volumen); }, [volumen]);
-  // al cambiar de capítulo con la música puesta, suena la del nuevo
-  useEffect(() => { if (sonando) musica.current?.tocar(cap.musica, cap.id); }, [capId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const alternarMusica = () => {
-    if (!musica.current) musica.current = crearMusica();
-    if (sonando) { musica.current.parar(); setSonando(false); return; }
-    if (musica.current.tocar(cap.musica, cap.id)) { musica.current.volumen(volumen); setSonando(true); }
-  };
 
   useEffect(() => { document.title = `${LIBRO.titulo}: ${LIBRO.subtitulo} · Zazu`; }, []);
   // Fuentes del libro: un <link> aparte, para que si no cargan (sin red, bloqueador) la página siga con las de respaldo
@@ -180,7 +197,7 @@ export default function LibroZelkova() {
       {/* ---------- La leyenda ---------- */}
       <Seccion id="leyenda" eyebrow="Antes del primer capítulo" titulo="La leyenda de eZe" className="zk-pergamino zk-leyenda">
         <div className="zk-leyenda-cuerpo">
-          <Planta id="zelkova" titulo="Boceto de una rama de zelkova" className="zk-leyenda-planta" />
+          <Planta id="zelkova" titulo="Boceto de una rama de zelkova" className="zk-leyenda-planta" grande />
           <div>{LEYENDA.map((p, i) => <Parrafo key={i} p={p} primero={i === 0} />)}</div>
         </div>
       </Seccion>
@@ -245,19 +262,9 @@ export default function LibroZelkova() {
         <div className="zk-hoja zk-pergamino">
           <Floritura variante="esquina" className="zk-esq zk-esq-1" />
           <Floritura variante="esquina" className="zk-esq zk-esq-2" />
-          <div className="zk-musica" role="group" aria-label="Música para leer">
-            <button type="button" className={`zk-chip zk-chip-mini${sonando ? ' is-on' : ''}`} onClick={alternarMusica} aria-pressed={sonando}>
-              {sonando ? '♪ Música · sonando' : '♪ Música tranquila'}
-            </button>
-            {sonando && (
-              <label className="zk-musica-vol">
-                <span className="zk-solo-lector">Volumen</span>
-                <input type="range" min="0" max="1" step="0.05" value={volumen} onChange={(e) => setVolumen(Number(e.target.value))} />
-              </label>
-            )}
-          </div>
+          <MusicaCapitulo cap={cap} />
           <header className="zk-cap-cab">
-            <Planta id={cap.id} titulo={`Boceto botánico: ${cap.planta}`} className="zk-cap-planta" />
+            <Planta id={cap.id} titulo={`Boceto botánico: ${cap.planta}`} className="zk-cap-planta" grande />
             <div>
               <p className="zk-eyebrow">{cap.num === 'Epílogo' ? 'Epílogo' : `Capítulo ${cap.num}`} · {PARTES.find((x) => x.id === cap.parte)?.nombre}</p>
               <h2 id="zk-cap-titulo">{cap.planta}</h2>

@@ -244,8 +244,21 @@ body.zk-en-libro .zz-back-top, body.zk-en-libro .zz-wa-float {
 body.zk-en-libro .zz-wa-float { color: #2f7a4b; }
 body.zk-en-libro .zz-back-top:hover, body.zk-en-libro .zz-wa-float:hover { background: linear-gradient(180deg, #fffaf0, #f3e6c8); transform: translateY(-2px); }
 
+/* ---------- rendimiento: en pantallas táctiles, sin filtros SVG (temblor de pluma) y sin pintar lo que no se ve ---------- */
+@media (pointer: coarse), (max-width: 760px) {
+  .zk-planta g { filter: none !important; }
+  .zk-chip, .zk-indice-item { transition: none; }
+}
+.zk-seccion, .zk-libro-pie { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
 /* ---------- celular ---------- */
 @media (max-width: 760px) {
+  .zk-cap-cab { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .zk-cap-planta { width: 130px; }
+  .zk-libro .zk-cap-cab h2 { font-size: clamp(26px, 8.4vw, 40px); line-height: 1.05; overflow-wrap: anywhere; }
+  .zk-hoja .zk-eyebrow { letter-spacing: .16em; }
+  .zk-lenguaje span { letter-spacing: .12em; }
+  .zk-libro .zk-titulo span { letter-spacing: .02em; }
   .zk-leyenda-cuerpo { grid-template-columns: 1fr; }
   .zk-leyenda-planta { width: 140px; margin: 0 auto; }
   .zk-tiempo::before { left: 14px; }

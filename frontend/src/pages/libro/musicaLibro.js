@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\libro\musicaLibro.js
-// Música tranquila para leer: un colchón de acordes lentos, notas sueltas como de caja de música y un poco de reverb,
+// Música tranquila para leer: un colchón de acordes lentos, notas sueltas como de caja de música y un eco suave,
 // generada en el navegador (Web Audio, sin archivos). Cada capítulo tiene su modo y su tónica (datosLibro.js), y una
 // semilla propia: la misma melodía cada vez que vuelves a él. Solo suena si el lector la enciende.
 //   const m = crearMusica(); m.tocar({ modo, tonica }, 'zelkova'); m.parar(); m.volumen(0.5)
@@ -30,13 +30,19 @@ export function crearMusica() {
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    ctx = new AC();
+    // 'playback': búfer de audio más grande, para que en el celular no se corte cuando la página está ocupada
+    try { ctx = new AC({ latencyHint: 'playback' }); } catch { ctx = new AC(); }
     salida = ctx.createGain(); salida.gain.value = vol; salida.connect(ctx.destination);
-    // reverb: impulso de ruido que decae (una sala grande y blanda)
-    const largo = ctx.sampleRate * 3.2; const imp = ctx.createBuffer(2, largo, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); for (let i = 0; i < largo; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / largo, 2.6); }
-    reverb = ctx.createConvolver(); reverb.buffer = imp;
-    const humedo = ctx.createGain(); humedo.gain.value = 0.55; reverb.connect(humedo); humedo.connect(salida);
+    // eco suave en lugar de una reverb por convolución (mucho más liviano en el celular): dos retardos que se
+    // realimentan a través de un filtro que oscurece cada repetición
+    reverb = ctx.createGain(); reverb.gain.value = 0.35;
+    const humedo = ctx.createGain(); humedo.gain.value = 0.6; humedo.connect(salida);
+    [[0.31, 0.42], [0.47, 0.36]].forEach(([t, fb]) => {
+      const d = ctx.createDelay(1); d.delayTime.value = t;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1600;
+      const g = ctx.createGain(); g.gain.value = fb;
+      reverb.connect(d); d.connect(f); f.connect(g); g.connect(d); f.connect(humedo);
+    });
     return ctx;
   };
 
@@ -68,7 +74,7 @@ export function crearMusica() {
       if (actual !== estado) return;
       const t = ctx.currentTime;
       const filtro = ctx.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 900; filtro.Q.value = 0.4; filtro.connect(bus);
-      [0, 2, 4].forEach((sal, i) => {
+      [0, 2, 4].filter((_, i) => i !== 1 || r() < 0.5).forEach((sal, i) => {
         const o = ctx.createOscillator(); o.type = i === 0 ? 'sine' : 'triangle';
         o.frequency.value = hz(nota(grado + sal, i === 0 ? -1 : 0)); o.detune.value = (r() - 0.5) * 8;
         const g = ctx.createGain(); g.gain.value = 0;
@@ -102,10 +108,13 @@ export function crearMusica() {
     return true;
   };
 
+  const reanudar = () => { if (ctx && actual && ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {}); };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', reanudar);
+
   return {
     tocar,
     parar,
     volumen(v) { vol = Math.max(0, Math.min(1, v)); if (salida && ctx) salida.gain.setTargetAtTime(vol, ctx.currentTime, 0.2); },
-    cerrar() { parar(0.3); setTimeout(() => { try { ctx?.close(); } catch { /* nada */ } ctx = null; }, 600); },
+    cerrar() { document.removeEventListener('visibilitychange', reanudar); parar(0.3); setTimeout(() => { try { ctx?.close(); } catch { /* nada */ } ctx = null; }, 600); },
   };
 }

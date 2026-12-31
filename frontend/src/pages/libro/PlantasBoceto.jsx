@@ -5,6 +5,8 @@
 //   <Floritura variante="divisor" />       adornos: divisor, esquina, marco
 // Todo es dibujo propio, hecho con trazos simples: hojas, tallos, pétalos y bayas.
 
+import { memo } from 'react';
+
 const rad = (g) => (g * Math.PI) / 180;
 const f = (n) => Math.round(n * 10) / 10;
 
@@ -369,28 +371,33 @@ export function DefsBoceto() {
   );
 }
 
-/** Boceto de una planta (200 × 260). titulo: texto para lectores de pantalla */
-export function Planta({ id, titulo, className = '' }) {
-  const dibujo = PLANTAS[id];
-  if (!dibujo) return null;
-  const trazos = dibujo();
+// Los trazos de cada planta se calculan una sola vez
+const CACHE = new Map();
+const trazosDe = (id) => { if (!CACHE.has(id)) CACHE.set(id, PLANTAS[id]()); return CACHE.get(id); };
+
+/** Boceto de una planta (200 × 260). titulo: texto para lectores de pantalla.
+ *  grande: con temblor de pluma y aguada corrida (filtros SVG, caros). Los chicos (índice, línea del tiempo, tarjetas)
+ *  van sin filtros: así la página no se pone lenta en el celular */
+export const Planta = memo(function Planta({ id, titulo, className = '', grande = false }) {
+  if (!PLANTAS[id]) return null;
+  const trazos = trazosDe(id);
   return (
-    <svg viewBox="0 0 200 260" className={`zk-planta ${className}`} role="img" aria-label={titulo || `Boceto: ${id}`}>
-      {/* la aguada (color) va debajo, algo corrida; la tinta encima, con temblor de pluma y un segundo trazo fino */}
-      <g className="zk-capa-aguada" filter="url(#zk-aguada)">{trazos}</g>
-      <g className="zk-capa-tinta" filter="url(#zk-pluma)">{trazos}</g>
+    <svg viewBox="0 0 200 260" className={`zk-planta ${className}`} role={titulo ? 'img' : undefined} aria-label={titulo || undefined} aria-hidden={titulo ? undefined : 'true'}>
+      {/* la aguada (color) va debajo; la tinta encima, y un segundo trazo fino corrido que da el aire de boceto */}
+      <g className="zk-capa-aguada" filter={grande ? 'url(#zk-aguada)' : undefined}>{trazos}</g>
+      <g className="zk-capa-tinta" filter={grande ? 'url(#zk-pluma)' : undefined}>{trazos}</g>
       <g className="zk-capa-repaso" transform="translate(0.8 0.6)">{trazos}</g>
     </svg>
   );
-}
+});
 
 // ---------- florituras ----------
 const ESPIRAL = 'M0,0 C10,-14 30,-14 34,0 C37,10 26,16 20,9 C16,4 21,-1 25,2';
-export function Floritura({ variante = 'divisor', className = '' }) {
+export const Floritura = memo(function Floritura({ variante = 'divisor', className = '' }) {
   if (variante === 'esquina') {
     return (
       <svg viewBox="0 0 120 120" className={`zk-flor zk-flor-esquina ${className}`} aria-hidden="true">
-        <g filter="url(#zk-pluma)">
+        <g>
           <path d="M6,114 C6,60 30,30 64,20 C84,14 100,10 114,6" />
           <path d="M14,114 C16,74 34,48 60,36" className="zk-fino" />
           <g transform="translate(64 20) rotate(-20)"><path d={ESPIRAL} /></g>
@@ -406,7 +413,7 @@ export function Floritura({ variante = 'divisor', className = '' }) {
   // divisor: tallo horizontal con espirales, hojas y una flor central
   return (
     <svg viewBox="0 0 400 48" className={`zk-flor zk-flor-divisor ${className}`} aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-      <g filter="url(#zk-pluma)">
+      <g>
         <path d="M20,24 C80,10 140,38 200,24 C260,10 320,38 380,24" />
         <path d="M60,24 C100,20 140,30 176,24" className="zk-fino" />
         <path d="M224,24 C260,18 300,30 340,24" className="zk-fino" />
@@ -422,4 +429,4 @@ export function Floritura({ variante = 'divisor', className = '' }) {
       </g>
     </svg>
   );
-}
+});
