@@ -1,0 +1,271 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\libro\libroZelkova.css */
+/* «Zelkova: hojas, ramas y raíces»: libro claro de herbolario. Papel marfil, tinta sepia, ciruela y oro viejo como
+   acentos; cada capítulo se tiñe del color de su flor (--zk-flor, --zk-flor-claro, --zk-flor-hondo).
+   Las fuentes (Cinzel Decorative e IM Fell English) se cargan desde LibroZelkova.jsx sin bloquear la página. */
+
+.zk-libro {
+  --zk-fondo: #f3ead8;
+  --zk-papel: #fbf5e8;
+  --zk-papel-2: #efe3c8;
+  --zk-tinta: #2f2419;
+  --zk-tinta-suave: #6b5a45;
+  --zk-ciruela: #5a3a6e;
+  --zk-ciruela-claro: #8a68a3;
+  --zk-oro: #a8822f;
+  --zk-oro-claro: #d8b56a;
+  --zk-salvia: #5f7d50;
+  --zk-flor: var(--zk-ciruela);
+  --zk-flor-claro: #efe6f3;
+  --zk-flor-hondo: #3c2550;
+  position: relative;
+  overflow-x: clip;
+  padding-bottom: 64px;
+  color: var(--zk-tinta);
+  background:
+    radial-gradient(700px 600px at 100% 30%, rgba(95, 125, 80, .12), transparent 70%),
+    radial-gradient(700px 600px at 0% 62%, rgba(201, 112, 143, .10), transparent 70%),
+    radial-gradient(800px 600px at 100% 92%, rgba(168, 130, 47, .12), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .15 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--zk-fondo);
+  font-family: 'IM Fell English', 'EB Garamond', Georgia, serif;
+}
+.zk-libro *, .zk-libro *::before, .zk-libro *::after { box-sizing: border-box; }
+.zk-libro h1, .zk-libro h2, .zk-libro h3 { color: var(--zk-tinta); }
+.zk-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- trazos de los bocetos ---------- */
+.zk-planta, .zk-flor { display: block; overflow: visible; }
+.zk-planta path, .zk-planta circle, .zk-planta ellipse, .zk-flor path, .zk-flor circle { fill: none; stroke: var(--zk-tinta); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+.zk-planta .zk-fino, .zk-flor .zk-fino { stroke-width: .6; }
+.zk-planta .zk-grueso { stroke-width: 2.2; }
+.zk-planta .zk-punteado { stroke-dasharray: 1 3; stroke-width: 1.4; }
+.zk-planta .zk-lleno, .zk-flor .zk-lleno { fill: var(--zk-tinta); stroke: none; }
+.zk-planta .zk-verdeTrazo { stroke: #4d6b3a; }
+.zk-planta .zk-purpuraTrazo { stroke: #7a3d8f; }
+.zk-capa-aguada * { stroke: none !important; }
+.zk-capa-aguada .zk-lleno, .zk-capa-aguada .zk-verdeTrazo, .zk-capa-aguada .zk-purpuraTrazo { fill: none !important; }
+.zk-capa-aguada .zk-tinte { opacity: .5; }
+.zk-capa-aguada .zk-verde { fill: #8fae6b; }
+.zk-capa-aguada .zk-azul { fill: #7fa7d9; }
+.zk-capa-aguada .zk-purpura { fill: #9b6bb5; }
+.zk-capa-aguada .zk-rojo { fill: #c25147; }
+.zk-capa-aguada .zk-naranja { fill: #e0904a; }
+.zk-capa-aguada .zk-rosa { fill: #e3a0b4; }
+.zk-capa-aguada .zk-ocre { fill: #d6ab55; }
+.zk-capa-aguada .zk-amarillo { fill: #e9c844; }
+.zk-capa-aguada .zk-blanco { fill: #fffdf6; opacity: .95; }
+.zk-capa-aguada .zk-negro { fill: #2b1d2e; opacity: .8; }
+.zk-capa-aguada .zk-gris { fill: #a7a196; }
+.zk-capa-aguada .zk-marron { fill: #8a6a45; }
+.zk-capa-tinta .zk-tinte, .zk-capa-repaso .zk-tinte { stroke: none !important; fill: none !important; }
+.zk-capa-repaso { opacity: .28; }
+.zk-capa-repaso .zk-lleno { opacity: 0; }
+
+/* florituras en oro viejo */
+.zk-flor-divisor { width: min(420px, 86%); height: auto; margin: 10px auto 0; }
+.zk-flor path, .zk-flor circle { stroke: var(--zk-oro); }
+.zk-flor .zk-lleno { fill: var(--zk-oro); }
+.zk-flor .zk-tinte { fill: none; stroke: none; }
+.zk-esq { position: absolute; width: clamp(64px, 11vw, 120px); height: auto; pointer-events: none; opacity: .85; }
+.zk-esq-1 { left: 10px; bottom: 10px; }
+.zk-esq-2 { right: 10px; bottom: 10px; transform: scaleX(-1); }
+.zk-esq-3 { left: 10px; top: 10px; transform: scaleY(-1); }
+.zk-esq-4 { right: 10px; top: 10px; transform: scale(-1, -1); }
+
+/* ---------- hoja de papel ---------- */
+.zk-pergamino {
+  position: relative;
+  color: var(--zk-tinta);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, .6), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgba(168, 130, 47, .12), transparent 70%),
+    var(--zk-papel);
+  border: 1px solid rgba(107, 90, 69, .28);
+  border-radius: 3px 6px 4px 7px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 10px 26px rgba(70, 50, 25, .14), 0 2px 4px rgba(70, 50, 25, .08);
+}
+
+/* ---------- chips de pergamino (en lugar de botones redondos) ---------- */
+.zk-chip {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 42px; margin: 0 8px; padding: 0 18px;
+  border: 1px solid rgba(90, 64, 34, .45); border-radius: 3px 7px 4px 6px / 6px 3px 7px 4px;
+  background: linear-gradient(180deg, #fdf8ec, #efe0bf);
+  color: var(--zk-tinta); font: 600 13px/1.1 'Cinzel', serif; letter-spacing: .06em; text-decoration: none; cursor: pointer;
+  box-shadow: 0 2px 0 rgba(90, 64, 34, .16), inset 0 1px 0 rgba(255, 255, 255, .7);
+  transition: transform .18s, background .18s, box-shadow .18s;
+}
+/* los extremos enrollados del pergamino */
+.zk-chip::before, .zk-chip::after {
+  content: ''; position: absolute; top: -3px; bottom: -3px; width: 8px;
+  border: 1px solid rgba(90, 64, 34, .4); border-radius: 4px;
+  background: linear-gradient(90deg, #cdb184, #f7ecd2 45%, #c9ab7a);
+}
+.zk-chip::before { left: -6px; }
+.zk-chip::after { right: -6px; }
+.zk-chip:hover:not(:disabled), .zk-chip:focus-visible { transform: translateY(-1px); background: linear-gradient(180deg, #fffaf0, #f3e6c8); box-shadow: 0 4px 10px rgba(90, 64, 34, .18), inset 0 1px 0 rgba(255, 255, 255, .7); }
+.zk-chip:focus-visible, .zk-indice-item:focus-visible, .zk-marca:focus-visible { outline: 2px solid var(--zk-flor); outline-offset: 4px; }
+.zk-chip:disabled { opacity: .45; cursor: default; }
+.zk-chip-oro { background: linear-gradient(180deg, #f2d792, #c99f48); border-color: #9b7428; color: #2a1a08; }
+.zk-chip-oro::before, .zk-chip-oro::after { background: linear-gradient(90deg, #a98236, #f3dda0 45%, #a17a2f); border-color: #8a6623; }
+.zk-chip-oro:hover:not(:disabled), .zk-chip-oro:focus-visible { background: linear-gradient(180deg, #f7e0a4, #d3aa55); }
+.zk-chip-mini { min-height: 34px; padding: 0 14px; font-size: 12px; }
+.zk-chip-suave { opacity: .85; }
+.zk-chip.is-on { background: linear-gradient(180deg, var(--zk-flor-claro), #fff); border-color: var(--zk-flor); color: var(--zk-flor-hondo); }
+
+/* ---------- portada ---------- */
+.zk-portada { position: relative; display: grid; justify-items: center; gap: 6px; padding: clamp(40px, 7vw, 80px) 18px clamp(48px, 7vw, 80px); text-align: center; isolation: isolate; }
+.zk-emblema { width: min(600px, 90vw); height: auto; }
+.zk-titulo { display: grid; gap: 6px; margin: 14px 0 0; font-family: 'Cinzel Decorative', 'Cinzel', serif; font-weight: 700; line-height: 1; }
+.zk-libro .zk-titulo span { font-size: clamp(46px, 11vw, 96px); letter-spacing: .06em; color: var(--zk-ciruela); text-shadow: 0 2px 0 rgba(216, 181, 106, .7), 0 10px 30px rgba(90, 58, 110, .25); }
+.zk-titulo small { font-family: 'IM Fell English', serif; font-style: italic; font-weight: 400; font-size: clamp(20px, 4.6vw, 34px); letter-spacing: .04em; color: var(--zk-tinta-suave); }
+.zk-compendio { margin: 6px 0 0; font: 600 12px/1.4 'Cinzel', serif; letter-spacing: .32em; text-transform: uppercase; color: var(--zk-oro); }
+.zk-epigrafe { max-width: 520px; margin: 4px auto 0; font-style: italic; font-size: clamp(17px, 2.4vw, 20px); line-height: 1.55; color: var(--zk-tinta-suave); }
+.zk-portada-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 6px; margin-top: 24px; }
+
+/* ---------- secciones ---------- */
+.zk-seccion { width: min(1120px, 100% - 28px); margin: 0 auto; padding: clamp(40px, 6vw, 72px) 0 0; }
+.zk-seccion-cab { text-align: center; margin-bottom: 22px; }
+.zk-libro .zk-seccion-cab h2 { margin: 2px 0 0; font: 700 clamp(30px, 5vw, 46px)/1.1 'Cinzel', serif; color: var(--zk-ciruela); }
+.zk-eyebrow { margin: 0; font: 600 11px/1.4 'Cinzel', serif; letter-spacing: .26em; text-transform: uppercase; color: var(--zk-oro); }
+.zk-intro { max-width: 640px; margin: -6px auto 22px; text-align: center; font-style: italic; font-size: 18px; color: var(--zk-tinta-suave); }
+.zk-seccion.zk-pergamino { width: min(920px, 100% - 28px); margin-top: clamp(30px, 5vw, 56px); padding: clamp(26px, 5vw, 48px) clamp(18px, 5vw, 56px); }
+.zk-leyenda-cuerpo { display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: start; }
+.zk-leyenda-planta { width: 100%; height: auto; }
+
+/* texto de lectura */
+.zk-p { margin: 0 0 1em; font-size: clamp(18px, 2.1vw, 20px); line-height: 1.7; text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+.zk-dialogo { text-align: left; }
+.zk-p-primero::after { content: ''; display: block; clear: both; }
+.zk-capitular { float: left; margin: .06em .1em 0 0; font: 700 4.2em/0.82 'Cinzel Decorative', 'Cinzel', serif; color: var(--zk-flor); text-shadow: 1px 1px 0 rgba(216, 181, 106, .7); }
+.zk-cita { margin: 1em 0 1.2em; padding: .6em 1.1em; border-left: 3px solid var(--zk-flor); background: color-mix(in srgb, var(--zk-flor-claro) 70%, transparent); font-style: italic; font-size: clamp(18px, 2.1vw, 20px); line-height: 1.65; }
+
+/* ---------- personajes en carrusel ---------- */
+.zk-carrusel { display: grid; gap: 14px; }
+.zk-carrusel-controles { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.zk-carrusel-cuenta { font: 600 12px 'Cinzel', serif; letter-spacing: .12em; text-transform: uppercase; color: var(--zk-tinta-suave); text-align: center; }
+.zk-carrusel-pista { display: grid; grid-auto-flow: column; grid-auto-columns: min(360px, 86%); gap: 16px; margin: 0; padding: 6px 4px 18px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--zk-oro-claro) transparent; overscroll-behavior-x: contain; }
+.zk-carrusel-pista > li { scroll-snap-align: start; }
+.zk-carrusel-marcas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.zk-marca { min-height: 30px; padding: 0 10px; border: 1px solid rgba(90, 64, 34, .3); border-radius: 2px 5px 3px 4px; background: rgba(251, 245, 232, .7); color: var(--zk-tinta-suave); font: italic 15px 'IM Fell English', serif; cursor: pointer; }
+.zk-marca.is-on { border-color: var(--zk-ciruela); background: #fff; color: var(--zk-ciruela); box-shadow: inset 0 -2px 0 var(--zk-oro-claro); }
+.zk-pj { display: grid; align-content: start; gap: 10px; padding: 18px 18px 20px; }
+.zk-pj-cab { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: center; }
+.zk-pj-planta { width: 92px; height: auto; }
+.zk-pj h3 { margin: 2px 0 0; font: 700 26px/1.1 'Cinzel', serif; }
+.zk-pj-antes { margin: 2px 0 0; font-style: italic; font-size: 15px; color: var(--zk-tinta-suave); text-decoration: line-through; text-decoration-color: rgba(90, 58, 110, .6); }
+.zk-pj-flor { margin: 4px 0 0; font-style: italic; font-size: 15px; color: var(--zk-salvia); }
+.zk-pj-datos { display: grid; gap: 6px; margin: 0; }
+.zk-pj-datos div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
+.zk-pj-datos dt { font: 600 10px/1.9 'Cinzel', serif; letter-spacing: .14em; text-transform: uppercase; color: var(--zk-oro); }
+.zk-pj-datos dd { margin: 0; font-size: 16px; line-height: 1.4; }
+.zk-pj-rasgos { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.zk-pj-rasgos li { position: relative; padding-left: 20px; font-size: 16px; line-height: 1.4; }
+.zk-pj-rasgos li::before { content: '❦'; position: absolute; left: 0; top: 0; color: var(--zk-ciruela-claro); font-size: 13px; }
+.zk-pj-historia { margin: 2px 0 0; padding-top: 10px; border-top: 1px dashed rgba(107, 90, 69, .35); font-size: 16.5px; line-height: 1.6; }
+
+/* ---------- línea del tiempo ---------- */
+.zk-tiempo { position: relative; margin: 0 auto; padding: 0; list-style: none; max-width: 980px; }
+.zk-tiempo::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-1px); background: linear-gradient(180deg, transparent, var(--zk-oro-claro) 6%, var(--zk-ciruela-claro) 60%, var(--zk-oro-claro) 94%, transparent); }
+.zk-hito { position: relative; display: flex; width: 50%; padding: 0 30px 20px 0; }
+.zk-hito.is-der { margin-left: 50%; padding: 0 0 20px 30px; }
+.zk-hito-punto { position: absolute; top: 24px; right: -7px; width: 13px; height: 13px; transform: rotate(45deg); background: var(--zk-papel); border: 2px solid var(--zk-flor); }
+.zk-hito.is-der .zk-hito-punto { right: auto; left: -7px; }
+.zk-hito-caja { display: grid; grid-template-columns: 62px 1fr; gap: 10px; width: 100%; padding: 12px 14px; border-top: 3px solid var(--zk-flor); }
+.zk-hito-planta { width: 62px; height: auto; }
+.zk-hito h3 { margin: 2px 0 4px; font: 700 18px/1.2 'Cinzel', serif; }
+.zk-hito p { margin: 0; font-size: 16px; line-height: 1.5; }
+.zk-hito .zk-eyebrow { font-size: 10px; }
+.zk-hito .zk-chip { margin: 10px 8px 0; }
+.zk-pronto { display: inline-block; margin-top: 6px; font: 600 10px 'Cinzel', serif; letter-spacing: .12em; text-transform: uppercase; color: var(--zk-oro); }
+
+/* ---------- índice ---------- */
+.zk-parte { margin: 0 auto 26px; max-width: 980px; }
+.zk-libro .zk-parte-titulo { display: grid; margin: 0; text-align: center; font: 700 26px/1.2 'Cinzel', serif; color: var(--zk-tinta); }
+.zk-parte-titulo small { font: 600 11px 'Cinzel', serif; letter-spacing: .28em; text-transform: uppercase; color: var(--zk-oro); }
+.zk-parte-resumen { margin: 4px auto 14px; max-width: 620px; text-align: center; font-style: italic; color: var(--zk-tinta-suave); font-size: 17px; }
+.zk-indice { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.zk-indice-item { display: grid; grid-template-columns: 46px minmax(36px, auto) 1fr; grid-template-rows: auto auto; align-items: center; gap: 0 8px; width: 100%; min-height: 74px; padding: 8px 12px; border: 1px solid rgba(107, 90, 69, .25); border-left: 4px solid var(--zk-flor); border-radius: 3px 6px 4px 7px; background: var(--zk-papel); color: var(--zk-tinta); text-align: left; cursor: pointer; transition: transform .18s, box-shadow .18s, background .18s; font-family: inherit; }
+.zk-indice-item:hover { transform: translateY(-2px); background: linear-gradient(90deg, var(--zk-flor-claro), var(--zk-papel) 70%); box-shadow: 0 10px 22px rgba(70, 50, 25, .14); }
+.zk-indice-item.is-on { background: linear-gradient(90deg, var(--zk-flor-claro), var(--zk-papel) 80%); box-shadow: 0 0 0 1px var(--zk-flor), 0 10px 22px rgba(70, 50, 25, .14); }
+.zk-indice-item.is-pronto { opacity: .78; }
+.zk-indice-planta { grid-row: span 2; width: 46px; height: 60px; }
+.zk-indice-num { grid-row: span 2; padding: 0 2px; font: 700 15px 'Cinzel', serif; color: var(--zk-flor); text-align: center; }
+.zk-indice-texto { display: grid; }
+.zk-indice-texto b { font: 700 17px/1.2 'Cinzel', serif; color: var(--zk-tinta); }
+.zk-indice-texto small { font-style: italic; font-size: 15px; color: var(--zk-tinta-suave); }
+.zk-indice-estado { grid-column: 3; font: 600 10px 'Cinzel', serif; letter-spacing: .14em; text-transform: uppercase; color: var(--zk-flor-hondo); }
+.zk-indice-item.is-pronto .zk-indice-estado { color: var(--zk-oro); }
+
+/* ---------- lector: el capítulo toma el color de su flor ---------- */
+.zk-lector { position: relative; margin: clamp(40px, 6vw, 70px) 0 0; padding: clamp(24px, 5vw, 56px) 10px; scroll-margin-top: 40px; background: linear-gradient(180deg, transparent, var(--zk-flor-claro) 12%, var(--zk-flor-claro) 88%, transparent); transition: background .6s; }
+.zk-hoja { width: min(860px, 100%); margin: 0 auto; padding: clamp(28px, 6vw, 64px) clamp(18px, 6vw, 70px) clamp(32px, 6vw, 60px); border-top: 5px solid var(--zk-flor); }
+.zk-hoja .zk-flor path, .zk-hoja .zk-flor circle { stroke: var(--zk-flor); }
+.zk-hoja .zk-flor .zk-lleno { fill: var(--zk-flor); }
+.zk-musica { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin: -8px 0 14px; }
+.zk-musica-vol input { width: 120px; accent-color: var(--zk-flor); }
+.zk-cap-cab { display: grid; grid-template-columns: clamp(110px, 22vw, 170px) 1fr; gap: clamp(12px, 3vw, 28px); align-items: center; }
+.zk-cap-planta { width: 100%; height: auto; padding: 8px; border-radius: 50% 46% 52% 48%; background: radial-gradient(closest-side, var(--zk-flor-claro), transparent); }
+.zk-libro .zk-cap-cab h2 { margin: 4px 0 0; font: 700 clamp(34px, 7vw, 58px)/1 'Cinzel Decorative', 'Cinzel', serif; color: var(--zk-flor-hondo); }
+.zk-latin { margin: 6px 0 0; font-style: italic; font-size: 18px; color: var(--zk-tinta-suave); }
+.zk-lenguaje { margin: 10px 0 0; font-size: 19px; color: var(--zk-flor-hondo); }
+.zk-lenguaje span { display: block; font: 600 10px 'Cinzel', serif; letter-spacing: .2em; text-transform: uppercase; color: var(--zk-oro); }
+.zk-minutos { margin: 8px 0 0; font: 600 10px 'Cinzel', serif; letter-spacing: .16em; text-transform: uppercase; color: var(--zk-tinta-suave); }
+.zk-hoja .zk-eyebrow { color: var(--zk-flor); }
+.zk-cap-epigrafe { margin: 22px auto 0; max-width: 560px; text-align: center; font-style: italic; font-size: 19px; line-height: 1.6; color: var(--zk-tinta-suave); }
+.zk-cap-cuerpo { margin-top: 22px; }
+.zk-cierre { margin: 14px auto 0; max-width: 560px; text-align: center; font-style: italic; font-size: clamp(19px, 2.4vw, 22px); line-height: 1.5; color: var(--zk-flor-hondo); }
+.zk-cap-pronto { padding: 18px 0 6px; text-align: center; font-size: 19px; }
+.zk-cap-nav { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-top: 34px; }
+.zk-cap-nav > :first-child { justify-self: start; }
+.zk-cap-nav > :last-child { justify-self: end; }
+.zk-hoja .zk-chip { border-color: color-mix(in srgb, var(--zk-flor) 60%, #5a4022); }
+
+/* ---------- nombres ---------- */
+.zk-nombres { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.zk-nombres li { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; padding: 12px 14px; }
+.zk-nombre-planta { width: 64px; height: auto; }
+.zk-nombres h3 { margin: 0; font: 700 19px/1.2 'Cinzel', serif; }
+.zk-nombres h3 small { font: italic 400 15px 'IM Fell English', serif; color: var(--zk-tinta-suave); }
+.zk-nombre-planta-texto { margin: 2px 0 0; font-style: italic; font-size: 15.5px; line-height: 1.4; color: var(--zk-salvia); }
+.zk-nombre-sentido { margin: 4px 0 0; font-size: 16px; line-height: 1.4; }
+
+.zk-libro-pie { margin-top: 56px; text-align: center; color: var(--zk-tinta-suave); font-size: 16px; }
+
+/* ---------- botones flotantes del sitio, vestidos de pergamino mientras se lee ---------- */
+body.zk-en-libro .zz-back-top, body.zk-en-libro .zz-wa-float {
+  border-radius: 3px 7px 4px 6px / 6px 3px 7px 4px;
+  border: 1px solid rgba(90, 64, 34, .5);
+  background: linear-gradient(180deg, #fdf8ec, #efe0bf);
+  color: #2f2419;
+  box-shadow: 0 4px 12px rgba(70, 50, 25, .25), inset 0 1px 0 rgba(255, 255, 255, .7);
+  animation: none;
+}
+body.zk-en-libro .zz-wa-float { color: #2f7a4b; }
+body.zk-en-libro .zz-back-top:hover, body.zk-en-libro .zz-wa-float:hover { background: linear-gradient(180deg, #fffaf0, #f3e6c8); transform: translateY(-2px); }
+
+/* ---------- celular ---------- */
+@media (max-width: 760px) {
+  .zk-leyenda-cuerpo { grid-template-columns: 1fr; }
+  .zk-leyenda-planta { width: 140px; margin: 0 auto; }
+  .zk-tiempo::before { left: 14px; }
+  .zk-hito, .zk-hito.is-der { width: 100%; margin-left: 0; padding: 0 0 16px 36px; }
+  .zk-hito-punto, .zk-hito.is-der .zk-hito-punto { left: 8px; right: auto; }
+  .zk-p { text-align: left; }
+  .zk-cap-nav { grid-template-columns: 1fr 1fr; }
+  .zk-cap-nav > :nth-child(2) { display: none; }
+  .zk-nombres, .zk-indice { grid-template-columns: 1fr; }
+  .zk-carrusel-controles .zk-chip { padding: 0 12px; font-size: 12px; }
+  .zk-carrusel-cuenta { font-size: 10px; }
+  .zk-musica { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zk-chip, .zk-indice-item, .zk-lector { transition: none; }
+  .zk-carrusel-pista { scroll-behavior: auto; }
+}
+@media print {
+  .zk-libro { background: #fff; }
+  .zk-portada, .zk-seccion, .zk-cap-nav, .zk-musica { display: none; }
+  .zk-lector { background: none; }
+  .zk-pergamino { box-shadow: none; background: #fff; border: 0; }
+}

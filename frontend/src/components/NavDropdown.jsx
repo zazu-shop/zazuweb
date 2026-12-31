@@ -1,6 +1,6 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\components\NavDropdown.jsx
 import { useState, useRef, useEffect } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useWishlist } from "../lib/WishlistContext";
 import "./navDropdown.css";
 
@@ -10,10 +10,14 @@ const OPCIONES = [
   { to: "/favoritos", label: "Favoritos" },
 ];
 
-export default function NavDropdown({ onNavegar }) {
+// Menú desplegable del navbar: por defecto «Cuenta» (pedido, cuenta, favoritos). Con etiqueta y opciones sirve para
+// otros grupos, como «Taller» (cartas, planes y el libro)
+export default function NavDropdown({ onNavegar, etiqueta = "Cuenta", opciones = OPCIONES }) {
   const [abierto, setAbierto] = useState(false);
   const ref = useRef(null);
   const { ids } = useWishlist();
+  const { pathname } = useLocation();
+  const dentro = opciones.some((op) => pathname === op.to || pathname.startsWith(`${op.to}/`));
 
   useEffect(() => {
     const handleClickFuera = (e) => {
@@ -25,15 +29,15 @@ export default function NavDropdown({ onNavegar }) {
 
   return (
     <div className="zz-navdrop" ref={ref}>
-      <button className="zz-navdrop__toggle" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto}>
-        Cuenta
-        {ids.length > 0 && <span className="zz-nav__cart-count">{ids.length}</span>}
+      <button className={`zz-navdrop__toggle${dentro ? " is-active" : ""}`} onClick={() => setAbierto((v) => !v)} aria-expanded={abierto}>
+        {etiqueta}
+        {opciones === OPCIONES && ids.length > 0 && <span className="zz-nav__cart-count">{ids.length}</span>}
         <span className="zz-navdrop__flecha">{abierto ? "▲" : "▼"}</span>
       </button>
 
       {abierto && (
         <div className="zz-navdrop__panel">
-          {OPCIONES.map((op) => (
+          {opciones.map((op) => (
             <NavLink
               key={op.to}
               to={op.to}

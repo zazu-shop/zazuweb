@@ -1,3 +1,4 @@
+// Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\Home.jsx
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Sigil from "../components/Sigil";
@@ -135,6 +136,28 @@ export default function Home() {
             <Link to="/bazar" className="btn btn-ghost">Ver todo el bazar →</Link>
           </div>
         </div>
+      </section>
+
+      <div className="container">
+        <RoughDivider label="Capítulo III · El Libro" />
+      </div>
+
+      {/* ---- El libro: Zelkova ---- */}
+      <section className="section zz-libro">
+        <Reveal className="container zz-libro__inner">
+          <Link to="/libro/zelkova" className="zz-libro__emblema" aria-label="Abrir el libro «Zelkova: hojas, ramas y raíces»">
+            <img src="/libro/eze-600.webp" alt="" width="560" height="378" loading="lazy" />
+          </Link>
+          <div>
+            <p className="eyebrow">La historia de Zazu</p>
+            <h2>Zelkova: hojas, ramas y raíces</h2>
+            <p className="lead">
+              Un mediano sin nombre, un árbol que presta nombres y una marca que nadie sabe leer.
+              La historia de Zazu y de quienes heredaron su diario, contada planta por planta.
+            </p>
+            <Link to="/libro/zelkova" className="btn">Abrir el libro</Link>
+          </div>
+        </Reveal>
       </section>
 
       <div className="container">

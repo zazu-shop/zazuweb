@@ -1,3 +1,4 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\home.css */
 .zz-hero {
   padding: var(--space-xl) 0 var(--space-lg);
   position: relative;
@@ -129,3 +130,11 @@
   margin: calc(var(--space-md) * -1) calc(var(--space-md) * -1) var(--space-sm);
   width: calc(100% + var(--space-md) * 2);
 }
+/* ---- El libro: Zelkova ---- */
+.zz-libro__inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(18px, 4vw, 48px); align-items: center; }
+.zz-libro__emblema { display: block; padding: 8px; transition: transform .3s; }
+.zz-libro__emblema:hover, .zz-libro__emblema:focus-visible { transform: translateY(-3px); }
+.zz-libro__emblema img { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+.zz-libro__inner h2 { margin: 4px 0 10px; }
+.zz-libro__inner .lead { margin-bottom: 18px; }
+@media (max-width: 760px) { .zz-libro__inner { grid-template-columns: 1fr; } }

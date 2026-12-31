@@ -11,8 +11,13 @@ const LINKS = [
   { to: "/bazar", label: "Bazar" },
   { to: "/baul", label: "El Baúl" },
   { to: "/pedido-personalizado", label: "A tu medida" },
-  { to: "/bitacora/cartas", label: "Cartas" },
+];
+
+// Cartas, planes y el libro van juntos en «Taller» para que el menú quepa en una fila (y no tape el logo)
+const TALLER = [
+  { to: "/bitacora/cartas", label: "Taller de cartas" },
   { to: "/taller/planes", label: "Planes" },
+  { to: "/libro/zelkova", label: "Libro · Zelkova" },
 ];
 
 export default function Navbar() {
@@ -55,6 +60,7 @@ export default function Navbar() {
               {l.label}
             </NavLink>
           ))}
+          <NavDropdown etiqueta="Taller" opciones={TALLER} onNavegar={() => setOpen(false)} />
           <NavDropdown onNavegar={() => setOpen(false)} />
           <MiniCarrito />
         </nav>

@@ -18,7 +18,8 @@
   padding: 0.4rem 0;
 }
 
-.zz-navdrop__toggle:hover {
+.zz-navdrop__toggle:hover,
+.zz-navdrop__toggle.is-active {
   color: var(--zz-gold-bright);
 }
 
