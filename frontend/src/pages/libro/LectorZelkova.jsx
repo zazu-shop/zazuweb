@@ -1,7 +1,7 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\libro\LectorZelkova.jsx
 // Modo lectura del libro «Zelkova» (ruta /libro/zelkova/leer/:capId): solo el capítulo, sobre un fondo liso.
 // Sin texturas, sin sombras ni carrusel: pensado para celulares sencillos. Se puede elegir el tamaño de letra,
-// el fondo (papel, sepia o noche) y el tipo de letra (del libro o simple, que no descarga fuentes).
+// el fondo (papel, sepia o noche), el tipo de letra (del libro o simple, que no descarga fuentes) y si el texto va justificado.
 // Recuerda el capítulo y por dónde ibas, para «Seguir leyendo» desde la portada del libro.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -60,11 +60,13 @@ export default function LectorZelkova() {
   const [tam, setTam] = useState(() => leerPref('zk-lector-tam', 2));
   const [fondo, setFondo] = useState(() => leerPref('zk-lector-fondo', 'papel'));
   const [letra, setLetra] = useState(() => leerPref('zk-lector-letra', 'libro'));
+  const [justificar, setJustificar] = useState(() => leerPref('zk-lector-justificar', true));
   const [ajustes, setAjustes] = useState(false);
 
   useEffect(() => { guardarPref('zk-lector-tam', tam); }, [tam]);
   useEffect(() => { guardarPref('zk-lector-fondo', fondo); }, [fondo]);
   useEffect(() => { guardarPref('zk-lector-letra', letra); }, [letra]);
+  useEffect(() => { guardarPref('zk-lector-justificar', justificar); }, [justificar]);
 
   // Fuentes del libro solo si se eligió «Del libro» (la letra simple no descarga nada)
   useEffect(() => {
@@ -121,7 +123,7 @@ export default function LectorZelkova() {
 
   return (
     <article
-      className={`zl-lector zl-letra-${letra}`}
+      className={`zl-lector zl-letra-${letra}${justificar ? ' zl-justificado' : ''}`}
       data-fondo={fondo}
       style={{ '--zl-flor': cap.color.flor, '--zl-flor-hondo': cap.color.hondo, '--zl-flor-claro': cap.color.claro, '--zl-tam': `${TAMANOS[tam]}px` }}
       aria-labelledby="zl-titulo"
@@ -144,6 +146,11 @@ export default function LectorZelkova() {
             <button type="button" className={`zl-chip${letra === 'simple' ? ' is-on' : ''}`} onClick={() => setLetra('simple')} aria-pressed={letra === 'simple'}>Simple</button>
           </div>
           <div className="zl-fila">
+            <span>Texto</span>
+            <button type="button" className={`zl-chip${!justificar ? ' is-on' : ''}`} onClick={() => setJustificar(false)} aria-pressed={!justificar}>A la izquierda</button>
+            <button type="button" className={`zl-chip${justificar ? ' is-on' : ''}`} onClick={() => setJustificar(true)} aria-pressed={justificar}>Justificado</button>
+          </div>
+          <div className="zl-fila">
             <span>Fondo</span>
             {FONDOS.map((f) => (
               <button key={f.id} type="button" className={`zl-chip${fondo === f.id ? ' is-on' : ''}`} onClick={() => setFondo(f.id)} aria-pressed={fondo === f.id}>{f.nombre}</button>
@@ -156,7 +163,8 @@ export default function LectorZelkova() {
         <p className="zl-eyebrow">{cap.num === 'Epílogo' ? 'Epílogo' : `Capítulo ${cap.num}`} · {parte?.nombre}</p>
         <h1 id="zl-titulo">{cap.planta}</h1>
         {cap.latin && <p className="zl-latin">{cap.latin}</p>}
-        <p className="zl-sentido">{cap.sentido}{texto ? ` · ${minutos} min` : ''}</p>
+        <p className="zl-lenguaje"><span>En el lenguaje de las flores</span>{cap.sentido}</p>
+        {texto && <p className="zl-minutos">{minutos} min de lectura</p>}
       </header>
 
       {texto ? (

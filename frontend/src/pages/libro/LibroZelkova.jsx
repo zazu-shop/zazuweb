@@ -1,6 +1,6 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\libro\LibroZelkova.jsx
 // «Zelkova: hojas, ramas y raíces»: el libro de los personajes de Zazu (ruta /libro/zelkova).
-// Portada con el emblema eZe, la leyenda, personajes en carrusel (sin spoilers), línea de tiempo, índice por plantas y el
+// Portada con el emblema eZe, la leyenda, personajes en carrusel (sin spoilers), índice por plantas, línea de tiempo y el
 // significado de los nombres. Los capítulos se leen aparte, en el modo lectura (LectorZelkova.jsx, /libro/zelkova/leer/:id):
 // así esta página no carga el texto ni la música, y el celular no tiene que recorrer todo el libro para llegar al capítulo.
 import { useEffect, useRef, useState } from 'react';
@@ -142,8 +142,8 @@ export default function LibroZelkova() {
             : <Link className="zk-chip zk-chip-oro" to={rutaLeer(escritos[0].id)}>Empezar a leer</Link>}
           {seguir && <Link className="zk-chip" to={rutaLeer(escritos[0].id)}>Desde el inicio</Link>}
           <a className="zk-chip" href="#personajes">Personajes</a>
-          <a className="zk-chip" href="#tiempo">Línea del tiempo</a>
           <a className="zk-chip" href="#indice">Índice</a>
+          <a className="zk-chip" href="#tiempo">Línea del tiempo</a>
         </nav>
       </header>
 
@@ -159,30 +159,6 @@ export default function LibroZelkova() {
       <Seccion id="personajes" eyebrow="Los marcados por la Z" titulo="Personajes">
         <p className="zk-intro">Cada uno lleva el nombre de una planta. Ninguno sabe todavía que comparte la misma marca.</p>
         <Carrusel items={PERSONAJES} />
-      </Seccion>
-
-      {/* ---------- Línea del tiempo ---------- */}
-      <Seccion id="tiempo" eyebrow="Hojas que caen, hojas que brotan" titulo="Línea del tiempo">
-        <ol className="zk-tiempo">
-          {LINEA_TIEMPO.map((e, i) => {
-            const c = e.cap ? capDe(e.cap) : null;
-            return (
-              <li key={i} className={`zk-hito${i % 2 ? ' is-der' : ''}`} style={c ? colorVars(c) : undefined}>
-                <span className="zk-hito-punto" aria-hidden="true" />
-                <div className="zk-hito-caja zk-pergamino">
-                  <Planta id={e.planta} titulo="" className="zk-hito-planta" />
-                  <div>
-                    <p className="zk-eyebrow">{e.cuando}</p>
-                    <h3>{e.titulo}</h3>
-                    <p>{e.texto}</p>
-                    {c?.escrito && <Link className="zk-chip zk-chip-mini" to={rutaLeer(c.id)}>Leer «{c.planta}»</Link>}
-                    {c && !c.escrito && <span className="zk-pronto">Capítulo {c.num} · {estadoDe(c).toLowerCase()}</span>}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
       </Seccion>
 
       {/* ---------- Índice ---------- */}
@@ -208,6 +184,30 @@ export default function LibroZelkova() {
             </ol>
           </div>
         ))}
+      </Seccion>
+
+      {/* ---------- Línea del tiempo ---------- */}
+      <Seccion id="tiempo" eyebrow="Hojas que caen, hojas que brotan" titulo="Línea del tiempo">
+        <ol className="zk-tiempo">
+          {LINEA_TIEMPO.map((e, i) => {
+            const c = e.cap ? capDe(e.cap) : null;
+            return (
+              <li key={i} className={`zk-hito${i % 2 ? ' is-der' : ''}`} style={c ? colorVars(c) : undefined}>
+                <span className="zk-hito-punto" aria-hidden="true" />
+                <div className="zk-hito-caja zk-pergamino">
+                  <Planta id={e.planta} titulo="" className="zk-hito-planta" />
+                  <div>
+                    <p className="zk-eyebrow">{e.cuando}</p>
+                    <h3>{e.titulo}</h3>
+                    <p>{e.texto}</p>
+                    {c?.escrito && <Link className="zk-chip zk-chip-mini" to={rutaLeer(c.id)}>Leer «{c.planta}»</Link>}
+                    {c && !c.escrito && <span className="zk-pronto">Capítulo {c.num} · {estadoDe(c).toLowerCase()}</span>}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       </Seccion>
 
       {/* ---------- Los nombres ---------- */}

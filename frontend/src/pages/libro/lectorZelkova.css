@@ -53,7 +53,10 @@ body.zl-en-lector .zz-back-top, body.zl-en-lector .zz-wa-float { box-shadow: non
 .zl-lector[data-fondo='noche'] h1 { color: var(--zl-flor-claro); }
 .zl-letra-simple h1 { font-family: Georgia, serif; }
 .zl-latin { margin: 4px 0 0; font-style: italic; color: var(--zl-suave); }
-.zl-sentido { margin: 8px 0 0; font-size: 15px; color: var(--zl-suave); }
+.zl-lenguaje { margin: 12px 0 0; font-size: 18px; color: var(--zl-flor-hondo); }
+.zl-lenguaje span { display: block; margin-bottom: 2px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--zl-suave); }
+.zl-lector[data-fondo='noche'] .zl-lenguaje { color: var(--zl-flor-claro); }
+.zl-minutos { margin: 8px 0 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--zl-suave); }
 .zl-epigrafe { margin: 22px auto 26px; max-width: 30em; padding-bottom: 20px; text-align: center; font-style: italic; font-size: calc(var(--zl-tam) * .95); line-height: 1.6; color: var(--zl-suave); border-bottom: 1px solid var(--zl-linea); }
 
 /* texto */
@@ -69,7 +72,10 @@ body.zl-en-lector .zz-back-top, body.zl-en-lector .zz-wa-float { box-shadow: non
 .zl-pronto { padding: 20px 0; text-align: center; font-size: var(--zl-tam); }
 .zl-pie { display: flex; justify-content: space-between; gap: 8px; margin-top: 34px; }
 
+/* justificado (se elige en «Aa»): con guiones al cortar palabras, para que no queden huecos grandes en el celular */
+.zl-justificado .zl-p { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+.zl-justificado .zl-dialogo, .zl-justificado .zl-verso { text-align: left; }
+
 @media (min-width: 700px) {
   .zl-lector { padding: 24px 36px 90px; }
-  .zl-p { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 }
