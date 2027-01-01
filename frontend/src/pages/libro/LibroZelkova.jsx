@@ -17,9 +17,10 @@ const leerPref = (k, def) => { try { const v = localStorage.getItem(k); return v
 const guardarPref = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 const colorVars = (c) => ({ '--zk-flor': c.color.flor, '--zk-flor-claro': c.color.claro, '--zk-flor-hondo': c.color.hondo });
 
-// Párrafo: el primero de cada capítulo lleva capitular; las citas, en cursiva
+// Párrafo: el primero de cada capítulo lleva capitular; las citas, en cursiva; los versos, en su línea
 function Parrafo({ p, primero }) {
   if (p && typeof p === 'object' && p.cita) return <blockquote className="zk-cita">{p.cita}</blockquote>;
+  if (p && typeof p === 'object' && p.verso) return <p className="zk-p zk-verso">{p.verso}</p>;
   if (primero) {
     const t = String(p);
     const i = t.search(/[A-Za-zÁÉÍÓÚÑáéíóúñ]/);
@@ -166,7 +167,7 @@ export default function LibroZelkova() {
 
   const minutos = useMemo(() => {
     if (!texto) return 0;
-    const palabras = texto.texto.reduce((n, p) => n + String(p?.cita || p).split(/\s+/).length, 0);
+    const palabras = texto.texto.reduce((n, p) => n + String(p?.cita || p?.verso || p).split(/\s+/).length, 0);
     return Math.max(1, Math.round(palabras / 220));
   }, [texto]);
 

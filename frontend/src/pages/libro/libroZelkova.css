@@ -136,6 +136,7 @@
 /* texto de lectura */
 .zk-p { margin: 0 0 1em; font-size: clamp(18px, 2.1vw, 20px); line-height: 1.7; text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 .zk-dialogo { text-align: left; }
+.zk-verso { white-space: pre-line; text-align: left; font-style: italic; padding-left: 1.4em; }
 .zk-p-primero::after { content: ''; display: block; clear: both; }
 .zk-capitular { float: left; margin: .06em .1em 0 0; font: 700 4.2em/0.82 'Cinzel Decorative', 'Cinzel', serif; color: var(--zk-flor); text-shadow: 1px 1px 0 rgba(216, 181, 106, .7); }
 .zk-cita { margin: 1em 0 1.2em; padding: .6em 1.1em; border-left: 3px solid var(--zk-flor); background: color-mix(in srgb, var(--zk-flor-claro) 70%, transparent); font-style: italic; font-size: clamp(18px, 2.1vw, 20px); line-height: 1.65; }
