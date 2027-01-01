@@ -35,9 +35,8 @@
 
 /* ---------- trazos de los bocetos ---------- */
 .zk-planta, .zk-flor { display: block; overflow: visible; }
-.zk-picture { display: contents; }
-.zk-picture source { display: none; }
 img.zk-planta { object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.zk-planta-hoja { aspect-ratio: 200 / 260; background-repeat: no-repeat; }
 .zk-planta path, .zk-planta circle, .zk-planta ellipse, .zk-flor path, .zk-flor circle { fill: none; stroke: var(--zk-tinta); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
 .zk-planta .zk-fino, .zk-flor .zk-fino { stroke-width: .6; }
 .zk-planta .zk-grueso { stroke-width: 2.2; }

@@ -1,5 +1,5 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\public\sw.js
-const CACHE_NAME = "zazu-cache-v2";
+const CACHE_NAME = "zazu-cache-v3"; // v3: borra la caché anterior, que guardaba copia de cada archivo
 const SHELL = ["/", "/manifest.json", "/favicon.png", "/pwa-icon-192.png", "/pwa-icon-512.png", "/pwa-maskable-192.png", "/pwa-maskable-512.png", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -26,15 +26,14 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (event.request.method !== "GET") return;
 
+  // Solo las páginas pasan por aquí (red primero y, sin conexión, la portada guardada).
+  // Imágenes, scripts y estilos van directo a la red y a la caché normal del navegador:
+  // así una imagen que falla no se reemplaza por una página y el celular no copia cada archivo.
+  if (event.request.mode !== "navigate") return;
+
   event.respondWith(
-    fetch(event.request)
-      .then((respuesta) => {
-        const copia = respuesta.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copia));
-        return respuesta;
-      })
-      .catch(() =>
-        caches.match(event.request).then((cacheada) => cacheada || caches.match("/"))
-      )
+    fetch(event.request).catch(() =>
+      caches.match(event.request).then((cacheada) => cacheada || caches.match("/"))
+    )
   );
 });
