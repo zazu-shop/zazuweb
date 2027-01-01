@@ -1,8 +1,9 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\libro\PlantasBoceto.jsx
 // Bocetos botánicos a tinta (SVG) de cada planta del libro, con un temblor de pluma (filtro) y una aguada suave.
-//   <DefsBoceto />                         una vez por página (filtros y tramas)
-//   <Planta id="nomeolvides" titulo="…" /> boceto de 200 × 260
-//   <Floritura variante="divisor" />       adornos: divisor, esquina, marco
+//   <PlantaSvg id="nomeolvides" />         boceto de 200 × 260 en SVG vivo. La página NO lo usa: lo usa
+//                                          pruebas/libro/generarBocetos.mjs para crear public/libro/bocetos/*.svg
+//                                          (la página los muestra como <img>, ver Boceto.jsx)
+//   <Floritura variante="divisor" />       adornos: divisor, esquina
 // Todo es dibujo propio, hecho con trazos simples: hojas, tallos, pétalos y bayas.
 
 import { memo } from 'react';
@@ -351,11 +352,10 @@ const PLANTAS = {
   },
 };
 
-export const PLANTAS_IDS = Object.keys(PLANTAS);
+export const plantasIds = () => Object.keys(PLANTAS);
 
 export function DefsBoceto() {
   return (
-    <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
       <defs>
         <filter id="zk-pluma" x="-5%" y="-5%" width="110%" height="110%">
           <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="ruido" />
@@ -367,7 +367,6 @@ export function DefsBoceto() {
           <feGaussianBlur in="d" stdDeviation="0.6" />
         </filter>
       </defs>
-    </svg>
   );
 }
 
@@ -375,21 +374,22 @@ export function DefsBoceto() {
 const CACHE = new Map();
 const trazosDe = (id) => { if (!CACHE.has(id)) CACHE.set(id, PLANTAS[id]()); return CACHE.get(id); };
 
-/** Boceto de una planta (200 × 260). titulo: texto para lectores de pantalla.
- *  grande: con temblor de pluma y aguada corrida (filtros SVG, caros). Los chicos (índice, línea del tiempo, tarjetas)
- *  van sin filtros: así la página no se pone lenta en el celular */
-export const Planta = memo(function Planta({ id, titulo, className = '', grande = false }) {
+/** Boceto de una planta (200 × 260) como SVG completo, para el generador de archivos.
+ *  pluma: con temblor de pluma y aguada corrida (filtros SVG). estilo: CSS que va dentro del archivo */
+export function PlantaSvg({ id, pluma = false, estilo = '' }) {
   if (!PLANTAS[id]) return null;
   const trazos = trazosDe(id);
   return (
-    <svg viewBox="0 0 200 260" className={`zk-planta ${className}`} role={titulo ? 'img' : undefined} aria-label={titulo || undefined} aria-hidden={titulo ? undefined : 'true'}>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 260" width="200" height="260" className="zk-planta">
+      <style>{estilo}</style>
+      {pluma && <DefsBoceto />}
       {/* la aguada (color) va debajo; la tinta encima, y un segundo trazo fino corrido que da el aire de boceto */}
-      <g className="zk-capa-aguada" filter={grande ? 'url(#zk-aguada)' : undefined}>{trazos}</g>
-      <g className="zk-capa-tinta" filter={grande ? 'url(#zk-pluma)' : undefined}>{trazos}</g>
+      <g className="zk-capa-aguada" filter={pluma ? 'url(#zk-aguada)' : undefined}>{trazos}</g>
+      <g className="zk-capa-tinta" filter={pluma ? 'url(#zk-pluma)' : undefined}>{trazos}</g>
       <g className="zk-capa-repaso" transform="translate(0.8 0.6)">{trazos}</g>
     </svg>
   );
-});
+}
 
 // ---------- florituras ----------
 const ESPIRAL = 'M0,0 C10,-14 30,-14 34,0 C37,10 26,16 20,9 C16,4 21,-1 25,2';

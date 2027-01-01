@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LIBRO, PARTES, CAPITULOS, PERSONAJES, LINEA_TIEMPO, NOMBRES, LEYENDA } from './datosLibro';
 import { TEXTO_CAPITULOS } from './textoCapitulos';
-import { DefsBoceto, Planta, Floritura } from './PlantasBoceto';
+import { Floritura } from './PlantasBoceto';
+import { Planta } from './Boceto';
 import { crearMusica } from './musicaLibro';
 import './libroZelkova.css';
 
@@ -173,7 +174,6 @@ export default function LibroZelkova() {
 
   return (
     <article className="zk-libro">
-      <DefsBoceto />
 
       {/* ---------- Portada ---------- */}
       <header className="zk-portada">
@@ -265,7 +265,7 @@ export default function LibroZelkova() {
           <Floritura variante="esquina" className="zk-esq zk-esq-2" />
           <MusicaCapitulo cap={cap} />
           <header className="zk-cap-cab">
-            <Planta id={cap.id} titulo={`Boceto botánico: ${cap.planta}`} className="zk-cap-planta" grande />
+            <Planta id={cap.id} titulo={`Boceto botánico: ${cap.planta}`} className="zk-cap-planta" grande pronto />
             <div>
               <p className="zk-eyebrow">{cap.num === 'Epílogo' ? 'Epílogo' : `Capítulo ${cap.num}`} · {PARTES.find((x) => x.id === cap.parte)?.nombre}</p>
               <h2 id="zk-cap-titulo">{cap.planta}</h2>
