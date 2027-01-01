@@ -1,21 +1,19 @@
 // Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\libro\LibroZelkova.jsx
 // «Zelkova: hojas, ramas y raíces»: el libro de los personajes de Zazu (ruta /libro/zelkova).
-// Portada con el emblema eZe, la leyenda, personajes en carrusel (sin spoilers), línea de tiempo, índice por plantas, el
-// lector de capítulos (cada uno se tiñe del color de su flor y tiene su música tranquila) y el significado de los nombres.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+// Portada con el emblema eZe, la leyenda, personajes en carrusel (sin spoilers), línea de tiempo, índice por plantas y el
+// significado de los nombres. Los capítulos se leen aparte, en el modo lectura (LectorZelkova.jsx, /libro/zelkova/leer/:id):
+// así esta página no carga el texto ni la música, y el celular no tiene que recorrer todo el libro para llegar al capítulo.
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { LIBRO, PARTES, CAPITULOS, PERSONAJES, LINEA_TIEMPO, NOMBRES, LEYENDA } from './datosLibro';
-import { TEXTO_CAPITULOS } from './textoCapitulos';
 import { Floritura } from './PlantasBoceto';
 import { Planta } from './Boceto';
-import { crearMusica } from './musicaLibro';
 import './libroZelkova.css';
 
 const capDe = (id) => CAPITULOS.find((c) => c.id === id);
-const textoDe = (id) => TEXTO_CAPITULOS[id] || null;
+const rutaLeer = (id) => `/libro/zelkova/leer/${encodeURIComponent(id)}`;
 const estadoDe = (c) => (c.escrito ? 'Leer' : c.enEscritura ? 'En escritura' : c.especial ? 'Especial · en el huerto' : 'En el huerto');
 const leerPref = (k, def) => { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch { return def; } };
-const guardarPref = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 const colorVars = (c) => ({ '--zk-flor': c.color.flor, '--zk-flor-claro': c.color.claro, '--zk-flor-hondo': c.color.hondo });
 
 // Párrafo: el primero de cada capítulo lleva capitular; las citas, en cursiva; los versos, en su línea
@@ -98,45 +96,12 @@ function Carrusel({ items }) {
   );
 }
 
-// Música del capítulo: componente aparte para que mover el volumen no vuelva a dibujar toda la página
-function MusicaCapitulo({ cap }) {
-  const musica = useRef(null);
-  const [sonando, setSonando] = useState(false);
-  const [volumen, setVolumen] = useState(() => leerPref('zk-musica-vol', 0.55));
-  useEffect(() => () => musica.current?.cerrar(), []);
-  useEffect(() => { musica.current?.volumen(volumen); }, [volumen]);
-  // al cambiar de capítulo con la música puesta, suena la del nuevo
-  useEffect(() => { if (sonando) musica.current?.tocar(cap.musica, cap.id); }, [cap.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const alternar = () => {
-    if (!musica.current) musica.current = crearMusica();
-    if (sonando) { musica.current.parar(); setSonando(false); return; }
-    if (musica.current.tocar(cap.musica, cap.id)) { musica.current.volumen(volumen); setSonando(true); }
-  };
-  return (
-    <div className="zk-musica" role="group" aria-label="Música para leer">
-      <button type="button" className={`zk-chip zk-chip-mini${sonando ? ' is-on' : ''}`} onClick={alternar} aria-pressed={sonando}>
-        {sonando ? '♪ Música · sonando' : '♪ Música tranquila'}
-      </button>
-      {sonando && (
-        <label className="zk-musica-vol">
-          <span className="zk-solo-lector">Volumen</span>
-          <input type="range" min="0" max="1" step="0.05" value={volumen} onChange={(e) => setVolumen(Number(e.target.value))} onPointerUp={() => guardarPref('zk-musica-vol', volumen)} onKeyUp={() => guardarPref('zk-musica-vol', volumen)} />
-        </label>
-      )}
-    </div>
-  );
-}
-
 export default function LibroZelkova() {
   const escritos = CAPITULOS.filter((c) => c.escrito);
-  const [capId, setCapId] = useState(() => {
-    const h = typeof window !== 'undefined' ? decodeURIComponent(window.location.hash.replace(/^#cap-/, '')) : '';
-    return capDe(h) ? h : escritos[0].id;
-  });
-  const lector = useRef(null);
-  const cap = capDe(capId);
-  const idx = CAPITULOS.findIndex((c) => c.id === capId);
-  const texto = cap.escrito ? textoDe(capId) : null;
+  const ir = useNavigate();
+  // último capítulo abierto en el modo lectura (para «Seguir leyendo»)
+  const [marca] = useState(() => { const m = leerPref('zk-lector-marca', null); return m && capDe(m.cap) ? m : null; });
+  const seguir = marca ? capDe(marca.cap) : null;
 
   useEffect(() => { document.title = `${LIBRO.titulo}: ${LIBRO.subtitulo} · Zazu`; }, []);
   // Fuentes del libro: un <link> aparte, para que si no cargan (sin red, bloqueador) la página siga con las de respaldo
@@ -149,28 +114,12 @@ export default function LibroZelkova() {
   }, []);
   // En el libro, los botones flotantes del sitio (subir, WhatsApp) se visten de pergamino
   useEffect(() => { document.body.classList.add('zk-en-libro'); return () => document.body.classList.remove('zk-en-libro'); }, []);
-  // Al entrar con #cap-… se baja al lector; un enlace #cap-… con la página abierta también cambia de capítulo
+  // Enlaces viejos con #cap-… van al modo lectura; #indice, #tiempo… bajan a su sección
   useEffect(() => {
-    if (/^#cap-/.test(window.location.hash)) setTimeout(() => lector.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-    const alCambiar = () => {
-      const h = decodeURIComponent(window.location.hash.replace(/^#cap-/, ''));
-      if (/^#cap-/.test(window.location.hash) && capDe(h)) { setCapId(h); lector.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    };
-    window.addEventListener('hashchange', alCambiar);
-    return () => window.removeEventListener('hashchange', alCambiar);
-  }, []);
-
-  const abrir = (id) => {
-    setCapId(id);
-    try { window.history.replaceState(null, '', `#cap-${encodeURIComponent(id)}`); } catch { /* sin historial */ }
-    requestAnimationFrame(() => lector.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  };
-
-  const minutos = useMemo(() => {
-    if (!texto) return 0;
-    const palabras = texto.texto.reduce((n, p) => n + String(p?.cita || p?.verso || p).split(/\s+/).length, 0);
-    return Math.max(1, Math.round(palabras / 220));
-  }, [texto]);
+    const h = window.location.hash;
+    if (/^#cap-/.test(h)) { const id = decodeURIComponent(h.replace(/^#cap-/, '')); if (capDe(id)) { ir(rutaLeer(id), { replace: true }); return; } }
+    if (h.length > 1) { const el = document.getElementById(h.slice(1)); if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start' })); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <article className="zk-libro">
@@ -188,7 +137,10 @@ export default function LibroZelkova() {
         <Floritura className="zk-portada-divisor" />
         <p className="zk-epigrafe">{LIBRO.epigrafe}</p>
         <nav className="zk-portada-nav" aria-label="Secciones del libro">
-          <button type="button" className="zk-chip zk-chip-oro" onClick={() => abrir(escritos[0].id)}>Empezar a leer</button>
+          {seguir
+            ? <Link className="zk-chip zk-chip-oro" to={rutaLeer(seguir.id)}>Seguir leyendo · {seguir.planta}</Link>
+            : <Link className="zk-chip zk-chip-oro" to={rutaLeer(escritos[0].id)}>Empezar a leer</Link>}
+          {seguir && <Link className="zk-chip" to={rutaLeer(escritos[0].id)}>Desde el inicio</Link>}
           <a className="zk-chip" href="#personajes">Personajes</a>
           <a className="zk-chip" href="#tiempo">Línea del tiempo</a>
           <a className="zk-chip" href="#indice">Índice</a>
@@ -223,7 +175,7 @@ export default function LibroZelkova() {
                     <p className="zk-eyebrow">{e.cuando}</p>
                     <h3>{e.titulo}</h3>
                     <p>{e.texto}</p>
-                    {c?.escrito && <button type="button" className="zk-chip zk-chip-mini" onClick={() => abrir(c.id)}>Leer «{c.planta}»</button>}
+                    {c?.escrito && <Link className="zk-chip zk-chip-mini" to={rutaLeer(c.id)}>Leer «{c.planta}»</Link>}
                     {c && !c.escrito && <span className="zk-pronto">Capítulo {c.num} · {estadoDe(c).toLowerCase()}</span>}
                   </div>
                 </div>
@@ -242,59 +194,21 @@ export default function LibroZelkova() {
             <ol className="zk-indice">
               {CAPITULOS.filter((c) => c.parte === parte.id).map((c) => (
                 <li key={c.id} style={colorVars(c)}>
-                  <button type="button" className={`zk-indice-item${c.escrito ? '' : ' is-pronto'}${c.id === capId ? ' is-on' : ''}`} onClick={() => abrir(c.id)}>
+                  <Link to={rutaLeer(c.id)} className={`zk-indice-item${c.escrito ? '' : ' is-pronto'}${c.id === seguir?.id ? ' is-on' : ''}`}>
                     <Planta id={c.id} titulo="" className="zk-indice-planta" />
                     <span className="zk-indice-num">{c.num === 'Epílogo' ? 'Ep.' : c.num}</span>
                     <span className="zk-indice-texto">
                       <b>{c.planta}</b>
                       <small>{c.sentido}</small>
                     </span>
-                    <span className="zk-indice-estado">{estadoDe(c)}</span>
-                  </button>
+                    <span className="zk-indice-estado">{c.id === seguir?.id ? 'Leyendo' : estadoDe(c)}</span>
+                  </Link>
                 </li>
               ))}
             </ol>
           </div>
         ))}
       </Seccion>
-
-      {/* ---------- Lector: se tiñe del color de la flor del capítulo ---------- */}
-      <section id="leer" ref={lector} className="zk-lector" style={colorVars(cap)} aria-labelledby="zk-cap-titulo">
-        <div className="zk-hoja zk-pergamino">
-          <Floritura variante="esquina" className="zk-esq zk-esq-1" />
-          <Floritura variante="esquina" className="zk-esq zk-esq-2" />
-          <MusicaCapitulo cap={cap} />
-          <header className="zk-cap-cab">
-            <Planta id={cap.id} titulo={`Boceto botánico: ${cap.planta}`} className="zk-cap-planta" grande pronto />
-            <div>
-              <p className="zk-eyebrow">{cap.num === 'Epílogo' ? 'Epílogo' : `Capítulo ${cap.num}`} · {PARTES.find((x) => x.id === cap.parte)?.nombre}</p>
-              <h2 id="zk-cap-titulo">{cap.planta}</h2>
-              {cap.latin && <p className="zk-latin">{cap.latin}</p>}
-              <p className="zk-lenguaje"><span>En el lenguaje de las flores</span> {cap.sentido}</p>
-              {texto && <p className="zk-minutos">{minutos} min de lectura</p>}
-            </div>
-          </header>
-          <p className="zk-cap-epigrafe">{texto ? texto.epigrafe : cap.nota}</p>
-          <Floritura />
-          {texto ? (
-            <div className="zk-cap-cuerpo">
-              {texto.texto.map((p, i) => <Parrafo key={i} p={p} primero={i === 0} />)}
-              <Floritura />
-              <p className="zk-cierre">{texto.cierre}</p>
-            </div>
-          ) : (
-            <div className="zk-cap-pronto">
-              <p>{cap.enEscritura ? 'Este capítulo se está escribiendo. Pronto estará aquí.' : 'Este capítulo todavía está en el huerto. Su semilla ya está plantada.'}</p>
-              <p className="zk-cierre">Lo que se nombra, tarde o temprano, florece.</p>
-            </div>
-          )}
-          <nav className="zk-cap-nav" aria-label="Capítulos">
-            {idx > 0 ? <button type="button" className="zk-chip" onClick={() => abrir(CAPITULOS[idx - 1].id)}>← {CAPITULOS[idx - 1].planta}</button> : <span />}
-            <a className="zk-chip zk-chip-suave" href="#indice">Índice</a>
-            {idx < CAPITULOS.length - 1 ? <button type="button" className="zk-chip" onClick={() => abrir(CAPITULOS[idx + 1].id)}>{CAPITULOS[idx + 1].planta} →</button> : <span />}
-          </nav>
-        </div>
-      </section>
 
       {/* ---------- Los nombres ---------- */}
       <Seccion id="nombres" eyebrow="Herbolario del autor" titulo="El significado de los nombres">

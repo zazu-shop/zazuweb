@@ -1,0 +1,75 @@
+/* Ruta: C:\Users\TIP\Documents\zazuweb\frontend\src\pages\libro\lectorZelkova.css */
+/* Modo lectura de «Zelkova»: fondo liso, sin texturas, sombras, degradados ni filtros. Solo el texto.
+   Fondos: papel (claro), sepia y noche. Cada capítulo pone su color de flor solo en los detalles. */
+
+body.zl-en-lector { background: #fbf5e8; }
+body.zl-en-lector[data-zl-fondo='sepia'] { background: #f1e4c8; }
+body.zl-en-lector[data-zl-fondo='noche'] { background: #1b1612; }
+/* el menú del sitio sin desenfoque de fondo (en celulares sencillos cuesta en cada desplazamiento) */
+body.zl-en-lector .zz-nav { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(11, 7, 16); }
+body.zl-en-lector .zz-back-top, body.zl-en-lector .zz-wa-float { box-shadow: none; animation: none; }
+
+.zl-lector {
+  --zl-fondo: #fbf5e8;
+  --zl-tinta: #2f2419;
+  --zl-suave: #6b5a45;
+  --zl-linea: rgba(107, 90, 69, .3);
+  --zl-chip: #f3e8cf;
+  box-sizing: border-box;
+  width: min(720px, 100%);
+  margin: 0 auto;
+  padding: 14px 20px 72px;
+  color: var(--zl-tinta);
+  background: var(--zl-fondo);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.zl-lector * { box-sizing: border-box; }
+.zl-lector[data-fondo='sepia'] { --zl-fondo: #f1e4c8; --zl-chip: #e7d5b0; }
+.zl-lector[data-fondo='noche'] { --zl-fondo: #1b1612; --zl-tinta: #e6d9c2; --zl-suave: #b3a386; --zl-linea: rgba(230, 217, 194, .22); --zl-chip: #2a231c; }
+.zl-letra-libro { font-family: 'IM Fell English', Georgia, serif; }
+
+/* barra y ajustes */
+.zl-barra { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--zl-linea); }
+.zl-barra-der { display: flex; align-items: center; gap: 6px; }
+.zl-chip {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 14px;
+  border: 1px solid var(--zl-linea); border-radius: 3px; background: var(--zl-chip); color: var(--zl-tinta);
+  font: 600 13px/1.2 Georgia, serif; letter-spacing: .02em; text-decoration: none; cursor: pointer;
+}
+.zl-chip:disabled { opacity: .45; cursor: default; }
+.zl-chip.is-on, .zl-chip-fuerte { border-color: var(--zl-flor); color: var(--zl-flor-hondo); background: var(--zl-flor-claro); }
+.zl-lector[data-fondo='noche'] .zl-chip.is-on, .zl-lector[data-fondo='noche'] .zl-chip-fuerte { color: #fff; background: var(--zl-flor-hondo); }
+.zl-chip:focus-visible { outline: 2px solid var(--zl-flor); outline-offset: 2px; }
+.zl-vol input { width: 90px; accent-color: var(--zl-flor); vertical-align: middle; }
+.zl-ajustes { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--zl-linea); }
+.zl-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.zl-fila > span { min-width: 48px; font-size: 13px; color: var(--zl-suave); }
+.zl-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* cabecera del capítulo */
+.zl-cab { padding: 34px 0 6px; text-align: center; border-top: 0; }
+.zl-eyebrow { margin: 0; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--zl-flor); }
+.zl-lector h1 { margin: 6px 0 0; font: 700 clamp(30px, 9vw, 46px)/1.1 'Cinzel Decorative', 'Cinzel', Georgia, serif; color: var(--zl-flor-hondo); overflow-wrap: anywhere; }
+.zl-lector[data-fondo='noche'] h1 { color: var(--zl-flor-claro); }
+.zl-letra-simple h1 { font-family: Georgia, serif; }
+.zl-latin { margin: 4px 0 0; font-style: italic; color: var(--zl-suave); }
+.zl-sentido { margin: 8px 0 0; font-size: 15px; color: var(--zl-suave); }
+.zl-epigrafe { margin: 22px auto 26px; max-width: 30em; padding-bottom: 20px; text-align: center; font-style: italic; font-size: calc(var(--zl-tam) * .95); line-height: 1.6; color: var(--zl-suave); border-bottom: 1px solid var(--zl-linea); }
+
+/* texto */
+.zl-p { margin: 0 0 1em; font-size: var(--zl-tam); line-height: 1.7; text-align: left; }
+.zl-dialogo { text-align: left; }
+.zl-verso { white-space: pre-line; font-style: italic; padding-left: 1.4em; }
+.zl-p-primero::after { content: ''; display: block; clear: both; }
+.zl-capitular { float: left; margin: .08em .1em 0 0; font: 700 3.6em/0.82 'Cinzel Decorative', 'Cinzel', Georgia, serif; color: var(--zl-flor); }
+.zl-letra-simple .zl-capitular { font-family: Georgia, serif; }
+.zl-cita { margin: 1em 0 1.2em; padding: .4em 0 .4em 1em; border-left: 3px solid var(--zl-flor); font-style: italic; font-size: var(--zl-tam); line-height: 1.65; }
+.zl-cierre { margin: 30px auto 0; max-width: 28em; padding-top: 20px; text-align: center; font-style: italic; font-size: calc(var(--zl-tam) * 1.05); line-height: 1.5; color: var(--zl-flor-hondo); border-top: 1px solid var(--zl-linea); }
+.zl-lector[data-fondo='noche'] .zl-cierre { color: var(--zl-flor-claro); }
+.zl-pronto { padding: 20px 0; text-align: center; font-size: var(--zl-tam); }
+.zl-pie { display: flex; justify-content: space-between; gap: 8px; margin-top: 34px; }
+
+@media (min-width: 700px) {
+  .zl-lector { padding: 24px 36px 90px; }
+  .zl-p { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+}

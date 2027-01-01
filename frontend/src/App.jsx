@@ -49,6 +49,7 @@ import Planes from "./pages/taller/Planes";
 // Manual del jugador del modo mesa: se abre en su propia ventana y se descarga solo entonces
 const ManualMesa = lazy(() => import("./pages/cartas/mesa/ManualMesa"));
 const LibroZelkova = lazy(() => import("./pages/libro/LibroZelkova"));
+const LectorZelkova = lazy(() => import("./pages/libro/LectorZelkova"));
 // Tablero del admin: se descarga solo al abrirlo
 const AdminTablero = lazy(() => import("./pages/admin/AdminTablero"));
 const TemporadaLiga = lazy(() => import("./pages/cartas/dnd/liga/TemporadaLiga"));
@@ -160,6 +161,8 @@ export default function App() {
                 <Route path="/bitacora/cronica/*" element={<Navigate to="/bitacora/cartas" replace />} />
                 <Route path="/taller/planes" element={<Planes />} />
                 <Route path="/libro/zelkova" element={<Suspense fallback={null}><LibroZelkova /></Suspense>} />
+                <Route path="/libro/zelkova/leer/:capId" element={<Suspense fallback={null}><LectorZelkova /></Suspense>} />
+                <Route path="/libro/zelkova/leer" element={<Navigate to="/libro/zelkova/leer/nomeolvides" replace />} />
                 <Route path="/libro" element={<Navigate to="/libro/zelkova" replace />} />
                 <Route path="/admin/mesas" element={<ProtectedRoute><AdminMesas /></ProtectedRoute>} />
                 <Route path="/admin/dm-ia" element={<ProtectedRoute><AdminDmIa /></ProtectedRoute>} />

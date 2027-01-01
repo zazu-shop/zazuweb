@@ -197,6 +197,7 @@ img.zk-planta { object-fit: contain; user-select: none; -webkit-user-drag: none;
 .zk-indice-texto { display: grid; }
 .zk-indice-texto b { font: 700 17px/1.2 'Cinzel', serif; color: var(--zk-tinta); }
 .zk-indice-texto small { font-style: italic; font-size: 15px; color: var(--zk-tinta-suave); }
+a.zk-indice-item, a.zk-chip { text-decoration: none; }
 .zk-indice-estado { grid-column: 3; font: 600 10px 'Cinzel', serif; letter-spacing: .14em; text-transform: uppercase; color: var(--zk-flor-hondo); }
 .zk-indice-item.is-pronto .zk-indice-estado { color: var(--zk-oro); }
 
@@ -251,6 +252,10 @@ body.zk-en-libro .zz-back-top:hover, body.zk-en-libro .zz-wa-float:hover { backg
 @media (pointer: coarse), (max-width: 760px) {
   .zk-chip, .zk-indice-item { transition: none; }
   body.zk-en-libro .zz-nav { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(11, 7, 16); }
+  /* fondo y pergaminos lisos: sin textura de ruido, degradados grandes ni sombras difusas */
+  .zk-libro { background: var(--zk-fondo); }
+  .zk-pergamino { background: var(--zk-papel); box-shadow: 0 1px 2px rgba(70, 50, 25, .12); }
+  .zk-libro .zk-titulo span { text-shadow: 0 2px 0 rgba(216, 181, 106, .7); }
 }
 .zk-seccion, .zk-libro-pie { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 
